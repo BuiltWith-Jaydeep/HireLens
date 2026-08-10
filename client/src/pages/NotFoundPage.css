@@ -1,0 +1,152 @@
+/* Custom styles for the 404 page */
+
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&display=swap');
+
+.font-outfit {
+  font-family: 'Outfit', 'Inter', system-ui, sans-serif;
+}
+
+/* Glass digit card effects */
+.glass-card {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.02) 100%);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 
+    inset 0 1px 1px rgba(255, 255, 255, 0.2),
+    0 20px 40px rgba(0, 0, 0, 0.4),
+    0 0 20px rgba(6, 182, 212, 0.05);
+  transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.glass-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 50%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, transparent 100%);
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+/* Glassy Chrome/Frosted Text */
+.chrome-text {
+  background: linear-gradient(180deg, #ffffff 0%, #e2e8f0 45%, #a5f3fc 75%, #0891b2 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.3));
+}
+
+/* Background gradient details */
+.bg-radial-glow {
+  background: radial-gradient(circle at 50% 50%, rgba(8, 145, 178, 0.15) 0%, rgba(6, 78, 113, 0.05) 50%, transparent 100%);
+}
+
+/* Twinkle animation for stars */
+@keyframes twinkle {
+  0%, 100% {
+    opacity: 0.3;
+    transform: scale(0.8) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.2) rotate(180deg);
+  }
+}
+
+.animate-twinkle {
+  animation: twinkle 4s ease-in-out infinite;
+}
+
+.animate-twinkle-delayed {
+  animation: twinkle 5s ease-in-out infinite;
+  animation-delay: 2s;
+}
+
+/* Loop floating motions */
+@keyframes float-slow {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-8px) rotate(1deg);
+  }
+}
+
+@keyframes float-medium {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-12px) rotate(-1.5deg);
+  }
+}
+
+@keyframes float-fast {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-6px) rotate(0.8deg);
+  }
+}
+
+.float-slow {
+  animation: float-slow 6s ease-in-out infinite;
+}
+
+.float-medium {
+  animation: float-medium 5s ease-in-out infinite;
+}
+
+.float-fast {
+  animation: float-fast 7s ease-in-out infinite;
+}
+
+/* Pulsing highlight glows */
+@keyframes pulse-glow {
+  0%, 100% {
+    opacity: 0.6;
+    filter: blur(120px) brightness(1);
+  }
+  50% {
+    opacity: 0.9;
+    filter: blur(140px) brightness(1.2);
+  }
+}
+
+.pulse-glow {
+  animation: pulse-glow 8s ease-in-out infinite;
+}
+
+/* Sparkle shine sweep animation for button */
+@keyframes sweep {
+  0% {
+    transform: translateX(-100%) rotate(45deg);
+  }
+  100% {
+    transform: translateX(200%) rotate(45deg);
+  }
+}
+
+.btn-sweep::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 50%;
+  height: 100%;
+  background: linear-gradient(to right, transparent, rgba(255, 255, 255, 0.2), transparent);
+  transform: skewX(-25deg);
+  transition: 0.75s;
+  animation: sweep 4s infinite linear;
+}
+
+/* Custom magnifying glass handle gradient */
+.lens-handle {
+  background: linear-gradient(135deg, #475569 0%, #334155 50%, #1e293b 100%);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+}

@@ -1,0 +1,30 @@
+/* Dark Cyber Grid Background */
+.footer-grid-cyber {
+  background-size: 45px 45px;
+  background-image: 
+    linear-gradient(to right, rgba(6, 182, 212, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(6, 182, 212, 0.03) 1px, transparent 1px);
+}
+
+/* Stencil multiply blending for Dark background footer */
+.footer-stencil-container {
+  background-color: #000000;
+  mix-blend-mode: multiply;
+  position: relative;
+  z-index: 10;
+  width: 100%;
+}
+
+/* Float animation for the logo icon */
+@keyframes floatLogo {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+.animate-float-logo {
+  animation: floatLogo 6s ease-in-out infinite;
+}
