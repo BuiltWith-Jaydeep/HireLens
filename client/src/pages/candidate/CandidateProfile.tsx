@@ -1,0 +1,383 @@
+// Candidate Profile / Resume — 🧑 (pages-and-dataflow.md §18).
+//
+// Rules: 7.2 inline live validation · 7.4 prefill from the session · 7.6
+// forgiving phone formatting · 12 upload progress bar for the resume.
+
+import { useEffect, useRef, useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useProfile, useUpdateProfile, useUpdateResume } from "../../hooks/useUsers";
+import { useSessionStore } from "../../stores/sessionStore";
+import { toast } from "../../stores/uiStore";
+import {
+  Button,
+  Card,
+  PageHeader,
+  Progress,
+  Section,
+  Skeleton,
+  StateWrapper,
+  TextField,
+  humanizeError,
+} from "../../components/ui";
+import { FileTextIcon, UploadIcon, XIcon } from "../../components/ui/icons";
+import {
+  profileSchema,
+  type ProfileFormValues,
+} from "../../lib/validation/formSchemas";
+import { uploadResume, validateResume } from "../../lib/api";
+import { formatFileSize, formatPhone, normalizePhone, timeAgo } from "../../lib/utils/format";
+
+export default function CandidateProfile() {
+  const user = useSessionStore((s) => s.user);
+  const query = useProfile(user?.id);
+  const save = useUpdateProfile(user?.id ?? "");
+  const saveResume = useUpdateResume(user?.id ?? "");
+
+  const [skillInput, setSkillInput] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    setValue,
+    watch,
+    formState: { errors, isDirty, isValid },
+  } = useForm<ProfileFormValues>({
+    resolver: zodResolver(profileSchema),
+    mode: "onChange", // Rule 7.2: validate live, not at submit
+    defaultValues: {
+      headline: "",
+      location: "",
+      phone: "",
+      skills: [],
+      linkedIn: "",
+      portfolio: "",
+    },
+  });
+
+  const skills = watch("skills") ?? [];
+
+  // Rule 7.4: prefill everything we already know.
+  useEffect(() => {
+    if (!query.data) return;
+    reset({
+      headline: query.data.headline,
+      location: query.data.location,
+      phone: query.data.phone ? formatPhone(query.data.phone) : "",
+      skills: query.data.skills,
+      linkedIn: query.data.linkedIn ?? "",
+      portfolio: query.data.portfolio ?? "",
+    });
+  }, [query.data, reset]);
+
+  const addSkill = () => {
+    const value = skillInput.trim();
+    if (!value || skills.includes(value) || skills.length >= 20) return;
+    setValue("skills", [...skills, value], { shouldDirty: true });
+    setSkillInput("");
+  };
+
+  const removeSkill = (s: string) => {
+    setValue("skills", skills.filter((x) => x !== s), { shouldDirty: true });
+  };
+
+  const onSubmit = handleSubmit(async (values) => {
+    try {
+      await save.mutateAsync({
+        headline: values.headline ?? "",
+        location: values.location ?? "",
+        // Rule 7.6: normalize before sending, don't reject the user's format.
+        phone: normalizePhone(values.phone ?? ""),
+        skills: values.skills,
+        linkedIn: values.linkedIn || undefined,
+        portfolio: values.portfolio || undefined,
+      });
+      toast.success("Profile saved", "Your details are up to date.");
+    } catch (err) {
+      const { message, action } = humanizeError(err);
+      toast.error(message, action);
+    }
+  });
+
+  const handleResume = async (file: File | undefined) => {
+    if (!file) return;
+    const check = validateResume(file);
+    if (!check.ok) {
+      setFileError(check.error ?? "That file can't be used.");
+      return;
+    }
+    setFileError(null);
+    setUploading(true);
+    setProgress(0);
+    try {
+      const uploaded = await uploadResume(file, setProgress);
+      await saveResume.mutateAsync(uploaded);
+      toast.success("Resume updated", `${uploaded.fileName} is now on file.`);
+    } catch (err) {
+      const { message, action } = humanizeError(err);
+      toast.error(message, action);
+    } finally {
+      setUploading(false);
+      setProgress(0);
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Profile & resume"
+        description="Keep these current — recruiters see them with every application."
+      />
+
+      <StateWrapper
+        isLoading={query.isLoading}
+        isError={query.isError}
+        error={query.error}
+        data={query.data}
+        isEmpty={() => false}
+        onRetry={() => query.refetch()}
+        loading={
+          <div className="grid gap-6 lg:grid-cols-[1fr_20rem] lg:items-start">
+            <Card className="flex flex-col gap-4">
+              {[0, 1, 2, 3].map((i) => (
+                <Skeleton key={i} className="h-11 w-full" />
+              ))}
+            </Card>
+            <Card>
+              <Skeleton className="h-24 w-full" />
+            </Card>
+          </div>
+        }
+        empty={null}
+      >
+        {(profile) => (
+          <div className="grid gap-6 lg:grid-cols-[1fr_20rem] lg:items-start">
+            {/* ---- Details form ---- */}
+            <form onSubmit={onSubmit} noValidate>
+              <Card className="flex flex-col gap-4">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <TextField
+                    label="Full name"
+                    value={user?.name ?? ""}
+                    readOnly
+                    hint="Managed by your account"
+                    className="cursor-not-allowed opacity-70"
+                  />
+                  <TextField
+                    label="Email"
+                    value={user?.email ?? ""}
+                    readOnly
+                    hint="Managed by your account"
+                    className="cursor-not-allowed opacity-70"
+                  />
+                </div>
+
+                <TextField
+                  label="Headline"
+                  placeholder="e.g. Frontend Developer · React & TypeScript"
+                  error={errors.headline?.message}
+                  hint="One line that describes what you do."
+                  {...register("headline")}
+                />
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <TextField
+                    label="Location"
+                    placeholder="City, Country"
+                    error={errors.location?.message}
+                    {...register("location")}
+                  />
+                  <TextField
+                    label="Mobile"
+                    placeholder="98765 43210"
+                    inputMode="tel"
+                    error={errors.phone?.message}
+                    hint="Dashes, spaces or +91 are all fine."
+                    {...register("phone")}
+                  />
+                </div>
+
+                {/* ---- Skills tag input ---- */}
+                <div className="flex flex-col gap-1.5">
+                  <label
+                    htmlFor="skill-input"
+                    className="text-sm font-medium text-[var(--ink)]"
+                  >
+                    Skills
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      id="skill-input"
+                      value={skillInput}
+                      onChange={(e) => setSkillInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          addSkill();
+                        }
+                      }}
+                      placeholder="Type a skill and press Enter"
+                      className="hl-input"
+                    />
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={addSkill}
+                      disabled={!skillInput.trim() || skills.length >= 20}
+                    >
+                      Add
+                    </Button>
+                  </div>
+                  <p className="text-xs text-[var(--ink-muted)]">
+                    {skills.length}/20 added
+                  </p>
+
+                  {skills.length > 0 && (
+                    <ul className="mt-1 flex flex-wrap gap-2">
+                      {skills.map((s) => (
+                        <li key={s}>
+                          <span
+                            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium"
+                            style={{
+                              background: "var(--role-soft)",
+                              color: "var(--role)",
+                            }}
+                          >
+                            {s}
+                            <button
+                              type="button"
+                              onClick={() => removeSkill(s)}
+                              aria-label={`Remove ${s}`}
+                              className="grid h-4 w-4 place-items-center rounded-full hover:bg-white/60"
+                            >
+                              <XIcon size={11} />
+                            </button>
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <TextField
+                    label="LinkedIn"
+                    placeholder="https://linkedin.com/in/…"
+                    error={errors.linkedIn?.message}
+                    {...register("linkedIn")}
+                  />
+                  <TextField
+                    label="Portfolio"
+                    placeholder="https://…"
+                    error={errors.portfolio?.message}
+                    {...register("portfolio")}
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3 pt-1">
+                  <Button
+                    type="submit"
+                    loading={save.isPending}
+                    disabled={!isDirty || !isValid}
+                  >
+                    Save changes
+                  </Button>
+                  {/* Rule 7.1: say WHY the button is disabled. */}
+                  <p className="text-xs text-[var(--ink-muted)]">
+                    {!isDirty
+                      ? "No changes to save yet."
+                      : !isValid
+                        ? "Fix the highlighted fields to save."
+                        : "Ready to save."}
+                  </p>
+                </div>
+              </Card>
+            </form>
+
+            {/* ---- Resume panel (own section — Rule 1) ---- */}
+            <Section title="Resume">
+              <Card className="flex flex-col gap-4">
+                {profile.resume ? (
+                  <div className="flex items-center gap-3">
+                    <span
+                      className="grid h-11 w-11 shrink-0 place-items-center rounded-xl"
+                      style={{
+                        background: "var(--role-soft)",
+                        color: "var(--role)",
+                      }}
+                      aria-hidden
+                    >
+                      <FileTextIcon size={19} />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-[var(--ink)]">
+                        {profile.resume.fileName}
+                      </p>
+                      <p className="text-xs text-[var(--ink-muted)]">
+                        {formatFileSize(profile.resume.sizeBytes)} · uploaded{" "}
+                        {timeAgo(profile.resume.uploadedAt)}
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="rounded-xl border-2 border-dashed border-[var(--glass-border-soft)] bg-white/35 px-4 py-6 text-center">
+                    <UploadIcon
+                      size={22}
+                      aria-hidden
+                      className="mx-auto mb-2 text-[var(--ink-muted)]"
+                    />
+                    <p className="text-sm font-medium text-[var(--ink)]">
+                      No resume on file
+                    </p>
+                    <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
+                      Upload a PDF so you can apply faster.
+                    </p>
+                  </div>
+                )}
+
+                {uploading && (
+                  <Progress value={progress} label="Uploading resume" />
+                )}
+
+                {fileError && (
+                  <p
+                    role="alert"
+                    className="text-xs"
+                    style={{ color: "var(--danger)" }}
+                  >
+                    {fileError}
+                  </p>
+                )}
+
+                <Button
+                  variant="secondary"
+                  fullWidth
+                  onClick={() => fileRef.current?.click()}
+                  loading={uploading}
+                  leftIcon={<UploadIcon size={16} />}
+                >
+                  {profile.resume ? "Replace resume" : "Upload resume"}
+                </Button>
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept="application/pdf,.pdf"
+                  className="sr-only"
+                  onChange={(e) => handleResume(e.target.files?.[0])}
+                />
+                <p className="text-center text-xs text-[var(--ink-muted)]">
+                  PDF only, up to 5 MB
+                </p>
+              </Card>
+            </Section>
+          </div>
+        )}
+      </StateWrapper>
+    </div>
+  );
+}

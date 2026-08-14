@@ -5,21 +5,127 @@ import RoleSelector from "./features/auth/RoleSelector";
 import CandidateSignupForm from "./features/auth/CandidateSignupForm";
 import RecruiterSignupForm from "./features/auth/RecruiterSignupForm";
 import ForgotPasswordPage from "./pages/ForgotPasswordPage";
-import DashboardPage from "./pages/DashboardPage";
 import NotFoundPage from "./pages/NotFoundPage";
+
+// --- HireLens app (frontend phase) -----------------------------------------
+// Everything below the existing landing/auth routes. The app pages live behind
+// role layouts and use the glass design system scoped to `.hl-app`.
+import { QueryProvider } from "./app/QueryProvider";
+import { Toaster } from "./components/ui";
+import { RoleRoute } from "./routes/RoleRoute";
+import { PublicAppLayout } from "./layouts/PublicAppLayout";
+import {
+  AdminLayout,
+  CandidateLayout,
+  RecruiterLayout,
+} from "./layouts/RoleLayouts";
+import DashboardRouter from "./pages/DashboardRouter";
+
+// Public job board
+import PublicJobList from "./pages/public/PublicJobList";
+import JobDetail from "./pages/public/JobDetail";
+
+// Candidate
+import CandidateDashboard from "./pages/candidate/CandidateDashboard";
+import MyApplications from "./pages/candidate/MyApplications";
+import ApplicationDetail from "./pages/candidate/ApplicationDetail";
+import CandidateProfile from "./pages/candidate/CandidateProfile";
+
+// Recruiter
+import RecruiterDashboard from "./pages/recruiter/RecruiterDashboard";
+import ManageJobs from "./pages/recruiter/ManageJobs";
+import JobForm from "./pages/recruiter/JobForm";
+import KanbanBoard from "./pages/recruiter/KanbanBoard";
+import RecruiterAnalytics from "./pages/recruiter/RecruiterAnalytics";
+
+// Admin
+import AdminDashboard from "./pages/admin/AdminDashboard";
+import UserManagement from "./pages/admin/UserManagement";
+import OrgAnalytics from "./pages/admin/OrgAnalytics";
+
+// Shared
+import NotificationsPage from "./pages/shared/NotificationsPage";
 
 export default function App() {
   return (
-    <Routes>
-      <Route path="/" element={<LandingPage />} />
-      <Route path="/login" element={<LoginForm />} />
-      <Route path="/signup" element={<RoleSelector />} />
-      <Route path="/signup/candidate" element={<CandidateSignupForm />} />
-      <Route path="/signup/recruiter" element={<RecruiterSignupForm />} />
-      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-      <Route path="/dashboard" element={<DashboardPage />} />
-      <Route path="*" element={<NotFoundPage />} />
-    </Routes>
+    <QueryProvider>
+      <Routes>
+        {/* ---------- Existing landing + auth (unchanged) ---------- */}
+        <Route path="/" element={<LandingPage />} />
+        <Route path="/login" element={<LoginForm />} />
+        <Route path="/signup" element={<RoleSelector />} />
+        <Route path="/signup/candidate" element={<CandidateSignupForm />} />
+        <Route path="/signup/recruiter" element={<RecruiterSignupForm />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+
+        {/* Post-login entry point used by the existing auth forms. */}
+        <Route path="/dashboard" element={<DashboardRouter />} />
+
+        {/* ---------- Public job board ---------- */}
+        <Route element={<PublicAppLayout />}>
+          <Route path="/jobs" element={<PublicJobList />} />
+          <Route path="/jobs/:id" element={<JobDetail />} />
+        </Route>
+
+        {/* ---------- Candidate ---------- */}
+        <Route
+          element={
+            <RoleRoute role="candidate">
+              <CandidateLayout />
+            </RoleRoute>
+          }
+        >
+          <Route path="/app" element={<CandidateDashboard />} />
+          <Route path="/app/applications" element={<MyApplications />} />
+          <Route
+            path="/app/applications/:id"
+            element={<ApplicationDetail />}
+          />
+          <Route path="/app/profile" element={<CandidateProfile />} />
+          <Route path="/app/notifications" element={<NotificationsPage />} />
+        </Route>
+
+        {/* ---------- Recruiter ---------- */}
+        <Route
+          element={
+            <RoleRoute role="recruiter">
+              <RecruiterLayout />
+            </RoleRoute>
+          }
+        >
+          <Route path="/recruiter" element={<RecruiterDashboard />} />
+          <Route path="/recruiter/jobs" element={<ManageJobs />} />
+          <Route path="/recruiter/jobs/new" element={<JobForm />} />
+          <Route path="/recruiter/jobs/:id/edit" element={<JobForm />} />
+          <Route path="/recruiter/jobs/:id/board" element={<KanbanBoard />} />
+          <Route
+            path="/recruiter/analytics"
+            element={<RecruiterAnalytics />}
+          />
+          <Route
+            path="/recruiter/notifications"
+            element={<NotificationsPage />}
+          />
+        </Route>
+
+        {/* ---------- Admin ---------- */}
+        <Route
+          element={
+            <RoleRoute role="admin">
+              <AdminLayout />
+            </RoleRoute>
+          }
+        >
+          <Route path="/admin" element={<AdminDashboard />} />
+          <Route path="/admin/users" element={<UserManagement />} />
+          <Route path="/admin/analytics" element={<OrgAnalytics />} />
+        </Route>
+
+        <Route path="*" element={<NotFoundPage />} />
+      </Routes>
+
+      {/* Global toast host (rules.md Rule 6). */}
+      <Toaster />
+    </QueryProvider>
   );
 }
-

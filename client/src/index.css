@@ -1,4 +1,11 @@
 @import "tailwindcss";
+/* Explicitly register the source tree so Tailwind v4 generates utilities for
+   every app file (pages/, layouts/, features/, components/, routes/). Without
+   this, classes used only in the newer directories are silently dropped. */
+@source "../src/**/*.{ts,tsx}";
+/* HireLens app design system (glassmorphism). Every rule inside is scoped to
+   `.hl-app`, so the landing page and auth screens below are untouched. */
+@import "./styles/glass.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 

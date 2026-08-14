@@ -1,0 +1,176 @@
+// Candidate Dashboard — 🧑 (pages-and-dataflow.md §6).
+//
+// Sections load independently (Rule 1/2): the summary tiles and the recent
+// applications list each own their own state, so one failing doesn't blank
+// the page. Empty state points at the job board rather than showing nothing.
+
+import { Link, useNavigate } from "react-router-dom";
+import { useMyApplications } from "../../hooks/useApplications";
+import { useSessionStore } from "../../stores/sessionStore";
+import {
+  Button,
+  EmptyState,
+  PageHeader,
+  Section,
+  SkeletonRows,
+  SkeletonTiles,
+  StageBadge,
+  StatTile,
+  StateWrapper,
+} from "../../components/ui";
+import {
+  ArrowRightIcon,
+  BriefcaseIcon,
+  ClockIcon,
+  FileTextIcon,
+  SparklesIcon,
+} from "../../components/ui/icons";
+import { timeAgo } from "../../lib/utils/format";
+import type { Application } from "../../types";
+
+export default function CandidateDashboard() {
+  const user = useSessionStore((s) => s.user);
+  const navigate = useNavigate();
+  const apps = useMyApplications(user?.id);
+
+  const firstName = user?.name.split(" ")[0] ?? "there";
+
+  return (
+    <div className="flex flex-col gap-8">
+      <PageHeader
+        title={`Welcome back, ${firstName}`}
+        description="Here's where your applications stand today."
+        action={
+          <Button onClick={() => navigate("/jobs")} leftIcon={<BriefcaseIcon size={16} />}>
+            Browse jobs
+          </Button>
+        }
+      />
+
+      {/* ---- Summary tiles (own state) ---- */}
+      <StateWrapper
+        isLoading={apps.isLoading}
+        isError={apps.isError}
+        error={apps.error}
+        data={apps.data}
+        isEmpty={() => false}
+        onRetry={() => apps.refetch()}
+        compactError
+        loading={<SkeletonTiles count={3} />}
+        empty={null}
+      >
+        {(rows) => <SummaryTiles apps={rows} />}
+      </StateWrapper>
+
+      {/* ---- Recent applications (own state) ---- */}
+      <Section
+        title="Your applications"
+        description="Every role you've applied to, newest first."
+        action={
+          apps.data && apps.data.length > 0 ? (
+            <Link
+              to="/app/applications"
+              className="inline-flex items-center gap-1.5 text-sm font-medium no-underline"
+              style={{ color: "var(--role)" }}
+            >
+              View all
+              <ArrowRightIcon size={15} aria-hidden />
+            </Link>
+          ) : undefined
+        }
+      >
+        <StateWrapper
+          isLoading={apps.isLoading}
+          isError={apps.isError}
+          error={apps.error}
+          data={apps.data}
+          onRetry={() => apps.refetch()}
+          loading={<SkeletonRows count={3} />}
+          empty={
+            <EmptyState
+              icon={<FileTextIcon size={24} />}
+              title="You haven't applied to any jobs yet"
+              description="Browse the open roles and apply with your resume — your applications and their stages will show up right here."
+              action={{ label: "Browse open roles", onClick: () => navigate("/jobs") }}
+            />
+          }
+        >
+          {(rows) => (
+            <div className="flex flex-col gap-3">
+              {rows.slice(0, 5).map((a) => (
+                <ApplicationRow key={a.id} app={a} />
+              ))}
+            </div>
+          )}
+        </StateWrapper>
+      </Section>
+    </div>
+  );
+}
+
+function SummaryTiles({ apps }: { apps: Application[] }) {
+  const active = apps.filter(
+    (a) => !["hired", "rejected"].includes(a.stage)
+  ).length;
+  const inReview = apps.filter((a) =>
+    ["screening", "interview"].includes(a.stage)
+  ).length;
+  const offers = apps.filter((a) =>
+    ["offer", "hired"].includes(a.stage)
+  ).length;
+
+  return (
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <StatTile
+        label="Active applications"
+        value={active}
+        hint={`${apps.length} total submitted`}
+        icon={<FileTextIcon size={20} />}
+      />
+      <StatTile
+        label="In review"
+        value={inReview}
+        hint="Screening or interview"
+        icon={<ClockIcon size={20} />}
+        tone="var(--stage-screening)"
+      />
+      <StatTile
+        label="Offers"
+        value={offers}
+        hint={offers > 0 ? "Congratulations!" : "Keep going"}
+        icon={<SparklesIcon size={20} />}
+        tone="var(--stage-offer)"
+      />
+    </div>
+  );
+}
+
+function ApplicationRow({ app }: { app: Application }) {
+  return (
+    <Link
+      to={`/app/applications/${app.id}`}
+      className="glass glass-hover flex items-center gap-4 p-4 no-underline"
+    >
+      <span
+        className="grid h-10 w-10 shrink-0 place-items-center rounded-xl"
+        style={{ background: "var(--role-soft)", color: "var(--role)" }}
+        aria-hidden
+      >
+        <BriefcaseIcon size={18} />
+      </span>
+
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-semibold text-[var(--ink)]">
+          {app.jobTitle}
+        </p>
+        <p className="truncate text-xs text-[var(--ink-muted)]">
+          {app.company} · applied {timeAgo(app.createdAt)}
+        </p>
+      </div>
+
+      <div className="shrink-0">
+        <StageBadge stage={app.stage} />
+      </div>
+    </Link>
+  );
+}

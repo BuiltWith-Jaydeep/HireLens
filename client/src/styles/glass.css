@@ -1,0 +1,413 @@
+/* ============================================================================
+   HireLens — Glassmorphism design system (design.md)
+   ----------------------------------------------------------------------------
+   SCOPING NOTE (important):
+   design.md specifies a LIGHT glass theme, but the existing landing page and
+   auth screens are dark (body background is #0a0a0a in index.css). Those pages
+   are out of scope and must not change. So every token and utility here is
+   scoped under `.hl-app` — the wrapper the app shell renders. The dark landing
+   and auth pages never see these rules; inside `.hl-app` we repaint the surface
+   completely, including the background, so there is no bleed either way.
+
+   There is NO dark/light toggle. One theme (design.md §1 non-negotiable).
+   ========================================================================== */
+
+.hl-app {
+  /* --- App background: the soft gradient that makes blur read as glass --- */
+  --bg-gradient: linear-gradient(135deg, #eef2ff 0%, #f5e9ff 40%, #e9f6ff 100%);
+  --bg-solid-fallback: #eef1f8;
+
+  /* --- Glass surfaces --- */
+  --glass-bg: rgba(255, 255, 255, 0.55);
+  --glass-bg-strong: rgba(255, 255, 255, 0.72);
+  --glass-bg-subtle: rgba(255, 255, 255, 0.38);
+  --glass-border: rgba(255, 255, 255, 0.6);
+  --glass-border-soft: rgba(255, 255, 255, 0.35);
+  --glass-shadow: 0 8px 32px rgba(31, 38, 135, 0.12);
+  --glass-shadow-lg: 0 12px 40px rgba(31, 38, 135, 0.18);
+  --glass-blur: 16px;
+  --glass-blur-strong: 24px;
+
+  /* --- Ink (dark text on light glass) --- */
+  --ink: #1e2233;
+  --ink-2: #4a5069;
+  --ink-muted: #8b90a6;
+  --ink-invert: #ffffff;
+
+  /* --- Brand accent --- */
+  --accent: #6366f1;
+  --accent-hover: #4f46e5;
+  --accent-soft: rgba(99, 102, 241, 0.14);
+
+  /* --- Per-role accents. `--role` is re-pointed by the role layout classes
+         below, so one set of components tints itself automatically. --- */
+  --role-candidate: #f97362;
+  --role-candidate-soft: rgba(249, 115, 98, 0.14);
+  --role-recruiter: #8b5cf6;
+  --role-recruiter-soft: rgba(139, 92, 246, 0.14);
+  --role-admin: #2da8b8;
+  --role-admin-soft: rgba(45, 168, 184, 0.14);
+
+  /* Default role accent = brand accent (public pages). */
+  --role: var(--accent);
+  --role-soft: var(--accent-soft);
+
+  /* --- Semantic status --- */
+  --success: #22b07d;
+  --success-soft: rgba(34, 176, 125, 0.15);
+  --warning: #e0a83b;
+  --warning-soft: rgba(224, 168, 59, 0.15);
+  --danger: #e5535b;
+  --danger-soft: rgba(229, 83, 91, 0.15);
+  --info: #3b9ae0;
+  --info-soft: rgba(59, 154, 224, 0.15);
+
+  /* --- Pipeline stage colors --- */
+  --stage-applied: #6b7280;
+  --stage-screening: #3b9ae0;
+  --stage-interview: #8b5cf6;
+  --stage-offer: #e0a83b;
+  --stage-hired: #22b07d;
+  --stage-rejected: #e5535b;
+
+  /* Repaint the surface: index.css sets a dark body for the landing page. */
+  min-height: 100vh;
+  background: var(--bg-solid-fallback);
+  background: var(--bg-gradient);
+  background-attachment: fixed;
+  color: var(--ink);
+  font-family:
+    Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  letter-spacing: normal;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Role accent switches — applied on the role layout wrapper. */
+.hl-app.role-candidate {
+  --role: var(--role-candidate);
+  --role-soft: var(--role-candidate-soft);
+}
+.hl-app.role-recruiter {
+  --role: var(--role-recruiter);
+  --role-soft: var(--role-recruiter-soft);
+}
+.hl-app.role-admin {
+  --role: var(--role-admin);
+  --role-soft: var(--role-admin-soft);
+}
+
+/* index.css styles bare h1/h2/code globally for the landing page. Neutralize
+   that inside the app so headings follow the design.md type scale instead. */
+.hl-app :is(h1, h2, h3, h4) {
+  font-family: inherit;
+  color: var(--ink);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin: 0;
+  line-height: 1.25;
+}
+.hl-app h1 {
+  font-size: 1.875rem;
+  font-weight: 700;
+}
+.hl-app h2 {
+  font-size: 1.125rem;
+}
+.hl-app p {
+  margin: 0;
+}
+.hl-app code {
+  font-size: inherit;
+  background: transparent;
+  padding: 0;
+}
+
+/* ============================================================================
+   The glass panel recipe (design.md §3)
+   ========================================================================== */
+
+.hl-app .glass {
+  border-radius: 1rem;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  box-shadow: var(--glass-shadow);
+}
+
+.hl-app .glass-strong {
+  border-radius: 1rem;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg-strong);
+  backdrop-filter: blur(var(--glass-blur-strong));
+  -webkit-backdrop-filter: blur(var(--glass-blur-strong));
+  box-shadow: var(--glass-shadow-lg);
+}
+
+.hl-app .glass-subtle {
+  border-radius: 0.75rem;
+  border: 1px solid var(--glass-border-soft);
+  background: var(--glass-bg-subtle);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+/* Hover lift for interactive cards (design.md §6). */
+.hl-app .glass-hover {
+  transition:
+    transform 160ms ease-out,
+    box-shadow 160ms ease-out,
+    background-color 160ms ease-out;
+}
+@media (hover: hover) {
+  .hl-app .glass-hover:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--glass-shadow-lg);
+    background: var(--glass-bg-strong);
+  }
+}
+
+/* Fallback for browsers without backdrop-filter: make glass opaque enough to
+   stay readable (design.md §8). */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .hl-app .glass,
+  .hl-app .glass-strong,
+  .hl-app .glass-subtle {
+    background: rgba(255, 255, 255, 0.92);
+  }
+}
+
+/* ============================================================================
+   Controls
+   ========================================================================== */
+
+/* NOTE ON SPECIFICITY: these rules are `.hl-app .hl-input` (0,2,0), which beats
+   a Tailwind utility like `w-48` (0,1,0). So `width` is deliberately NOT set
+   here — otherwise every control would override its own layout class and, in a
+   flex row, the wider siblings would starve the others. Width comes from the
+   utility class or the `:where()` default below, both of which lose to any
+   explicit utility. */
+.hl-app .hl-input,
+.hl-app .hl-select,
+.hl-app .hl-textarea {
+  min-width: 0;
+  box-sizing: border-box;
+  border-radius: 0.75rem;
+  border: 1px solid var(--glass-border-soft);
+  background: rgba(255, 255, 255, 0.45);
+  /* index.css sets a 18px root font for the landing page; pin controls to the
+     design-system size instead of inheriting it. */
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  font-family: inherit;
+  color: var(--ink);
+  transition:
+    border-color 140ms ease,
+    box-shadow 140ms ease,
+    background-color 140ms ease;
+}
+/* Default to full width, but in Tailwind's `base` layer so ANY width utility
+   (w-48, sm:w-40, max-w-xs …) beats it — utilities always outrank base,
+   regardless of selector specificity or source order. */
+/* Width and padding live in `base` so any utility (w-48, pl-10, max-w-xs …)
+   overrides them — utilities always outrank base in Tailwind's cascade. */
+@layer base {
+  .hl-app .hl-input,
+  .hl-app .hl-select,
+  .hl-app .hl-textarea {
+    width: 100%;
+    padding: 0.625rem 0.875rem;
+  }
+}
+
+/* Search inputs render a UA clear button that can squeeze the text box. */
+.hl-app .hl-input[type="search"] {
+  appearance: none;
+  -webkit-appearance: none;
+}
+.hl-app .hl-input::placeholder,
+.hl-app .hl-textarea::placeholder {
+  color: var(--ink-muted);
+}
+.hl-app .hl-input:focus-visible,
+.hl-app .hl-select:focus-visible,
+.hl-app .hl-textarea:focus-visible {
+  outline: none;
+  border-color: var(--role);
+  background: rgba(255, 255, 255, 0.7);
+  box-shadow: 0 0 0 3px var(--role-soft);
+}
+.hl-app .hl-input[aria-invalid="true"],
+.hl-app .hl-textarea[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+.hl-app .hl-input[aria-invalid="true"]:focus-visible,
+.hl-app .hl-textarea[aria-invalid="true"]:focus-visible {
+  box-shadow: 0 0 0 3px var(--danger-soft);
+}
+.hl-app .hl-select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238b90a6' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  padding-right: 2.25rem;
+  cursor: pointer;
+}
+.hl-app .hl-textarea {
+  min-height: 7rem;
+  resize: vertical;
+}
+
+/* Consistent keyboard focus everywhere (design.md §8: keep focus rings). */
+.hl-app :is(a, button, [role="button"], [tabindex]):focus-visible {
+  outline: 2px solid var(--role);
+  outline-offset: 2px;
+  border-radius: 0.5rem;
+}
+
+/* ============================================================================
+   Motion — subtle and quick (design.md §7)
+   ========================================================================== */
+
+@keyframes hl-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.hl-app .hl-rise {
+  animation: hl-rise 180ms ease-out both;
+}
+
+@keyframes hl-shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+/* Skeletons: translucent shimmer matching glass, not solid grey (design.md §6). */
+.hl-app .hl-skeleton {
+  position: relative;
+  overflow: hidden;
+  border-radius: 0.5rem;
+  background: rgba(255, 255, 255, 0.45);
+}
+.hl-app .hl-skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.7),
+    transparent
+  );
+  animation: hl-shimmer 1.4s infinite;
+}
+
+@keyframes hl-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.hl-app .hl-spin {
+  animation: hl-spin 700ms linear infinite;
+}
+
+@keyframes hl-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.94) translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+.hl-app .hl-pop {
+  animation: hl-pop 180ms ease-out both;
+}
+
+/* One-shot celebratory pulse for achievement empty states (rules.md Rule 5). */
+@keyframes hl-celebrate {
+  0% {
+    transform: scale(0.8);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+.hl-app .hl-celebrate {
+  animation: hl-celebrate 460ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+/* Respect reduced-motion (design.md §7). */
+@media (prefers-reduced-motion: reduce) {
+  .hl-app *,
+  .hl-app *::after,
+  .hl-app *::before {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+/* Utility: clamp long text without a plugin. */
+.hl-app .hl-clamp-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.hl-app .hl-clamp-3 {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Thin, glass-friendly scrollbars for the Kanban's horizontal scroll. */
+.hl-app .hl-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(30, 34, 51, 0.22) transparent;
+}
+.hl-app .hl-scroll::-webkit-scrollbar {
+  height: 10px;
+  width: 10px;
+}
+.hl-app .hl-scroll::-webkit-scrollbar-thumb {
+  background: rgba(30, 34, 51, 0.2);
+  border-radius: 999px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+.hl-app .hl-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Screen-reader-only helper for accessible labels. */
+.hl-app .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}

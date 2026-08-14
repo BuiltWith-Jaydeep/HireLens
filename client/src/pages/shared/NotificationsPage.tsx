@@ -1,0 +1,155 @@
+// Notifications — 🧑 Candidate + 🧑‍💼 Recruiter (same pattern, role accent
+// comes from the layout). pages-and-dataflow.md §9 / §21.
+//
+// Rule 5 is the star: an empty list is an ACHIEVEMENT ("You're all caught
+// up 🎉"), not a "no data" message. Mark-as-read is optimistic.
+
+import { useNavigate } from "react-router-dom";
+import {
+  useMarkAllRead,
+  useMarkNotificationRead,
+  useNotifications,
+} from "../../hooks/useNotifications";
+import { useSessionStore } from "../../stores/sessionStore";
+import {
+  AchievementState,
+  Button,
+  PageHeader,
+  SkeletonRows,
+  StateWrapper,
+} from "../../components/ui";
+import { BellIcon, CheckIcon } from "../../components/ui/icons";
+import { timeAgo } from "../../lib/utils/format";
+import type { AppNotification } from "../../types";
+import { cn } from "../../lib/utils";
+
+export default function NotificationsPage() {
+  const user = useSessionStore((s) => s.user);
+  const navigate = useNavigate();
+  const query = useNotifications(user?.id);
+  const markRead = useMarkNotificationRead(user?.id ?? "");
+  const markAll = useMarkAllRead(user?.id ?? "");
+
+  const unread = query.data?.filter((n) => !n.read).length ?? 0;
+
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Notifications"
+        description={
+          unread > 0
+            ? `${unread} unread ${unread === 1 ? "update" : "updates"}`
+            : "Updates about your applications appear here."
+        }
+        action={
+          unread > 0 ? (
+            <Button
+              variant="secondary"
+              onClick={() => markAll.mutate()}
+              loading={markAll.isPending}
+              leftIcon={<CheckIcon size={16} />}
+            >
+              Mark all read
+            </Button>
+          ) : undefined
+        }
+      />
+
+      <StateWrapper
+        isLoading={query.isLoading}
+        isError={query.isError}
+        error={query.error}
+        data={query.data}
+        onRetry={() => query.refetch()}
+        loading={<SkeletonRows count={4} />}
+        empty={
+          <AchievementState
+            title="You're all caught up 🎉"
+            description="No new notifications. We'll let you know the moment something changes."
+          />
+        }
+      >
+        {(rows) => (
+          <ul className="flex flex-col gap-3">
+            {rows.map((n) => (
+              <li key={n.id}>
+                <NotificationRow
+                  notification={n}
+                  onOpen={() => {
+                    if (!n.read) markRead.mutate(n.id);
+                    if (n.href) navigate(n.href);
+                  }}
+                  onMarkRead={() => markRead.mutate(n.id)}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+      </StateWrapper>
+    </div>
+  );
+}
+
+function NotificationRow({
+  notification: n,
+  onOpen,
+  onMarkRead,
+}: {
+  notification: AppNotification;
+  onOpen: () => void;
+  onMarkRead: () => void;
+}) {
+  return (
+    <div
+      className={cn(
+        "glass flex items-start gap-3 p-4 transition-colors",
+        !n.read && "border-l-4"
+      )}
+      style={!n.read ? { borderLeftColor: "var(--role)" } : undefined}
+    >
+      <span
+        className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-lg"
+        style={{
+          background: n.read ? "rgba(255,255,255,0.5)" : "var(--role-soft)",
+          color: n.read ? "var(--ink-muted)" : "var(--role)",
+        }}
+        aria-hidden
+      >
+        <BellIcon size={17} />
+      </span>
+
+      <div className="min-w-0 flex-1">
+        <p
+          className={cn(
+            "text-sm text-[var(--ink)]",
+            !n.read && "font-medium"
+          )}
+        >
+          {n.message}
+        </p>
+        <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
+          {timeAgo(n.createdAt)}
+          {!n.read && (
+            <>
+              {" · "}
+              <span style={{ color: "var(--role)" }}>Unread</span>
+            </>
+          )}
+        </p>
+
+        <div className="mt-2 flex flex-wrap gap-2">
+          {n.href && (
+            <Button size="sm" variant="secondary" onClick={onOpen}>
+              View
+            </Button>
+          )}
+          {!n.read && (
+            <Button size="sm" variant="ghost" onClick={onMarkRead}>
+              Mark as read
+            </Button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
