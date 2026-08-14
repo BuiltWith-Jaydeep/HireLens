@@ -1,0 +1,82 @@
+// Zod schemas for the remaining app forms (evaluation, create-recruiter,
+// profile, apply). Auth schemas already live in features/auth and are not
+// touched.
+
+import { z } from "zod";
+import { NOTE_MAX_LENGTH } from "../../types";
+
+/** Recruiter's score + note on a candidate. */
+export const evaluationSchema = z.object({
+  score: z
+    .number({ message: "Give a score from 1 to 10." })
+    .min(1, "The lowest score is 1.")
+    .max(10, "The highest score is 10."),
+  note: z
+    .string()
+    .trim()
+    .min(10, "Add a note of at least 10 characters so the decision is traceable.")
+    .max(NOTE_MAX_LENGTH, `Keep the note under ${NOTE_MAX_LENGTH} characters.`),
+});
+export type EvaluationFormValues = z.infer<typeof evaluationSchema>;
+
+/** Admin creates a recruiter account (the only recruiter-creation path). */
+export const createRecruiterSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, "Enter the recruiter's full name.")
+    .max(60, "That name looks too long."),
+  email: z
+    .string()
+    .trim()
+    .min(1, "Enter a work email address.")
+    .email("That doesn't look like a valid email address."),
+});
+export type CreateRecruiterValues = z.infer<typeof createRecruiterSchema>;
+
+/** Candidate profile. Phone is forgiving — any separators are accepted. */
+export const profileSchema = z.object({
+  headline: z
+    .string()
+    .trim()
+    .max(80, "Keep your headline under 80 characters.")
+    .optional()
+    .or(z.literal("")),
+  location: z.string().trim().max(60, "That location looks too long.").optional().or(z.literal("")),
+  phone: z
+    .string()
+    .trim()
+    .refine(
+      (v) => v === "" || v.replace(/\D/g, "").length >= 10,
+      "Enter a 10-digit mobile number."
+    )
+    .optional()
+    .or(z.literal("")),
+  skills: z.array(z.string()).max(20, "You can list up to 20 skills."),
+  linkedIn: z
+    .string()
+    .trim()
+    .url("Enter a full URL, starting with https://")
+    .optional()
+    .or(z.literal("")),
+  portfolio: z
+    .string()
+    .trim()
+    .url("Enter a full URL, starting with https://")
+    .optional()
+    .or(z.literal("")),
+});
+export type ProfileFormValues = z.infer<typeof profileSchema>;
+
+export const COVER_NOTE_MAX = 300;
+
+/** The apply modal: optional cover note; the resume is validated separately. */
+export const applySchema = z.object({
+  coverNote: z
+    .string()
+    .trim()
+    .max(COVER_NOTE_MAX, `Keep your note under ${COVER_NOTE_MAX} characters.`)
+    .optional()
+    .or(z.literal("")),
+});
+export type ApplyFormValues = z.infer<typeof applySchema>;

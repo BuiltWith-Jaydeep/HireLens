@@ -1,0 +1,55 @@
+// Navigation definition per role — one source of truth for the desktop
+// sidebar, the tablet rail and the mobile drawer/bottom bar.
+
+import type { ReactNode } from "react";
+import type { Role } from "../../types";
+import {
+  BellIcon,
+  BriefcaseIcon,
+  ChartIcon,
+  DashboardIcon,
+  FileTextIcon,
+  UserIcon,
+  UsersIcon,
+} from "../ui/icons";
+
+export interface NavItem {
+  to: string;
+  label: string;
+  icon: ReactNode;
+  /** Exact match only — for index routes like /app. */
+  end?: boolean;
+  /** Shows the unread notification badge. */
+  badge?: "notifications";
+  /** Hidden from the compact mobile bottom bar (still in the drawer). */
+  secondary?: boolean;
+}
+
+const size = 18;
+
+export const NAV: Record<Role, NavItem[]> = {
+  candidate: [
+    { to: "/app", label: "Dashboard", icon: <DashboardIcon size={size} />, end: true },
+    { to: "/jobs", label: "Browse jobs", icon: <BriefcaseIcon size={size} /> },
+    { to: "/app/applications", label: "My applications", icon: <FileTextIcon size={size} /> },
+    { to: "/app/notifications", label: "Notifications", icon: <BellIcon size={size} />, badge: "notifications" },
+    { to: "/app/profile", label: "Profile & resume", icon: <UserIcon size={size} />, secondary: true },
+  ],
+  recruiter: [
+    { to: "/recruiter", label: "Dashboard", icon: <DashboardIcon size={size} />, end: true },
+    { to: "/recruiter/jobs", label: "Manage jobs", icon: <BriefcaseIcon size={size} /> },
+    { to: "/recruiter/analytics", label: "Analytics", icon: <ChartIcon size={size} /> },
+    { to: "/recruiter/notifications", label: "Notifications", icon: <BellIcon size={size} />, badge: "notifications" },
+  ],
+  admin: [
+    { to: "/admin", label: "Dashboard", icon: <DashboardIcon size={size} />, end: true },
+    { to: "/admin/users", label: "User management", icon: <UsersIcon size={size} /> },
+    { to: "/admin/analytics", label: "Org analytics", icon: <ChartIcon size={size} /> },
+  ],
+};
+
+export const ROLE_TAGLINE: Record<Role, string> = {
+  candidate: "Track your applications",
+  recruiter: "Run your hiring pipeline",
+  admin: "Organisation oversight",
+};

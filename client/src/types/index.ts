@@ -1,0 +1,7 @@
+// Barrel export so pages import from a single place: `import type { Job } from "@/types"`.
+export * from "./user";
+export * from "./job";
+export * from "./application";
+export * from "./evaluation";
+export * from "./notification";
+export * from "./analytics";
