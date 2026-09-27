@@ -1,30 +1,90 @@
-// Admin user-management + candidate profile hooks.
+// Admin user & recruiter management + candidate profile/resume hooks.
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createRecruiter,
+  deleteRecruiter,
   getProfile,
+  getRecruiter,
+  getRecruiters,
   getUsers,
+  rescoreResume,
+  resetRecruiterPassword,
+  scoreResume,
+  setUserStatus,
   updateProfile,
+  updateRecruiter,
   updateResume,
   type CreateRecruiterInput,
   type ProfileInput,
 } from "../lib/api";
-import { qk } from "./queryKeys";
+import { invalidateHiring, qk } from "./queryKeys";
 
 export function useUsers() {
   return useQuery({ queryKey: qk.users(), queryFn: getUsers });
 }
 
+export function useRecruiters() {
+  return useQuery({ queryKey: qk.recruiters(), queryFn: getRecruiters });
+}
+
+export function useRecruiter(id: string | undefined) {
+  return useQuery({
+    queryKey: qk.recruiter(id ?? ""),
+    queryFn: () => getRecruiter(id as string),
+    enabled: Boolean(id),
+  });
+}
+
+/** Refresh every admin view that lists or counts users. */
+function useInvalidateUsers() {
+  const qc = useQueryClient();
+  return () => {
+    qc.invalidateQueries({ queryKey: qk.users() });
+    qc.invalidateQueries({ queryKey: qk.orgAnalytics() });
+    invalidateHiring(qc);
+  };
+}
+
 /** The ONLY recruiter-creation path in the app (prd.md §3). */
 export function useCreateRecruiter() {
-  const qc = useQueryClient();
+  const invalidate = useInvalidateUsers();
   return useMutation({
     mutationFn: (input: CreateRecruiterInput) => createRecruiter(input),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: qk.users() });
-      qc.invalidateQueries({ queryKey: qk.orgAnalytics() });
-    },
+    onSuccess: invalidate,
+  });
+}
+
+export function useUpdateRecruiter() {
+  const invalidate = useInvalidateUsers();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: CreateRecruiterInput }) =>
+      updateRecruiter(id, input),
+    onSuccess: invalidate,
+  });
+}
+
+export function useResetRecruiterPassword() {
+  return useMutation({
+    mutationFn: (id: string) => resetRecruiterPassword(id),
+  });
+}
+
+export function useSetUserStatus() {
+  const invalidate = useInvalidateUsers();
+  return useMutation({
+    mutationFn: ({ id, status }: { id: string; status: "active" | "disabled" }) =>
+      setUserStatus(id, status),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeleteRecruiter() {
+  const invalidate = useInvalidateUsers();
+  return useMutation({
+    mutationFn: ({ id, reassignToId }: { id: string; reassignToId?: string }) =>
+      deleteRecruiter(id, reassignToId),
+    onSuccess: invalidate,
   });
 }
 
@@ -46,13 +106,32 @@ export function useUpdateProfile(userId: string) {
   });
 }
 
+/** Upload/replace the resume — also re-runs the general AI score. */
 export function useUpdateResume(userId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (file: { fileName: string; sizeBytes: number }) =>
       updateResume(userId, file),
-    onSuccess: () => {
+    // Settled, not success: an unreadable PDF is still saved (unscored).
+    onSettled: () => {
       qc.invalidateQueries({ queryKey: qk.profile(userId) });
     },
+  });
+}
+
+export function useRescoreResume(userId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => rescoreResume(userId),
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: qk.profile(userId) });
+    },
+  });
+}
+
+/** Score a resume without storing it (signup wizard preview). */
+export function useScoreResume() {
+  return useMutation({
+    mutationFn: (file: { fileName: string; sizeBytes: number }) => scoreResume(file),
   });
 }

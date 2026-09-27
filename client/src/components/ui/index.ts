@@ -1,7 +1,14 @@
 // Barrel for the shared UI kit.
 export { Button } from "./Button";
 export { Card, Section, PageHeader, StatTile } from "./Card";
-export { Badge, StageBadge, JobStatusBadge, ScoreBadge } from "./Badge";
+export {
+  Badge,
+  StageBadge,
+  JobStatusBadge,
+  ScoreBadge,
+  MatchScoreBadge,
+} from "./Badge";
+export { CapacityMeter } from "./CapacityMeter";
 export { TextField, TextAreaField, SelectField, FieldShell } from "./Field";
 export {
   Skeleton,
@@ -12,7 +19,8 @@ export {
   SkeletonTiles,
 } from "./Skeleton";
 export { EmptyState, NoResultsState, AchievementState } from "./EmptyState";
-export { ErrorState, humanizeError } from "./ErrorState";
+export { ErrorState } from "./ErrorState";
+export { humanizeError } from "./humanizeError";
 export { StateWrapper } from "./StateWrapper";
 export { Modal, ConfirmModal } from "./Modal";
 export { Toaster } from "./Toaster";
@@ -21,3 +29,4 @@ export { DataTable } from "./DataTable";
 export type { Column } from "./DataTable";
 export { Avatar } from "./Avatar";
 export { Progress } from "./Progress";
+export { Banner } from "./Banner";

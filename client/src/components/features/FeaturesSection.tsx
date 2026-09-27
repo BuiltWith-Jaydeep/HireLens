@@ -42,7 +42,7 @@ const featuresList: FeatureData[] = [
   }
 ];
 
-export default function FeaturesSection() {
+export default function FeaturesSection({ deferMedia = false }: { deferMedia?: boolean }) {
   const [layoutMode, setLayoutMode] = useState<"stack" | "grid">("stack");
   const [activeIdx, setActiveIdx] = useState<number>(0);
 
@@ -124,6 +124,7 @@ export default function FeaturesSection() {
                     <FeatureCard
                       key={feature.id}
                       feature={feature}
+                      deferMedia={deferMedia}
                       layout="stack"
                       active={idx === activeIdx}
                       offset={idx - activeIdx}
@@ -181,6 +182,7 @@ export default function FeaturesSection() {
                   <FeatureCard
                     key={feature.id}
                     feature={feature}
+                    deferMedia={deferMedia}
                     layout="grid"
                     active={false}
                     offset={0}

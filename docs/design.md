@@ -1,0 +1,246 @@
+# HireLens — Design System (Glassmorphism)
+
+> The visual language for HireLens. **Glassmorphism only. ONE fixed theme — no
+> dark/light toggle.** Built on Tailwind + shadcn/ui, with shadcn's tokens
+> overridden to a glass look. Companion to [rules.md](rules.md) (glass styling is
+> required on every page). **Last updated:** 2026-09-27
+
+---
+
+## 1. Design direction
+
+**Glassmorphism:** frosted, semi-transparent "glass" panels floating over a soft,
+colorful gradient background — with background blur (`backdrop-filter`), subtle
+1px light borders, and soft shadows to give depth. Clean, modern, premium.
+
+**Non-negotiables**
+- **No dark/light switch.** One theme only. Do not build a `ThemeProvider` toggle.
+- **The background is a soft gradient**, not flat — it's what makes the blur read as glass.
+- **Glass panels, not solid cards.** Content sits on translucent, blurred surfaces.
+- **Per-role accent tint** (coral / purple / blue) on a shared neutral glass base, so the three roles feel distinct but part of one system.
+
+---
+
+## 2. Color tokens
+
+> Single theme. Define these as CSS variables in `src/index.css` (inside
+> `@layer base { :root { ... } }`), then reference via Tailwind. These override
+> shadcn's default light/dark tokens.
+
+### App background (the gradient behind the glass)
+```css
+--bg-gradient: linear-gradient(135deg, #eef2ff 0%, #f5e9ff 40%, #e9f6ff 100%);
+/* soft indigo → lilac → sky. This colorful base is what makes glass read as glass. */
+--bg-solid-fallback: #eef1f8;   /* if a browser can't do the gradient */
+```
+
+### Neutral / glass surface tokens
+```css
+--glass-bg:            rgba(255, 255, 255, 0.55);   /* main glass panel fill */
+--glass-bg-strong:     rgba(255, 255, 255, 0.72);   /* modals, elevated panels */
+--glass-bg-subtle:     rgba(255, 255, 255, 0.38);   /* secondary/inner panels */
+--glass-border:        rgba(255, 255, 255, 0.60);   /* 1px top-light border */
+--glass-border-soft:   rgba(255, 255, 255, 0.35);
+--glass-shadow:        0 8px 32px rgba(31, 38, 135, 0.12);   /* soft depth */
+--glass-shadow-lg:     0 12px 40px rgba(31, 38, 135, 0.18);
+--glass-blur:          16px;    /* backdrop-filter blur amount */
+--glass-blur-strong:   24px;    /* modals */
+```
+
+### Text / ink (on glass, must stay readable — dark ink on light glass)
+```css
+--ink:        #1e2233;   /* primary text */
+--ink-2:      #4a5069;   /* secondary text */
+--ink-muted:  #8b90a6;   /* placeholder / hints / meta */
+--ink-invert: #ffffff;   /* text on a colored accent fill */
+```
+
+### Accent — neutral/brand (used app-wide, e.g. primary buttons on shared pages)
+```css
+--accent:        #6366f1;   /* indigo — the shared brand accent */
+--accent-hover:  #4f46e5;
+--accent-soft:   rgba(99, 102, 241, 0.14);   /* tinted glass fill */
+```
+
+### Per-role accent tints (role distinction — from the handoff)
+```css
+/* Candidate — coral */
+--role-candidate:       #f97362;
+--role-candidate-soft:  rgba(249, 115, 98, 0.14);
+
+/* Recruiter — purple */
+--role-recruiter:       #8b5cf6;
+--role-recruiter-soft:  rgba(139, 92, 246, 0.14);
+
+/* Admin — blue/teal */
+--role-admin:           #2da8b8;
+--role-admin-soft:      rgba(45, 168, 184, 0.14);
+```
+> Apply the role accent to that role's layout: nav active state, primary buttons,
+> focus rings, key headings. The glass base stays identical across roles — only
+> the accent tint changes, so the app feels unified.
+
+### Semantic status colors (pipeline stages + feedback)
+```css
+--success: #22b07d;   --success-soft: rgba(34, 176, 125, 0.15);
+--warning: #e0a83b;   --warning-soft: rgba(224, 168, 59, 0.15);
+--danger:  #e5535b;   --danger-soft:  rgba(229, 83, 91, 0.15);
+--info:    #3b9ae0;   --info-soft:    rgba(59, 154, 224, 0.15);
+
+/* Pipeline stage colors (used on Kanban column headers + status badges) */
+--stage-applied:    #6b7280;   /* grey  */
+--stage-screening:  #3b9ae0;   /* blue  */
+--stage-interview:  #8b5cf6;   /* purple*/
+--stage-offer:      #e0a83b;   /* amber */
+--stage-hired:      #22b07d;   /* green */
+--stage-rejected:   #e5535b;   /* red   */
+--stage-withdrawn:  #9aa0b4;   /* muted grey */
+```
+
+**Stages are per job, so colors follow the stage's *role*, not its name** (`stageColor()` in `types/application.ts`): Applied → grey; the job's final stage (whatever it is called) → green; Rejected → red; Withdrawn → muted grey; middle stages cycle blue → purple → amber by position. The same colors drive the progress buckets in analytics (Applied / In progress / Selected / Rejected / Withdrawn).
+
+**Score colors** (AI scores, `scoreColor()` in `lib/scoring.ts`): 80–100 → `--success`, 60–79 → `--warning`, below 60 → `--danger`, no score → muted. Always shown with the number, never color alone.
+
+**Capacity meter** (`CapacityMeter`): confirmed / vacancies bar — normal below capacity, success at capacity, warning over capacity, with a text label.
+
+---
+
+## 3. The glass panel recipe
+
+Every "card" / panel / modal is a glass surface. The core recipe:
+
+```css
+.glass {
+  background: var(--glass-bg);
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));   /* Safari */
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  border-radius: 16px;
+}
+```
+
+As a Tailwind utility (add to `index.css` `@layer components`):
+```css
+@layer components {
+  .glass {
+    @apply rounded-2xl border;
+    background: var(--glass-bg);
+    backdrop-filter: blur(var(--glass-blur));
+    -webkit-backdrop-filter: blur(var(--glass-blur));
+    border-color: var(--glass-border);
+    box-shadow: var(--glass-shadow);
+  }
+  .glass-strong {           /* modals / elevated */
+    @apply rounded-2xl border;
+    background: var(--glass-bg-strong);
+    backdrop-filter: blur(var(--glass-blur-strong));
+    -webkit-backdrop-filter: blur(var(--glass-blur-strong));
+    border-color: var(--glass-border);
+    box-shadow: var(--glass-shadow-lg);
+  }
+  .glass-subtle {           /* inner / secondary panels */
+    @apply rounded-xl border;
+    background: var(--glass-bg-subtle);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border-color: var(--glass-border-soft);
+  }
+}
+```
+
+> **Reskinning shadcn:** shadcn components (Card, Dialog, DropdownMenu, Popover,
+> Sheet) render solid by default. Override them to use the glass tokens — apply
+> `.glass` / `.glass-strong` to their surface, and point their CSS variables
+> (`--background`, `--card`, `--popover`, `--border`) at the glass values above.
+> Keep shadcn for behavior/accessibility (focus trap, keyboard nav); change only
+> the surface styling.
+
+---
+
+## 4. Typography
+
+- **Font:** Inter (or the shadcn default `sans`). One family, weights 400/500/600/700.
+- **Scale:** page title `text-2xl/3xl font-bold`; section heading `text-lg font-semibold`; body `text-sm/base`; meta `text-xs text-[--ink-muted]`.
+- **Color:** primary text `--ink`, secondary `--ink-2`, hints `--ink-muted`. On an accent-filled button, `--ink-invert`.
+- Keep text **on glass legible** — never light-grey text on translucent white. Test contrast.
+
+---
+
+## 5. Spacing, radius, elevation
+
+- **Radius:** panels `rounded-2xl` (16px), inputs/buttons `rounded-xl` (12px), pills/badges `rounded-full`.
+- **Spacing:** 4px base scale (Tailwind default). Panel padding `p-5`/`p-6`. Section gaps `gap-6`.
+- **Elevation is done with blur + shadow, not heavy borders.** Layer glass on glass sparingly (too many stacked blurs get muddy — use `.glass-subtle` for inner panels).
+
+---
+
+## 6. Component styling guidance
+
+| Element | Glass treatment |
+|---|---|
+| **Navbar / sidebar** | `.glass` bar, role accent on the active item + logo |
+| **Cards (job, application)** | `.glass`, hover → slightly stronger bg + `--glass-shadow-lg` lift |
+| **Modal / Dialog / Sheet** | `.glass-strong` over a dimmed+blurred backdrop (`bg-black/20 backdrop-blur-sm`) |
+| **Kanban column** | `.glass-subtle` column body; column header tinted with its stage color; Rejected/Withdrawn system columns sit at the end, visually separated |
+| **Kanban card** | `.glass` card; while dragging, raise opacity + `--glass-shadow-lg` |
+| **Buttons (primary)** | Solid accent fill (`--accent` or role accent), `--ink-invert` text, `rounded-xl` |
+| **Buttons (secondary)** | `.glass` fill, `--ink` text, subtle border |
+| **Inputs** | Translucent fill (`rgba(255,255,255,0.4)`), `--glass-border-soft`, focus ring in the role/brand accent |
+| **Badges (stage/status)** | `*-soft` tinted fill + matching solid text color |
+| **Toast** | `.glass-strong`, accent/status left border |
+| **Skeletons** | Translucent shimmer blocks matching the glass surface (not solid grey) |
+| **Banner** | Inline glass strip with a status-colored edge — capacity reached, job closing, closed (read-only) |
+| **Score badge / ring** | Match score pill on Kanban cards; ring + verdict + tips on the resume score card |
+
+---
+
+## 7. Motion
+
+- **Subtle and quick.** Panel entrance: fade + 4–8px rise, ~150–200ms ease-out.
+- **Hover:** gentle lift (shadow + 1–2px translate), fast.
+- **Kanban drag:** card lifts (shadow + slight scale) via dnd-kit; drop settles smoothly.
+- **Empty-state "achievement"** (Rule 5): a tasteful, one-shot celebratory animation/illustration — never looping/distracting.
+- Respect `prefers-reduced-motion` — cut non-essential animation for users who ask for it.
+
+---
+
+## 8. Accessibility on glass (don't lose this to aesthetics)
+
+- **Contrast first.** Frosted glass can wash out text — always verify `--ink` on the actual glass fill meets contrast; darken ink or strengthen the glass bg if needed.
+- Keep shadcn's built-in focus rings/keyboard nav — just recolor to the accent.
+- Don't rely on color alone for pipeline stage — pair the stage color with a text label.
+- `backdrop-filter` fallback: provide `--bg-solid-fallback` and a solid-ish glass bg so the UI is still readable where blur isn't supported.
+
+---
+
+## 9. Quick "is it on-brand?" checklist
+
+- [ ] Soft gradient background visible behind panels.
+- [ ] Content sits on translucent, **blurred** glass surfaces (not solid cards).
+- [ ] 1px light border + soft shadow on panels.
+- [ ] Correct **role accent** applied (coral/purple/blue) — base glass identical across roles.
+- [ ] Text is dark-on-light and **legible** on the glass.
+- [ ] Rounded-2xl panels, rounded-xl controls.
+- [ ] **No** dark/light toggle anywhere.
+- [ ] shadcn components reskinned to glass (surface only; behavior untouched).
+
+---
+
+## 10. Deviations from UML
+
+The UML set in `Resources/UML` (use case, activity, sequence and class diagrams, 2026-09-20) is the reference design. The `.drawio` files are **not** edited; the frontend deliberately differs from them here:
+
+| # | UML says | Built (frontend phase) | Why |
+|---|---|---|---|
+| 1 | Fixed stages Applied → Screening → Interview → Offer → Hired, plus Rejected/Withdrawn | **Per-job pipelines**: templates or custom stages; Applied locked first; final stage locked last (renamable); Rejected/Withdrawn are system columns | Different roles hire differently (exam-only vs. multi-round) |
+| 2 | **Auto-Close Job** `<<extend>>` Move Application Stage `[all vacancies filled]`; hiring blocked once vacancies are filled | **No automatic close.** Reaching vacancies sends one "capacity reached" notice to the owner + all admins; moves over capacity are allowed after a warning confirm | Closing must always be a human decision |
+| 3 | Recruiter's Close Job includes Auto-Reject + Notify; Offers stay pending | **Two-step close**: the recruiter *requests* (status `closing`), an admin *finalizes* (auto-reject open applicants, notify). Over capacity → the admin must keep all or keep exactly `vacancies`. Admins can also close directly | Admin oversight of every close |
+| 4 | Job lifecycle: Publish, Unpublish, Reopen, Delete `[no applicants]` | Only Save as draft / Publish / Close. No unpublish, reopen or delete | Fewer states; "closed" is final |
+| 5 | Move rule: one step ±, Reject from anywhere, **Hired**/Rejected/Withdrawn final | Same rule, on each job's own order; "Hired" is the job's final stage, whatever it is named; moves into final/Rejected need a confirm | Follows #1 |
+| 6 | Candidate notified on stage change | Same, plus candidates moved because a stage was removed, and applicants rejected at close (with a reason) | Follows #1 and #3 |
+| 7 | Resume scoring not modelled | **AI scoring added**: a general score (candidate-visible; profile + signup preview) and a per-application match score (recruiter/admin only) with a score filter | New requirement |
+| 8 | Guest diagram: no public recruiter signup | The pre-existing public `/signup/recruiter` wizard still exists next to admin creation | Auth cleanup deferred until the backend is built |
+| 9 | Email verification before login; no demo accounts | Not built; the **1-click demo logins are kept** | Auth cleanup deferred until the backend is built |
+| 10 | Save Job, Schedule Interview, Email Candidate, Export, Change Password, Delete Account | Not built yet | Out of this phase's scope |
+| 11 | Notifications in-app only | In-app only; emailing the closing stats to admins is future work | To be decided later |

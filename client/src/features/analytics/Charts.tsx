@@ -16,8 +16,8 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import type { StageCount, TimeInStage, TrendPoint } from "../../types";
-import { STAGE_COLOR } from "../../types";
+import type { TrendPoint } from "../../types";
+import type { ColoredBar } from "./chartData";
 
 const AXIS = {
   stroke: "var(--ink-muted)",
@@ -38,8 +38,8 @@ const TOOLTIP_STYLE = {
   cursor: { fill: "rgba(99,102,241,0.06)" },
 };
 
-/** Applications per pipeline stage — each bar in its own stage color. */
-export function StageBarChart({ data }: { data: StageCount[] }) {
+/** Applications per stage/bucket — each bar in its own color. */
+export function StageBarChart({ data }: { data: ColoredBar[] }) {
   return (
     <ResponsiveContainer width="100%" height={260}>
       <BarChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -18 }}>
@@ -59,9 +59,9 @@ export function StageBarChart({ data }: { data: StageCount[] }) {
         />
         <YAxis tickLine={false} axisLine={false} allowDecimals={false} {...AXIS} />
         <Tooltip {...TOOLTIP_STYLE} />
-        <Bar dataKey="count" name="Applications" radius={[6, 6, 0, 0]}>
+        <Bar dataKey="value" name="Applications" radius={[6, 6, 0, 0]}>
           {data.map((d) => (
-            <Cell key={d.stage} fill={STAGE_COLOR[d.stage]} />
+            <Cell key={d.key} fill={d.color} />
           ))}
         </Bar>
       </BarChart>
@@ -69,8 +69,8 @@ export function StageBarChart({ data }: { data: StageCount[] }) {
   );
 }
 
-/** Average days spent in each stage. */
-export function TimeInStageChart({ data }: { data: TimeInStage[] }) {
+/** Average days spent in each stage/bucket. */
+export function TimeInStageChart({ data }: { data: ColoredBar[] }) {
   return (
     <ResponsiveContainer width="100%" height={260}>
       <BarChart
@@ -89,16 +89,17 @@ export function TimeInStageChart({ data }: { data: TimeInStage[] }) {
           dataKey="label"
           tickLine={false}
           axisLine={false}
-          width={78}
+          width={96}
+          tick={{ fontSize: 11, fill: "var(--ink-muted)" }}
           {...AXIS}
         />
         <Tooltip
           {...TOOLTIP_STYLE}
           formatter={(v) => [`${Number(v ?? 0)} days`, "Average"]}
         />
-        <Bar dataKey="avgDays" name="Avg days" radius={[0, 6, 6, 0]}>
+        <Bar dataKey="value" name="Avg days" radius={[0, 6, 6, 0]}>
           {data.map((d) => (
-            <Cell key={d.stage} fill={STAGE_COLOR[d.stage]} />
+            <Cell key={d.key} fill={d.color} />
           ))}
         </Bar>
       </BarChart>

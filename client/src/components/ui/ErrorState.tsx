@@ -1,9 +1,8 @@
 // Error state — rules.md Rule 9: what happened, why, and what to do next.
-// Raw errors never reach the screen; ApiError already carries a human message
-// plus an `action` string, and anything else falls back to a safe default.
+// Messages come from humanizeError, so raw errors never reach the screen.
 
-import { ApiError } from "../../lib/api";
 import { Button } from "./Button";
+import { humanizeError } from "./humanizeError";
 import { cn } from "../../lib/utils";
 
 interface ErrorStateProps {
@@ -12,24 +11,6 @@ interface ErrorStateProps {
   /** Compact variant for small widgets inside a dashboard. */
   compact?: boolean;
   className?: string;
-}
-
-/** Translate any thrown value into a safe { message, action } pair. */
-export function humanizeError(error: unknown): {
-  message: string;
-  action: string;
-} {
-  if (error instanceof ApiError) {
-    return {
-      message: error.message,
-      action: error.action ?? "Try again in a moment.",
-    };
-  }
-  // Never surface a stack trace or raw text (Rule 9.1 — also a security leak).
-  return {
-    message: "Something interrupted this request before it finished.",
-    action: "Check your connection and try again.",
-  };
 }
 
 export function ErrorState({

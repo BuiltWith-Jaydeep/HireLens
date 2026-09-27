@@ -1,35 +1,58 @@
 // Application Detail — 🧑 (pages-and-dataflow.md §17).
 //
-// Shows ONE application's stage timeline. Deliberately renders NO scores and
-// NO recruiter notes: the candidate side never fetches evaluations at all
-// (Scenario C). That omission is the feature, not an oversight.
+// Shows ONE application: where it sits in THAT job's own pipeline (real stage
+// names), its timeline, and — while it's still open — a Withdraw action
+// (UML: the record is kept as "Withdrawn", the recruiter is notified).
+// Deliberately renders NO recruiter scores, notes or AI match score: the
+// candidate side never fetches evaluations and the adapter strips scores.
 
+import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { useApplication } from "../../hooks/useApplications";
+import { useApplication, useWithdrawApplication } from "../../hooks/useApplications";
+import { useJob } from "../../hooks/useJobs";
+import { toast } from "../../stores/uiStore";
 import {
   Button,
   Card,
+  ConfirmModal,
   EmptyState,
   Section,
   Skeleton,
   SkeletonText,
   StageBadge,
   StateWrapper,
+  humanizeError,
 } from "../../components/ui";
 import {
   ArrowLeftIcon,
   BuildingIcon,
   CheckIcon,
   FileTextIcon,
+  InfoIcon,
 } from "../../components/ui/icons";
 import { formatDateTime, formatFileSize } from "../../lib/utils/format";
-import { STAGE_COLOR } from "../../types";
+import { sorted } from "../../lib/pipeline";
+import { stageColor, type Application, type Job } from "../../types";
 import { cn } from "../../lib/utils";
 
 export default function ApplicationDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const query = useApplication(id);
+  const withdraw = useWithdrawApplication();
+  const [confirming, setConfirming] = useState(false);
+
+  const onWithdraw = async () => {
+    if (!query.data) return;
+    try {
+      await withdraw.mutateAsync(query.data.id);
+      toast.success("Application withdrawn", "The recruiter has been told. Your application is kept as Withdrawn.");
+      setConfirming(false);
+    } catch (err) {
+      const { message, action } = humanizeError(err);
+      toast.error(message, action);
+    }
+  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -59,7 +82,7 @@ export default function ApplicationDetail() {
           <EmptyState
             icon={<FileTextIcon size={24} />}
             title="Application not found"
-            description="It may have been withdrawn or removed."
+            description="It may have been removed."
             action={{
               label: "Back to my applications",
               onClick: () => navigate("/app/applications"),
@@ -67,140 +90,222 @@ export default function ApplicationDetail() {
           />
         }
       >
-        {(app) => (
-          <div className="grid gap-6 lg:grid-cols-[1fr_20rem] lg:items-start">
-            <div className="flex flex-col gap-6">
-              <Card className="flex flex-col gap-4">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <h1 className="text-2xl font-bold tracking-tight text-[var(--ink)]">
-                      {app.jobTitle}
-                    </h1>
-                    <p className="mt-1 inline-flex items-center gap-1.5 text-sm text-[var(--ink-2)]">
-                      <BuildingIcon size={15} aria-hidden />
-                      {app.company}
-                    </p>
-                  </div>
-                  <StageBadge stage={app.stage} />
-                </div>
-
-                {app.coverNote && (
-                  <div className="glass-subtle p-4">
-                    <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
-                      Your cover note
-                    </p>
-                    <p className="text-sm text-[var(--ink-2)]">
-                      {app.coverNote}
-                    </p>
-                  </div>
-                )}
-              </Card>
-
-              {/* ---- Stage timeline ---- */}
-              <Section
-                title="Progress"
-                description="Every step your application has taken."
-              >
-                <Card>
-                  <ol className="flex flex-col">
-                    {app.timeline.map((event, i) => {
-                      const isLast = i === app.timeline.length - 1;
-                      const color = STAGE_COLOR[event.stage];
-                      return (
-                        <li key={`${event.stage}-${event.at}`} className="flex gap-4">
-                          {/* Rail */}
-                          <div className="flex flex-col items-center">
-                            <span
-                              className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-white"
-                              style={{ background: color }}
-                              aria-hidden
-                            >
-                              <CheckIcon size={15} />
-                            </span>
-                            {!isLast && (
-                              <span
-                                aria-hidden
-                                className="w-0.5 flex-1"
-                                style={{
-                                  background:
-                                    "color-mix(in srgb, var(--ink-muted) 30%, transparent)",
-                                  minHeight: "1.5rem",
-                                }}
-                              />
-                            )}
-                          </div>
-
-                          <div className={cn("min-w-0 flex-1", !isLast && "pb-6")}>
-                            <p className="text-sm font-semibold text-[var(--ink)]">
-                              {event.label}
-                            </p>
-                            <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
-                              {formatDateTime(event.at)}
-                            </p>
-                          </div>
-                        </li>
-                      );
-                    })}
-                  </ol>
-                </Card>
-              </Section>
-            </div>
-
-            {/* ---- Side panel ---- */}
-            <div className="flex flex-col gap-4">
-              <Card className="flex flex-col gap-3">
-                <p className="text-xs font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
-                  Submitted resume
-                </p>
-                {app.resume ? (
-                  <div className="flex items-center gap-3">
-                    <span
-                      className="grid h-10 w-10 shrink-0 place-items-center rounded-lg"
-                      style={{
-                        background: "var(--role-soft)",
-                        color: "var(--role)",
-                      }}
-                      aria-hidden
-                    >
-                      <FileTextIcon size={18} />
-                    </span>
+        {(app) => {
+          const open = app.stage.kind === "applied" || app.stage.kind === "active";
+          return (
+            <div className="grid gap-6 lg:grid-cols-[1fr_20rem] lg:items-start">
+              <div className="flex flex-col gap-6">
+                <Card className="flex flex-col gap-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-[var(--ink)]">
-                        {app.resume.fileName}
-                      </p>
-                      <p className="text-xs text-[var(--ink-muted)]">
-                        {formatFileSize(app.resume.sizeBytes)}
+                      <h1 className="text-2xl font-bold tracking-tight text-[var(--ink)]">
+                        {app.jobTitle}
+                      </h1>
+                      <p className="mt-1 inline-flex items-center gap-1.5 text-sm text-[var(--ink-2)]">
+                        <BuildingIcon size={15} aria-hidden />
+                        {app.company}
                       </p>
                     </div>
+                    <StageBadge stage={app.stage} />
                   </div>
-                ) : (
-                  <p className="text-sm text-[var(--ink-muted)]">
-                    No resume on file.
-                  </p>
-                )}
-              </Card>
 
-              <Card className="flex flex-col gap-2">
-                <p className="text-xs font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
-                  What happens next
-                </p>
-                <p className="text-sm text-[var(--ink-2)]">
-                  The hiring team reviews applications in order. You'll get a
-                  notification the moment your stage changes — no need to check
-                  back.
-                </p>
-                <Button
-                  variant="secondary"
-                  className="mt-1"
-                  onClick={() => navigate("/jobs")}
-                >
-                  Browse more roles
-                </Button>
-              </Card>
+                  {app.stage.kind === "rejected" && app.rejectionReason && (
+                    <div className="glass-subtle flex items-start gap-2.5 p-4 text-sm text-[var(--ink-2)]">
+                      <span className="mt-0.5 shrink-0 text-[var(--ink-muted)]" aria-hidden>
+                        <InfoIcon size={16} />
+                      </span>
+                      <p>{app.rejectionReason}</p>
+                    </div>
+                  )}
+
+                  <PipelineProgress app={app} />
+
+                  {app.coverNote && (
+                    <div className="glass-subtle p-4">
+                      <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
+                        Your cover note
+                      </p>
+                      <p className="text-sm text-[var(--ink-2)]">{app.coverNote}</p>
+                    </div>
+                  )}
+                </Card>
+
+                {/* ---- Stage timeline ---- */}
+                <Section title="Timeline" description="Every step your application has taken.">
+                  <Card>
+                    <ol className="flex flex-col">
+                      {app.timeline.map((event, i) => {
+                        const isLast = i === app.timeline.length - 1;
+                        const color = stageColor({ kind: event.kind, position: Math.max(1, i) });
+                        return (
+                          <li key={`${event.stageId}-${event.at}`} className="flex gap-4">
+                            {/* Rail */}
+                            <div className="flex flex-col items-center">
+                              <span
+                                className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-white"
+                                style={{ background: color }}
+                                aria-hidden
+                              >
+                                <CheckIcon size={15} />
+                              </span>
+                              {!isLast && (
+                                <span
+                                  aria-hidden
+                                  className="w-0.5 flex-1"
+                                  style={{
+                                    background: "color-mix(in srgb, var(--ink-muted) 30%, transparent)",
+                                    minHeight: "1.5rem",
+                                  }}
+                                />
+                              )}
+                            </div>
+
+                            <div className={cn("min-w-0 flex-1", !isLast && "pb-6")}>
+                              <p className="text-sm font-semibold text-[var(--ink)]">{event.label}</p>
+                              <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
+                                {formatDateTime(event.at)}
+                              </p>
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  </Card>
+                </Section>
+              </div>
+
+              {/* ---- Side panel ---- */}
+              <div className="flex flex-col gap-4">
+                <Card className="flex flex-col gap-3">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
+                    Submitted resume
+                  </p>
+                  {app.resume ? (
+                    <div className="flex items-center gap-3">
+                      <span
+                        className="grid h-10 w-10 shrink-0 place-items-center rounded-lg"
+                        style={{ background: "var(--role-soft)", color: "var(--role)" }}
+                        aria-hidden
+                      >
+                        <FileTextIcon size={18} />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-[var(--ink)]">
+                          {app.resume.fileName}
+                        </p>
+                        <p className="text-xs text-[var(--ink-muted)]">
+                          {formatFileSize(app.resume.sizeBytes)}
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-sm text-[var(--ink-muted)]">No resume on file.</p>
+                  )}
+                </Card>
+
+                <Card className="flex flex-col gap-2">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
+                    What happens next
+                  </p>
+                  <p className="text-sm text-[var(--ink-2)]">
+                    {open
+                      ? "The hiring team reviews applications in order. You'll get a notification the moment your stage changes — no need to check back."
+                      : app.stage.kind === "final"
+                        ? "Congratulations — you've reached the final stage for this role."
+                        : "This application is complete. Keep exploring other roles."}
+                  </p>
+                  <Button variant="secondary" className="mt-1" onClick={() => navigate("/jobs")}>
+                    Browse more roles
+                  </Button>
+                  {open && (
+                    <Button variant="ghost" onClick={() => setConfirming(true)}>
+                      Withdraw application
+                    </Button>
+                  )}
+                </Card>
+              </div>
             </div>
-          </div>
-        )}
+          );
+        }}
       </StateWrapper>
+
+      <ConfirmModal
+        open={confirming}
+        onClose={() => setConfirming(false)}
+        onConfirm={onWithdraw}
+        title="Withdraw this application?"
+        description="The recruiter will be notified and you won't be considered for this role any more. Withdrawing is final — you can't apply to the same job again."
+        confirmLabel="Withdraw"
+        destructive
+        loading={withdraw.isPending}
+      />
+    </div>
+  );
+}
+
+/** "Stage 2 of 4" — the job's real stages, with the current one highlighted.
+ *  Its own query, so a failure here never hides the rest of the page. */
+function PipelineProgress({ app }: { app: Application }) {
+  const job = useJob(app.jobId);
+  if (job.isLoading) return <Skeleton className="h-10 w-full" />;
+  if (job.isError || !job.data) return null;
+  return <Stepper job={job.data} app={app} />;
+}
+
+function Stepper({ job, app }: { job: Job; app: Application }) {
+  const stages = sorted(job.pipeline);
+  const outcome = app.stage.kind === "rejected" || app.stage.kind === "withdrawn";
+  // For an outcome, show how far the application got before it ended.
+  const reached = outcome
+    ? Math.max(
+        0,
+        ...app.timeline
+          .map((e) => stages.findIndex((s) => s.id === e.stageId))
+          .filter((i) => i >= 0)
+      )
+    : app.stage.position;
+
+  return (
+    <div>
+      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
+        {outcome
+          ? `${app.stage.name} at ${stages[reached]?.name ?? "Applied"}`
+          : `Stage ${app.stage.position + 1} of ${stages.length}`}
+      </p>
+      <ol className="flex flex-wrap items-center gap-1.5" aria-label="Hiring stages for this job">
+        {stages.map((s, i) => {
+          const done = i < reached || (!outcome && i === reached);
+          const current = !outcome && i === reached;
+          const color = stageColor({
+            kind: i === 0 ? "applied" : i === stages.length - 1 ? "final" : "active",
+            position: i,
+          });
+          return (
+            <li key={s.id} className="flex items-center gap-1.5">
+              <span
+                className={cn(
+                  "max-w-[11rem] truncate rounded-full px-2.5 py-1 text-xs font-medium",
+                  current && "ring-2"
+                )}
+                style={{
+                  background: done ? `color-mix(in srgb, ${color} 18%, transparent)` : "rgba(255,255,255,0.5)",
+                  color: done ? color : "var(--ink-muted)",
+                  ...(current ? ({ "--tw-ring-color": color } as React.CSSProperties) : {}),
+                }}
+                aria-current={current ? "step" : undefined}
+                title={s.name}
+              >
+                {s.name}
+              </span>
+              {i < stages.length - 1 && (
+                <span aria-hidden className="text-xs text-[var(--ink-muted)]">
+                  →
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ol>
     </div>
   );
 }

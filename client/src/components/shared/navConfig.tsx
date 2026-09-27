@@ -43,8 +43,11 @@ export const NAV: Record<Role, NavItem[]> = {
   ],
   admin: [
     { to: "/admin", label: "Dashboard", icon: <DashboardIcon size={size} />, end: true },
+    { to: "/admin/jobs", label: "Jobs", icon: <BriefcaseIcon size={size} /> },
+    { to: "/admin/recruiters", label: "Recruiters", icon: <UserIcon size={size} /> },
     { to: "/admin/users", label: "User management", icon: <UsersIcon size={size} /> },
-    { to: "/admin/analytics", label: "Org analytics", icon: <ChartIcon size={size} /> },
+    { to: "/admin/analytics", label: "Org analytics", icon: <ChartIcon size={size} />, secondary: true },
+    { to: "/admin/notifications", label: "Notifications", icon: <BellIcon size={size} />, badge: "notifications", secondary: true },
   ],
 };
 

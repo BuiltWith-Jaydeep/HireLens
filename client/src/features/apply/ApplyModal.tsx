@@ -31,7 +31,7 @@ type Phase = "form" | "uploading" | "done";
 export function ApplyModal({ job, open, onClose }: ApplyModalProps) {
   const user = useSessionStore((s) => s.user);
   const navigate = useNavigate();
-  const apply = useApplyToJob(user?.id ?? "");
+  const apply = useApplyToJob();
 
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);

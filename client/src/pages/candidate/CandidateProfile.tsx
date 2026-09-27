@@ -2,11 +2,18 @@
 //
 // Rules: 7.2 inline live validation · 7.4 prefill from the session · 7.6
 // forgiving phone formatting · 12 upload progress bar for the resume.
+// Every upload/replace re-runs the general AI resume score (score + 2–3
+// tips), which is stored with the resume and shown in the Resume panel.
 
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useProfile, useUpdateProfile, useUpdateResume } from "../../hooks/useUsers";
+import {
+  useProfile,
+  useRescoreResume,
+  useUpdateProfile,
+  useUpdateResume,
+} from "../../hooks/useUsers";
 import { useSessionStore } from "../../stores/sessionStore";
 import { toast } from "../../stores/uiStore";
 import {
@@ -25,7 +32,8 @@ import {
   profileSchema,
   type ProfileFormValues,
 } from "../../lib/validation/formSchemas";
-import { uploadResume, validateResume } from "../../lib/api";
+import { ApiError, uploadResume, validateResume } from "../../lib/api";
+import { ResumeScoreCard } from "../../features/ai/ResumeScoreCard";
 import { formatFileSize, formatPhone, normalizePhone, timeAgo } from "../../lib/utils/format";
 
 export default function CandidateProfile() {
@@ -33,6 +41,12 @@ export default function CandidateProfile() {
   const query = useProfile(user?.id);
   const save = useUpdateProfile(user?.id ?? "");
   const saveResume = useUpdateResume(user?.id ?? "");
+  const rescore = useRescoreResume(user?.id ?? "");
+  const [scoreError, setScoreError] = useState<{
+    message: string;
+    action: string;
+    retryable: boolean;
+  } | null>(null);
 
   const [skillInput, setSkillInput] = useState("");
   const [uploading, setUploading] = useState(false);
@@ -112,18 +126,45 @@ export default function CandidateProfile() {
       return;
     }
     setFileError(null);
+    setScoreError(null);
     setUploading(true);
     setProgress(0);
+    let uploaded: { fileName: string; sizeBytes: number };
     try {
-      const uploaded = await uploadResume(file, setProgress);
-      await saveResume.mutateAsync(uploaded);
-      toast.success("Resume updated", `${uploaded.fileName} is now on file.`);
+      uploaded = await uploadResume(file, setProgress);
     } catch (err) {
       const { message, action } = humanizeError(err);
       toast.error(message, action);
-    } finally {
       setUploading(false);
       setProgress(0);
+      return;
+    }
+    setUploading(false);
+    setProgress(0);
+    try {
+      // Saves the file, then scores it (loading state = saveResume.isPending).
+      const saved = await saveResume.mutateAsync(uploaded);
+      toast.success(
+        "Resume updated",
+        `${uploaded.fileName} is on file — AI score ${saved.generalScore}/100.`
+      );
+    } catch (err) {
+      showScoreError(err);
+    }
+  };
+
+  const showScoreError = (err: unknown) => {
+    const { message, action } = humanizeError(err);
+    // An unreadable PDF won't get better by retrying; a dropped connection will.
+    setScoreError({ message, action, retryable: !(err instanceof ApiError && err.status === 422) });
+  };
+
+  const retryScore = async () => {
+    setScoreError(null);
+    try {
+      await rescore.mutateAsync();
+    } catch (err) {
+      showScoreError(err);
     }
   };
 
@@ -344,6 +385,15 @@ export default function CandidateProfile() {
                   <Progress value={progress} label="Uploading resume" />
                 )}
 
+                {(profile.resume || saveResume.isPending || scoreError) && (
+                  <ResumeScoreCard
+                    resume={profile.resume}
+                    analyzing={saveResume.isPending || rescore.isPending}
+                    error={scoreError}
+                    onRetry={retryScore}
+                  />
+                )}
+
                 {fileError && (
                   <p
                     role="alert"
@@ -358,7 +408,7 @@ export default function CandidateProfile() {
                   variant="secondary"
                   fullWidth
                   onClick={() => fileRef.current?.click()}
-                  loading={uploading}
+                  loading={uploading || saveResume.isPending}
                   leftIcon={<UploadIcon size={16} />}
                 >
                   {profile.resume ? "Replace resume" : "Upload resume"}
@@ -371,7 +421,7 @@ export default function CandidateProfile() {
                   onChange={(e) => handleResume(e.target.files?.[0])}
                 />
                 <p className="text-center text-xs text-[var(--ink-muted)]">
-                  PDF only, up to 5 MB
+                  PDF only, up to 5 MB · analyzed on every upload
                 </p>
               </Card>
             </Section>

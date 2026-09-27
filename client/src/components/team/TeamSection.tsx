@@ -87,10 +87,8 @@ function ScrambleText({ text }: { text: string }) {
   useEffect(() => {
     let iteration = 0;
     const chars = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ#$@&%*+?_";
-    let interval: any;
-
     // Start decryption animation
-    interval = setInterval(() => {
+    const interval = setInterval(() => {
       setDisplayedText(() => {
         return text
           .split("")
@@ -119,6 +117,12 @@ function ScrambleText({ text }: { text: string }) {
 export default function TeamSection() {
   const [activeIdx, setActiveIdx] = useState(0);
   const [progress, setProgress] = useState(0);
+  // Reset progress whenever the active member changes (adjust state during render, not in an effect).
+  const [progressIdx, setProgressIdx] = useState(0);
+  if (progressIdx !== activeIdx) {
+    setProgressIdx(activeIdx);
+    setProgress(0);
+  }
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const cursorRef = useRef<HTMLDivElement>(null);
@@ -271,7 +275,6 @@ export default function TeamSection() {
 
   // 8-second progress bar timer with auto-advancing logic
   useEffect(() => {
-    setProgress(0);
     const intervalTime = 100; // tick every 100ms
     const totalDuration = 8000; // 8 seconds
     const increment = (intervalTime / totalDuration) * 100;
@@ -349,14 +352,14 @@ export default function TeamSection() {
         const rz = p.cz;
 
         // Rotate Y
-        let rotX = rx * Math.cos(angleY) - rz * Math.sin(angleY);
-        let rotZ = rx * Math.sin(angleY) + rz * Math.cos(angleY);
-        let rotY = ry;
+        const rotX = rx * Math.cos(angleY) - rz * Math.sin(angleY);
+        const rotZ = rx * Math.sin(angleY) + rz * Math.cos(angleY);
+        const rotY = ry;
 
         // Rotate X
-        let finalY = rotY * Math.cos(angleX) - rotZ * Math.sin(angleX);
-        let finalZ = rotY * Math.sin(angleX) + rotZ * Math.cos(angleX);
-        let finalX = rotX;
+        const finalY = rotY * Math.cos(angleX) - rotZ * Math.sin(angleX);
+        const finalZ = rotY * Math.sin(angleX) + rotZ * Math.cos(angleX);
+        const finalX = rotX;
 
         // Project coordinate 3D -> 2D (widescreen head size *2.8)
         const scale = perspective / (perspective + finalZ + 140);

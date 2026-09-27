@@ -4,7 +4,7 @@
 // locked, and focus returns to the trigger on close. Built by hand rather than
 // pulling in shadcn, to match the existing project's dependency footprint.
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useId, useRef } from "react";
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "../../lib/utils";
@@ -41,6 +41,8 @@ export function Modal({
   className,
 }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
+  // Unique per dialog, so a dialog opened on top of another is named correctly.
+  const titleId = useId();
   const previouslyFocused = useRef<HTMLElement | null>(null);
 
   // Trap focus inside the dialog and close on Escape.
@@ -110,7 +112,7 @@ export function Modal({
         ref={panelRef}
         role="dialog"
         aria-modal="true"
-        aria-labelledby="hl-modal-title"
+        aria-labelledby={titleId}
         tabIndex={-1}
         className={cn(
           "hl-pop glass-strong relative z-10 flex max-h-[92vh] w-full flex-col",
@@ -123,7 +125,7 @@ export function Modal({
         <header className="flex items-start justify-between gap-4 border-b border-[var(--glass-border-soft)] p-5 sm:p-6">
           <div className="min-w-0">
             <h2
-              id="hl-modal-title"
+              id={titleId}
               className="text-lg font-semibold text-[var(--ink)]"
             >
               {title}

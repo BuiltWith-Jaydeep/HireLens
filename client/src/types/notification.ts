@@ -5,7 +5,18 @@
 export type NotificationKind =
   | "stage-change"
   | "new-applicant"
+  | "application-withdrawn"
   | "job-closed"
+  /** A job's confirmed count reached its vacancies. Attention only — the job
+   *  stays open. Sent to the owner and all admins, once per crossing. */
+  | "capacity-reached"
+  /** A recruiter asked to close a job; an admin must finalize it. */
+  | "close-requested"
+  | "close-cancelled"
+  /** Admins are alerted whenever a candidate reaches a job's final stage. */
+  | "candidate-hired"
+  /** A deleted recruiter's active jobs were moved to this recruiter. */
+  | "job-reassigned"
   | "account";
 
 export interface AppNotification {
@@ -16,5 +27,20 @@ export interface AppNotification {
   read: boolean;
   /** Optional deep link, e.g. to the application or job the event concerns. */
   href?: string;
+  /** The job this notification is about, when there is one. */
+  jobId?: string;
   createdAt: string;
 }
+
+export const NOTIFICATION_KIND_LABEL: Record<NotificationKind, string> = {
+  "stage-change": "Stage change",
+  "new-applicant": "New applicant",
+  "application-withdrawn": "Withdrawn",
+  "job-closed": "Job closed",
+  "capacity-reached": "Capacity reached",
+  "close-requested": "Close request",
+  "close-cancelled": "Close request withdrawn",
+  "candidate-hired": "Candidate selected",
+  "job-reassigned": "Jobs reassigned",
+  account: "Account",
+};

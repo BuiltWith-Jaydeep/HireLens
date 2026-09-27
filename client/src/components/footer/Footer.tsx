@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { ChevronUp, ArrowRight, Check } from "lucide-react";
 import "./Footer.css";
 
 interface WaveSymbol {
@@ -82,8 +84,7 @@ export default function Footer() {
 
     function initParticles() {
       particles = [];
-      // Spacing selected to restrict active particle count between 120 and 185
-      const spacing = width > 768 ? 74 : 52;
+      const spacing = width > 768 ? 72 : 52;
       const cols = Math.ceil(width / spacing) + 1;
       const rows = Math.ceil(height / spacing) + 1;
 
@@ -105,13 +106,13 @@ export default function Footer() {
             x: bx,
             y: by,
             shape: shapes[Math.floor(Math.random() * shapes.length)],
-            baseSize: 4.0 + Math.random() * 2.5,
+            baseSize: 3.5 + Math.random() * 2.2,
             size: 0,
             rotation: Math.random() * Math.PI * 2,
-            baseOpacity: 0.12 + Math.random() * 0.38,
+            baseOpacity: 0.10 + Math.random() * 0.28,
             opacity: 0,
             phaseOffset: Math.random() * 100,
-            rotSpeed: (Math.random() - 0.5) * 0.015,
+            rotSpeed: (Math.random() - 0.5) * 0.012,
             targetScale: 1.0
           });
         }
@@ -125,11 +126,10 @@ export default function Footer() {
       cCtx.translate(p.x, p.y);
       cCtx.rotate(p.rotation);
       
-      // Cyan and blue holographic outlines matching the dark tech theme
       cCtx.strokeStyle = p.shape === "cross" || p.shape === "circle" 
-        ? `rgba(6, 182, 212, ${p.opacity * 0.45})` 
-        : `rgba(59, 130, 246, ${p.opacity * 0.45})`;
-      cCtx.lineWidth = 1.25;
+        ? `rgba(6, 182, 212, ${p.opacity * 0.4})` 
+        : `rgba(59, 130, 246, ${p.opacity * 0.4})`;
+      cCtx.lineWidth = 1.1;
       cCtx.beginPath();
 
       if (p.shape === "circle") {
@@ -155,31 +155,26 @@ export default function Footer() {
     function updateAndRender(time: number) {
       if (!ctx || !canvas) return;
 
-      // Smooth rise reveal progress (inertia)
       currentRevealRef.current += (revealProgressRef.current - currentRevealRef.current) * 0.075;
       const reveal = currentRevealRef.current;
 
-      // Pure Black background for the dark-themed final footer to blend seamlessly
       ctx.fillStyle = "#000000";
       ctx.fillRect(0, 0, width, height);
 
       const mouse = mousePosRef.current;
-      const mouseRadius = 135;
+      const mouseRadius = 140;
 
-      // Update particle physics, mouse repulsion, scaling and float drifts
       for (const p of particles) {
-        // Floating organic drift to break grid lines completely
-        const driftX = Math.sin(time * 0.0008 + p.phaseOffset) * 8;
-        const driftY = Math.cos(time * 0.0008 + p.phaseOffset) * 8;
+        const driftX = Math.sin(time * 0.0007 + p.phaseOffset) * 8;
+        const driftY = Math.cos(time * 0.0007 + p.phaseOffset) * 8;
 
-        const undulate = 0.85 + 0.15 * Math.sin(time * 0.002 + p.phaseOffset);
+        const undulate = 0.85 + 0.15 * Math.sin(time * 0.0018 + p.phaseOffset);
         p.size = p.baseSize * p.targetScale * undulate;
         p.rotation += p.rotSpeed;
 
         let targetX = p.baseX + driftX;
         let targetY = p.baseY + driftY;
 
-        // Mouse displacement ripple (splash)
         if (mouse.x !== -9999 && mouse.y !== -9999) {
           const dx = p.baseX - mouse.x;
           const dy = p.baseY - mouse.y;
@@ -187,13 +182,13 @@ export default function Footer() {
 
           if (dist < mouseRadius) {
             const force = (mouseRadius - dist) / mouseRadius;
-            const pushX = (dx / (dist || 1)) * force * 30;
-            const pushY = (dy / (dist || 1)) * force * 30;
+            const pushX = (dx / (dist || 1)) * force * 28;
+            const pushY = (dy / (dist || 1)) * force * 28;
             
             targetX = p.baseX + driftX + pushX;
             targetY = p.baseY + driftY + pushY;
-            p.targetScale = 1.0 + force * 0.5;
-            p.rotation += force * 0.18; // spin rapidly
+            p.targetScale = 1.0 + force * 0.45;
+            p.rotation += force * 0.15;
           } else {
             p.targetScale = 1.0;
           }
@@ -206,34 +201,18 @@ export default function Footer() {
       }
 
       const centerY = height / 2;
-
-      // Target level of wave rises up from bottom based on scroll reveal progress
-      const bottomWaveTarget = centerY + 130;
+      const bottomWaveTarget = centerY + 160;
       const currentWaveY = height - reveal * (height - bottomWaveTarget);
 
-      // Render flowing grid ocean / particle tide
       for (const p of particles) {
-        // Horizon line behaves like fluid using multi-harmonic sine waves
         const fluidWaveLine = currentWaveY + 
-          Math.sin(p.x * 0.0035 + time * 0.0015) * 30 + 
-          Math.cos(p.x * 0.002 - time * 0.0008) * 15;
+          Math.sin(p.x * 0.0035 + time * 0.0014) * 30 + 
+          Math.cos(p.x * 0.002 - time * 0.0007) * 15;
 
-        const isInsideTextHeading = p.y < centerY + 240 && p.y > centerY - 80;
-
-        if (p.y > fluidWaveLine) {
-          // Bottom wave blocks: solid field
-          const enterDistance = Math.min(100, p.y - fluidWaveLine) / 100;
-          p.opacity = p.baseOpacity * enterDistance * 0.8;
+        if (p.y > fluidWaveLine - 100) {
+          const enterDistance = Math.min(120, Math.max(0, p.y - (fluidWaveLine - 100))) / 120;
+          p.opacity = p.baseOpacity * enterDistance * 0.7;
           drawSymbol(ctx, p);
-        } else if (isInsideTextHeading) {
-          // Symbols inside typography: rise/flood from bottom as progress increases
-          const floodThresholdY = height - reveal * height;
-          if (p.y > floodThresholdY) {
-            p.opacity = p.baseOpacity * 1.25;
-            drawSymbol(ctx, p);
-          } else {
-            p.opacity = 0;
-          }
         } else {
           p.opacity = 0;
         }
@@ -249,7 +228,6 @@ export default function Footer() {
     resize();
     window.addEventListener("resize", resize);
 
-    // IntersectionObserver - Freezes rendering loop when offscreen
     const observer = new IntersectionObserver(
       ([entry]) => {
         isVisible = entry.isIntersecting;
@@ -284,6 +262,13 @@ export default function Footer() {
     mousePosRef.current.y = -9999;
   };
 
+  const handleScrollToTop = () => {
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth"
+    });
+  };
+
   const handleSubscribe = (e: React.FormEvent) => {
     e.preventDefault();
     if (email.trim()) {
@@ -297,129 +282,241 @@ export default function Footer() {
       ref={containerRef}
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
-      className="relative w-full bg-black text-neutral-300 border-t border-neutral-900/60 overflow-hidden flex flex-col justify-between pt-24 select-none transform-gpu-smooth z-10"
+      className="relative w-full bg-black text-neutral-300 border-t border-neutral-900/60 overflow-hidden flex flex-col justify-between select-none transform-gpu-smooth z-10 font-brand-body"
     >
       {/* Background Canvas showing symbol wave */}
-      <canvas ref={canvasRef} className="absolute inset-0 w-full h-full block z-0" />
+      <canvas ref={canvasRef} className="absolute inset-0 w-full h-full block z-0 pointer-events-none" />
 
       {/* Grid Pattern spanning the section wrapper */}
       <div className="absolute inset-0 select-none pointer-events-none opacity-40 footer-grid-cyber z-0" />
       <div className="absolute inset-0 bg-radial-at-c from-transparent via-transparent to-black pointer-events-none z-0" />
 
-      {/* Upper Area: Premium Brand area & Footer Navigation Grid */}
-      <div className="max-w-7xl mx-auto w-full px-6 relative z-20 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-16 pb-24 border-b border-neutral-900/60">
-        
-        {/* Left Side: Brand mark & Description */}
-        <div className="lg:col-span-2 flex flex-col items-start gap-4">
-          <div className="flex items-center gap-3">
-            <img 
-              src="/photoes/noBgColor.png" 
-              alt="HireLens Brand Icon" 
-              className="w-10 h-10 object-contain animate-float-logo"
-            />
-            <span className="text-xl font-bold tracking-tight text-white">
-              HireLens
-            </span>
-          </div>
-          <p className="text-neutral-400 text-sm max-w-sm leading-relaxed mt-2">
-            Streamlining complex hiring workflows into visual talent intelligence grids. Experience modern team velocity with hardware-accelerated pipeline tools.
-          </p>
-        </div>
-
-        {/* Center: Footer Navigation Links */}
-        <div>
-          <h4 className="text-xs uppercase font-mono font-bold tracking-widest text-neutral-500 mb-6">
-            Platform
-          </h4>
-          <ul className="flex flex-col gap-3.5 text-sm font-medium">
-            <li>
-              <a href="#features" className="text-neutral-400 hover:text-cyan-400 transition-colors">
-                Grid System
-              </a>
-            </li>
-            <li>
-              <a href="#security" className="text-neutral-400 hover:text-cyan-400 transition-colors">
-                HireLens Security
-              </a>
-            </li>
-            <li>
-              <a href="#api" className="text-neutral-400 hover:text-cyan-400 transition-colors">
-                Telemetry API
-              </a>
-            </li>
-          </ul>
-        </div>
-
-        <div>
-          <h4 className="text-xs uppercase font-mono font-bold tracking-widest text-neutral-500 mb-6">
-            Company
-          </h4>
-          <ul className="flex flex-col gap-3.5 text-sm font-medium">
-            <li>
-              <a href="#about" className="text-neutral-400 hover:text-cyan-400 transition-colors">
-                Our Mission
-              </a>
-            </li>
-            <li>
-              <a href="#careers" className="text-neutral-400 hover:text-cyan-400 transition-colors">
-                Careers
-              </a>
-            </li>
-            <li>
-              <a href="#philosophy" className="text-neutral-400 hover:text-cyan-400 transition-colors">
-                Core Philosophy
-              </a>
-            </li>
-          </ul>
-        </div>
-
-        {/* Right Side: Newsletter Signup Block */}
-        <div className="flex flex-col items-start gap-4">
-          <h4 className="text-xs uppercase font-mono font-bold tracking-widest text-neutral-500 mb-2">
-            Subscribe to dispatch
-          </h4>
-          
-          {subscribed ? (
-            <div className="text-xs font-mono text-cyan-400 bg-cyan-950/30 border border-cyan-500/20 rounded-lg p-3 w-full">
-              ✓ Successfully connected.
-            </div>
-          ) : (
-            <form onSubmit={handleSubscribe} className="w-full flex flex-col gap-3">
-              <div className="relative w-full border-b border-neutral-800 focus-within:border-cyan-400 transition-colors py-1.5 flex items-center">
-                <input 
-                  type="email" 
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Enter email address" 
-                  required
-                  className="bg-transparent text-sm w-full text-neutral-200 placeholder-neutral-500 focus:outline-none pr-8 font-medium"
-                />
-                <button 
-                  type="submit" 
-                  className="absolute right-0 text-neutral-400 hover:text-cyan-400 transition-colors cursor-pointer"
-                >
-                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M14 5l7 7m0 0l-7 7m7-7H3" />
-                  </svg>
-                </button>
-              </div>
-              <p className="text-[10px] text-neutral-500 font-mono tracking-wide leading-normal">
-                Receive key pipeline logs, security bulletins, and HireLens platform updates.
-              </p>
-            </form>
-          )}
-        </div>
-
+      {/* Upper Area: Minimalist "BACK TO TOP" control */}
+      <div className="relative z-20 flex justify-center pt-12 pb-6">
+        <button 
+          onClick={handleScrollToTop}
+          className="inline-flex items-center gap-2.5 px-6 py-2 rounded-full border border-neutral-800 bg-neutral-950/80 hover:bg-neutral-900 hover:border-neutral-700 text-neutral-400 hover:text-white text-[10px] font-mono font-semibold tracking-[0.2em] uppercase transition-all duration-300 group cursor-pointer active:scale-95"
+          aria-label="Back to top"
+        >
+          <span>BACK TO TOP</span>
+          <ChevronUp className="w-3.5 h-3.5 text-cyan-400 group-hover:-translate-y-0.5 transition-transform duration-200" />
+        </button>
       </div>
 
-      {/* Bottom Area: Massive Stencil Masked brand typography */}
-      <div 
-        className="footer-stencil-container flex items-center justify-center py-8 w-full"
-        style={{ mixBlendMode: "multiply" }}
-      >
-        <h2 className="text-[14vw] font-black uppercase text-white select-none pointer-events-none tracking-tighter leading-none text-center">
-          HireLens
-        </h2>
+      {/* Main Content Grid: Multi-column Spacious Layout with max-w-[1400px] */}
+      <div className="max-w-[1400px] mx-auto w-full px-6 sm:px-8 lg:px-12 relative z-20 pt-8 pb-20">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10 lg:gap-12">
+          
+          {/* Column 1: Brand & Platform Description (3 cols) */}
+          <div className="lg:col-span-3 flex flex-col items-start gap-4 pr-4">
+            <Link to="/" className="flex items-center gap-3 group">
+              <img 
+                src="/photoes/noBgColor.png" 
+                alt="HireLens Brand Icon" 
+                className="w-8 h-8 object-contain animate-float-logo"
+              />
+              <span className="text-xl font-bold tracking-tight text-white group-hover:text-cyan-400 transition-colors font-brand-display">
+                HireLens
+              </span>
+            </Link>
+            <p className="text-neutral-400 text-sm leading-relaxed max-w-sm mt-1 font-brand-body">
+              Streamlining complex hiring workflows into visual talent intelligence grids. Experience modern team velocity with hardware-accelerated pipeline tools.
+            </p>
+          </div>
+
+          {/* Column 2: Platform Links (2 cols) */}
+          <div className="lg:col-span-2 flex flex-col">
+            <h4 className="text-[11px] uppercase font-bold tracking-[0.2em] text-neutral-400 mb-5 font-brand-display">
+              Platform
+            </h4>
+            <ul className="flex flex-col gap-3.5 text-[13.5px]">
+              <li>
+                <a href="#features" className="text-neutral-400 hover:text-white transition-colors">
+                  Grid System
+                </a>
+              </li>
+              <li>
+                <a href="#features" className="text-neutral-400 hover:text-white transition-colors">
+                  Pipeline Intelligence
+                </a>
+              </li>
+              <li>
+                <a href="#security" className="text-neutral-400 hover:text-white transition-colors">
+                  HireLens Security
+                </a>
+              </li>
+              <li>
+                <a href="#api" className="text-neutral-400 hover:text-white transition-colors">
+                  Telemetry API
+                </a>
+              </li>
+              <li>
+                <Link to="/jobs" className="text-neutral-400 hover:text-white transition-colors">
+                  Public Job Board
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          {/* Column 3: Company Links (2 cols) */}
+          <div className="lg:col-span-2 flex flex-col">
+            <h4 className="text-[11px] uppercase font-bold tracking-[0.2em] text-neutral-400 mb-5 font-brand-display">
+              Company
+            </h4>
+            <ul className="flex flex-col gap-3.5 text-[13.5px]">
+              <li>
+                <a href="#about" className="text-neutral-400 hover:text-white transition-colors">
+                  Our Mission
+                </a>
+              </li>
+              <li>
+                <a href="#team" className="text-neutral-400 hover:text-white transition-colors">
+                  Leadership Team
+                </a>
+              </li>
+              <li>
+                <a href="#careers" className="text-neutral-400 hover:text-white transition-colors">
+                  Careers
+                </a>
+              </li>
+              <li>
+                <a href="#philosophy" className="text-neutral-400 hover:text-white transition-colors">
+                  Core Philosophy
+                </a>
+              </li>
+              <li>
+                <a href="#contact" className="text-neutral-400 hover:text-white transition-colors">
+                  Contact Us
+                </a>
+              </li>
+            </ul>
+          </div>
+
+          {/* Column 4: Resources / Support (2 cols) */}
+          <div className="lg:col-span-2 flex flex-col">
+            <h4 className="text-[11px] uppercase font-bold tracking-[0.2em] text-neutral-400 mb-5 font-brand-display">
+              Resources
+            </h4>
+            <ul className="flex flex-col gap-3.5 text-[13.5px]">
+              <li>
+                <a href="#documentation" className="text-neutral-400 hover:text-white transition-colors">
+                  Documentation
+                </a>
+              </li>
+              <li>
+                <a href="#api" className="text-neutral-400 hover:text-white transition-colors">
+                  API Reference
+                </a>
+              </li>
+              <li>
+                <a href="mailto:support@hirelens.com" className="text-neutral-400 hover:text-white transition-colors">
+                  Help Center
+                </a>
+              </li>
+              <li>
+                <a href="#status" className="text-neutral-400 hover:text-white transition-colors">
+                  System Status
+                </a>
+              </li>
+              <li>
+                <a href="#changelog" className="text-neutral-400 hover:text-white transition-colors">
+                  Release Notes
+                </a>
+              </li>
+            </ul>
+          </div>
+
+          {/* Column 5: Newsletter Subscription (3 cols) */}
+          <div className="lg:col-span-3 flex flex-col items-start gap-3">
+            <h4 className="text-[11px] uppercase font-bold tracking-[0.2em] text-neutral-400 mb-1 font-brand-display">
+              Subscribe to dispatch
+            </h4>
+            <p className="text-xs text-neutral-400 leading-relaxed font-brand-body">
+              Receive key pipeline logs, security bulletins, and HireLens platform updates.
+            </p>
+
+            {subscribed ? (
+              <div className="text-xs font-mono text-cyan-400 bg-cyan-950/30 border border-cyan-500/20 rounded-lg p-3 w-full flex items-center gap-2 mt-1">
+                <Check className="w-4 h-4 text-cyan-400 shrink-0" />
+                <span>Successfully connected.</span>
+              </div>
+            ) : (
+              <form onSubmit={handleSubscribe} className="w-full flex flex-col gap-3 mt-1">
+                <div className="relative w-full border-b border-neutral-800 focus-within:border-cyan-400 transition-colors py-2 flex items-center">
+                  <input 
+                    type="email" 
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="Enter email address" 
+                    required
+                    className="bg-transparent text-sm w-full text-neutral-200 placeholder-neutral-500 focus:outline-none pr-8 font-normal font-brand-body"
+                  />
+                  <button 
+                    type="submit" 
+                    aria-label="Submit newsletter subscription"
+                    className="absolute right-0 text-neutral-400 hover:text-cyan-400 transition-colors cursor-pointer p-1"
+                  >
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+
+        </div>
+      </div>
+
+      {/* Subtle Hairline Divider (Logitech-style full container width) */}
+      <div className="w-full border-t border-neutral-900" />
+
+      {/* Copyright & Legal Row (Logitech reference format) */}
+      <div className="w-full max-w-[1400px] mx-auto px-6 sm:px-8 lg:px-12 py-5 relative z-20 flex flex-col md:flex-row items-center justify-between gap-3 text-xs text-neutral-400 font-normal font-brand-body">
+        <div className="flex flex-wrap items-center justify-center md:justify-start gap-x-2.5 gap-y-1.5">
+          <span>©{new Date().getFullYear()} HireLens. All rights reserved</span>
+          <span className="text-neutral-700">|</span>
+          <a href="#terms" className="hover:text-white transition-colors">Terms of Use</a>
+          <span className="text-neutral-700">|</span>
+          <a href="#privacy" className="hover:text-white transition-colors">Privacy Policy</a>
+          <span className="text-neutral-700">|</span>
+          <a href="#cookies" className="hover:text-white transition-colors">Cookie Settings</a>
+          <span className="text-neutral-700">|</span>
+          <a href="#sitemap" className="hover:text-white transition-colors">Sitemap</a>
+        </div>
+        <div className="flex items-center gap-2 text-neutral-400 font-mono text-[11px]">
+          <span>Support ID: hl-{Math.abs(2026).toString(16)}8f30d81e26</span>
+          <span className="relative flex h-2 w-2 ml-1">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75"></span>
+            <span className="relative inline-flex rounded-full h-2 w-2 bg-cyan-500"></span>
+          </span>
+        </div>
+      </div>
+
+      {/* Bottom Area: Massive 100% Full-Bleed Logitech-style "hirelens" Wordmark */}
+      <div className="w-full overflow-hidden select-none pointer-events-none relative z-10 flex justify-center items-end leading-none">
+        <svg 
+          viewBox="0 0 1000 170" 
+          className="w-full h-auto block select-none pointer-events-none"
+          preserveAspectRatio="xMidYMax meet"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <text 
+            x="50%" 
+            y="155" 
+            textAnchor="middle" 
+            textLength="980"
+            lengthAdjust="spacing"
+            fill="#ffffff"
+            fontWeight="900" 
+            fontSize="210"
+            letterSpacing="-3"
+            style={{ 
+              fontFamily: "'Outfit', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif",
+              userSelect: "none"
+            }}
+          >
+            hirelens
+          </text>
+        </svg>
       </div>
 
     </footer>

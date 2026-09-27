@@ -87,7 +87,9 @@ export default function JobDetail() {
         }
       >
         {(job) => {
+          // Draft, closing and closed jobs all refuse new applications.
           const closed = job.status !== "published";
+          const hasSalary = job.salaryMin != null || job.salaryMax != null;
 
           return (
             <>
@@ -185,7 +187,9 @@ export default function JobDetail() {
                     <p className="mt-1 text-xl font-bold text-[var(--ink)]">
                       {formatSalaryRange(job.salaryMin, job.salaryMax)}
                     </p>
-                    <p className="text-xs text-[var(--ink-muted)]">per year</p>
+                    {hasSalary && (
+                      <p className="text-xs text-[var(--ink-muted)]">per year</p>
+                    )}
                   </div>
 
                   <ApplyAction
@@ -206,7 +210,7 @@ export default function JobDetail() {
                       {formatSalaryRange(job.salaryMin, job.salaryMax)}
                     </p>
                     <p className="truncate text-xs text-[var(--ink-muted)]">
-                      per year
+                      {hasSalary ? "per year" : job.company}
                     </p>
                   </div>
                   <div className="shrink-0">
@@ -247,7 +251,7 @@ function ApplyAction({
   compact,
 }: {
   closed: boolean;
-  existingStage?: import("../../types").Stage;
+  existingStage?: import("../../types").StageInfo;
   isCandidate: boolean;
   loggedOut: boolean;
   onApply: () => void;

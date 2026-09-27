@@ -1,42 +1,43 @@
 // User Management — 🛡️ Admin (pages-and-dataflow.md §15, Scenario E).
 //
-// ACCESS-CONTROL CRITICAL: this is the ONE place a Recruiter account is
-// created. Candidates self-register; the Admin is seeded in the database.
-// There is deliberately no "create admin" affordance here.
-//
-// NOTE ON THE EXISTING BUILD: this project also ships a public
-// /signup/recruiter wizard that predates this page. The documentation treats
-// admin-created recruiters as the canonical path, which is what this screen
-// implements.
+// Everyone with access to HireLens: search, filter by role/status, disable or
+// re-enable an account (UML: Disable User [active] / Enable User [disabled]).
+// Recruiter rows open the recruiter's own management page. Creating a
+// recruiter is the ONE place recruiter accounts come from; candidates
+// self-register and admins are provisioned at setup — there is deliberately
+// no "create admin" affordance, and admin accounts can't be disabled here.
 
 import { useMemo, useState } from "react";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { useCreateRecruiter, useUsers } from "../../hooks/useUsers";
+import { useNavigate } from "react-router-dom";
+import { useSetUserStatus, useUsers } from "../../hooks/useUsers";
 import { toast } from "../../stores/uiStore";
 import {
   Avatar,
   Badge,
   Button,
   Card,
+  ConfirmModal,
   DataTable,
   EmptyState,
-  Modal,
   NoResultsState,
   PageHeader,
   SkeletonRows,
   StateWrapper,
-  TextField,
   humanizeError,
   type Column,
 } from "../../components/ui";
 import { SearchIcon, UserPlusIcon, UsersIcon } from "../../components/ui/icons";
-import {
-  createRecruiterSchema,
-  type CreateRecruiterValues,
-} from "../../lib/validation/formSchemas";
+import { RecruiterFormModal } from "../../features/admin/RecruiterFormModal";
+import { TempPasswordModal } from "../../features/admin/TempPasswordModal";
 import { formatDate } from "../../lib/utils/format";
-import { ROLE_LABEL, type Role, type User } from "../../types";
+import {
+  ROLE_LABEL,
+  USER_STATUS_COLOR,
+  USER_STATUS_LABEL,
+  type Role,
+  type User,
+  type UserStatus,
+} from "../../types";
 
 const ROLE_COLOR: Record<Role, string> = {
   candidate: "var(--role-candidate)",
@@ -44,60 +45,41 @@ const ROLE_COLOR: Record<Role, string> = {
   admin: "var(--role-admin)",
 };
 
-const STATUS_COLOR: Record<User["status"], string> = {
-  active: "var(--success)",
-  invited: "var(--warning)",
-  disabled: "var(--ink-muted)",
-};
-
 export default function UserManagement() {
+  const navigate = useNavigate();
   const users = useUsers();
-  const createRecruiter = useCreateRecruiter();
+  const setStatus = useSetUserStatus();
 
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState<Role | "all">("all");
-  const [createOpen, setCreateOpen] = useState(false);
-
-  const {
-    register,
-    handleSubmit,
-    reset,
-    setError,
-    formState: { errors, isValid },
-  } = useForm<CreateRecruiterValues>({
-    resolver: zodResolver(createRecruiterSchema),
-    mode: "onChange",
-    defaultValues: { name: "", email: "" },
-  });
+  const [statusFilter, setStatusFilter] = useState<UserStatus | "all">("all");
+  const [creating, setCreating] = useState(false);
+  const [created, setCreated] = useState<{ user: User; password: string } | null>(null);
+  const [toggling, setToggling] = useState<User | null>(null);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return (users.data ?? [])
       .filter((u) => (roleFilter === "all" ? true : u.role === roleFilter))
-      .filter((u) =>
-        q ? `${u.name} ${u.email}`.toLowerCase().includes(q) : true
-      );
-  }, [users.data, search, roleFilter]);
+      .filter((u) => (statusFilter === "all" ? true : u.status === statusFilter))
+      .filter((u) => (q ? `${u.name} ${u.email}`.toLowerCase().includes(q) : true));
+  }, [users.data, search, roleFilter, statusFilter]);
 
-  const onSubmit = handleSubmit(async (values) => {
+  const onToggle = async () => {
+    if (!toggling) return;
+    const enable = toggling.status === "disabled";
     try {
-      const created = await createRecruiter.mutateAsync(values);
+      await setStatus.mutateAsync({ id: toggling.id, status: enable ? "active" : "disabled" });
       toast.success(
-        "Recruiter account created",
-        `${created.name} has been invited and can now log in as a recruiter.`
+        enable ? "Account enabled" : "Account disabled",
+        enable ? `${toggling.name} can log in again.` : `${toggling.name} can no longer log in.`
       );
-      reset();
-      setCreateOpen(false);
+      setToggling(null);
     } catch (err) {
       const { message, action } = humanizeError(err);
-      // A duplicate email belongs next to the field, not in a toast (Rule 6).
-      if (message.toLowerCase().includes("email")) {
-        setError("email", { message });
-      } else {
-        toast.error(message, action);
-      }
+      toast.error(message, action);
     }
-  });
+  };
 
   const columns: Column<User>[] = [
     {
@@ -127,24 +109,39 @@ export default function UserManagement() {
       key: "status",
       header: "Status",
       cell: (u) => (
-        <Badge color={STATUS_COLOR[u.status]} size="sm">
-          {u.status.charAt(0).toUpperCase() + u.status.slice(1)}
+        <Badge color={USER_STATUS_COLOR[u.status]} size="sm">
+          {USER_STATUS_LABEL[u.status]}
         </Badge>
       ),
     },
     {
       key: "created",
       header: "Joined",
+      cell: (u) => <span className="whitespace-nowrap text-[var(--ink-2)]">{formatDate(u.createdAt)}</span>,
+    },
+    {
+      key: "actions",
+      header: "Actions",
       align: "right",
-      cell: (u) => (
-        <span className="whitespace-nowrap text-[var(--ink-2)]">
-          {formatDate(u.createdAt)}
-        </span>
-      ),
+      cell: (u) =>
+        u.role === "admin" ? (
+          <span className="text-xs text-[var(--ink-muted)]">Managed at setup</span>
+        ) : (
+          <div className="flex flex-wrap justify-end gap-2" onClick={(e) => e.stopPropagation()}>
+            {u.role === "recruiter" && (
+              <Button size="sm" variant="secondary" onClick={() => navigate(`/admin/recruiters/${u.id}`)}>
+                Manage
+              </Button>
+            )}
+            <Button size="sm" variant="ghost" onClick={() => setToggling(u)}>
+              {u.status === "disabled" ? "Enable" : "Disable"}
+            </Button>
+          </div>
+        ),
     },
   ];
 
-  const hasFilter = search.trim() !== "" || roleFilter !== "all";
+  const hasFilter = search.trim() !== "" || roleFilter !== "all" || statusFilter !== "all";
 
   return (
     <div className="flex flex-col gap-6">
@@ -152,31 +149,21 @@ export default function UserManagement() {
         title="User management"
         description="Everyone with access to HireLens. Recruiter accounts are created here."
         action={
-          <Button
-            onClick={() => setCreateOpen(true)}
-            leftIcon={<UserPlusIcon size={16} />}
-          >
+          <Button onClick={() => setCreating(true)} leftIcon={<UserPlusIcon size={16} />}>
             Create recruiter
           </Button>
         }
       />
 
       {/* Explains the access model so the rule is visible in the UI itself. */}
-      <Card
-        variant="subtle"
-        className="flex items-start gap-3 text-sm text-[var(--ink-2)]"
-      >
-        <span
-          className="mt-0.5 shrink-0"
-          style={{ color: "var(--role)" }}
-          aria-hidden
-        >
+      <Card variant="subtle" className="flex items-start gap-3 text-sm text-[var(--ink-2)]">
+        <span className="mt-0.5 shrink-0" style={{ color: "var(--role)" }} aria-hidden>
           <UsersIcon size={18} />
         </span>
         <p>
-          Candidates create their own accounts by signing up. Recruiter accounts
-          can only be created here by an admin, and admin accounts are
-          provisioned directly during setup.
+          Candidates create their own accounts by signing up. Recruiter accounts can
+          only be created here by an admin, and admin accounts are provisioned
+          directly during setup. A disabled account can't log in.
         </p>
       </Card>
 
@@ -200,12 +187,23 @@ export default function UserManagement() {
           value={roleFilter}
           onChange={(e) => setRoleFilter(e.target.value as Role | "all")}
           aria-label="Filter by role"
-          className="hl-select sm:w-44"
+          className="hl-select sm:w-40"
         >
           <option value="all">All roles</option>
           <option value="candidate">Candidates</option>
           <option value="recruiter">Recruiters</option>
           <option value="admin">Admins</option>
+        </select>
+        <select
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value as UserStatus | "all")}
+          aria-label="Filter by status"
+          className="hl-select sm:w-40"
+        >
+          <option value="all">All statuses</option>
+          <option value="active">Active</option>
+          <option value="invited">Invited</option>
+          <option value="disabled">Disabled</option>
         </select>
       </Card>
 
@@ -219,10 +217,11 @@ export default function UserManagement() {
         empty={
           hasFilter ? (
             <NoResultsState
-              query={search || roleFilter}
+              query={search || "this filter"}
               onClear={() => {
                 setSearch("");
                 setRoleFilter("all");
+                setStatusFilter("all");
               }}
             />
           ) : (
@@ -230,10 +229,7 @@ export default function UserManagement() {
               icon={<UsersIcon size={24} />}
               title="No users yet"
               description="Create your first recruiter account to start building your hiring team."
-              action={{
-                label: "Create recruiter",
-                onClick: () => setCreateOpen(true),
-              }}
+              action={{ label: "Create recruiter", onClick: () => setCreating(true) }}
             />
           )
         }
@@ -249,9 +245,7 @@ export default function UserManagement() {
                 <Avatar name={u.name} size="sm" />
                 <div className="min-w-0">
                   <p className="truncate">{u.name}</p>
-                  <p className="truncate text-xs font-normal text-[var(--ink-muted)]">
-                    {u.email}
-                  </p>
+                  <p className="truncate text-xs font-normal text-[var(--ink-muted)]">{u.email}</p>
                 </div>
               </div>
             )}
@@ -259,60 +253,41 @@ export default function UserManagement() {
         )}
       </StateWrapper>
 
-      {/* ---- Create Recruiter modal ---- */}
-      <Modal
-        open={createOpen}
-        onClose={() => {
-          reset();
-          setCreateOpen(false);
-        }}
-        title="Create a recruiter account"
-        description="They'll be able to post jobs and manage their own pipeline."
-        size="sm"
-        footer={
-          <>
-            <Button
-              variant="secondary"
-              onClick={() => {
-                reset();
-                setCreateOpen(false);
-              }}
-            >
-              Cancel
-            </Button>
-            <Button
-              onClick={onSubmit}
-              disabled={!isValid}
-              loading={createRecruiter.isPending}
-            >
-              Create account
-            </Button>
-          </>
+      {creating && (
+        <RecruiterFormModal
+          onClose={() => setCreating(false)}
+          onCreated={(user, password) => {
+            setCreating(false);
+            setCreated({ user, password });
+          }}
+        />
+      )}
+      {created && (
+        <TempPasswordModal
+          title="Recruiter account created"
+          name={created.user.name}
+          email={created.user.email}
+          password={created.password}
+          onClose={() => setCreated(null)}
+        />
+      )}
+
+      <ConfirmModal
+        open={Boolean(toggling)}
+        onClose={() => setToggling(null)}
+        onConfirm={onToggle}
+        title={toggling?.status === "disabled" ? `Enable ${toggling?.name}?` : `Disable ${toggling?.name}?`}
+        description={
+          toggling?.status === "disabled"
+            ? "They'll be able to log in again."
+            : toggling?.role === "recruiter"
+              ? "They won't be able to log in. Their published jobs stay live and keep receiving applications."
+              : "They won't be able to log in until you enable the account again."
         }
-      >
-        <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
-          <TextField
-            label="Full name"
-            required
-            placeholder="e.g. Rajesh Nair"
-            error={errors.name?.message}
-            {...register("name")}
-          />
-          <TextField
-            label="Work email"
-            required
-            type="email"
-            placeholder="name@company.com"
-            error={errors.email?.message}
-            hint="They'll receive an invite to set their password."
-            {...register("email")}
-          />
-          <p className="text-xs text-[var(--ink-muted)]">
-            The role is set to <strong>Recruiter</strong> automatically — roles
-            are never chosen from a dropdown.
-          </p>
-        </form>
-      </Modal>
+        confirmLabel={toggling?.status === "disabled" ? "Enable" : "Disable"}
+        destructive={toggling?.status !== "disabled"}
+        loading={setStatus.isPending}
+      />
     </div>
   );
 }

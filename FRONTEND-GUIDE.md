@@ -5,8 +5,10 @@
 > Read this before changing anything.
 >
 > **Phase:** Frontend-only with mock data. No backend, no database, no real APIs.
-> **Built against:** `Resources/prd.md`, `architecture.md`, `pages-and-dataflow.md`,
-> `rules.md`, `design.md`.
+> Mock data lives in memory and **resets on every reload**.
+> **Built against:** `docs/prd.md`, `architecture.md`, `pages-and-dataflow.md`,
+> `rules.md`, `design.md`, and the UML set in `Resources/UML` (with the deviations in §12).
+> **Last updated:** 2026-09-27 · **Package manager:** bun (no npm)
 
 ---
 
@@ -17,14 +19,20 @@ get three completely different experiences:
 
 | Role | What they do | Accent color |
 |---|---|---|
-| **Candidate** | Browse jobs → apply with a resume → track their application's stage | Coral `#f97362` |
-| **Recruiter** | Post jobs → move applicants across a Kanban board → score & note them | Purple `#8b5cf6` |
-| **Admin** | See org-wide analytics → create recruiter accounts | Teal `#2da8b8` |
+| **Candidate** | Browse jobs → apply with a resume → track their application through *that job's* stages → see their own AI resume score | Coral `#f97362` |
+| **Recruiter** | Post jobs with their own pipeline + vacancies → move applicants across the job's Kanban board → score & note them (with an AI match score) → request a job's close | Purple `#8b5cf6` |
+| **Admin** | Manage recruiter accounts → oversee every job (read-only pipeline) → finalize job closes → org-wide analytics | Teal `#2da8b8` |
 
-The core object is an **Application** (one per job+candidate pair). It has a `stage`
-field: `applied → screening → interview → offer → hired / rejected`. The Kanban board
-is just a *view* of applications grouped by that field — dragging a card changes one
-field, and that single change is what triggers notifications.
+The core object is an **Application** (one per job+candidate pair). It has a `stageId`
+that points into **its job's own pipeline** (or the system outcomes `rejected` /
+`withdrawn`). There is no global stage list: every job owns an ordered `pipeline`
+(Applied first, a renamable final stage last, middle stages free). The Kanban board is
+just a *view* of one job's applications grouped by `stageId` — moving a card changes one
+field, and that single change is what triggers notifications and the capacity check.
+
+**Jobs never close by themselves.** When the final stage reaches the job's `vacancies`,
+the owner and all admins get one "capacity reached" notification. Closing is manual and
+two-step: the recruiter requests it (`closing`), an admin finalizes it (`closed`).
 
 ---
 
@@ -33,53 +41,73 @@ field, and that single change is what triggers notifications.
 ```
 client/src/
 ├── types/                  ← START HERE. All TypeScript interfaces.
-│   ├── user.ts               User, Role, CandidateProfile, ResumeFile
-│   ├── job.ts                Job, JobType, JobStatus, JobInput
-│   ├── application.ts        Application, Stage, STAGE_ORDER, STAGE_COLOR
-│   ├── evaluation.ts         Evaluation (recruiter-only score + note)
-│   ├── notification.ts       AppNotification
-│   ├── analytics.ts          RecruiterAnalytics, OrgAnalytics
+│   ├── user.ts               User, Role, UserStatus, CandidateProfile, ResumeFile (+ generalScore)
+│   ├── job.ts                Job, JobStatus (draft|published|closing|closed), PipelineStage, JobInput, StageMoves
+│   ├── application.ts        Application (stageId + derived stage: StageInfo), StageEvent,
+│   │                         REJECTED/WITHDRAWN ids, progress buckets, stageColor()
+│   ├── evaluation.ts         Evaluation (recruiter-only score + note, tagged with the stage)
+│   ├── notification.ts       AppNotification, NotificationKind (10 kinds)
+│   ├── analytics.ts          Recruiter/Org analytics, JobPipelineAnalytics
 │   └── index.ts              Barrel — import everything from "../../types"
 │
 ├── lib/
+│   ├── pipeline.ts         ← ★ PURE per-job pipeline rules (unit-tested): templates,
+│   │                         validatePipeline, checkMove, allowedTargets, needsConfirm,
+│   │                         capacity, capacityNoticeAction, occupiedRemovedStages, planFinalClose
+│   ├── scoring.ts          ← Mock AI scoring: scoreResumeGeneral, scoreJobMatch, score bands/colors
 │   ├── api/                ← THE ADAPTER BOUNDARY (most important folder)
-│   │   ├── mockData.ts       All seed arrays (12 users, 7 jobs, 19 applications…)
-│   │   ├── store.ts          In-memory "database", seeded from mockData
+│   │   ├── mockData.ts       Seed: 1 admin, 4 recruiters (1 disabled), 14 candidates,
+│   │   │                     jobs with different pipelines, 32 applications, notifications
+│   │   ├── store.ts          In-memory "database", seeded from mockData (resetDb for tests)
 │   │   ├── client.ts         latency(), maybeFail(), ApiError, clone(), nextId()
-│   │   ├── jobs.ts           getJobs, getJob, createJob, updateJob, setJobStatus
-│   │   ├── applications.ts   getApplications, applyToJob, updateApplicationStage
+│   │   ├── internal.ts       Shared, not exported: notify, syncCapacity, moveRecord,
+│   │   │                     toApplication / toCandidateApplication (strips scores)
+│   │   ├── jobs.ts           getJobs, getJob, getRecruiterJobs, createJob, updateJob(id, input, stageMoves),
+│   │   │                     requestJobClose, cancelJobCloseRequest, finalizeJobClose,
+│   │   │                     getAllJobs, getJobOverview
+│   │   ├── applications.ts   getApplications, getMyApplications, getApplication, applyToJob,
+│   │   │                     updateApplicationStage, withdrawApplication
+│   │   ├── users.ts          getUsers, getRecruiters, getRecruiter, createRecruiter, updateRecruiter,
+│   │   │                     resetRecruiterPassword, setUserStatus, deleteRecruiter, getAccountStatus,
+│   │   │                     getProfile, updateProfile, scoreResume, updateResume, rescoreResume
 │   │   ├── evaluations.ts    getEvaluations, addEvaluation
-│   │   ├── notifications.ts  getNotifications, markNotificationRead
-│   │   ├── analytics.ts      getRecruiterAnalytics, getOrgAnalytics
-│   │   ├── users.ts          getUsers, createRecruiter, getProfile, updateResume
-│   │   ├── upload.ts         validateResume(), uploadResume() with progress
+│   │   ├── notifications.ts  getNotifications, markNotificationRead, markAllNotificationsRead
+│   │   ├── analytics.ts      getRecruiterAnalytics, getJobPipelineAnalytics, getOrgAnalytics
+│   │   ├── upload.ts         validateResume() (PDF, ≤ 5 MB), uploadResume() with progress
 │   │   └── index.ts          Barrel
 │   ├── validation/         ← Zod schemas (reusable on the backend later)
-│   │   ├── jobSchema.ts       Job create/edit form
-│   │   └── formSchemas.ts     Evaluation, create-recruiter, profile, apply
-│   ├── utils/format.ts     ← timeAgo, formatSalaryRange, parseSalary, didYouMean
-│   └── utils.ts            ← pre-existing cn() helper (untouched)
+│   │   ├── jobSchema.ts       Job form (draft vs publish rules, pipeline, vacancies, salary)
+│   │   └── formSchemas.ts     Evaluation, create/edit recruiter, profile, apply
+│   ├── utils/format.ts     ← timeAgo, formatSalaryRange (handles no salary), didYouMean …
+│   └── utils.ts            ← pre-existing cn() helper
 │
 ├── hooks/                  ← TanStack Query hooks. Pages call THESE, not the API.
-│   ├── queryKeys.ts          Centralised cache keys
-│   ├── useJobs.ts            useJobs, useJob, useRecruiterJobs, useCreateJob…
-│   ├── useApplications.ts    useMyApplications, useUpdateStage (OPTIMISTIC)
+│   ├── queryKeys.ts          Cache keys + invalidateHiring() (refreshes every hiring view)
+│   ├── useJobs.ts            useJobs, useJob, useRecruiterJobs, useAllJobs, useJobOverview,
+│   │                         useCreateJob, useUpdateJob, useRequestJobClose, useCancelJobClose,
+│   │                         useFinalizeJobClose
+│   ├── useApplications.ts    useApplications, useMyApplications, useApplication,
+│   │                         useApplyToJob, useUpdateStage(job) (OPTIMISTIC), useWithdrawApplication
 │   ├── useEvaluations.ts     useEvaluations, useAddEvaluation
-│   ├── useNotifications.ts   useNotifications, useMarkAllRead (optimistic)
-│   ├── useAnalytics.ts       useRecruiterAnalytics, useOrgAnalytics
-│   └── useUsers.ts           useUsers, useCreateRecruiter, useProfile
+│   ├── useNotifications.ts   useNotifications, useUnreadCount, useMarkNotificationRead, useMarkAllRead
+│   ├── useAnalytics.ts       useRecruiterAnalytics, useJobPipelineAnalytics, useOrgAnalytics
+│   └── useUsers.ts           useUsers, useRecruiters, useRecruiter, useCreateRecruiter,
+│                             useUpdateRecruiter, useResetRecruiterPassword, useSetUserStatus,
+│                             useDeleteRecruiter, useProfile, useUpdateProfile,
+│                             useUpdateResume, useRescoreResume, useScoreResume
 │
 ├── stores/                 ← Zustand: UI-ONLY state, never server data
-│   ├── sessionStore.ts       Who is "logged in" (mock auth) + HOME_FOR_ROLE
+│   ├── sessionStore.ts       Who is "logged in" (mock auth), DEMO_USERS, HOME_FOR_ROLE
 │   └── uiStore.ts            Toasts + mobile nav open state
 │
 ├── components/
-│   ├── ui/                 ← The design system. 14 reusable primitives.
-│   │   ├── Button, Card, Badge, Field, Avatar, Progress, Skeleton
+│   ├── ui/                 ← The design system primitives
+│   │   ├── Button, Card, Badge (+ StageBadge, MatchScoreBadge), Field, Avatar,
+│   │   │   Progress, Skeleton, Banner, CapacityMeter
 │   │   ├── StateWrapper     ★ renders loading/empty/error/success
 │   │   ├── EmptyState       ★ 3 flavours: Empty / NoResults / Achievement
 │   │   ├── ErrorState       ★ what happened + why + action
-│   │   ├── Modal            ★ focus-trapped dialog + ConfirmModal
+│   │   ├── Modal            ★ focus-trapped dialog (unique title ids) + ConfirmModal
 │   │   ├── DataTable        ★ real table on desktop, stacked cards on mobile
 │   │   ├── Toaster, ErrorBoundary, icons.tsx
 │   │   └── index.ts          Barrel
@@ -89,13 +117,30 @@ client/src/
 │       └── JobCard.tsx       Job card for the listings grid
 │
 ├── features/               ← Feature-scoped composite components
-│   ├── auth/               ← PRE-EXISTING. NOT MODIFIED.
+│   ├── auth/               ← Pre-existing login/signup. Minimal edits only (see §8)
 │   ├── apply/ApplyModal.tsx       Resume upload + progress + cover note
+│   ├── jobs/
+│   │   ├── PipelineBuilder.tsx    Template picker + add/remove/rename/reorder stages
+│   │   ├── ListEditor.tsx         Responsibilities / requirements lists
+│   │   ├── RemoveStagesDialog.tsx "Move candidates before removing" (occupied stages)
+│   │   └── CloseRequestModal.tsx  Recruiter's close request (explains the two steps)
 │   ├── kanban/
-│   │   ├── CandidateCard.tsx      Draggable applicant card
-│   │   ├── StageColumn.tsx        One droppable stage column
-│   │   └── EvaluationPanel.tsx    Score + note modal, opened from a card
-│   └── analytics/Charts.tsx       Recharts wrappers (stage, trend, time-in-stage)
+│   │   ├── PipelineBoard.tsx      Columns from the job's pipeline + Rejected/Withdrawn (dnd-kit)
+│   │   ├── boardModel.ts          boardColumns(), filterAndSort(), CardSort
+│   │   ├── StageColumn.tsx        One droppable column
+│   │   ├── CandidateCard.tsx      Draggable card (match score pill, latest score)
+│   │   ├── ScoreFilterBar.tsx     All / 80–100 / 60–79 / Below 60 / Not scored + sort
+│   │   ├── MoveConfirmModal.tsx   Confirm for final/Rejected moves + over-capacity warning
+│   │   └── EvaluationPanel.tsx    AI match, stage actions, score + note (read-only mode for admins)
+│   ├── admin/
+│   │   ├── RecruiterFormModal.tsx   Create / edit recruiter
+│   │   ├── TempPasswordModal.tsx    Temporary password shown once (copy)
+│   │   ├── DeleteRecruiterModal.tsx Delete with required reassignment of active jobs
+│   │   └── FinalizeCloseModal.tsx   Admin's final close (keep all / pick exactly N)
+│   ├── ai/
+│   │   ├── ResumeScoreCard.tsx      Score ring + verdict + tips; analyzing / error states
+│   │   └── SignupResumeScore.tsx    Inline preview in the candidate signup wizard
+│   └── analytics/Charts.tsx + chartData.ts   Recharts wrappers + bucket helpers
 │
 ├── layouts/
 │   ├── AppShell.tsx        ← The responsive shell (sidebar/rail/drawer/tab bar)
@@ -105,97 +150,103 @@ client/src/
 ├── routes/RoleRoute.tsx    ← Route guards (UX only — real RBAC is backend)
 │
 ├── pages/                  ← One thin component per page
-│   ├── public/  PublicJobList, JobDetail
-│   ├── candidate/ CandidateDashboard, MyApplications, ApplicationDetail,
-│   │              CandidateProfile
-│   ├── recruiter/ RecruiterDashboard, ManageJobs, JobForm, KanbanBoard,
-│   │              RecruiterAnalytics
-│   ├── admin/     AdminDashboard, UserManagement, OrgAnalytics
-│   ├── shared/    NotificationsPage (reused by candidate + recruiter)
+│   ├── public/    PublicJobList, JobDetail
+│   ├── candidate/ CandidateDashboard, MyApplications, ApplicationDetail, CandidateProfile
+│   ├── recruiter/ RecruiterDashboard, ManageJobs, JobForm, KanbanBoard, RecruiterAnalytics
+│   ├── admin/     AdminDashboard, AdminJobs, AdminJobDetail, Recruiters, RecruiterDetail,
+│   │              UserManagement, OrgAnalytics
+│   ├── shared/    NotificationsPage (all three roles)
 │   ├── DashboardRouter.tsx  ← /dashboard entry point after login
-│   └── (LandingPage, NotFoundPage, ForgotPasswordPage — PRE-EXISTING)
+│   └── (LandingPage, NotFoundPage, ForgotPasswordPage — pre-existing)
 │
+├── test/                   ← setup.ts, fixtures.ts, render.tsx, system.test.ts, pages.smoke.test.tsx
 ├── styles/glass.css        ← The whole design system, scoped to `.hl-app`
 ├── app/QueryProvider.tsx   ← TanStack Query client
 └── App.tsx                 ← The route tree
 ```
 
+Tests sit next to what they test (`*.test.ts(x)`); see §10.
+
 ---
 
 ## 3. Complete page map & navigation
+
+The router is **HashRouter**, so URLs look like `http://localhost:5173/#/jobs`.
 
 ### Public (no login needed)
 
 | Route | Page | Notes |
 |---|---|---|
-| `/` | LandingPage | **Pre-existing, untouched** |
-| `/login` | LoginForm | **Pre-existing, untouched** |
-| `/signup` | RoleSelector | **Pre-existing, untouched** |
-| `/signup/candidate` | CandidateSignupForm | **Pre-existing, untouched** |
-| `/signup/recruiter` | RecruiterSignupForm | **Pre-existing, untouched** |
-| `/forgot-password` | ForgotPasswordPage | **Pre-existing, untouched** |
-| `/dashboard` | **DashboardRouter** | Post-login entry; picks the role home |
-| `/jobs` | PublicJobList | Search + filters + card grid |
-| `/jobs/:id` | JobDetail | Full description + sticky Apply bar |
-| `*` | NotFoundPage | **Pre-existing, untouched** |
+| `/` | LandingPage | Pre-existing |
+| `/login` | LoginForm | Pre-existing; now also refuses disabled/deleted accounts. 1-click demo logins kept |
+| `/signup` | RoleSelector | Pre-existing |
+| `/signup/candidate` | CandidateSignupForm | Pre-existing; now shows an inline AI resume score preview |
+| `/signup/recruiter` | RecruiterSignupForm | Pre-existing, untouched (deviation — §12 #8) |
+| `/forgot-password` | ForgotPasswordPage | Pre-existing |
+| `/dashboard` | DashboardRouter | Post-login entry; picks the role home |
+| `/jobs` | PublicJobList | Search + filters + card grid (published jobs only) |
+| `/jobs/:id` | JobDetail | Description, responsibilities/requirements, sticky Apply bar; anything not published shows "Applications closed" |
+| `*` | NotFoundPage | Pre-existing |
 
 ### Candidate (`/app/*`) — coral accent
 
 | Route | Page | What it does |
 |---|---|---|
-| `/app` | CandidateDashboard | Summary tiles + recent applications |
-| `/app/applications` | MyApplications | Filter/sort table of every application |
-| `/app/applications/:id` | ApplicationDetail | Stage timeline. **No scores/notes shown** |
-| `/app/profile` | CandidateProfile | Profile form + resume upload |
+| `/app` | CandidateDashboard | Tiles (active / in progress / selected) + recent applications |
+| `/app/applications` | MyApplications | Table filtered by **progress bucket** (works across different pipelines) |
+| `/app/applications/:id` | ApplicationDetail | Stepper of the job's real stages + timeline; withdraw; rejection reason. **No scores/notes** |
+| `/app/profile` | CandidateProfile | Profile form + resume upload + **AI resume score card** |
 | `/app/notifications` | NotificationsPage | In-app alerts, mark-as-read |
 
 ### Recruiter (`/recruiter/*`) — purple accent
 
 | Route | Page | What it does |
 |---|---|---|
-| `/recruiter` | RecruiterDashboard | Tiles + their jobs with applicant counts |
-| `/recruiter/jobs` | ManageJobs | Table with Board / Edit / Close actions |
-| `/recruiter/jobs/new` | JobForm | Create a posting |
-| `/recruiter/jobs/:id/edit` | JobForm | Edit (same component, prefilled) |
-| `/recruiter/jobs/:id/board` | **KanbanBoard** | ★ The flagship drag-and-drop pipeline |
-| `/recruiter/analytics` | RecruiterAnalytics | 4 Recharts, scoped to their data only |
+| `/recruiter` | RecruiterDashboard | Tiles + their jobs with applicant counts and capacity meters |
+| `/recruiter/jobs` | ManageJobs | Table with Board / Edit / Close (or Withdraw close request) |
+| `/recruiter/jobs/new` | JobForm | One page with sections + sticky summary rail; pipeline builder; Save as draft / Publish |
+| `/recruiter/jobs/:id/edit` | JobForm | Same component, prefilled; safe stage removal |
+| `/recruiter/jobs/:id/board` | **KanbanBoard** | ★ The job's own pipeline as a drag-and-drop board |
+| `/recruiter/analytics` | RecruiterAnalytics | Progress buckets + "One job's pipeline" view, own data only |
 | `/recruiter/notifications` | NotificationsPage | Same component, purple accent |
 
-### Admin (`/admin/*`) — teal accent
+### Admin (`/admin/*`) — teal accent (6 nav items)
 
 | Route | Page | What it does |
 |---|---|---|
-| `/admin` | AdminDashboard | Org tiles + charts + per-recruiter cards |
-| `/admin/users` | UserManagement | User list + **Create Recruiter** (the only path) |
+| `/admin` | AdminDashboard | **Needs your attention** (jobs awaiting close, capacity) + org tiles + charts |
+| `/admin/jobs` | AdminJobs | Every job, any status; search + status/owner filters |
+| `/admin/jobs/:id` | AdminJobDetail | Read-only pipeline board + evaluations; **Finalize close** |
+| `/admin/recruiters` | Recruiters | Create (temp password once) / edit / reset password / disable / enable / delete |
+| `/admin/recruiters/:id` | RecruiterDetail | One recruiter: profile, status, jobs, same actions |
+| `/admin/users` | UserManagement | All users; search + role/status filters; disable/enable; Create recruiter |
 | `/admin/analytics` | OrgAnalytics | Org-wide charts + recruiter breakdown table |
+| `/admin/notifications` | NotificationsPage | Close requests, capacity, hires, reassignment |
 
 ### The main user flows
 
 ```
-LANDING (/)
-   └─> Browse jobs (/jobs) ──> Job detail (/jobs/:id)
-                                    │
-                                    ├─ logged out ─> /login ─> /dashboard
-                                    └─ candidate ──> [Apply modal]
-                                                        │ upload resume + progress bar
-                                                        ▼
-                                              Application created (stage = "applied")
-                                                        │
-                                                        ▼
-                                          /app/applications/:id  (timeline)
+CANDIDATE
+   /jobs ──> /jobs/:id ──> [Apply modal: resume + progress + cover note]
+                                  │  application created in the job's "Applied" stage
+                                  │  + one-time AI match score (hidden from the candidate)
+                                  ▼
+                     /app/applications/:id  (stepper of THIS job's stages, withdraw)
 
 RECRUITER
-   /recruiter ──> /recruiter/jobs ──> [Post a job] ──> /recruiter/jobs/new
-                        │
-                        └──> /recruiter/jobs/:id/board   ← Kanban
-                                  │  drag card between columns
-                                  │  = ONE stage change
-                                  ├──> notification created for the candidate
-                                  └──> click card ─> Evaluation panel (score + note)
+   /recruiter/jobs ──> [Post a job] ──> template or custom pipeline + vacancies ──> Publish
+        │
+        └──> /recruiter/jobs/:id/board
+                 │  move one step ± or Reject  (confirm into final / Rejected)
+                 ├──> candidate notified
+                 ├──> final stage reaches vacancies ──> "capacity reached" to owner + admins
+                 │                                       (job stays open)
+                 └──> [Close] ──> status "closing" ──> admins notified
 
 ADMIN
-   /admin ──> /admin/users ──> [Create recruiter] ──> new recruiter can log in
-        └──> /admin/analytics
+   /admin ──> Needs your attention ──> /admin/jobs/:id ──> [Finalize close]
+                  open applicants auto-rejected + notified; over capacity → keep all / pick exactly N
+   /admin/recruiters ──> create / edit / reset / disable / enable / delete (+ reassign)
 ```
 
 ---
@@ -209,37 +260,52 @@ Page component
    ↓  calls a hook (never the API directly)
 hooks/useX.ts            ← TanStack Query: caching, loading, error, optimistic updates
    ↓  calls an adapter function
-lib/api/x.ts             ← THE BOUNDARY. Today: mock data + fake latency.
-   ↓                        Tomorrow: fetch(`${VITE_API_URL}/api/...`)
-lib/api/store.ts         ← in-memory database (seeded from mockData.ts)
+lib/api/x.ts             ← THE BOUNDARY. Today: mock data + fake latency + the real rules.
+   ↓                        Tomorrow: fetch(`${VITE_API_BASE_URL}/...`)
+lib/api/store.ts         ← in-memory database (seeded from mockData.ts, resets on reload)
    ↑
    └─ back up the chain ─> <StateWrapper> renders loading | empty | error | success
 ```
-
-**Why this matters:** when the backend is built, you only change the *inside* of the
-functions in `lib/api/*`. Every page, hook, and component stays exactly as it is.
-That is the whole point of the adapter pattern.
 
 **The rules:**
 - A page must **never** import `mockData.ts`. Always go through `lib/api/*`.
 - Server data lives in **TanStack Query**. UI state lives in **Zustand**. Never mix.
 - Every fetch renders one of the **4 states** via `<StateWrapper>`.
+- **Business rules live in `lib/pipeline.ts`** and are enforced by the adapters (like the
+  backend will). The UI calls the same functions only to *explain* a move before trying it.
 
-### Example: the stage change (the pivotal event)
+### Example: a stage move (the pivotal event)
 
 ```
 Recruiter drags Priya's card from Applied → Screening
    ↓
-useUpdateStage.onMutate()        card moves INSTANTLY (optimistic), snapshot saved
+checkMove(job, from, to)           UI: allowed? (one step ±, or Reject; final/rejected/withdrawn locked)
+needsConfirm(...)                  into final / Rejected / over capacity → MoveConfirmModal first
    ↓
-updateApplicationStage(id, stage)  adapter writes to the store
+useUpdateStage(job).onMutate()     card moves INSTANTLY (optimistic), snapshot saved
    ↓
-   ├─ SUCCESS → notification row created for Priya → toast "moved to Screening"
+updateApplicationStage(id, stageId)   adapter re-checks the rules, writes the store
+   ├─ SUCCESS → timeline event + notification for Priya
+   │            reached the final stage? → "candidate-hired" alert to admins
+   │            syncCapacity(job) → one "capacity-reached" notice per crossing (never closes)
    └─ FAILURE → onError() restores the snapshot → card rolls back → error toast
 ```
 
-This is the one event that fans out. In the backend phase it will also send an email
-through Resend — same trigger, one more side effect.
+In the backend phase the same event will also send an email through Resend.
+
+### Example: closing a job (two steps, always manual)
+
+```
+Recruiter  requestJobClose(id)        published → closing   (hidden from /jobs, no new applicants,
+                                                              board still workable; admins notified)
+           cancelJobCloseRequest(id)  closing → published   (admins notified)
+Admin      finalizeJobClose(id, adminId, choice)
+             planFinalClose(): open-stage applicants → Rejected "This position has been closed."
+             confirmed > vacancies → choice REQUIRED: { mode: "keep-all" } or
+                                     { mode: "select", keepIds: exactly `vacancies` }
+                                     unpicked → Rejected "The position has been filled."
+             everyone affected + the owner notified → status closed (board read-only)
+```
 
 ---
 
@@ -266,11 +332,11 @@ through Resend — same trigger, one more side effect.
 | Component | When | Example |
 |---|---|---|
 | `EmptyState` | Nothing here yet | "You haven't applied to any jobs yet → Browse roles" |
-| `NoResultsState` | A search matched nothing | "No jobs match 'reactt'. Did you mean **react**?" |
+| `NoResultsState` | A search/filter matched nothing | "No jobs match 'reactt'. Did you mean **react**?" |
 | `AchievementState` | Empty is a **win** | "You're all caught up 🎉" (zero unread) |
 
-**Errors never show raw technical detail.** `humanizeError()` turns anything into
-*what happened + why + what to do next*.
+**Errors never show raw technical detail.** Adapters throw `ApiError(message, status, action)`
+and the UI shows *what happened + why + what to do next*.
 
 ---
 
@@ -278,14 +344,13 @@ through Resend — same trigger, one more side effect.
 
 | Breakpoint | Navigation | Tables | Kanban |
 |---|---|---|---|
-| **Desktop** ≥1024px | 260px sidebar with labels | Real `<table>` | All 6 columns, horizontal scroll |
-| **Tablet** 768–1023px | 72px icon-only rail | Real `<table>` | All 6 columns, horizontal scroll |
+| **Desktop** ≥1024px | 260px sidebar with labels | Real `<table>` | All of the job's columns, horizontal scroll (few stages stretch to fill) |
+| **Tablet** 768–1023px | 72px icon-only rail | Real `<table>` | Same, horizontal scroll |
 | **Mobile** <768px | Hamburger drawer + fixed bottom tab bar | **Converted to stacked cards** | One stage at a time via a picker |
 
 `DataTable` takes ONE column definition and renders both the desktop table and the
-mobile cards, so a page never maintains two markups.
-
-Verified at 1440px, 820px and 390px: **zero horizontal overflow on every route.**
+mobile cards, so a page never maintains two markups. The Job Form's summary rail is
+sticky on desktop and flows below the form on small screens.
 
 ---
 
@@ -301,97 +366,152 @@ Glassmorphism per `design.md`: frosted translucent panels over a soft gradient.
 ```
 
 **Scoping — important.** The landing page and auth screens are **dark**
-(`body { background: #0a0a0a }`), and they were out of scope. `design.md` specifies a
-**light** theme. So every rule in `glass.css` is scoped under `.hl-app`, which the app
-shell renders. The dark landing/auth pages never see these rules, and inside `.hl-app`
-the surface is fully repainted. **Nothing in the pre-existing pages changed.**
+(`body { background: #0a0a0a }`). `design.md` specifies a **light** theme. So every rule in
+`glass.css` is scoped under `.hl-app`, which the app shell renders. The dark landing/auth
+pages never see these rules.
 
 **Role accents.** `--role` is re-pointed by `.role-candidate` / `.role-recruiter` /
-`.role-admin` on the shell, so every component tints itself automatically without any
-per-role code.
+`.role-admin` on the shell, so every component tints itself automatically.
 
-**One cascade gotcha worth knowing:** `.hl-app .hl-input` has specificity (0,2,0),
-which beats a Tailwind utility like `w-48` (0,1,0). So `width` and `padding` for
-controls are declared inside `@layer base`, where utilities always win. Without this,
-a `<select class="hl-select sm:w-48">` would ignore its own width class and starve its
-flex siblings. (This was a real bug found and fixed during verification.)
+**Stage colors follow the stage's role, not its name** (`stageColor()`): Applied grey,
+the job's final stage green, Rejected red, Withdrawn muted grey, middle stages cycle
+blue → purple → amber by position. **Score colors:** 80–100 green, 60–79 amber, below 60 red.
 
----
-
-## 8. Access control
-
-**Frontend role-gating is UX only — it is NOT security.** `RoleRoute` redirects a user
-who lands on the wrong role's route. Real enforcement is backend RBAC middleware,
-because anyone can call the API directly with Postman.
-
-**The recruiter-creation rule.** `prd.md` is emphatic: candidates self-register,
-recruiters are created by an Admin, admins are seeded in the DB. `/admin/users` is the
-only place `createRecruiter()` exists, and the role is assigned by the adapter — never
-chosen from a dropdown.
-
-> ⚠️ **Known conflict (decided, not accidental).** This project also ships a public
-> `/signup/recruiter` wizard that predates the documentation and was out of scope for
-> this phase. It remains fully functional and untouched. The documented admin-created
-> path is implemented alongside it. If you want to enforce the docs strictly, remove
-> the Recruiter card from `features/auth/RoleSelector.tsx` — nothing else depends on it.
+**One cascade gotcha worth knowing:** `.hl-app .hl-input` has specificity (0,2,0), which
+beats a Tailwind utility like `w-48` (0,1,0). So `width` and `padding` for controls are
+declared inside `@layer base`, where utilities always win.
 
 ---
 
-## 9. Running and reviewing it
+## 8. Access control, auth and the demo logins
+
+**Frontend role-gating is UX only — it is NOT security.** `RoleRoute` redirects a user who
+lands on the wrong role's route. Real enforcement is backend RBAC middleware, because
+anyone can call the API directly.
+
+**Score privacy.** Candidate-facing adapters (`getMyApplications`, `getApplication`) pass
+every record through `toCandidateApplication()`, which strips `matchScore`,
+`matchFeedback` and `latestScore`. The candidate sees only their own *general* resume score.
+
+**Recruiter accounts** are created by an admin (`/admin/recruiters` or `/admin/users`), with
+a temporary password shown once. Disabled or deleted accounts are refused by the normal
+login form (checked after the credentials match).
+
+**Demo logins are intentionally KEPT** until the backend has real auth: the 1-click
+Candidate / Recruiter / Admin buttons on `/login` (Priya, Amit, Neha) and seeded emails with
+any password of 6+ characters (e.g. `amit@hirelens.com` / `Password1!`). Their removal —
+and the decision on the public `/signup/recruiter` wizard — is deferred to the backend phase.
+
+> ⚠️ **Mock-auth limits (known):** the login form only knows the **seeded** accounts, so a
+> recruiter created in the admin UI can't log in yet, and passwords (including temporary
+> ones) aren't checked. Both go away with real auth.
+
+---
+
+## 9. AI resume scoring (mock now)
+
+| Score | Where | Who sees it | When |
+|---|---|---|---|
+| **General** 0–100 + 2–3 tips | Profile resume card; inline preview in signup | The candidate | Every upload/replace (stored on the resume); signup preview is not stored |
+| **Match** 0–100 + feedback vs. one job | Kanban card pill, Evaluation panel, admin job view | Recruiter + admin only | Once, when the application is submitted |
+
+`lib/scoring.ts` is a **deterministic heuristic** (same input → same score): the general
+score hashes the file; the match score compares keywords from the job's title, requirements
+and responsibilities with the candidate's headline, skills, cover note and file name.
+Files under 3 KB are treated as unreadable (like a scanned PDF) → a non-retryable message.
+The board's **score filter** (All / 80–100 / 60–79 / Below 60 / Not scored) and sort
+(newest / AI match score / recruiter score) use `scoreBand()`.
+
+The backend replaces the inside of the same adapter calls with Gemini — spec in
+`docs/architecture.md` §9.1 (`POST /api/resumes/score-general`, `pdf-parse`,
+`gemini-2.0-flash-lite`, strict JSON, retry once on 429, `GEMINI_API_KEY` server-only).
+
+---
+
+## 10. Running, testing and reviewing it
 
 ```bash
 cd PROJECT/client
-npm install          # if you haven't
-npm run dev          # http://localhost:5173
+bun install          # if you haven't
+bun run dev          # http://localhost:5173
+bun run test         # Vitest + React Testing Library (all tests)
+bun run typecheck    # tsc -b
+bun run build        # tsc -b && vite build
+bun run lint
 ```
 
-The router is **HashRouter**, so URLs look like `http://localhost:5173/#/jobs`.
+**Tests** (jsdom; `src/test/setup.ts` resets the store and disables latency before each test):
 
-**To see all three roles:** go to `/#/dashboard` and pick a role. This is the
-frontend-phase stand-in for a real session — the existing login form redirects here
-after its mock sign-in (`user@example.com` / `Password1!`).
+| Level | Files |
+|---|---|
+| Pure rules | `lib/pipeline.test.ts`, `lib/scoring.test.ts` |
+| Adapters (the future API) | `lib/api/applications.test.ts`, `jobs.test.ts`, `users.test.ts` |
+| Components / pages | `features/jobs/PipelineBuilder.test.tsx`, `pages/recruiter/JobForm.test.tsx`, `pages/recruiter/KanbanBoard.test.tsx`, `pages/admin/adminFlows.test.tsx`, `pages/candidate/candidateViews.test.tsx`, `features/auth/LoginForm.test.tsx`, `routes/roleAccess.test.tsx` |
+| Whole system | `test/system.test.ts` (one hiring lifecycle across all roles), `test/pages.smoke.test.tsx` (every page renders for its role) |
 
-**Best pages to review first:**
-1. `/#/jobs` — search, filters, "did you mean" recovery
-2. `/#/recruiter/jobs/job-1/board` — the Kanban, drag a card between columns
-3. `/#/admin/users` — resize to mobile to watch the table become cards
+**Seeded scenarios worth opening** (log in with the demo buttons):
+1. `/#/recruiter/jobs/job-1/board` — Standard pipeline, room left (1/3).
+2. `/#/recruiter/jobs/job-2/board` — Technical pipeline, 4/5 confirmed.
+3. `/#/recruiter/jobs/job-5/board` — at capacity (3/3), notice already sent, still open.
+4. `/#/admin` → job-4 is **closing** and over capacity (3/2) → finalize it to see the keep-all / pick-exactly-2 choice.
+5. `/#/admin/recruiters` — Farhan Ali is disabled; try delete with reassignment.
+6. `/#/app/profile` — Priya's AI resume score; replace the resume to re-score.
 
-**To test error states:** open the browser console and run
-`__hirelensFailureRate(0.5)` — half of all requests will now fail with human-readable
-errors and Retry buttons. Set it back with `__hirelensFailureRate(0)`.
-
-**Other commands:**
-```bash
-npm run build        # tsc -b && vite build — currently passes clean
-npm run lint
-```
+**To test error states:** in the browser console run `__hirelensFailureRate(0.5)` — half of
+all requests now fail with human-readable errors and Retry buttons. Reset with
+`__hirelensFailureRate(0)`.
 
 ---
 
-## 10. What's left for the backend phase
+## 11. What's left for the backend phase
 
 Everything below the adapter boundary. **No page component needs to change.**
 
 1. **Fill `server/`** with Express + Prisma; generate the schema from `types/*.ts`
-   (they were written as a 1:1 draft of it).
-2. **Swap each `lib/api/*` function body** from mock data to `fetch()`. Signatures
-   stay identical.
-3. **Reuse the Zod schemas** in `lib/validation/` to validate request bodies server-side.
-4. **Real auth:** JWT in an httpOnly cookie; replace `sessionStore` + `DashboardRouter`
-   with a real session check. Add backend RBAC middleware on every protected route.
-5. **File storage:** `lib/api/upload.ts` currently simulates progress. Replace with a
-   presigned Cloudflare R2 PUT + XHR progress event — the callback signature already
-   matches.
-6. **Email:** the stage-change handler in `applications.ts` writes a notification row.
-   Add the Resend call next to it — one event, two side effects.
-7. **Delete** `lib/api/mockData.ts` and `lib/api/store.ts`.
+   (incl. a `PipelineStage` table, `Job.vacancies/closeRequestedAt/closedAt/capacityNotifiedAt`,
+   `User.status/deletedAt`, and the AI score fields).
+2. **Swap each `lib/api/*` function body** from mock data to `fetch()`. Signatures stay identical.
+3. **Port the rules** — `lib/pipeline.ts` is pure and can run on the server unchanged; the
+   server must enforce them (the UI only explains).
+4. **Reuse the Zod schemas** in `lib/validation/` to validate request bodies server-side.
+5. **Real auth:** JWT in an httpOnly cookie; replace `sessionStore` + `DashboardRouter`; RBAC
+   middleware on every route; **then** remove the demo logins.
+6. **File storage:** replace `upload.ts`'s simulated progress with a presigned Cloudflare R2 PUT.
+7. **AI scoring:** Gemini behind `POST /api/resumes/score-general` and inside `POST /api/applications`
+   (`GEMINI_API_KEY` is already listed in `server/.env.example`).
+8. **Email:** add Resend next to each `notify()` call; later, email closing stats to admins
+   (`TODO(backend)` in `finalizeJobClose`).
+9. **Delete** `lib/api/mockData.ts` and `lib/api/store.ts`.
 
 ---
 
-## 11. Quick reference — where to make common changes
+## 12. Deviations from UML
+
+The UML set in `Resources/UML` (use case, activity, sequence and class diagrams, 2026-09-20) is the reference design. The `.drawio` files are **not** edited; the frontend deliberately differs from them here:
+
+| # | UML says | Built (frontend phase) | Why |
+|---|---|---|---|
+| 1 | Fixed stages Applied → Screening → Interview → Offer → Hired, plus Rejected/Withdrawn | **Per-job pipelines**: templates or custom stages; Applied locked first; final stage locked last (renamable); Rejected/Withdrawn are system columns | Different roles hire differently (exam-only vs. multi-round) |
+| 2 | **Auto-Close Job** `<<extend>>` Move Application Stage `[all vacancies filled]`; hiring blocked once vacancies are filled | **No automatic close.** Reaching vacancies sends one "capacity reached" notice to the owner + all admins; moves over capacity are allowed after a warning confirm | Closing must always be a human decision |
+| 3 | Recruiter's Close Job includes Auto-Reject + Notify; Offers stay pending | **Two-step close**: the recruiter *requests* (status `closing`), an admin *finalizes* (auto-reject open applicants, notify). Over capacity → the admin must keep all or keep exactly `vacancies`. Admins can also close directly | Admin oversight of every close |
+| 4 | Job lifecycle: Publish, Unpublish, Reopen, Delete `[no applicants]` | Only Save as draft / Publish / Close. No unpublish, reopen or delete | Fewer states; "closed" is final |
+| 5 | Move rule: one step ±, Reject from anywhere, **Hired**/Rejected/Withdrawn final | Same rule, on each job's own order; "Hired" is the job's final stage, whatever it is named; moves into final/Rejected need a confirm | Follows #1 |
+| 6 | Candidate notified on stage change | Same, plus candidates moved because a stage was removed, and applicants rejected at close (with a reason) | Follows #1 and #3 |
+| 7 | Resume scoring not modelled | **AI scoring added**: a general score (candidate-visible; profile + signup preview) and a per-application match score (recruiter/admin only) with a score filter | New requirement |
+| 8 | Guest diagram: no public recruiter signup | The pre-existing public `/signup/recruiter` wizard still exists next to admin creation | Auth cleanup deferred until the backend is built |
+| 9 | Email verification before login; no demo accounts | Not built; the **1-click demo logins are kept** | Auth cleanup deferred until the backend is built |
+| 10 | Save Job, Schedule Interview, Email Candidate, Export, Change Password, Delete Account | Not built yet | Out of this phase's scope |
+| 11 | Notifications in-app only | In-app only; emailing the closing stats to admins is future work | To be decided later |
+
+---
+
+## 13. Quick reference — where to make common changes
 
 | I want to… | Edit this |
 |---|---|
+| Change a hiring rule (moves, capacity, close) | `lib/pipeline.ts` (+ its tests) |
+| Add or change a pipeline template | `PIPELINE_TEMPLATES` in `lib/pipeline.ts` |
+| Change the mock AI scoring | `lib/scoring.ts` |
 | Change a color / spacing / the glass look | `styles/glass.css` |
 | Add a nav item | `components/shared/navConfig.tsx` |
 | Add a route | `App.tsx` |
@@ -400,8 +520,3 @@ Everything below the adapter boundary. **No page component needs to change.**
 | Change how a page fetches | its hook in `hooks/`, not the page |
 | Connect a real backend | the function bodies in `lib/api/*` — nothing else |
 | Adjust a table's mobile layout | `components/ui/DataTable.tsx` (one place, both views) |
-
----
-
-*Frontend phase built to `Resources/` documentation. Landing page, all auth screens,
-and the 404 page were explicitly out of scope and are byte-for-byte unchanged.*

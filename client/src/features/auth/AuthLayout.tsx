@@ -1,16 +1,6 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-
-// Backwards-compatible context to prevent other forms (like Signup) from breaking
-export const AuthThemeContext = createContext<{
-  theme: "dark" | "light";
-  toggleTheme: () => void;
-}>({
-  theme: "dark",
-  toggleTheme: () => {},
-});
-
-export const useAuthTheme = () => useContext(AuthThemeContext);
+import { AuthThemeContext } from "./authTheme";
 
 interface AuthLayoutProps {
   title: string;

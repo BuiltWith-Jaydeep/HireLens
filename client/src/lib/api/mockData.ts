@@ -5,17 +5,27 @@
 // slot in later without touching a single page (rules.md Part A).
 //
 // The data is deliberately realistic and plentiful so no screen looks empty
-// during a demo/viva (rules.md: "Seed realistic demo data").
+// during a demo/viva (rules.md: "Seed realistic demo data"). Each job has its
+// own pipeline, and the seed covers the capacity scenarios end to end:
+//   job-1  Frontend Intern       Standard pipeline      1 of 3 confirmed
+//   job-2  Senior React Engineer Technical pipeline     4 of 5 — one move away
+//   job-5  QA Engineer           Quick exam pipeline    3 of 3 — capacity reached, still open
+//   job-4  Backend Engineer      Full corporate         3 of 2 — over capacity, recruiter asked
+//                                                       to close, admin must decide who to keep
 
 import type {
   AppNotification,
-  Application,
+  ApplicationRecord,
   CandidateProfile,
   Evaluation,
   Job,
-  Stage,
+  PipelineStage,
+  StageEvent,
   User,
 } from "../../types";
+import { REJECTED_STAGE_ID, WITHDRAWN_STAGE_ID } from "../../types";
+import { stageInfo } from "../pipeline";
+import { scoreJobMatch, scoreResumeGeneral } from "../scoring";
 
 /** Dates are generated relative to "now" so the demo never looks stale. */
 const DAY = 86400000;
@@ -39,6 +49,9 @@ export const mockUsers: User[] = [
     email: "amit@hirelens.com",
     role: "recruiter",
     status: "active",
+    phone: "9812345670",
+    company: "HireLens",
+    designation: "Senior Talent Partner",
     createdAt: daysAgo(150),
   },
   {
@@ -47,6 +60,9 @@ export const mockUsers: User[] = [
     email: "sara@hirelens.com",
     role: "recruiter",
     status: "active",
+    phone: "9823456781",
+    company: "HireLens",
+    designation: "Engineering Recruiter",
     createdAt: daysAgo(96),
   },
   {
@@ -55,73 +71,65 @@ export const mockUsers: User[] = [
     email: "rajesh@hirelens.com",
     role: "recruiter",
     status: "invited",
+    company: "HireLens",
+    designation: "Recruiter",
     createdAt: daysAgo(4),
   },
   {
-    id: "u-cand-1",
-    name: "Priya Sharma",
-    email: "priya@example.com",
-    role: "candidate",
-    status: "active",
-    createdAt: daysAgo(40),
-  },
-  {
-    id: "u-cand-2",
-    name: "Rohan Mehta",
-    email: "rohan@example.com",
-    role: "candidate",
-    status: "active",
-    createdAt: daysAgo(38),
-  },
-  {
-    id: "u-cand-3",
-    name: "Ananya Rao",
-    email: "ananya@example.com",
-    role: "candidate",
-    status: "active",
-    createdAt: daysAgo(31),
-  },
-  {
-    id: "u-cand-4",
-    name: "Vikram Singh",
-    email: "vikram@example.com",
-    role: "candidate",
-    status: "active",
-    createdAt: daysAgo(27),
-  },
-  {
-    id: "u-cand-5",
-    name: "Meera Joshi",
-    email: "meera@example.com",
-    role: "candidate",
-    status: "active",
-    createdAt: daysAgo(21),
-  },
-  {
-    id: "u-cand-6",
-    name: "Arjun Desai",
-    email: "arjun@example.com",
-    role: "candidate",
-    status: "active",
-    createdAt: daysAgo(16),
-  },
-  {
-    id: "u-cand-7",
-    name: "Kavya Menon",
-    email: "kavya@example.com",
-    role: "candidate",
-    status: "active",
-    createdAt: daysAgo(12),
-  },
-  {
-    id: "u-cand-8",
-    name: "Dev Patel",
-    email: "dev@example.com",
-    role: "candidate",
+    id: "u-rec-4",
+    name: "Farhan Ali",
+    email: "farhan@hirelens.com",
+    role: "recruiter",
     status: "disabled",
-    createdAt: daysAgo(9),
+    phone: "9834567892",
+    company: "HireLens",
+    designation: "Campus Recruiter",
+    createdAt: daysAgo(70),
   },
+  ...(
+    [
+      ["u-cand-1", "Priya Sharma", "priya", 40, "active"],
+      ["u-cand-2", "Rohan Mehta", "rohan", 38, "active"],
+      ["u-cand-3", "Ananya Rao", "ananya", 31, "active"],
+      ["u-cand-4", "Vikram Singh", "vikram", 27, "active"],
+      ["u-cand-5", "Meera Joshi", "meera", 21, "active"],
+      ["u-cand-6", "Arjun Desai", "arjun", 16, "active"],
+      ["u-cand-7", "Kavya Menon", "kavya", 12, "active"],
+      ["u-cand-8", "Dev Patel", "dev", 9, "disabled"],
+      ["u-cand-9", "Ishaan Gupta", "ishaan", 30, "active"],
+      ["u-cand-10", "Sneha Reddy", "sneha", 29, "active"],
+      ["u-cand-11", "Karan Malhotra", "karan", 26, "active"],
+      ["u-cand-12", "Pooja Nair", "pooja", 24, "active"],
+      ["u-cand-13", "Rahul Bose", "rahul", 20, "active"],
+      ["u-cand-14", "Tanvi Shah", "tanvi", 15, "active"],
+    ] as const
+  ).map(
+    ([id, name, handle, age, status]): User => ({
+      id,
+      name,
+      email: `${handle}@example.com`,
+      role: "candidate",
+      status,
+      createdAt: daysAgo(age),
+    })
+  ),
 ];
+
+// ------------------------------------------------------------- pipelines -----
+
+/** Seed pipelines use readable ids; the first is always "applied" and the
+ *  last always "final" (see lib/pipeline.ts). */
+const pipe = (...stages: [string, string][]): PipelineStage[] =>
+  stages.map(([id, name], order) => ({ id, name, order }));
+
+const STANDARD = () =>
+  pipe(
+    ["applied", "Applied"],
+    ["screening", "Screening"],
+    ["interview", "Interview"],
+    ["offer", "Offer"],
+    ["final", "Hired"]
+  );
 
 // ----------------------------------------------------------------- jobs -----
 
@@ -148,6 +156,8 @@ export const mockJobs: Job[] = [
     type: "internship",
     salaryMin: 300000,
     salaryMax: 480000,
+    vacancies: 3,
+    pipeline: STANDARD(),
     status: "published",
     postedByRecruiterId: "u-rec-1",
     createdAt: daysAgo(18),
@@ -174,6 +184,14 @@ export const mockJobs: Job[] = [
     type: "full-time",
     salaryMin: 2400000,
     salaryMax: 3600000,
+    vacancies: 5,
+    pipeline: pipe(
+      ["applied", "Applied"],
+      ["tech", "Technical Interview"],
+      ["coding", "Coding Round"],
+      ["hr", "HR Interview"],
+      ["final", "Selected"]
+    ),
     status: "published",
     postedByRecruiterId: "u-rec-1",
     createdAt: daysAgo(12),
@@ -199,6 +217,13 @@ export const mockJobs: Job[] = [
     type: "full-time",
     salaryMin: 1600000,
     salaryMax: 2400000,
+    vacancies: 1,
+    pipeline: pipe(
+      ["applied", "Applied"],
+      ["portfolio", "Portfolio Review"],
+      ["challenge", "Design Challenge"],
+      ["final", "Selected"]
+    ),
     status: "published",
     postedByRecruiterId: "u-rec-2",
     createdAt: daysAgo(9),
@@ -224,7 +249,18 @@ export const mockJobs: Job[] = [
     type: "full-time",
     salaryMin: 1800000,
     salaryMax: 2800000,
-    status: "published",
+    vacancies: 2,
+    pipeline: pipe(
+      ["applied", "Applied"],
+      ["resume", "Resume Screening"],
+      ["tech", "Technical Interview"],
+      ["manager", "Manager Interview"],
+      ["offer", "Offer"],
+      ["final", "Hired"]
+    ),
+    status: "closing",
+    closeRequestedAt: daysAgo(1),
+    capacityNotifiedAt: daysAgo(2),
     postedByRecruiterId: "u-rec-2",
     createdAt: daysAgo(6),
   },
@@ -248,7 +284,10 @@ export const mockJobs: Job[] = [
     type: "contract",
     salaryMin: 900000,
     salaryMax: 1400000,
+    vacancies: 3,
+    pipeline: pipe(["applied", "Applied"], ["exam", "Exam"], ["final", "Selected"]),
     status: "published",
+    capacityNotifiedAt: daysAgo(1),
     postedByRecruiterId: "u-rec-1",
     createdAt: daysAgo(4),
   },
@@ -269,8 +308,10 @@ export const mockJobs: Job[] = [
     ],
     location: "Remote (India)",
     type: "part-time",
-    salaryMin: 600000,
-    salaryMax: 900000,
+    salaryMin: null,
+    salaryMax: null,
+    vacancies: 1,
+    pipeline: STANDARD(),
     status: "draft",
     postedByRecruiterId: "u-rec-1",
     createdAt: daysAgo(2),
@@ -294,7 +335,10 @@ export const mockJobs: Job[] = [
     type: "full-time",
     salaryMin: 1200000,
     salaryMax: 1900000,
+    vacancies: 1,
+    pipeline: STANDARD(),
     status: "closed",
+    closedAt: daysAgo(30),
     postedByRecruiterId: "u-rec-2",
     createdAt: daysAgo(60),
   },
@@ -302,75 +346,118 @@ export const mockJobs: Job[] = [
 
 // --------------------------------------------------------- applications -----
 
-/** Build the stage timeline implied by a target stage, with realistic dates. */
-function buildTimeline(stage: Stage, appliedDaysAgo: number) {
-  const path: Stage[] = ["applied", "screening", "interview", "offer"];
-  const idx = path.indexOf(stage);
-  const reached =
-    stage === "rejected" || stage === "hired"
-      ? path.slice(0, Math.max(1, path.length - 1))
-      : path.slice(0, idx + 1);
+/**
+ * The timeline implied by reaching `target`: one event per pipeline step up
+ * to it, three days apart. Outcomes (rejected/withdrawn) happen from `from`.
+ */
+function buildTimeline(
+  job: Job,
+  target: string,
+  appliedDaysAgo: number,
+  from?: string
+): StageEvent[] {
+  const path = [...job.pipeline].sort((a, b) => a.order - b.order);
+  const isOutcome = target === REJECTED_STAGE_ID || target === WITHDRAWN_STAGE_ID;
+  const last = path.findIndex((s) => s.id === (isOutcome ? (from ?? "applied") : target));
 
-  const events = reached.map((s, i) => ({
-    stage: s,
+  const events: StageEvent[] = path.slice(0, last + 1).map((s, i) => ({
+    stageId: s.id,
+    stageName: s.name,
+    kind: stageInfo(job.pipeline, s.id).kind,
     at: daysAgo(Math.max(0, appliedDaysAgo - i * 3)),
-    label:
-      s === "applied" ? "Application submitted" : `Moved to ${cap(s)}`,
+    label: i === 0 ? "Application submitted" : `Moved to ${s.name}`,
   }));
 
-  if (stage === "hired" || stage === "rejected") {
+  if (isOutcome) {
+    const info = stageInfo(job.pipeline, target);
     events.push({
-      stage,
-      at: daysAgo(Math.max(0, appliedDaysAgo - reached.length * 3)),
-      label: stage === "hired" ? "Offer accepted — hired" : "Application closed",
+      stageId: target,
+      stageName: info.name,
+      kind: info.kind,
+      at: daysAgo(Math.max(0, appliedDaysAgo - (last + 1) * 3)),
+      label: target === REJECTED_STAGE_ID ? "Application closed" : "Application withdrawn",
     });
   }
   return events;
 }
 
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-
 interface Seed {
   id: string;
   jobId: string;
   candidateId: string;
-  stage: Stage;
+  stage: string;
   days: number;
+  /** For rejected/withdrawn seeds: the stage they left from. */
+  from?: string;
   score?: number;
+  /** AI match score; omitted = the scoring call failed ("Not scored"). */
+  match?: number;
+  reason?: string;
 }
 
 const applicationSeeds: Seed[] = [
-  // Frontend Intern (job-1) — the demo board, deliberately well populated.
-  { id: "app-1", jobId: "job-1", candidateId: "u-cand-1", stage: "screening", days: 14, score: 8 },
-  { id: "app-2", jobId: "job-1", candidateId: "u-cand-2", stage: "applied", days: 12 },
-  { id: "app-3", jobId: "job-1", candidateId: "u-cand-3", stage: "interview", days: 16, score: 9 },
-  { id: "app-4", jobId: "job-1", candidateId: "u-cand-4", stage: "applied", days: 8 },
-  { id: "app-5", jobId: "job-1", candidateId: "u-cand-5", stage: "offer", days: 17, score: 9 },
-  { id: "app-6", jobId: "job-1", candidateId: "u-cand-6", stage: "rejected", days: 15, score: 4 },
-  { id: "app-7", jobId: "job-1", candidateId: "u-cand-7", stage: "hired", days: 18, score: 10 },
+  // Frontend Intern (job-1) — Standard pipeline, 1 of 3 confirmed.
+  { id: "app-1", jobId: "job-1", candidateId: "u-cand-1", stage: "screening", days: 14, score: 8, match: 86 },
+  { id: "app-2", jobId: "job-1", candidateId: "u-cand-2", stage: "applied", days: 12, match: 58 },
+  { id: "app-3", jobId: "job-1", candidateId: "u-cand-3", stage: "interview", days: 16, score: 9, match: 91 },
+  { id: "app-4", jobId: "job-1", candidateId: "u-cand-4", stage: "applied", days: 8, match: 64 },
+  { id: "app-5", jobId: "job-1", candidateId: "u-cand-5", stage: "offer", days: 17, score: 9, match: 82 },
+  { id: "app-6", jobId: "job-1", candidateId: "u-cand-6", stage: REJECTED_STAGE_ID, from: "screening", days: 15, score: 4, match: 41, reason: "Not selected for this role." },
+  { id: "app-7", jobId: "job-1", candidateId: "u-cand-7", stage: "final", days: 18, score: 10, match: 94 },
   { id: "app-8", jobId: "job-1", candidateId: "u-cand-8", stage: "screening", days: 7, score: 6 },
-  // Senior React Engineer (job-2)
-  { id: "app-9", jobId: "job-2", candidateId: "u-cand-1", stage: "applied", days: 6 },
-  { id: "app-10", jobId: "job-2", candidateId: "u-cand-3", stage: "screening", days: 9, score: 7 },
-  { id: "app-11", jobId: "job-2", candidateId: "u-cand-5", stage: "interview", days: 11, score: 8 },
-  { id: "app-12", jobId: "job-2", candidateId: "u-cand-2", stage: "rejected", days: 10, score: 3 },
-  // Product Designer (job-3)
-  { id: "app-13", jobId: "job-3", candidateId: "u-cand-4", stage: "applied", days: 5 },
-  { id: "app-14", jobId: "job-3", candidateId: "u-cand-7", stage: "screening", days: 7, score: 7 },
-  // Backend Engineer (job-4)
-  { id: "app-15", jobId: "job-4", candidateId: "u-cand-6", stage: "interview", days: 5, score: 8 },
-  { id: "app-16", jobId: "job-4", candidateId: "u-cand-2", stage: "applied", days: 3 },
-  { id: "app-17", jobId: "job-4", candidateId: "u-cand-3", stage: "offer", days: 6, score: 9 },
-  // QA Engineer (job-5)
-  { id: "app-18", jobId: "job-5", candidateId: "u-cand-5", stage: "applied", days: 2 },
-  // Priya (the demo candidate) also has an older closed-out application.
-  { id: "app-19", jobId: "job-7", candidateId: "u-cand-1", stage: "rejected", days: 45, score: 5 },
+  // Senior React Engineer (job-2) — Technical pipeline, 4 of 5 confirmed.
+  { id: "app-9", jobId: "job-2", candidateId: "u-cand-1", stage: "applied", days: 6, match: 79 },
+  { id: "app-10", jobId: "job-2", candidateId: "u-cand-3", stage: "tech", days: 9, score: 7, match: 73 },
+  { id: "app-11", jobId: "job-2", candidateId: "u-cand-5", stage: "hr", days: 11, score: 8, match: 88 },
+  { id: "app-12", jobId: "job-2", candidateId: "u-cand-2", stage: REJECTED_STAGE_ID, from: "tech", days: 10, score: 3, match: 37, reason: "Not selected for this role." },
+  { id: "app-20", jobId: "job-2", candidateId: "u-cand-9", stage: "final", days: 12, score: 9, match: 90 },
+  { id: "app-21", jobId: "job-2", candidateId: "u-cand-10", stage: "final", days: 12, score: 8, match: 84 },
+  { id: "app-22", jobId: "job-2", candidateId: "u-cand-11", stage: "final", days: 11, score: 8, match: 77 },
+  { id: "app-23", jobId: "job-2", candidateId: "u-cand-12", stage: "final", days: 11, score: 9, match: 92 },
+  { id: "app-24", jobId: "job-2", candidateId: "u-cand-13", stage: "coding", days: 8, score: 7, match: 69 },
+  // Product Designer (job-3) — custom pipeline, one withdrawn.
+  { id: "app-13", jobId: "job-3", candidateId: "u-cand-4", stage: "applied", days: 5, match: 55 },
+  { id: "app-14", jobId: "job-3", candidateId: "u-cand-7", stage: "portfolio", days: 7, score: 7, match: 81 },
+  { id: "app-32", jobId: "job-3", candidateId: "u-cand-12", stage: WITHDRAWN_STAGE_ID, from: "portfolio", days: 8, match: 66 },
+  // Backend Engineer (job-4) — 3 confirmed for 2 vacancies, closing.
+  { id: "app-15", jobId: "job-4", candidateId: "u-cand-6", stage: "tech", days: 5, score: 8, match: 75 },
+  { id: "app-16", jobId: "job-4", candidateId: "u-cand-2", stage: "applied", days: 3, match: 48 },
+  { id: "app-17", jobId: "job-4", candidateId: "u-cand-3", stage: "final", days: 6, score: 9, match: 89 },
+  { id: "app-29", jobId: "job-4", candidateId: "u-cand-9", stage: "final", days: 6, score: 8, match: 83 },
+  { id: "app-30", jobId: "job-4", candidateId: "u-cand-10", stage: "final", days: 6, score: 7, match: 71 },
+  { id: "app-31", jobId: "job-4", candidateId: "u-cand-11", stage: "offer", days: 5, score: 8, match: 78 },
+  // QA Engineer (job-5) — Quick exam, 3 of 3: capacity reached, still open.
+  { id: "app-18", jobId: "job-5", candidateId: "u-cand-5", stage: "applied", days: 2, match: 62 },
+  { id: "app-25", jobId: "job-5", candidateId: "u-cand-14", stage: "final", days: 4, score: 8, match: 87 },
+  { id: "app-26", jobId: "job-5", candidateId: "u-cand-4", stage: "final", days: 4, score: 7, match: 74 },
+  { id: "app-27", jobId: "job-5", candidateId: "u-cand-6", stage: "final", days: 4, score: 8, match: 80 },
+  { id: "app-28", jobId: "job-5", candidateId: "u-cand-7", stage: "exam", days: 3, match: 59 },
+  // Priya (the demo candidate) also has an older application on a closed job.
+  { id: "app-19", jobId: "job-7", candidateId: "u-cand-1", stage: REJECTED_STAGE_ID, from: "screening", days: 45, score: 5, match: 52, reason: "This position has been closed." },
 ];
 
-export const mockApplications: Application[] = applicationSeeds.map((s) => {
+const PRIYA_SKILLS = ["React", "TypeScript", "Tailwind CSS", "Zustand", "Vite"];
+
+export const mockApplications: ApplicationRecord[] = applicationSeeds.map((s) => {
   const job = mockJobs.find((j) => j.id === s.jobId)!;
   const cand = mockUsers.find((u) => u.id === s.candidateId)!;
-  const timeline = buildTimeline(s.stage, s.days);
+  const timeline = buildTimeline(job, s.stage, s.days, s.from);
+  const first = cand.name.split(" ")[0].toLowerCase();
+  const coverNote =
+    s.candidateId === "u-cand-1"
+      ? "I have been building React interfaces for two years and would love to work on a product that fixes hiring."
+      : undefined;
+  const match =
+    s.match == null
+      ? null
+      : scoreJobMatch({
+          job,
+          candidate: {
+            skills: s.candidateId === "u-cand-1" ? PRIYA_SKILLS : [],
+            coverNote,
+            resumeFileName: `${first}-resume.pdf`,
+          },
+        });
   return {
     id: s.id,
     jobId: s.jobId,
@@ -379,19 +466,21 @@ export const mockApplications: Application[] = applicationSeeds.map((s) => {
     company: job.company,
     candidateName: cand.name,
     candidateEmail: cand.email,
-    stage: s.stage,
+    stageId: s.stage,
+    rejectionReason: s.reason ?? null,
     resume: {
       key: `resumes/${s.candidateId}.pdf`,
-      fileName: `${cand.name.split(" ")[0].toLowerCase()}-resume.pdf`,
+      fileName: `${first}-resume.pdf`,
       sizeBytes: 380000 + (s.days % 7) * 42000,
       uploadedAt: daysAgo(s.days),
     },
-    coverNote:
-      s.candidateId === "u-cand-1"
-        ? "I have been building React interfaces for two years and would love to work on a product that fixes hiring."
-        : undefined,
+    coverNote,
     timeline,
     latestScore: s.score ?? null,
+    // The seed pins the number so every filter band has cards; the feedback
+    // comes from the same heuristic the adapter uses at submission.
+    matchScore: s.match ?? null,
+    matchFeedback: match?.feedback ?? null,
     createdAt: daysAgo(s.days),
     updatedAt: timeline[timeline.length - 1].at,
   };
@@ -407,7 +496,8 @@ export const mockEvaluations: Evaluation[] = [
     recruiterName: "Amit Verma",
     score: 8,
     note: "Strong portfolio, clean component structure. Comfortable with TypeScript. Worth a technical screen.",
-    stage: "applied",
+    stageId: "applied",
+    stageName: "Applied",
     createdAt: daysAgo(12),
   },
   {
@@ -417,7 +507,8 @@ export const mockEvaluations: Evaluation[] = [
     recruiterName: "Amit Verma",
     score: 9,
     note: "Excellent screening call. Explained her state-management choices clearly and asked sharp questions about our architecture.",
-    stage: "screening",
+    stageId: "screening",
+    stageName: "Screening",
     createdAt: daysAgo(9),
   },
   {
@@ -427,7 +518,8 @@ export const mockEvaluations: Evaluation[] = [
     recruiterName: "Amit Verma",
     score: 9,
     note: "Best technical interview of this batch. Recommending an offer at the top of the band.",
-    stage: "interview",
+    stageId: "interview",
+    stageName: "Interview",
     createdAt: daysAgo(5),
   },
   {
@@ -437,7 +529,8 @@ export const mockEvaluations: Evaluation[] = [
     recruiterName: "Amit Verma",
     score: 4,
     note: "Not enough hands-on React experience for this role yet. Encouraged to reapply after a few more projects.",
-    stage: "screening",
+    stageId: "screening",
+    stageName: "Screening",
     createdAt: daysAgo(11),
   },
   {
@@ -447,7 +540,8 @@ export const mockEvaluations: Evaluation[] = [
     recruiterName: "Amit Verma",
     score: 10,
     note: "Outstanding across every round. Offer accepted the same week.",
-    stage: "offer",
+    stageId: "offer",
+    stageName: "Offer",
     createdAt: daysAgo(3),
   },
   {
@@ -457,7 +551,8 @@ export const mockEvaluations: Evaluation[] = [
     recruiterName: "Amit Verma",
     score: 8,
     note: "Deep React knowledge. Slight concern about availability — confirm notice period before the next round.",
-    stage: "interview",
+    stageId: "coding",
+    stageName: "Coding Round",
     createdAt: daysAgo(4),
   },
 ];
@@ -472,6 +567,7 @@ export const mockNotifications: AppNotification[] = [
     message: 'Your application for "Frontend Intern" moved to Screening.',
     read: false,
     href: "/app/applications/app-1",
+    jobId: "job-1",
     createdAt: daysAgo(2),
   },
   {
@@ -481,6 +577,7 @@ export const mockNotifications: AppNotification[] = [
     message: 'Your application for "Senior React Engineer" was received.',
     read: false,
     href: "/app/applications/app-9",
+    jobId: "job-2",
     createdAt: daysAgo(6),
   },
   {
@@ -499,6 +596,7 @@ export const mockNotifications: AppNotification[] = [
     message: 'Vikram Singh applied to "Frontend Intern".',
     read: false,
     href: "/recruiter/jobs/job-1/board",
+    jobId: "job-1",
     createdAt: daysAgo(8),
   },
   {
@@ -508,6 +606,7 @@ export const mockNotifications: AppNotification[] = [
     message: 'Meera Joshi applied to "QA Engineer".',
     read: false,
     href: "/recruiter/jobs/job-5/board",
+    jobId: "job-5",
     createdAt: daysAgo(2),
   },
   {
@@ -517,6 +616,7 @@ export const mockNotifications: AppNotification[] = [
     message: 'Kavya Menon accepted the offer for "Frontend Intern".',
     read: true,
     href: "/recruiter/jobs/job-1/board",
+    jobId: "job-1",
     createdAt: daysAgo(3),
   },
   {
@@ -525,12 +625,80 @@ export const mockNotifications: AppNotification[] = [
     kind: "account",
     message: "Rajesh Nair was invited as a Recruiter.",
     read: false,
-    href: "/admin/users",
+    href: "/admin/recruiters/u-rec-3",
     createdAt: daysAgo(4),
+  },
+  {
+    id: "n-8",
+    userId: "u-rec-1",
+    kind: "capacity-reached",
+    message:
+      'Required hiring capacity reached for "QA Engineer": 3 of 3 confirmed. This job is still open — review it and close it manually if no more candidates are required.',
+    read: false,
+    href: "/recruiter/jobs/job-5/board",
+    jobId: "job-5",
+    createdAt: daysAgo(1),
+  },
+  {
+    id: "n-9",
+    userId: "u-admin-1",
+    kind: "capacity-reached",
+    message:
+      'Required hiring capacity reached for "QA Engineer": 3 of 3 confirmed. This job is still open — review it and close it manually if no more candidates are required.',
+    read: false,
+    href: "/admin/jobs/job-5",
+    jobId: "job-5",
+    createdAt: daysAgo(1),
+  },
+  {
+    id: "n-10",
+    userId: "u-rec-2",
+    kind: "capacity-reached",
+    message:
+      'Required hiring capacity reached for "Backend Engineer (Node.js)": 3 of 2 confirmed. That is 1 more than required. This job is still open — review it and close it manually if no more candidates are required.',
+    read: true,
+    href: "/recruiter/jobs/job-4/board",
+    jobId: "job-4",
+    createdAt: daysAgo(2),
+  },
+  {
+    id: "n-11",
+    userId: "u-admin-1",
+    kind: "capacity-reached",
+    message:
+      'Required hiring capacity reached for "Backend Engineer (Node.js)": 3 of 2 confirmed. That is 1 more than required. This job is still open — review it and close it manually if no more candidates are required.',
+    read: true,
+    href: "/admin/jobs/job-4",
+    jobId: "job-4",
+    createdAt: daysAgo(2),
+  },
+  {
+    id: "n-12",
+    userId: "u-admin-1",
+    kind: "close-requested",
+    message:
+      'Sara Iyer asked to close "Backend Engineer (Node.js)" — 3 of 2 confirmed. Review it and finalize the close.',
+    read: false,
+    href: "/admin/jobs/job-4",
+    jobId: "job-4",
+    createdAt: daysAgo(1),
+  },
+  {
+    id: "n-13",
+    userId: "u-admin-1",
+    kind: "candidate-hired",
+    message: 'Kavya Menon was selected for "Frontend Intern" (Hired).',
+    read: true,
+    href: "/admin/jobs/job-1",
+    jobId: "job-1",
+    createdAt: daysAgo(3),
   },
 ];
 
 // ------------------------------------------------------ candidate profile -----
+
+const priyaResume = { fileName: "priya-resume.pdf", sizeBytes: 412000 };
+const priyaScore = scoreResumeGeneral(priyaResume);
 
 export const mockProfiles: CandidateProfile[] = [
   {
@@ -538,14 +706,16 @@ export const mockProfiles: CandidateProfile[] = [
     headline: "Frontend Developer · React & TypeScript",
     location: "Bengaluru, India",
     phone: "9876543210",
-    skills: ["React", "TypeScript", "Tailwind CSS", "Zustand", "Vite"],
+    skills: PRIYA_SKILLS,
     linkedIn: "https://linkedin.com/in/priyasharma",
     portfolio: "https://priya.dev",
     resume: {
       key: "resumes/u-cand-1.pdf",
-      fileName: "priya-resume.pdf",
-      sizeBytes: 412000,
+      ...priyaResume,
       uploadedAt: daysAgo(14),
+      generalScore: priyaScore.score,
+      generalFeedback: priyaScore.feedback,
+      scoredAt: daysAgo(14),
     },
   },
 ];

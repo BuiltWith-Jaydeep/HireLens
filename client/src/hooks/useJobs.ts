@@ -2,17 +2,23 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  cancelJobCloseRequest,
   createJob,
+  finalizeJobClose,
+  getAllJobs,
   getJob,
   getJobLocations,
+  getJobOverview,
   getJobs,
   getRecruiterJobs,
-  setJobStatus,
+  requestJobClose,
   updateJob,
+  type AdminJobFilters,
   type JobFilters,
 } from "../lib/api";
-import type { JobInput, JobStatus } from "../types";
-import { qk } from "./queryKeys";
+import type { CloseChoice } from "../lib/pipeline";
+import type { JobInput, StageMoves } from "../types";
+import { invalidateHiring, qk } from "./queryKeys";
 
 export function useJobs(filters: JobFilters = {}) {
   return useQuery({
@@ -48,39 +54,70 @@ export function useRecruiterJobs(recruiterId: string | undefined) {
   });
 }
 
+/** Admin oversight: every job in the org. */
+export function useAllJobs(filters: AdminJobFilters = {}) {
+  return useQuery({
+    queryKey: qk.adminJobs(filters),
+    queryFn: () => getAllJobs(filters),
+    placeholderData: (prev) => prev,
+  });
+}
+
+export function useJobOverview(id: string | undefined) {
+  return useQuery({
+    queryKey: qk.jobOverview(id ?? ""),
+    queryFn: () => getJobOverview(id as string),
+    enabled: Boolean(id),
+  });
+}
+
 export function useCreateJob(recruiterId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: JobInput) => createJob(input, recruiterId),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: qk.recruiterJobs(recruiterId) });
-      qc.invalidateQueries({ queryKey: ["jobs"] });
-    },
+    onSuccess: () => invalidateHiring(qc),
   });
 }
 
-export function useUpdateJob(recruiterId: string) {
+export function useUpdateJob() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, input }: { id: string; input: Partial<JobInput> }) =>
-      updateJob(id, input),
-    onSuccess: (job) => {
-      qc.invalidateQueries({ queryKey: qk.recruiterJobs(recruiterId) });
-      qc.invalidateQueries({ queryKey: qk.job(job.id) });
-      qc.invalidateQueries({ queryKey: ["jobs"] });
-    },
+    mutationFn: ({
+      id,
+      input,
+      stageMoves,
+    }: {
+      id: string;
+      input: Partial<JobInput>;
+      stageMoves?: StageMoves;
+    }) => updateJob(id, input, stageMoves),
+    onSuccess: () => invalidateHiring(qc),
   });
 }
 
-export function useSetJobStatus(recruiterId: string) {
+/** Owner recruiter: ask an admin to close the job. */
+export function useRequestJobClose(recruiterId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, status }: { id: string; status: JobStatus }) =>
-      setJobStatus(id, status),
-    onSuccess: (job) => {
-      qc.invalidateQueries({ queryKey: qk.recruiterJobs(recruiterId) });
-      qc.invalidateQueries({ queryKey: qk.job(job.id) });
-      qc.invalidateQueries({ queryKey: ["jobs"] });
-    },
+    mutationFn: (id: string) => requestJobClose(id, recruiterId),
+    onSuccess: () => invalidateHiring(qc),
+  });
+}
+
+export function useCancelJobClose(recruiterId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => cancelJobCloseRequest(id, recruiterId),
+    onSuccess: () => invalidateHiring(qc),
+  });
+}
+
+/** Admin: the final close. */
+export function useFinalizeJobClose(adminId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, choice }: { id: string; choice: CloseChoice | null }) =>
+      finalizeJobClose(id, adminId, choice),
+    onSuccess: () => invalidateHiring(qc),
   });
 }

@@ -25,6 +25,7 @@ import {
   StageBarChart,
   TrendChart,
 } from "../../features/analytics/Charts";
+import { bucketBars } from "../../features/analytics/chartData";
 import type { OrgAnalytics as OrgAnalyticsData } from "../../types";
 
 type RecruiterRow = OrgAnalyticsData["recruiterBreakdown"][number];
@@ -133,10 +134,10 @@ export default function OrgAnalytics() {
             <div className="grid gap-6 xl:grid-cols-2">
               <Section
                 title="Pipeline distribution"
-                description="Every application in the organisation, by stage."
+                description="Every application in the organisation, grouped by progress."
               >
                 <Card>
-                  <StageBarChart data={a.stageCounts} />
+                  <StageBarChart data={bucketBars(a.bucketCounts)} />
                 </Card>
               </Section>
 

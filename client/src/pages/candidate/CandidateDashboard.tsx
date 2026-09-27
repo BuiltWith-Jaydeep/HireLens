@@ -109,15 +109,12 @@ export default function CandidateDashboard() {
 }
 
 function SummaryTiles({ apps }: { apps: Application[] }) {
+  // Every job has its own stages, so the tiles count progress, not names.
   const active = apps.filter(
-    (a) => !["hired", "rejected"].includes(a.stage)
+    (a) => a.stage.kind === "applied" || a.stage.kind === "active"
   ).length;
-  const inReview = apps.filter((a) =>
-    ["screening", "interview"].includes(a.stage)
-  ).length;
-  const offers = apps.filter((a) =>
-    ["offer", "hired"].includes(a.stage)
-  ).length;
+  const inProgress = apps.filter((a) => a.stage.kind === "active").length;
+  const selected = apps.filter((a) => a.stage.kind === "final").length;
 
   return (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -128,18 +125,18 @@ function SummaryTiles({ apps }: { apps: Application[] }) {
         icon={<FileTextIcon size={20} />}
       />
       <StatTile
-        label="In review"
-        value={inReview}
-        hint="Screening or interview"
+        label="In progress"
+        value={inProgress}
+        hint="Past Applied, still being reviewed"
         icon={<ClockIcon size={20} />}
         tone="var(--stage-screening)"
       />
       <StatTile
-        label="Offers"
-        value={offers}
-        hint={offers > 0 ? "Congratulations!" : "Keep going"}
+        label="Selected"
+        value={selected}
+        hint={selected > 0 ? "Congratulations!" : "Keep going"}
         icon={<SparklesIcon size={20} />}
-        tone="var(--stage-offer)"
+        tone="var(--stage-hired)"
       />
     </div>
   );

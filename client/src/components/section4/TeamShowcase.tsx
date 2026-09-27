@@ -88,9 +88,7 @@ function ScrambleText({ text }: { text: string }) {
   useEffect(() => {
     let iteration = 0;
     const chars = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ#$@&%*+?_";
-    let interval: any;
-
-    interval = setInterval(() => {
+    const interval = setInterval(() => {
       setDisplayedText(() => {
         return text
           .split("")
@@ -119,6 +117,12 @@ function ScrambleText({ text }: { text: string }) {
 export default function TeamShowcase() {
   const [activeIdx, setActiveIdx] = useState(0);
   const [progress, setProgress] = useState(0);
+  // Reset progress whenever the active member changes (adjust state during render, not in an effect).
+  const [progressIdx, setProgressIdx] = useState(0);
+  if (progressIdx !== activeIdx) {
+    setProgressIdx(activeIdx);
+    setProgress(0);
+  }
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const cursorRef = useRef<HTMLDivElement>(null);
@@ -258,7 +262,6 @@ export default function TeamShowcase() {
 
   // Progress timer (8s loop)
   useEffect(() => {
-    setProgress(0);
     const intervalTime = 100;
     const totalDuration = 8000;
     const increment = (intervalTime / totalDuration) * 100;
@@ -326,13 +329,13 @@ export default function TeamShowcase() {
         const ry = p.cy;
         const rz = p.cz;
 
-        let rotX = rx * Math.cos(angleY) - rz * Math.sin(angleY);
-        let rotZ = rx * Math.sin(angleY) + rz * Math.cos(angleY);
-        let rotY = ry;
+        const rotX = rx * Math.cos(angleY) - rz * Math.sin(angleY);
+        const rotZ = rx * Math.sin(angleY) + rz * Math.cos(angleY);
+        const rotY = ry;
 
-        let finalY = rotY * Math.cos(angleX) - rotZ * Math.sin(angleX);
-        let finalZ = rotY * Math.sin(angleX) + rotZ * Math.cos(angleX);
-        let finalX = rotX;
+        const finalY = rotY * Math.cos(angleX) - rotZ * Math.sin(angleX);
+        const finalZ = rotY * Math.sin(angleX) + rotZ * Math.cos(angleX);
+        const finalX = rotX;
 
         const scale = perspective / (perspective + finalZ + 140);
         p.projX = centerX + finalX * scale * 2.8;

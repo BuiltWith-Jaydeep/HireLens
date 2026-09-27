@@ -1,0 +1,164 @@
+Top-level (monorepo-lite)
+
+my-project/
+├── frontend/                 # Vite + React SPA
+├── backend/                  # Express + Supabase API
+├── supabase/                 # migrations + seed (shared source of truth)
+│   ├── migrations/           # timestamped .sql — DDL, RLS policies
+│   └── seed.sql
+├── docs/                     # architecture, decisions, RBAC design
+├── .env.example              # documents every var (real .env is gitignored)
+├── .gitignore
+├── README.md
+└── CLAUDE.md                 # repo-wide rules (like BoulderSoft's)
+Why split supabase/ out of backend: migrations are the DB contract both sides depend on — keep them neutral, not owned by the API layer.
+
+Frontend — feature-based, not type-based
+This is the key upgrade over BoulderSoft. Instead of context/ holding 30 flat files and modules.jsx holding 10 stubs, each feature owns its page + context + components + CSS in one folder.
+
+
+frontend/
+├── src/
+│   ├── app/                        # app shell & wiring (not features)
+│   │   ├── App.jsx                 # <Routes> only — thin
+│   │   ├── AppProviders.jsx        # compose() all providers
+│   │   ├── routes.jsx              # route table (data-driven, optional)
+│   │   └── Shell.jsx               # Sidebar + Topbar layout wrapper
+│   │
+│   ├── features/                   # ⭐ ONE folder per domain — self-contained
+│   │   ├── tasks/
+│   │   │   ├── TasksPage.jsx        # default export, the route target
+│   │   │   ├── TasksContext.jsx     # createDomainContext()
+│   │   │   ├── TaskForm.jsx         # sub-components local to this feature
+│   │   │   ├── TaskDetail.jsx
+│   │   │   ├── tasks.css
+│   │   │   └── index.js             # re-exports: page + provider + hook
+│   │   ├── projects/
+│   │   ├── submittals/
+│   │   └── change-orders/           # was a modules.jsx stub — now a real folder
+│   │
+│   ├── components/                  # SHARED UI only (used by 2+ features)
+│   │   ├── ui/                      # Modal, Table, Badge, KPI, Field…
+│   │   │   ├── Modal.jsx
+│   │   │   ├── Table.jsx
+│   │   │   └── index.js             # barrel: import { Modal } from '@/components/ui'
+│   │   ├── Sidebar.jsx
+│   │   ├── Topbar.jsx
+│   │   └── ThemeToggle.jsx
+│   │
+│   ├── context/                     # ONLY truly cross-cutting contexts
+│   │   ├── createDomainContext.jsx  # the factory
+│   │   ├── AuthContext.jsx
+│   │   ├── ThemeContext.jsx
+│   │   └── ProjectsContext.jsx      # if global (many features read it)
+│   │
+│   ├── lib/                         # framework glue
+│   │   ├── apiClient.js             # the ONE fetch wrapper — no ad-hoc fetch()
+│   │   ├── supabaseClient.js
+│   │   └── runtimeConfig.js
+│   │
+│   ├── hooks/                       # shared reusable hooks (useDebounce…)
+│   ├── utils/                       # pure functions (crossModule.js, format.js)
+│   ├── styles/                      # global.css, theme tokens ONLY
+│   │   ├── global.css
+│   │   └── tokens.css               # --accent, --bg, --ink…
+│   ├── data/                        # sampleData.js / seed (until backend lands)
+│   └── main.jsx                     # entry
+│
+├── public/
+├── index.html
+├── vite.config.js
+└── package.json
+The rule that keeps it clean
+A feature folder is a black box. Everything only it uses lives inside it. The moment a component/context is used by a 2nd feature, it graduates to components/ or context/.
+context/ stays small — only Auth, Theme, and genuinely global domains. Feature-local contexts live with their feature. This kills the flat-sprawl problem.
+No modules.jsx. Every domain is a real folder from day one, even if the page is a one-line stub. No shared catch-all file = no merge conflicts.
+Barrel index.js per feature so imports read clean: import { TasksPage, useTasks } from '@/features/tasks'.
+Set up a @/ alias in vite.config.js → src/ so you never write ../../../.
+Backend — layered, thin routes
+BoulderSoft's generic-allowlist pattern is genuinely good — keep it. Structure the rest in clear layers:
+
+
+backend/
+├── src/
+│   ├── server.js               # bootstrap: app.listen, mount routers, middleware order
+│   ├── app.js                  # express() + middleware wiring (testable, no listen)
+│   │
+│   ├── routes/                 # HTTP layer — thin, no business logic
+│   │   ├── index.js            # mounts all routers
+│   │   ├── health.js           # /health + /ready
+│   │   ├── data.js             # generic /:table CRUD (the allowlist pattern)
+│   │   └── auth.js
+│   │
+│   ├── controllers/            # request → response glue (validate, call service)
+│   ├── services/               # ⭐ business logic lives here, not in routes
+│   │   ├── tasks.service.js
+│   │   └── notify.service.js
+│   │
+│   ├── lib/                    # infra clients & config
+│   │   ├── supabaseAdmin.js
+│   │   ├── tableAllowlist.js   # ALLOWED_TABLES — the security boundary
+│   │   ├── redis.js
+│   │   └── logger.js
+│   │
+│   ├── middleware/             # auth, errorHandler, rateLimit, cors
+│   └── scripts/                # importers, one-off jobs (build-check.js)
+│
+├── tests/
+├── .env                        # gitignored — real secrets
+└── package.json
+Layer rule: routes → controllers → services → lib. Routes never touch the DB directly; services never touch req/res. This is the one thing BoulderSoft's data.js blurs — fine for generic CRUD, but put anything custom in a service.
+
+Non-negotiable habits (learned from BoulderSoft's pain)
+.env.example committed, .env gitignored — documents every var without leaking secrets. (BoulderSoft got burned by a hardcoded credential.)
+One apiClient.js — all network calls go through it. No fetch() scattered in components.
+Migrations are the schema source of truth — never guess column names from sibling tables.
+Design tokens in one CSS file — every color is a var(--x), so dark/light theming is free.
+Feature isolation — if you can't delete a feature folder without touching 10 other files, the structure has leaked.
+Bottom line: same stack, same conventions you know — but organized by feature, not by file type, with a small shared core (components/, context/, lib/, utils/). That single change is what BoulderSoft's structure was missing, and it scales cleanly through "medium" without ever needing the modules.jsx catch-all.
+
+Want me to scaffold this as a real starter (actual folders + a factory, one example feature wired end-to-end, apiClient.js, Vite alias, .env.example, and a starter CLAUDE.md) so you can git init and start building?
+
+dont change just tell me theory do not change anything
+Understood — theory only, nothing touched. Here's the reasoning behind the structure, so you understand why each choice is made rather than just copying folders.
+
+The core principle: organize by feature, not by file type
+There are two ways to structure an app:
+
+Type-based (what BoulderSoft does): all pages in pages/, all contexts in context/, all styles in styles/. Files are grouped by what they are.
+Feature-based (recommended): everything for one domain — its page, context, sub-components, CSS — lives together in one folder. Files are grouped by what they do.
+Why feature-based wins as you grow: when you work on "Tasks," everything you need is in one place. You're not jumping between four distant folders. When a feature dies, you delete one folder. When two people work on two features, they never touch the same files. Type-based folders slowly become dumping grounds (that's exactly how BoulderSoft's flat context/ and its modules.jsx catch-all happened).
+
+The one rule that keeps it clean: the promotion rule
+Code that only one feature uses → stays inside that feature's folder.
+The moment a second feature needs it → it "graduates" up to a shared folder (components/, context/, lib/, utils/).
+This single rule prevents both failure modes: features don't secretly depend on each other's internals, and shared code doesn't get duplicated. It also naturally keeps your shared context/ folder tiny — only genuinely global things (Auth, Theme) live there; feature-specific state lives with the feature.
+
+Why a small shared "core" still exists
+Feature-based doesn't mean everything is a feature. You still keep a thin shared layer:
+
+components/ui/ — the primitives (Modal, Table, Badge). Building these once and reusing them is what makes an app feel consistent. Every feature composes from the same set.
+lib/ — the framework glue: one API client, the Supabase client, config. Centralizing network calls means when the backend URL, auth header, or error handling changes, you change one file, not fifty. Scattered fetch() calls are the #1 thing that rots a frontend.
+utils/ — pure functions (formatting, cross-module logic). No React, no state, just inputs → outputs. Easy to test, safe to reuse.
+context/ — only cross-cutting state. If most features read it, it's global; if one feature owns it, it's local.
+Why the backend is layered
+The principle is separation of concerns by responsibility:
+
+Routes = HTTP only (parse the request, send the response). Thin.
+Services = business logic. This is where "what the app actually does" lives.
+Lib = infrastructure (DB client, cache, logger).
+The rule: routes never touch the database; services never touch req/res. Why it matters — business logic that's tangled into route handlers can't be tested, reused, or moved. When logic lives in a service, you can call it from an HTTP route, a cron job, or a test with equal ease. BoulderSoft's generic /:table CRUD is a fine shortcut for plain CRUD, but the moment logic gets custom, it belongs in a service, not stuffed into the route.
+
+Why migrations are their own top-level thing
+The database schema is a contract that both frontend and backend depend on. If it's buried inside the backend folder, it feels "owned" by the API. Keeping supabase/migrations/ neutral and central signals it's the shared source of truth — and the migration files (not your memory, not a sibling table's columns) are the only authority on what columns exist. That's a discipline, not just a folder choice.
+
+The habits that aren't about folders at all
+Structure is half of it. The other half is conventions that prevent decay:
+
+.env.example committed, real .env gitignored — new devs know every variable that's needed, but no secret ever lands in git.
+One API client — the single choke point for all network I/O.
+Design tokens in one place — every color/spacing is a CSS variable, so theming (dark/light) is automatic and consistent.
+Feature isolation as a test — if you can't delete a feature folder without breaking ten unrelated files, your boundaries have leaked. That's the smell to watch for.
+The whole theory in one sentence: group code by the feature it serves so each domain is a self-contained, deletable unit; keep only genuinely-shared primitives in a thin core; enforce the "promote when a second consumer appears" rule; and separate responsibilities in the backend so logic is testable and reusable.
+
+That's the reasoning. Nothing changed — happy to go deeper on any one layer if you want.

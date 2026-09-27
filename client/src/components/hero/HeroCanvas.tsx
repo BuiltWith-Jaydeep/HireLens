@@ -50,9 +50,12 @@ interface DataBlock {
   resizeSpeed: number;
 }
 
-export default function HeroCanvas() {
+export default function HeroCanvas({ paused = false }: { paused?: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const mouseRef = useRef({ x: -9999, y: -9999 });
+  // Held while the intro covers the hero, so the loop doesn't compete with it
+  const pausedRef = useRef(paused);
+  const resumeRef = useRef<() => void>(() => {});
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -391,7 +394,7 @@ export default function HeroCanvas() {
 
     // Animation frame orchestrator
     function frame(time: number) {
-      if (!isVisible) return;
+      if (!isVisible || pausedRef.current) return;
       updateAndRender(time);
       animationFrameId = requestAnimationFrame(frame);
     }
@@ -429,6 +432,10 @@ export default function HeroCanvas() {
       { threshold: 0.05 }
     );
     observer.observe(canvas);
+    resumeRef.current = () => {
+      cancelAnimationFrame(animationFrameId);
+      if (isVisible) animationFrameId = requestAnimationFrame(frame);
+    };
 
     return () => {
       cancelAnimationFrame(animationFrameId);
@@ -438,6 +445,11 @@ export default function HeroCanvas() {
       observer.disconnect();
     };
   }, []);
+
+  useEffect(() => {
+    pausedRef.current = paused;
+    if (!paused) resumeRef.current();
+  }, [paused]);
 
   return (
     <canvas 

@@ -18,7 +18,7 @@ import {
 import { clone } from "./client";
 import type {
   AppNotification,
-  Application,
+  ApplicationRecord,
   CandidateProfile,
   Evaluation,
   Job,
@@ -28,17 +28,26 @@ import type {
 interface Db {
   users: User[];
   jobs: Job[];
-  applications: Application[];
+  applications: ApplicationRecord[];
   evaluations: Evaluation[];
   notifications: AppNotification[];
   profiles: CandidateProfile[];
 }
 
-export const db: Db = {
-  users: clone(mockUsers),
-  jobs: clone(mockJobs),
-  applications: clone(mockApplications),
-  evaluations: clone(mockEvaluations),
-  notifications: clone(mockNotifications),
-  profiles: clone(mockProfiles),
-};
+function seed(): Db {
+  return {
+    users: clone(mockUsers),
+    jobs: clone(mockJobs),
+    applications: clone(mockApplications),
+    evaluations: clone(mockEvaluations),
+    notifications: clone(mockNotifications),
+    profiles: clone(mockProfiles),
+  };
+}
+
+export const db: Db = seed();
+
+/** Put the store back to the seed data (used by the test suites). */
+export function resetDb() {
+  Object.assign(db, seed());
+}

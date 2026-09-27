@@ -1,16 +1,40 @@
 // The core application record: one per (job, candidate) pair.
-// The Kanban board is a VIEW over this data grouped by `stage` — not a
-// separate model (prd.md §5).
+// The Kanban board is a VIEW over this data grouped by stage — not a separate
+// model (prd.md §5).
+//
+// An application stores only a stable `stageId`: either one of its job's
+// pipeline stage ids, or one of the two system outcomes (rejected /
+// withdrawn). Everything a screen needs to DISPLAY the stage (name, kind,
+// position) is derived from the job at read time into `stage`, so renaming or
+// reordering a job's stages can never leave applications out of sync.
 
 import type { ResumeFile } from "./user";
 
-export type Stage =
-  | "applied"
-  | "screening"
-  | "interview"
-  | "offer"
-  | "hired"
-  | "rejected";
+/** System outcomes that sit outside every job's configurable pipeline. */
+export const REJECTED_STAGE_ID = "rejected";
+export const WITHDRAWN_STAGE_ID = "withdrawn";
+export type OutcomeStageId = typeof REJECTED_STAGE_ID | typeof WITHDRAWN_STAGE_ID;
+
+/**
+ * applied   — the job's locked first stage.
+ * active    — any stage between Applied and the final stage.
+ * final     — the job's locked last stage; applications here are the
+ *             "confirmed" hires that count toward the job's vacancies.
+ * rejected  — system outcome, set by the recruiter (or by a final close).
+ * withdrawn — system outcome, set by the candidate.
+ */
+export type StageKind = "applied" | "active" | "final" | "rejected" | "withdrawn";
+
+/** Display info for an application's current stage, derived from its job. */
+export interface StageInfo {
+  id: string;
+  name: string;
+  kind: StageKind;
+  /** 0-based position in the job's pipeline; -1 for rejected/withdrawn. */
+  position: number;
+  /** Number of stages in the job's pipeline. */
+  total: number;
+}
 
 export interface Application {
   id: string;
@@ -21,52 +45,98 @@ export interface Application {
   company: string;
   candidateName: string;
   candidateEmail: string;
-  stage: Stage;
+  /** The stored, stable reference: a pipeline stage id or an outcome id. */
+  stageId: string;
+  /** Derived from the job on every read — never stored. */
+  stage: StageInfo;
+  /** Message shown to the candidate when rejected (e.g. "This position has
+   *  been closed."). */
+  rejectionReason?: string | null;
   resume: ResumeFile | null;
   coverNote?: string;
-  /** Stage transition history — powers the candidate's Application Detail timeline. */
+  /** Stage transition history — powers the candidate's timeline. */
   timeline: StageEvent[];
-  /** Latest evaluation score, denormalized so Kanban cards can show it. */
+  /** Latest recruiter evaluation (1–10), denormalized for Kanban cards. */
   latestScore?: number | null;
+  /** AI job-match score (0–100) computed once at submission. Recruiter/admin
+   *  only — candidate-facing adapters strip it. Separate from latestScore. */
+  matchScore?: number | null;
+  matchFeedback?: string[] | null;
   createdAt: string;
   updatedAt: string;
 }
 
+/** What the in-memory store (and later the DB row) actually holds. */
+export type ApplicationRecord = Omit<Application, "stage">;
+
 export interface StageEvent {
-  stage: Stage;
+  stageId: string;
+  /** Stage name at the time of the event — history keeps the old name. */
+  stageName: string;
+  kind: StageKind;
   at: string;
-  /** Human note shown on the timeline, e.g. "Moved to Screening". */
+  /** Human note shown on the timeline, e.g. "Moved to Coding Round". */
   label: string;
 }
 
-/** The pipeline order. Kanban columns render in exactly this sequence. */
-export const STAGE_ORDER: Stage[] = [
+/**
+ * Progress buckets that mean the same thing for every job, whatever its
+ * stages are called. Used where applications from different pipelines are
+ * counted together (analytics, candidate filters, dashboards).
+ */
+export type ProgressBucket = "applied" | "in-progress" | "final" | "rejected" | "withdrawn";
+
+export const BUCKET_ORDER: ProgressBucket[] = [
   "applied",
-  "screening",
-  "interview",
-  "offer",
-  "hired",
+  "in-progress",
+  "final",
   "rejected",
+  "withdrawn",
 ];
 
-export const STAGE_LABEL: Record<Stage, string> = {
+export const BUCKET_LABEL: Record<ProgressBucket, string> = {
   applied: "Applied",
-  screening: "Screening",
-  interview: "Interview",
-  offer: "Offer",
-  hired: "Hired",
+  "in-progress": "In progress",
+  final: "Selected",
   rejected: "Rejected",
+  withdrawn: "Withdrawn",
 };
 
-/**
- * Stage colors from design.md §2. Paired ALWAYS with a text label in the UI —
- * never color alone (design.md §8 accessibility).
- */
-export const STAGE_COLOR: Record<Stage, string> = {
+export const BUCKET_COLOR: Record<ProgressBucket, string> = {
   applied: "var(--stage-applied)",
-  screening: "var(--stage-screening)",
-  interview: "var(--stage-interview)",
-  offer: "var(--stage-offer)",
-  hired: "var(--stage-hired)",
+  "in-progress": "var(--stage-interview)",
+  final: "var(--stage-hired)",
   rejected: "var(--stage-rejected)",
+  withdrawn: "var(--stage-withdrawn)",
 };
+
+export function bucketOf(kind: StageKind): ProgressBucket {
+  return kind === "active" ? "in-progress" : kind;
+}
+
+/** Colors cycled through a job's middle stages, in order. Applied, final,
+ *  rejected and withdrawn always keep their own fixed colors. */
+const MIDDLE_STAGE_COLORS = [
+  "var(--stage-screening)",
+  "var(--stage-interview)",
+  "var(--stage-offer)",
+  "var(--info)",
+  "var(--accent)",
+];
+
+/** Stage color. Always paired with a text label in the UI — never color alone
+ *  (design.md §8 accessibility). */
+export function stageColor(stage: Pick<StageInfo, "kind" | "position">): string {
+  switch (stage.kind) {
+    case "applied":
+      return "var(--stage-applied)";
+    case "final":
+      return "var(--stage-hired)";
+    case "rejected":
+      return "var(--stage-rejected)";
+    case "withdrawn":
+      return "var(--stage-withdrawn)";
+    default:
+      return MIDDLE_STAGE_COLORS[(Math.max(1, stage.position) - 1) % MIDDLE_STAGE_COLORS.length];
+  }
+}
