@@ -3,59 +3,70 @@
 // A recruiter's call is filtered to their own recruiterId here, so the frontend
 // never receives org-wide data and hides rows (pages-and-dataflow.md Scenario
 // F). In the backend phase this becomes `WHERE recruiter_id = ...` in SQL.
+//
+// Jobs have different pipelines, so cross-job numbers are counted by progress
+// bucket; getJobPipelineAnalytics shows one job's real stages.
 
 import type {
-  Application,
+  ApplicationRecord,
+  BucketCount,
+  BucketTime,
+  Job,
+  JobPipelineAnalytics,
   OrgAnalytics,
+  ProgressBucket,
   RecruiterAnalytics,
-  Stage,
-  StageCount,
-  TimeInStage,
   TrendPoint,
 } from "../../types";
-import { STAGE_LABEL, STAGE_ORDER } from "../../types";
-import { clone, latency, maybeFail } from "./client";
+import { BUCKET_LABEL, BUCKET_ORDER, bucketOf } from "../../types";
+import { capacity, sorted, stageInfo } from "../pipeline";
+import { ApiError, clone, latency, maybeFail } from "./client";
 import { db } from "./store";
 
-function countByStage(apps: Application[]): StageCount[] {
-  return STAGE_ORDER.map((stage) => ({
-    stage,
-    label: STAGE_LABEL[stage],
-    count: apps.filter((a) => a.stage === stage).length,
+function kindOf(app: ApplicationRecord) {
+  const job = db.jobs.find((j) => j.id === app.jobId);
+  return job ? stageInfo(job.pipeline, app.stageId).kind : "applied";
+}
+
+function countByBucket(apps: ApplicationRecord[]): BucketCount[] {
+  return BUCKET_ORDER.map((bucket) => ({
+    bucket,
+    label: BUCKET_LABEL[bucket],
+    count: apps.filter((a) => bucketOf(kindOf(a)) === bucket).length,
   }));
 }
 
-/** Average days between consecutive timeline events, bucketed by stage. */
-function timeInStage(apps: Application[]): TimeInStage[] {
-  const totals: Partial<Record<Stage, { days: number; n: number }>> = {};
+/** Days between consecutive timeline events (the last one runs to now). */
+function durations(app: ApplicationRecord) {
+  return app.timeline.map((from, i) => {
+    const to = app.timeline[i + 1];
+    const end = to ? +new Date(to.at) : Date.now();
+    return { event: from, days: Math.max(0, (end - +new Date(from.at)) / 86400000) };
+  });
+}
 
+const avg = (b?: { days: number; n: number }) =>
+  b && b.n ? Math.round((b.days / b.n) * 10) / 10 : 0;
+
+/** Average days in the buckets that have a meaningful duration. */
+function timeInBucket(apps: ApplicationRecord[]): BucketTime[] {
+  const totals: Partial<Record<ProgressBucket, { days: number; n: number }>> = {};
   for (const app of apps) {
-    for (let i = 0; i < app.timeline.length; i++) {
-      const from = app.timeline[i];
-      const to = app.timeline[i + 1];
-      const end = to ? +new Date(to.at) : Date.now();
-      const days = Math.max(0, (end - +new Date(from.at)) / 86400000);
-      const bucket = (totals[from.stage] ??= { days: 0, n: 0 });
-      bucket.days += days;
-      bucket.n += 1;
+    for (const { event, days } of durations(app)) {
+      const b = (totals[bucketOf(event.kind)] ??= { days: 0, n: 0 });
+      b.days += days;
+      b.n += 1;
     }
   }
-
-  // Only the active pipeline stages have a meaningful duration.
-  return STAGE_ORDER.filter((s) => s !== "hired" && s !== "rejected").map(
-    (stage) => {
-      const b = totals[stage];
-      return {
-        stage,
-        label: STAGE_LABEL[stage],
-        avgDays: b && b.n ? Math.round((b.days / b.n) * 10) / 10 : 0,
-      };
-    }
-  );
+  return (["applied", "in-progress"] as ProgressBucket[]).map((bucket) => ({
+    bucket,
+    label: BUCKET_LABEL[bucket],
+    avgDays: avg(totals[bucket]),
+  }));
 }
 
 /** Applications received per day over the last `days` days. */
-function trend(apps: Application[], days = 14): TrendPoint[] {
+function trend(apps: ApplicationRecord[], days = 14): TrendPoint[] {
   const out: TrendPoint[] = [];
   for (let i = days - 1; i >= 0; i--) {
     const day = new Date(Date.now() - i * 86400000);
@@ -82,10 +93,10 @@ export async function getRecruiterAnalytics(
   return clone({
     openJobs: jobs.filter((j) => j.status === "published").length,
     totalApplications: apps.length,
-    inInterview: apps.filter((a) => a.stage === "interview").length,
-    hired: apps.filter((a) => a.stage === "hired").length,
-    stageCounts: countByStage(apps),
-    timeInStage: timeInStage(apps),
+    inProgress: apps.filter((a) => kindOf(a) === "active").length,
+    confirmed: apps.filter((a) => kindOf(a) === "final").length,
+    bucketCounts: countByBucket(apps),
+    bucketTime: timeInBucket(apps),
     applicantsPerJob: jobs.map((j) => ({
       jobId: j.id,
       jobTitle: j.title,
@@ -95,19 +106,68 @@ export async function getRecruiterAnalytics(
   });
 }
 
+/**
+ * GET /api/analytics/jobs/:id — one job's REAL stages: how many applications
+ * sit in each and how long they wait there. Scoped: a recruiter may only ask
+ * about their own job.
+ */
+export async function getJobPipelineAnalytics(
+  jobId: string,
+  recruiterId?: string
+): Promise<JobPipelineAnalytics> {
+  await latency(360, 640);
+  maybeFail("load this job's pipeline stats", "Retry in a moment.");
+
+  const job: Job | undefined = db.jobs.find(
+    (j) => j.id === jobId && (!recruiterId || j.postedByRecruiterId === recruiterId)
+  );
+  if (!job) {
+    throw new ApiError("We couldn't find that job.", 404, "Pick another job.");
+  }
+  const apps = db.applications.filter((a) => a.jobId === job.id);
+
+  const totals: Record<string, { days: number; n: number }> = {};
+  for (const app of apps) {
+    for (const { event, days } of durations(app)) {
+      const b = (totals[event.stageId] ??= { days: 0, n: 0 });
+      b.days += days;
+      b.n += 1;
+    }
+  }
+
+  const ids = [...sorted(job.pipeline).map((s) => s.id), "rejected", "withdrawn"];
+  return clone({
+    jobId: job.id,
+    jobTitle: job.title,
+    vacancies: job.vacancies,
+    confirmed: capacity(job, apps.map((a) => a.stageId)).confirmed,
+    stages: ids.map((id) => {
+      const info = stageInfo(job.pipeline, id);
+      return {
+        stageId: id,
+        name: info.name,
+        kind: info.kind,
+        position: info.position,
+        count: apps.filter((a) => a.stageId === id).length,
+        avgDays: info.kind === "applied" || info.kind === "active" ? avg(totals[id]) : 0,
+      };
+    }),
+  });
+}
+
 /** GET /api/analytics/org — admin only, across every recruiter and job. */
 export async function getOrgAnalytics(): Promise<OrgAnalytics> {
   await latency(420, 780);
   maybeFail("load organisation analytics", "Retry in a moment.");
 
-  const recruiters = db.users.filter((u) => u.role === "recruiter");
+  const recruiters = db.users.filter((u) => u.role === "recruiter" && !u.deletedAt);
 
   return clone({
     totalJobs: db.jobs.length,
     totalApplications: db.applications.length,
-    totalHires: db.applications.filter((a) => a.stage === "hired").length,
+    totalHires: db.applications.filter((a) => kindOf(a) === "final").length,
     totalRecruiters: recruiters.length,
-    stageCounts: countByStage(db.applications),
+    bucketCounts: countByBucket(db.applications),
     trend: trend(db.applications, 21),
     recruiterBreakdown: recruiters.map((r) => {
       const jobs = db.jobs.filter((j) => j.postedByRecruiterId === r.id);
@@ -118,7 +178,7 @@ export async function getOrgAnalytics(): Promise<OrgAnalytics> {
         recruiterName: r.name,
         jobs: jobs.length,
         applications: apps.length,
-        hires: apps.filter((a) => a.stage === "hired").length,
+        hires: apps.filter((a) => kindOf(a) === "final").length,
       };
     }),
   });

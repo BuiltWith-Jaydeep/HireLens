@@ -45,7 +45,8 @@ export async function addEvaluation(
     recruiterName,
     score: input.score,
     note: input.note,
-    stage: input.stage,
+    stageId: input.stageId,
+    stageName: input.stageName,
     createdAt: new Date().toISOString(),
   };
   db.evaluations.unshift(evaluation);

@@ -1,0 +1,287 @@
+// Admin · Recruiter detail — 🛡️ (UML 3.2.6).
+//
+// Everything the admin can do to one recruiter account: edit details, reset
+// the password (a new temporary one, shown once), disable / enable, and
+// delete (reassigning their active jobs first). None of these notify anyone
+// except the recruiter who receives reassigned jobs. Their jobs are listed
+// with capacity so the admin sees the whole picture.
+
+import { useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { useAllJobs } from "../../hooks/useJobs";
+import {
+  useRecruiter,
+  useRecruiters,
+  useResetRecruiterPassword,
+  useSetUserStatus,
+} from "../../hooks/useUsers";
+import { toast } from "../../stores/uiStore";
+import {
+  Avatar,
+  Badge,
+  Button,
+  Card,
+  CapacityMeter,
+  ConfirmModal,
+  EmptyState,
+  JobStatusBadge,
+  Section,
+  Skeleton,
+  SkeletonRows,
+  StateWrapper,
+  humanizeError,
+} from "../../components/ui";
+import {
+  ArrowLeftIcon,
+  BanIcon,
+  BriefcaseIcon,
+  BuildingIcon,
+  KeyIcon,
+  MailIcon,
+  PencilIcon,
+  PhoneIcon,
+  TrashIcon,
+  UserCheckIcon,
+  UsersIcon,
+} from "../../components/ui/icons";
+import { RecruiterFormModal } from "../../features/admin/RecruiterFormModal";
+import { TempPasswordModal } from "../../features/admin/TempPasswordModal";
+import { DeleteRecruiterModal } from "../../features/admin/DeleteRecruiterModal";
+import { formatDate, formatPhone, timeAgo } from "../../lib/utils/format";
+import type { RecruiterSummary } from "../../lib/api";
+import { USER_STATUS_COLOR, USER_STATUS_LABEL } from "../../types";
+
+type Dialog = "edit" | "reset" | "status" | "delete" | null;
+
+export default function RecruiterDetail() {
+  const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const recruiter = useRecruiter(id);
+
+  return (
+    <div className="flex flex-col gap-6">
+      <Link
+        to="/admin/recruiters"
+        className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-[var(--ink-2)] no-underline transition-colors hover:text-[var(--ink)]"
+      >
+        <ArrowLeftIcon size={16} aria-hidden />
+        All recruiters
+      </Link>
+
+      <StateWrapper
+        isLoading={recruiter.isLoading}
+        isError={recruiter.isError}
+        error={recruiter.error}
+        data={recruiter.data}
+        isEmpty={() => false}
+        onRetry={() => recruiter.refetch()}
+        loading={
+          <Card className="flex flex-col gap-4">
+            <Skeleton className="h-12 w-1/2" />
+            <Skeleton className="h-24 w-full" />
+          </Card>
+        }
+        empty={
+          <EmptyState
+            icon={<UsersIcon size={24} />}
+            title="Recruiter not found"
+            action={{ label: "Back to recruiters", onClick: () => navigate("/admin/recruiters") }}
+          />
+        }
+      >
+        {(r) => <Detail r={r} />}
+      </StateWrapper>
+    </div>
+  );
+}
+
+function Detail({ r }: { r: RecruiterSummary }) {
+  const navigate = useNavigate();
+  const jobs = useAllJobs({ ownerId: r.id });
+  const all = useRecruiters();
+  const reset = useResetRecruiterPassword();
+  const setStatus = useSetUserStatus();
+  const [dialog, setDialog] = useState<Dialog>(null);
+  const [password, setPassword] = useState<string | null>(null);
+
+  const disabled = r.status === "disabled";
+
+  const onReset = async () => {
+    try {
+      const res = await reset.mutateAsync(r.id);
+      setDialog(null);
+      setPassword(res.temporaryPassword);
+    } catch (err) {
+      const { message, action } = humanizeError(err);
+      toast.error(message, action);
+    }
+  };
+
+  const onToggleStatus = async () => {
+    try {
+      await setStatus.mutateAsync({ id: r.id, status: disabled ? "active" : "disabled" });
+      toast.success(
+        disabled ? "Recruiter enabled" : "Recruiter disabled",
+        disabled ? `${r.name} can log in again.` : `${r.name} can't log in. Their published jobs stay live.`
+      );
+      setDialog(null);
+    } catch (err) {
+      const { message, action } = humanizeError(err);
+      toast.error(message, action);
+    }
+  };
+
+  return (
+    <>
+      <Card className="flex flex-col gap-5">
+        <div className="flex flex-wrap items-start gap-4">
+          <Avatar name={r.name} size="lg" />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-2xl font-bold tracking-tight text-[var(--ink)]">{r.name}</h1>
+              <Badge color={USER_STATUS_COLOR[r.status]}>{USER_STATUS_LABEL[r.status]}</Badge>
+            </div>
+            <p className="mt-1 text-sm text-[var(--ink-2)]">
+              {[r.designation, r.company].filter(Boolean).join(" · ") || "Company profile not set yet"}
+            </p>
+            <p className="mt-0.5 text-xs text-[var(--ink-muted)]">Recruiter since {formatDate(r.createdAt)}</p>
+          </div>
+        </div>
+
+        <dl className="grid gap-3 text-sm sm:grid-cols-3">
+          <Info icon={<MailIcon size={15} />} label="Email" value={r.email} />
+          <Info icon={<PhoneIcon size={15} />} label="Mobile" value={r.phone ? formatPhone(r.phone) : "Not provided"} />
+          <Info icon={<BuildingIcon size={15} />} label="Company" value={r.company ?? "Not provided"} />
+        </dl>
+
+        {r.status === "invited" && (
+          <p className="glass-subtle p-3 text-xs text-[var(--ink-2)]">
+            <strong>Invited:</strong> they haven't logged in with their temporary password yet.
+          </p>
+        )}
+
+        <div className="flex flex-wrap gap-2 border-t border-[var(--glass-border-soft)] pt-4">
+          <Button variant="secondary" leftIcon={<PencilIcon size={15} />} onClick={() => setDialog("edit")}>
+            Edit details
+          </Button>
+          <Button variant="secondary" leftIcon={<KeyIcon size={15} />} onClick={() => setDialog("reset")}>
+            Reset password
+          </Button>
+          <Button
+            variant="secondary"
+            leftIcon={disabled ? <UserCheckIcon size={15} /> : <BanIcon size={15} />}
+            onClick={() => setDialog("status")}
+          >
+            {disabled ? "Enable account" : "Disable account"}
+          </Button>
+          <Button variant="ghost" leftIcon={<TrashIcon size={15} />} onClick={() => setDialog("delete")}>
+            Delete
+          </Button>
+        </div>
+      </Card>
+
+      <Section
+        title="Their jobs"
+        description={`${r.jobCounts.published} published · ${r.jobCounts.closing} awaiting close · ${r.jobCounts.draft} draft · ${r.jobCounts.closed} closed`}
+      >
+        <StateWrapper
+          isLoading={jobs.isLoading}
+          isError={jobs.isError}
+          error={jobs.error}
+          data={jobs.data}
+          onRetry={() => jobs.refetch()}
+          loading={<SkeletonRows count={3} />}
+          empty={
+            <EmptyState
+              icon={<BriefcaseIcon size={24} />}
+              title="No jobs yet"
+              description={`Jobs ${r.name.split(" ")[0]} posts will show up here.`}
+            />
+          }
+        >
+          {(rows) => (
+            <div className="flex flex-col gap-3">
+              {rows.map((j) => (
+                <Link
+                  key={j.id}
+                  to={`/admin/jobs/${j.id}`}
+                  className="glass glass-hover flex flex-wrap items-center gap-4 p-4 no-underline"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold text-[var(--ink)]">{j.title}</p>
+                    <p className="truncate text-xs text-[var(--ink-muted)]">
+                      {j.applicants} applicant{j.applicants === 1 ? "" : "s"} · {j.pipeline.length} stages · posted{" "}
+                      {timeAgo(j.createdAt)}
+                    </p>
+                  </div>
+                  <CapacityMeter confirmed={j.capacity.confirmed} vacancies={j.capacity.vacancies} compact className="w-40" />
+                  <JobStatusBadge status={j.status} size="sm" />
+                </Link>
+              ))}
+            </div>
+          )}
+        </StateWrapper>
+      </Section>
+
+      {dialog === "edit" && <RecruiterFormModal recruiter={r} onClose={() => setDialog(null)} />}
+
+      <ConfirmModal
+        open={dialog === "reset"}
+        onClose={() => setDialog(null)}
+        onConfirm={onReset}
+        title={`Reset ${r.name}'s password?`}
+        description="Their current password stops working. You'll see a new temporary password once, to share with them."
+        confirmLabel="Reset password"
+        loading={reset.isPending}
+      />
+
+      <ConfirmModal
+        open={dialog === "status"}
+        onClose={() => setDialog(null)}
+        onConfirm={onToggleStatus}
+        title={disabled ? `Enable ${r.name}?` : `Disable ${r.name}?`}
+        description={
+          disabled
+            ? "They'll be able to log in and manage their jobs again."
+            : "They won't be able to log in. Their published jobs stay live and keep receiving applications."
+        }
+        confirmLabel={disabled ? "Enable account" : "Disable account"}
+        destructive={!disabled}
+        loading={setStatus.isPending}
+      />
+
+      {dialog === "delete" && (
+        <DeleteRecruiterModal
+          recruiter={r}
+          others={all.data ?? []}
+          onClose={() => setDialog(null)}
+          onDeleted={() => navigate("/admin/recruiters")}
+        />
+      )}
+
+      {password && (
+        <TempPasswordModal
+          title="New temporary password"
+          name={r.name}
+          email={r.email}
+          password={password}
+          onClose={() => setPassword(null)}
+        />
+      )}
+    </>
+  );
+}
+
+function Info({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
+  return (
+    <div className="glass-subtle flex min-w-0 items-start gap-2.5 rounded-xl p-3">
+      <span className="mt-0.5 shrink-0" style={{ color: "var(--role)" }} aria-hidden>
+        {icon}
+      </span>
+      <div className="min-w-0">
+        <dt className="text-xs text-[var(--ink-muted)]">{label}</dt>
+        <dd className="truncate text-[var(--ink)]">{value}</dd>
+      </div>
+    </div>
+  );
+}

@@ -11,8 +11,9 @@ import {
   withdrawApplication,
   type ApplyInput,
 } from "../lib/api";
-import type { Application, Stage } from "../types";
-import { qk } from "./queryKeys";
+import { stageInfo } from "../lib/pipeline";
+import type { Application, Job } from "../types";
+import { invalidateHiring, qk } from "./queryKeys";
 
 export function useApplications(jobId: string | undefined) {
   return useQuery({
@@ -46,15 +47,11 @@ export function useRecruiterApplications(recruiterId: string | undefined) {
   });
 }
 
-export function useApplyToJob(candidateId: string) {
+export function useApplyToJob() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: ApplyInput) => applyToJob(input),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: qk.myApplications(candidateId) });
-      qc.invalidateQueries({ queryKey: ["applications"] });
-      qc.invalidateQueries({ queryKey: ["notifications"] });
-    },
+    onSuccess: () => invalidateHiring(qc),
   });
 }
 
@@ -64,24 +61,31 @@ export function useApplyToJob(candidateId: string) {
  * OPTIMISTIC: the card moves instantly; if the request fails we roll the board
  * back to the exact snapshot taken before the move, and the caller shows a
  * toast (rules.md Rule 12 + Rule 6). A failed drag must never leave the UI in a
- * wrong state.
+ * wrong state. The cache being patched is THIS job's applications only, so a
+ * move can never touch another job's board.
  */
-export function useUpdateStage(jobId: string) {
+export function useUpdateStage(job: Pick<Job, "id" | "pipeline"> | undefined) {
   const qc = useQueryClient();
+  const jobId = job?.id ?? "";
 
   return useMutation({
-    mutationFn: ({ applicationId, stage }: { applicationId: string; stage: Stage }) =>
-      updateApplicationStage(applicationId, stage),
+    mutationFn: ({ applicationId, stageId }: { applicationId: string; stageId: string }) =>
+      updateApplicationStage(applicationId, stageId),
 
-    onMutate: async ({ applicationId, stage }) => {
+    onMutate: async ({ applicationId, stageId }) => {
       // Stop in-flight refetches from clobbering our optimistic write.
       await qc.cancelQueries({ queryKey: qk.applications(jobId) });
       const previous = qc.getQueryData<Application[]>(qk.applications(jobId));
 
       qc.setQueryData<Application[]>(qk.applications(jobId), (old) =>
         (old ?? []).map((a) =>
-          a.id === applicationId
-            ? { ...a, stage, updatedAt: new Date().toISOString() }
+          a.id === applicationId && job
+            ? {
+                ...a,
+                stageId,
+                stage: stageInfo(job.pipeline, stageId),
+                updatedAt: new Date().toISOString(),
+              }
             : a
         )
       );
@@ -96,20 +100,14 @@ export function useUpdateStage(jobId: string) {
       }
     },
 
-    onSettled: () => {
-      qc.invalidateQueries({ queryKey: qk.applications(jobId) });
-      qc.invalidateQueries({ queryKey: ["notifications"] });
-      qc.invalidateQueries({ queryKey: ["recruiter-analytics"] });
-    },
+    onSettled: () => invalidateHiring(qc),
   });
 }
 
-export function useWithdrawApplication(candidateId: string) {
+export function useWithdrawApplication() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => withdrawApplication(id),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: qk.myApplications(candidateId) });
-    },
+    onSuccess: () => invalidateHiring(qc),
   });
 }

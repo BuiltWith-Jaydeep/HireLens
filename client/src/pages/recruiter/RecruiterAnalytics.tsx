@@ -2,11 +2,16 @@
 //
 // ROLE-SCOPED: getRecruiterAnalytics(recruiterId) returns only this
 // recruiter's aggregates — the frontend never fetches org data and hides it.
-// Each chart card owns its own empty state ("Not enough data yet").
+// Jobs have different pipelines, so the overview counts progress buckets
+// (Applied / In progress / Selected / Rejected / Withdrawn); the "One job"
+// section shows a single job's real stages. Each chart owns its empty state.
 
-import { useRecruiterAnalytics } from "../../hooks/useAnalytics";
+import { useState } from "react";
+import { useJobPipelineAnalytics, useRecruiterAnalytics } from "../../hooks/useAnalytics";
+import { useRecruiterJobs } from "../../hooks/useJobs";
 import { useSessionStore } from "../../stores/sessionStore";
 import {
+  CapacityMeter,
   Card,
   EmptyState,
   PageHeader,
@@ -28,6 +33,11 @@ import {
   TimeInStageChart,
   TrendChart,
 } from "../../features/analytics/Charts";
+import { bucketBars, bucketTimeBars, jobStageBars } from "../../features/analytics/chartData";
+
+const NotEnough = ({ text = "Not enough data yet." }: { text?: string }) => (
+  <p className="py-12 text-center text-sm text-[var(--ink-muted)]">{text}</p>
+);
 
 export default function RecruiterAnalytics() {
   const user = useSessionStore((s) => s.user);
@@ -37,7 +47,7 @@ export default function RecruiterAnalytics() {
     <div className="flex flex-col gap-8">
       <PageHeader
         title="Your analytics"
-        description="How your pipeline is performing. Only your jobs and candidates."
+        description="How your pipelines are performing. Only your jobs and candidates."
       />
 
       <StateWrapper
@@ -66,25 +76,23 @@ export default function RecruiterAnalytics() {
         {(a) => (
           <>
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              <StatTile
-                label="Open jobs"
-                value={a.openJobs}
-                icon={<BriefcaseIcon size={20} />}
-              />
+              <StatTile label="Open jobs" value={a.openJobs} icon={<BriefcaseIcon size={20} />} />
               <StatTile
                 label="Total applications"
                 value={a.totalApplications}
                 icon={<UsersIcon size={20} />}
               />
               <StatTile
-                label="In interview"
-                value={a.inInterview}
+                label="In progress"
+                value={a.inProgress}
+                hint="Between Applied and the final stage"
                 icon={<ClockIcon size={20} />}
                 tone="var(--stage-interview)"
               />
               <StatTile
-                label="Hired"
-                value={a.hired}
+                label="Confirmed"
+                value={a.confirmed}
+                hint="In a job's final stage"
                 icon={<UsersIcon size={20} />}
                 tone="var(--stage-hired)"
               />
@@ -92,53 +100,38 @@ export default function RecruiterAnalytics() {
 
             <div className="grid gap-6 xl:grid-cols-2">
               <Section
-                title="Applications per stage"
-                description="Where your candidates currently sit."
+                title="Where your candidates are"
+                description="Every job's pipeline differs, so this groups them by progress."
               >
                 <Card>
-                  {a.stageCounts.every((s) => s.count === 0) ? (
-                    <p className="py-12 text-center text-sm text-[var(--ink-muted)]">
-                      Not enough data yet.
-                    </p>
+                  {a.bucketCounts.every((s) => s.count === 0) ? (
+                    <NotEnough />
                   ) : (
-                    <StageBarChart data={a.stageCounts} />
+                    <StageBarChart data={bucketBars(a.bucketCounts)} />
                   )}
                 </Card>
               </Section>
 
-              <Section
-                title="Average time in stage"
-                description="How long candidates wait at each step."
-              >
+              <Section title="Average wait" description="Days candidates spend before moving on.">
                 <Card>
-                  {a.timeInStage.every((s) => s.avgDays === 0) ? (
-                    <p className="py-12 text-center text-sm text-[var(--ink-muted)]">
-                      Not enough data yet.
-                    </p>
+                  {a.bucketTime.every((s) => s.avgDays === 0) ? (
+                    <NotEnough />
                   ) : (
-                    <TimeInStageChart data={a.timeInStage} />
+                    <TimeInStageChart data={bucketTimeBars(a.bucketTime)} />
                   )}
                 </Card>
               </Section>
 
-              <Section
-                title="Applications over time"
-                description="Volume across the last two weeks."
-              >
+              <Section title="Applications over time" description="Volume across the last two weeks.">
                 <Card>
                   <TrendChart data={a.trend} />
                 </Card>
               </Section>
 
-              <Section
-                title="Applicants per job"
-                description="Which of your roles are attracting interest."
-              >
+              <Section title="Applicants per job" description="Which of your roles are attracting interest.">
                 <Card>
                   {a.applicantsPerJob.length === 0 ? (
-                    <p className="py-12 text-center text-sm text-[var(--ink-muted)]">
-                      Post a job to see this breakdown.
-                    </p>
+                    <NotEnough text="Post a job to see this breakdown." />
                   ) : (
                     <CountBarChart
                       data={a.applicantsPerJob as unknown as Record<string, unknown>[]}
@@ -149,9 +142,87 @@ export default function RecruiterAnalytics() {
                 </Card>
               </Section>
             </div>
+
+            <JobPipelineSection recruiterId={user?.id ?? ""} />
           </>
         )}
       </StateWrapper>
     </div>
+  );
+}
+
+/** One job's real stages — its own section with its own states (Rule 1). */
+function JobPipelineSection({ recruiterId }: { recruiterId: string }) {
+  const jobs = useRecruiterJobs(recruiterId);
+  const [picked, setPicked] = useState<string | null>(null);
+  const jobId = picked ?? jobs.data?.[0]?.id;
+  const stats = useJobPipelineAnalytics(jobId, recruiterId);
+
+  return (
+    <Section
+      title="One job's pipeline"
+      description="The real stages of a single job — counts and average days in each."
+      action={
+        jobs.data && jobs.data.length > 0 ? (
+          <select
+            className="hl-select min-h-9 py-1.5 text-sm sm:w-64"
+            value={jobId}
+            onChange={(e) => setPicked(e.target.value)}
+            aria-label="Choose a job"
+          >
+            {jobs.data.map((j) => (
+              <option key={j.id} value={j.id}>
+                {j.title}
+              </option>
+            ))}
+          </select>
+        ) : undefined
+      }
+    >
+      <StateWrapper
+        isLoading={jobs.isLoading || stats.isLoading}
+        isError={jobs.isError || stats.isError}
+        error={jobs.error ?? stats.error}
+        data={jobs.data?.length === 0 ? null : stats.data}
+        isEmpty={(d) => d === null}
+        onRetry={() => {
+          jobs.refetch();
+          stats.refetch();
+        }}
+        loading={
+          <Card>
+            <Skeleton className="h-64 w-full" />
+          </Card>
+        }
+        empty={<EmptyState icon={<BriefcaseIcon size={24} />} title="No jobs yet" description="Post a job to see its pipeline here." />}
+      >
+        {(d) =>
+          d && (
+            <div className="grid gap-6 xl:grid-cols-2">
+              <Card className="flex flex-col gap-4">
+                <CapacityMeter confirmed={d.confirmed} vacancies={d.vacancies} />
+                {d.stages.every((s) => s.count === 0) ? (
+                  <NotEnough text="No applications for this job yet." />
+                ) : (
+                  <StageBarChart data={jobStageBars(d.stages, "count")} />
+                )}
+              </Card>
+              <Card>
+                {d.stages.every((s) => s.avgDays === 0) ? (
+                  <NotEnough />
+                ) : (
+                  <TimeInStageChart
+                    data={jobStageBars(
+                      d.stages.filter((s) => s.kind === "applied" || s.kind === "active"),
+                      "avgDays"
+                    )}
+                  />
+                )}
+              </Card>
+            </div>
+          )
+        }
+      </StateWrapper>
+    </Section>
   );
 }

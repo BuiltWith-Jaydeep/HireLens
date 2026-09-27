@@ -16,7 +16,7 @@ import { Skeleton } from "../ui";
 const LIST_PATH: Record<string, string> = {
   candidate: "/app/notifications",
   recruiter: "/recruiter/notifications",
-  admin: "/admin",
+  admin: "/admin/notifications",
 };
 
 export function NotificationBell() {

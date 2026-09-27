@@ -40,6 +40,10 @@ import RecruiterAnalytics from "./pages/recruiter/RecruiterAnalytics";
 
 // Admin
 import AdminDashboard from "./pages/admin/AdminDashboard";
+import AdminJobs from "./pages/admin/AdminJobs";
+import AdminJobDetail from "./pages/admin/AdminJobDetail";
+import Recruiters from "./pages/admin/Recruiters";
+import RecruiterDetail from "./pages/admin/RecruiterDetail";
 import UserManagement from "./pages/admin/UserManagement";
 import OrgAnalytics from "./pages/admin/OrgAnalytics";
 
@@ -117,8 +121,13 @@ export default function App() {
           }
         >
           <Route path="/admin" element={<AdminDashboard />} />
+          <Route path="/admin/jobs" element={<AdminJobs />} />
+          <Route path="/admin/jobs/:id" element={<AdminJobDetail />} />
+          <Route path="/admin/recruiters" element={<Recruiters />} />
+          <Route path="/admin/recruiters/:id" element={<RecruiterDetail />} />
           <Route path="/admin/users" element={<UserManagement />} />
           <Route path="/admin/analytics" element={<OrgAnalytics />} />
+          <Route path="/admin/notifications" element={<NotificationsPage />} />
         </Route>
 
         <Route path="*" element={<NotFoundPage />} />

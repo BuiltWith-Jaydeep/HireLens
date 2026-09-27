@@ -26,6 +26,7 @@ export function useAddEvaluation(
       qc.invalidateQueries({ queryKey: qk.evaluations(evaluation.applicationId) });
       // The card shows the latest score, so the board must refresh too.
       qc.invalidateQueries({ queryKey: qk.applications(jobId) });
+      qc.invalidateQueries({ queryKey: qk.jobOverview(jobId) });
     },
   });
 }

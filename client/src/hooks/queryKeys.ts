@@ -1,10 +1,14 @@
 // Centralised TanStack Query keys so invalidation is never guesswork.
 
+import type { QueryClient } from "@tanstack/react-query";
+
 export const qk = {
   jobs: (filters?: unknown) => ["jobs", filters ?? {}] as const,
   job: (id: string) => ["job", id] as const,
   jobLocations: () => ["job-locations"] as const,
   recruiterJobs: (recruiterId: string) => ["recruiter-jobs", recruiterId] as const,
+  adminJobs: (filters?: unknown) => ["admin-jobs", filters ?? {}] as const,
+  jobOverview: (id: string) => ["job-overview", id] as const,
 
   applications: (jobId: string) => ["applications", jobId] as const,
   myApplications: (candidateId: string) => ["my-applications", candidateId] as const,
@@ -18,8 +22,38 @@ export const qk = {
 
   recruiterAnalytics: (recruiterId: string) =>
     ["recruiter-analytics", recruiterId] as const,
+  jobAnalytics: (jobId: string) => ["job-analytics", jobId] as const,
   orgAnalytics: () => ["org-analytics"] as const,
 
   users: () => ["users"] as const,
+  recruiters: () => ["recruiters"] as const,
+  recruiter: (id: string) => ["recruiter", id] as const,
   profile: (userId: string) => ["profile", userId] as const,
 };
+
+/**
+ * Anything that changes a job or an application's stage ripples into
+ * capacity, notifications, dashboards and analytics for every role — refresh
+ * all of them so no screen shows a stale count.
+ */
+export function invalidateHiring(qc: QueryClient) {
+  for (const key of [
+    "job",
+    "jobs",
+    "recruiter-jobs",
+    "admin-jobs",
+    "job-overview",
+    "applications",
+    "my-applications",
+    "application",
+    "recruiter-applications",
+    "notifications",
+    "recruiter-analytics",
+    "job-analytics",
+    "org-analytics",
+    "recruiters",
+    "recruiter",
+  ]) {
+    qc.invalidateQueries({ queryKey: [key] });
+  }
+}

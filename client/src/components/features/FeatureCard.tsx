@@ -17,24 +17,37 @@ interface FeatureCardProps {
   onClick: () => void;
   onSwipeLeft?: () => void;
   onSwipeRight?: () => void;
+  /** Hold the video (no download, no playback) while the landing intro is on screen. */
+  deferMedia?: boolean;
 }
 
-export default function FeatureCard({ 
-  feature, 
-  layout, 
-  active, 
-  offset, 
+export default function FeatureCard({
+  feature,
+  layout,
+  active,
+  offset,
   onClick,
   onSwipeLeft,
-  onSwipeRight 
+  onSwipeRight,
+  deferMedia = false
 }: FeatureCardProps) {
   const isStack = layout === "stack";
   const videoRef = useRef<HTMLVideoElement>(null);
+  const wasDeferredRef = useRef(false);
 
   // IntersectionObserver to pause video playback when off-screen to optimize performance
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
+
+    if (deferMedia) {
+      wasDeferredRef.current = true;
+      video.pause();
+      return;
+    }
+    // A deferred video sat at preload="none"; start loading it now the intro is gone
+    if (wasDeferredRef.current && video.readyState === 0) video.load();
+    wasDeferredRef.current = false;
 
     let observer: IntersectionObserver | undefined;
 
@@ -59,7 +72,7 @@ export default function FeatureCard({
         observer.disconnect();
       }
     };
-  }, []);
+  }, [deferMedia]);
 
   // Stacking parameters for stacked deck view using Framer Motion animation values
   const getLayoutVariants = () => {
@@ -168,11 +181,11 @@ export default function FeatureCard({
       <video
         ref={videoRef}
         src={feature.videoSrc}
-        autoPlay
+        autoPlay={!deferMedia}
         muted
         loop
         playsInline
-        preload="auto"
+        preload={deferMedia ? "none" : "auto"}
         className="absolute inset-0 w-full h-full object-cover opacity-75 select-none pointer-events-none z-0"
       />
 

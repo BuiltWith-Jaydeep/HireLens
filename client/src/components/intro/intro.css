@@ -1,0 +1,572 @@
+/* HireLens intro. Everything animates transform/opacity (plus stroke-dashoffset on a
+   few small SVG paths), so the sequence runs on the compositor while React mounts the
+   landing page underneath. IntroGate only toggles phase classes:
+     .is-b  wordmark + statement (starts once the logo image is decoded)
+     .is-c  handoff: "100%" zooms through, revealing the page inside its digits
+   Delays inside a phase are relative to that phase's start. */
+
+.intro {
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); /* expo-out */
+  --ease-io: cubic-bezier(0.76, 0, 0.24, 1);
+  --lw: clamp(240px, 36vw, 500px); /* wordmark width; every logo size derives from it */
+  --pad-x: calc(var(--lw) * 0.1);
+  --pad-y: calc(var(--lw) * 0.085);
+  --mark-w: calc(var(--lw) * 0.52);
+  --mark-h: calc(var(--mark-w) * 200 / 580);
+  --wm-h: calc(var(--lw) * 233 / 1749);
+  --tag-w: calc(var(--lw) * 0.8);
+  --tag-h: calc(var(--tag-w) * 121 / 2298);
+  --g1: calc(var(--lw) * 0.07);
+  --g2: calc(var(--lw) * 0.055);
+  --g3: calc(var(--lw) * 0.045);
+  /* distance from the mark's resting spot to the viewport centre */
+  --mark-drop: calc((var(--g1) + var(--wm-h) + var(--g2) + var(--tag-h) + var(--g3) + 2px) / 2);
+  --st-size: clamp(2.1rem, 5.4vw, 4.6rem);
+  --st-gap: clamp(1.5rem, 4vh, 2.75rem);
+  --reveal: 1.25s; /* set per handoff by IntroGate */
+
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  color: #e5e5e5;
+  touch-action: none;
+}
+
+/* ── Stage ─────────────────────────────────────────────────────────── */
+.intro-stage,
+.intro-stage-fx {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.intro-stage { background: #0a0a0a; }
+.intro-grid {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.09) 1px, transparent 1.2px);
+  background-size: 28px 28px;
+  background-position: center;
+  -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 50%, #000 20%, transparent 75%);
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 50%, #000 20%, transparent 75%);
+  opacity: 0;
+  animation: intro-fade-to 1s ease-out 0.05s forwards;
+  --to: 0.4;
+}
+.intro-orb {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 620px;
+  height: 620px;
+  margin: -310px 0 0 -310px;
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+}
+.intro-orb--cyan {
+  background: radial-gradient(circle, rgba(6, 182, 212, 0.34) 0%, rgba(6, 182, 212, 0.12) 38%, transparent 68%);
+  animation: intro-orb-cyan 1.4s var(--ease-out) 1.9s forwards;
+}
+.intro-orb--fuchsia {
+  background: radial-gradient(circle, rgba(217, 70, 239, 0.26) 0%, rgba(217, 70, 239, 0.09) 38%, transparent 68%);
+  animation: intro-orb-fuchsia 1.4s var(--ease-out) 2s forwards;
+}
+.intro-bloom {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 520px;
+  height: 520px;
+  margin: -260px 0 0 -260px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(236, 254, 255, 0.55) 0%, rgba(34, 211, 238, 0.28) 18%, rgba(34, 211, 238, 0.08) 42%, transparent 66%);
+  opacity: 0;
+  transform: scale(0.5);
+  animation: intro-bloom 1.1s var(--ease-out) 1.72s forwards;
+}
+.intro-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 85% 75% at 50% 50%, transparent 55%, #0a0a0a 100%);
+  pointer-events: none;
+}
+
+/* ── Circuit traces ────────────────────────────────────────────────── */
+.intro-traces {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  animation: intro-dim 0.9s ease-out 2.1s forwards;
+}
+.intro-traces path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.intro-trace {
+  stroke: rgba(34, 211, 238, 0.55);
+  stroke-width: 1.25;
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 1;
+  animation: intro-draw 0.95s cubic-bezier(0.65, 0, 0.35, 1) var(--d) forwards;
+}
+.intro-packet {
+  stroke: #cffafe;
+  stroke-width: 2.25;
+  stroke-dasharray: 0.07 1.2;
+  stroke-dashoffset: 0.07;
+  opacity: 0;
+  animation: intro-packet 1.05s cubic-bezier(0.55, 0, 0.45, 1) var(--d) forwards;
+}
+.intro-node {
+  fill: #67e8f9;
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(0);
+  animation: intro-pop 0.5s var(--ease-out) calc(var(--d) + 0.82s) forwards;
+}
+.intro-node-halo {
+  fill: rgba(34, 211, 238, 0.22);
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(0);
+  animation: intro-halo 0.9s var(--ease-out) calc(var(--d) + 0.82s) forwards;
+}
+
+/* ── Centre stack: glass panel (logo) + statement ──────────────────── */
+.intro-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 16px;
+}
+.intro-stack {
+  position: relative;
+}
+.intro-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--pad-y) var(--pad-x);
+  border-radius: 16px;
+}
+/* Glass surface sits on its own layer so it can fade in without touching the logo */
+.intro-glass {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.04) 60%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 12px 40px rgba(31, 38, 135, 0.18), 0 30px 80px rgba(0, 0, 0, 0.45);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
+  opacity: 0;
+  transform: scale(0.94);
+  animation: intro-glass-in 0.8s var(--ease-out) 2s forwards;
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .intro-glass { background: rgba(24, 26, 32, 0.88); }
+}
+
+.intro-mark {
+  position: relative;
+  width: var(--mark-w);
+  height: var(--mark-h);
+  transform: translate3d(0, var(--mark-drop), 0) scale(1.3);
+}
+.intro-mark svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.intro-mark-outline {
+  fill: none;
+  stroke: #e0f7fa;
+  stroke-width: 1.4;
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 1;
+  animation: intro-draw 0.75s cubic-bezier(0.65, 0, 0.35, 1) var(--d) forwards, intro-fade-out 0.5s ease-out 2.15s forwards;
+}
+.intro-mark-fill {
+  fill: #eeeeee;
+  opacity: 0;
+  animation: intro-fade-to 0.55s ease-out 1.9s forwards;
+  --to: 1;
+}
+.intro-ring {
+  fill: none;
+  stroke: rgba(103, 232, 249, 0.7);
+  stroke-width: 1.25;
+  vector-effect: non-scaling-stroke;
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 1;
+  animation: intro-draw 0.85s cubic-bezier(0.65, 0, 0.35, 1) 1.32s forwards;
+}
+.intro-ring-g {
+  transform-box: view-box;
+  transform-origin: 50% 50%;
+}
+
+.intro-wordmark {
+  position: relative;
+  width: var(--lw);
+  height: var(--wm-h);
+  margin-top: var(--g1);
+}
+.intro-tagline {
+  position: relative;
+  width: var(--tag-w);
+  height: var(--tag-h);
+  margin-top: var(--g2);
+}
+/* A glyph = a mask window onto the shared logo PNG */
+.intro-glyph {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  overflow: hidden;
+}
+.intro-glyph > span {
+  display: block;
+  height: 100%;
+  background-repeat: no-repeat;
+  transform: translate3d(0, 105%, 0);
+}
+.intro-sheen {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.intro-sheen > span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 45%;
+  background: linear-gradient(100deg, transparent 0%, rgba(255, 255, 255, 0.85) 50%, transparent 100%);
+  transform: translate3d(-120%, 0, 0);
+}
+.intro-rule {
+  width: var(--tag-w);
+  height: 2px;
+  margin-top: var(--g3);
+  border-radius: 2px;
+  background: linear-gradient(90deg, #22d3ee, #38bdf8 60%, rgba(56, 189, 248, 0));
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+
+.intro-statement {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  margin-top: var(--st-gap);
+  transform: translateX(-50%);
+  font-family: "Outfit", "Plus Jakarta Sans", system-ui, sans-serif;
+  font-weight: 800;
+  font-size: var(--st-size);
+  line-height: 1.04;
+  letter-spacing: -0.02em;
+  text-align: center;
+  white-space: nowrap;
+  color: #fafafa;
+}
+.intro-line {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.12em;
+  margin-bottom: -0.12em;
+}
+.intro-line > span {
+  display: block;
+  transform: translate3d(0, 110%, 0) scale(1.04);
+  transform-origin: 50% 100%;
+}
+.intro-focus {
+  background: linear-gradient(90deg, #22d3ee, #7dd3fc 45%, #e879f9);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ── Chrome: counter, skip, sound (dark glass, like the hero navbar) ── */
+.intro-chrome {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: intro-fade-in 0.6s ease-out 0.1s both;
+}
+.intro-chrome > * { pointer-events: auto; }
+.intro-count {
+  font-family: "Outfit", "Plus Jakarta Sans", system-ui, sans-serif;
+}
+
+/* Zoom-through reveal: a dark sheet with "100%" cut out of it */
+.intro-reveal {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  visibility: hidden;
+  pointer-events: none;
+}
+.intro-reveal text {
+  font-family: "Outfit", "Plus Jakarta Sans", system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 28px;
+  font-variant-numeric: tabular-nums;
+}
+.intro-reveal-zoom {
+  transform-origin: 0 0;
+  transform: translate(var(--t0x), var(--t0y));
+}
+.intro-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: linear-gradient(90deg, #22d3ee, #38bdf8, #e879f9);
+  transform: scaleX(0);
+  transform-origin: left center;
+  opacity: 0.7;
+}
+
+/* ── Phase B: wordmark, tagline, statement ─────────────────────────── */
+.intro.is-b .intro-mark {
+  animation: intro-mark-rest 0.9s var(--ease-io) forwards;
+}
+.intro.is-b .intro-ring-g {
+  animation: intro-ring-out 0.6s var(--ease-out) forwards;
+}
+.intro.is-b .intro-wordmark .intro-glyph > span {
+  animation: intro-rise 0.95s var(--ease-out) calc(0.3s + var(--i) * 0.045s) forwards;
+}
+.intro.is-b .intro-sheen > span {
+  animation: intro-sheen 0.8s cubic-bezier(0.45, 0, 0.2, 1) 1.5s forwards;
+}
+.intro.is-b .intro-tagline .intro-glyph > span {
+  animation: intro-rise 0.75s var(--ease-out) calc(0.85s + var(--i) * 0.03s) forwards;
+}
+.intro.is-b .intro-rule {
+  animation: intro-scale-x 0.8s var(--ease-out) 1s forwards;
+}
+.intro.is-b .intro-stack {
+  animation: intro-stack-up 1s var(--ease-io) 1.15s forwards;
+}
+.intro.is-b .intro-panel {
+  animation: intro-panel-dim 1s var(--ease-io) 1.15s forwards;
+}
+.intro.is-b .intro-line > span {
+  animation: intro-rise 1.05s var(--ease-out) calc(1.35s + var(--i) * 0.13s) forwards;
+}
+.intro.is-hold .intro-bloom {
+  animation: intro-breathe 1.8s ease-in-out infinite alternate;
+}
+
+/* ── Phase C: "100%" travels to centre, grows, and opens the page ──── */
+.intro.is-c,
+.intro.is-c .intro-chrome > * { pointer-events: none; }
+.intro.is-c .intro-stage { background: transparent; }
+.intro.is-c .intro-stage-fx,
+.intro.is-c .intro-center,
+.intro.is-c .intro-chrome {
+  animation: intro-fade-out 0.3s ease-out forwards;
+}
+.intro.is-c .intro-count-num { visibility: hidden; }
+.intro.is-c .intro-reveal {
+  visibility: visible;
+  animation: intro-reveal-out var(--reveal) linear forwards;
+}
+.intro.is-c .intro-reveal-zoom {
+  animation: intro-zoom var(--reveal) forwards;
+}
+
+/* ── Keyframes ─────────────────────────────────────────────────────── */
+@keyframes intro-fade-to { to { opacity: var(--to, 1); } }
+@keyframes intro-fade-in { from { opacity: 0; } }
+@keyframes intro-fade-out { to { opacity: 0; } }
+@keyframes intro-dim { to { opacity: 0.22; } }
+@keyframes intro-draw { to { stroke-dashoffset: 0; } }
+@keyframes intro-packet {
+  0% { opacity: 1; stroke-dashoffset: 0.07; }
+  85% { opacity: 1; }
+  100% { opacity: 0; stroke-dashoffset: -1; }
+}
+@keyframes intro-pop {
+  0% { transform: scale(0); }
+  60% { transform: scale(1.5); }
+  100% { transform: scale(1); }
+}
+@keyframes intro-halo {
+  0% { transform: scale(0); opacity: 1; }
+  100% { transform: scale(1); opacity: 0.6; }
+}
+@keyframes intro-bloom {
+  0% { opacity: 0; transform: scale(0.5); }
+  35% { opacity: 1; transform: scale(1.12); }
+  100% { opacity: 0.4; transform: scale(1); }
+}
+@keyframes intro-breathe {
+  from { opacity: 0.4; }
+  to { opacity: 0.65; }
+}
+@keyframes intro-orb-cyan {
+  from { opacity: 0; transform: translate3d(-34%, -8%, 0) scale(0.85); }
+  to { opacity: 1; transform: translate3d(-26%, -18%, 0) scale(1); }
+}
+@keyframes intro-orb-fuchsia {
+  from { opacity: 0; transform: translate3d(34%, 16%, 0) scale(0.85); }
+  to { opacity: 1; transform: translate3d(26%, 22%, 0) scale(1); }
+}
+@keyframes intro-glass-in {
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes intro-mark-rest {
+  from { transform: translate3d(0, var(--mark-drop), 0) scale(1.3); }
+  to { transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes intro-ring-out {
+  to { opacity: 0; transform: scale(1.35); }
+}
+@keyframes intro-rise {
+  to { transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes intro-sheen {
+  to { transform: translate3d(260%, 0, 0); }
+}
+@keyframes intro-scale-x {
+  to { transform: scaleX(1); }
+}
+@keyframes intro-stack-up {
+  to { transform: translate3d(0, calc((var(--st-size) * 2.08 + var(--st-gap)) / -2), 0); }
+}
+@keyframes intro-panel-dim {
+  to { opacity: 0.6; transform: scale(0.9); }
+}
+/* Pivot sits on the "1" stem: travel + grow to centre, then accelerate into it */
+@keyframes intro-zoom {
+  0% {
+    transform: translate(var(--t0x), var(--t0y)) scale(1);
+    animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
+  }
+  32% {
+    transform: translate(var(--t1x), var(--t1y)) scale(var(--s1));
+    animation-timing-function: cubic-bezier(0.7, 0, 0.84, 0);
+  }
+  100% { transform: translate(var(--t2x), var(--t2y)) scale(var(--s2)); }
+}
+@keyframes intro-reveal-out {
+  0%, 78% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* ── Mobile: half the traces, slightly smaller glass blur ──────────── */
+@media (max-width: 640px) {
+  .intro {
+    --lw: clamp(220px, 70vw, 320px);
+    --st-size: min(8vw, 2.4rem);
+  }
+  .intro-trace-set--desktop { display: none; }
+  .intro-glass {
+    -webkit-backdrop-filter: blur(10px) saturate(140%);
+    backdrop-filter: blur(10px) saturate(140%);
+  }
+  .intro-orb { width: 420px; height: 420px; margin: -210px 0 0 -210px; }
+}
+
+/* ── Low-power devices: same choreography, cheaper surfaces ────────── */
+.intro--lite .intro-trace-set--desktop { display: none; }
+.intro--lite .intro-glass {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: rgba(24, 26, 32, 0.88);
+}
+.intro--lite .intro-sheen { display: none; }
+
+/* ── Reduced motion: a still brand card that fades in and out ──────── */
+.intro--reduced .intro-traces,
+.intro--reduced .intro-bloom,
+.intro--reduced .intro-ring-g,
+.intro--reduced .intro-sheen,
+.intro--reduced .intro-mark-outline,
+.intro--reduced .intro-reveal { display: none; }
+.intro--reduced *,
+.intro--reduced.is-b *,
+.intro--reduced.is-c * { animation: none !important; }
+.intro--reduced .intro-orb--cyan { opacity: 1; transform: translate3d(-26%, -18%, 0); }
+.intro--reduced .intro-orb--fuchsia { opacity: 1; transform: translate3d(26%, 22%, 0); }
+.intro--reduced .intro-grid { opacity: 0.4; }
+.intro--reduced .intro-chrome { opacity: 1; }
+.intro--reduced .intro-glass { opacity: 1; transform: none; }
+.intro--reduced .intro-mark { transform: none; }
+.intro--reduced .intro-mark-fill { opacity: 1; }
+.intro--reduced .intro-glyph > span,
+.intro--reduced .intro-line > span { transform: none; }
+.intro--reduced .intro-rule { transform: none; }
+.intro--reduced .intro-stack { transform: translate3d(0, calc((var(--st-size) * 2.08 + var(--st-gap)) / -2), 0); }
+.intro--reduced .intro-center {
+  opacity: 0;
+  animation: intro-fade-to 0.5s ease-out forwards !important;
+  --to: 1;
+}
+.intro--reduced.is-c {
+  animation: intro-fade-out 0.45s ease-out forwards !important;
+}
+.intro--reduced.is-c .intro-stage { background: #0a0a0a; }
+
+/* ── Hero handoff (used by HeroSection while the intro is on screen) ── */
+.hero-intro--pending .hero-rise { opacity: 0; transform: translate3d(0, 40px, 0); }
+.hero-intro--pending .hero-line > span { transform: translate3d(0, 110%, 0); }
+.hero-intro--pending .hero-rise-nav { opacity: 0; transform: translate3d(0, -12px, 0); }
+.hero-intro .hero-line {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.12em;
+  margin-bottom: -0.12em;
+}
+.hero-intro .hero-line > span { display: block; }
+.hero-intro--play .hero-rise {
+  animation: hero-rise 0.9s cubic-bezier(0.16, 1, 0.3, 1) calc(0.55s + var(--i) * 0.08s) both;
+}
+.hero-intro--play .hero-line > span {
+  animation: hero-line 1s cubic-bezier(0.16, 1, 0.3, 1) calc(0.55s + var(--i) * 0.08s) both;
+}
+.hero-intro--play .hero-rise-nav {
+  animation: hero-nav 0.8s cubic-bezier(0.16, 1, 0.3, 1) 0.6s both;
+}
+@keyframes hero-rise {
+  from { transform: translate3d(0, 40px, 0); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes hero-line {
+  from { transform: translate3d(0, 110%, 0); }
+  to { transform: none; }
+}
+@keyframes hero-nav {
+  from { transform: translate3d(0, -12px, 0); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-intro--pending .hero-rise,
+  .hero-intro--pending .hero-rise-nav,
+  .hero-intro--pending .hero-line > span { transform: none; }
+  .hero-intro--play .hero-rise,
+  .hero-intro--play .hero-rise-nav,
+  .hero-intro--play .hero-line > span { animation: hero-fade 0.5s ease-out 0.4s both; }
+}
+@keyframes hero-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}

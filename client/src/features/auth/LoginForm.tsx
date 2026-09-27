@@ -7,6 +7,7 @@ import AuthLayout from "./AuthLayout";
 import { Eye, EyeOff, Mail, Lock, Sparkles, User, Briefcase, ShieldCheck } from "lucide-react";
 import { DEMO_USERS, HOME_FOR_ROLE, useSessionStore } from "../../stores/sessionStore";
 import { mockUsers } from "../../lib/api/mockData";
+import { getAccountStatus } from "../../lib/api";
 import type { Role, User as UserType } from "../../types";
 
 const loginSchema = z.object({
@@ -108,6 +109,15 @@ export default function LoginForm() {
     setIsSubmitting(true);
     try {
       const user = await mockSignIn(values);
+      // UML 3.2.2: a disabled (or deleted) account can't log in. Checked only
+      // after the credentials matched, so status never leaks to a bad guess.
+      const status = await getAccountStatus(user.id);
+      if (status === "disabled" || status === "deleted") {
+        setSubmitError(
+          "This account has been disabled, so you can't log in. Contact your HireLens admin to have it re-enabled."
+        );
+        return;
+      }
       handleSuccessfulLogin(user);
     } catch {
       setSubmitError(

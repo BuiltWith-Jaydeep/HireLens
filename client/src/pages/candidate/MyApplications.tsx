@@ -1,7 +1,10 @@
 // My Applications — 🧑 (pages-and-dataflow.md §8).
 //
 // Filter/sort + a responsive table. NEVER shows scores or recruiter notes —
-// the candidate side simply never fetches evaluations.
+// the candidate side simply never fetches evaluations (and the adapter strips
+// the AI match score). Each job has its own stage names, so the filter uses
+// progress (Applied / In progress / Selected / Rejected / Withdrawn) and the
+// badge shows that job's real stage.
 
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -20,8 +23,8 @@ import {
 } from "../../components/ui";
 import { FileTextIcon } from "../../components/ui/icons";
 import { formatDate, timeAgo } from "../../lib/utils/format";
-import type { Application, Stage } from "../../types";
-import { STAGE_LABEL, STAGE_ORDER } from "../../types";
+import type { Application, ProgressBucket } from "../../types";
+import { BUCKET_LABEL, BUCKET_ORDER, bucketOf } from "../../types";
 
 type SortKey = "recent" | "oldest" | "stage";
 
@@ -30,16 +33,23 @@ export default function MyApplications() {
   const navigate = useNavigate();
   const apps = useMyApplications(user?.id);
 
-  const [stageFilter, setStageFilter] = useState<Stage | "all">("all");
+  const [stageFilter, setStageFilter] = useState<ProgressBucket | "all">("all");
   const [sort, setSort] = useState<SortKey>("recent");
 
   const filtered = useMemo(() => {
     let rows = [...(apps.data ?? [])];
-    if (stageFilter !== "all") rows = rows.filter((a) => a.stage === stageFilter);
+    if (stageFilter !== "all") {
+      rows = rows.filter((a) => bucketOf(a.stage.kind) === stageFilter);
+    }
 
     rows.sort((a, b) => {
       if (sort === "stage") {
-        return STAGE_ORDER.indexOf(a.stage) - STAGE_ORDER.indexOf(b.stage);
+        return (
+          BUCKET_ORDER.indexOf(bucketOf(a.stage.kind)) -
+            BUCKET_ORDER.indexOf(bucketOf(b.stage.kind)) ||
+          b.stage.position / Math.max(1, b.stage.total) -
+            a.stage.position / Math.max(1, a.stage.total)
+        );
       }
       const diff = +new Date(b.createdAt) - +new Date(a.createdAt);
       return sort === "recent" ? diff : -diff;
@@ -97,17 +107,17 @@ export default function MyApplications() {
       <Card className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <label className="flex flex-1 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
           <span className="text-sm font-medium text-[var(--ink)] sm:shrink-0">
-            Stage
+            Progress
           </span>
           <select
             value={stageFilter}
-            onChange={(e) => setStageFilter(e.target.value as Stage | "all")}
+            onChange={(e) => setStageFilter(e.target.value as ProgressBucket | "all")}
             className="hl-select sm:max-w-xs"
           >
-            <option value="all">All stages</option>
-            {STAGE_ORDER.map((s) => (
+            <option value="all">All applications</option>
+            {BUCKET_ORDER.map((s) => (
               <option key={s} value={s}>
-                {STAGE_LABEL[s]}
+                {BUCKET_LABEL[s]}
               </option>
             ))}
           </select>
@@ -124,7 +134,7 @@ export default function MyApplications() {
           >
             <option value="recent">Newest first</option>
             <option value="oldest">Oldest first</option>
-            <option value="stage">Pipeline stage</option>
+            <option value="stage">Progress</option>
           </select>
         </label>
       </Card>
@@ -139,7 +149,7 @@ export default function MyApplications() {
         empty={
           hasFilter ? (
             <NoResultsState
-              query={STAGE_LABEL[stageFilter as Stage]}
+              query={BUCKET_LABEL[stageFilter as ProgressBucket]}
               onClear={() => setStageFilter("all")}
             />
           ) : (

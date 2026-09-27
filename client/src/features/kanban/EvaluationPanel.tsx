@@ -1,9 +1,10 @@
 // Candidate Evaluation Panel — 🧑‍💼 (pages-and-dataflow.md §13).
 //
-// Opens as a modal/sheet from a Kanban card: candidate info, resume, score +
-// note form, and the history of prior evaluations. The resume block owns its
-// own loading/error (Rule 1), and the history section is independent of the
-// form so a failed fetch never blocks scoring.
+// Opens as a modal/sheet from a Kanban card: candidate info, the stage moves
+// this card is allowed to make (the same rules as dragging), the AI match
+// score, resume, score + note form, and the history of prior evaluations. The
+// history section is independent of the form so a failed fetch never blocks
+// scoring. `readOnly` (admin oversight, closed jobs) hides every control.
 
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
@@ -13,7 +14,9 @@ import { useSessionStore } from "../../stores/sessionStore";
 import { toast } from "../../stores/uiStore";
 import {
   Avatar,
+  Badge,
   Button,
+  MatchScoreBadge,
   Modal,
   ScoreBadge,
   Skeleton,
@@ -21,31 +24,44 @@ import {
   TextAreaField,
   humanizeError,
 } from "../../components/ui";
-import { DownloadIcon, FileTextIcon, MailIcon } from "../../components/ui/icons";
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  DownloadIcon,
+  FileTextIcon,
+  MailIcon,
+  SparklesIcon,
+  XIcon,
+} from "../../components/ui/icons";
+import { allowedTargets, stageInfo } from "../../lib/pipeline";
 import {
   evaluationSchema,
   type EvaluationFormValues,
 } from "../../lib/validation/formSchemas";
 import { formatDateTime, formatFileSize } from "../../lib/utils/format";
-import type { Application, Stage } from "../../types";
-import { NOTE_MAX_LENGTH, STAGE_LABEL, STAGE_ORDER } from "../../types";
+import type { Application, Job } from "../../types";
+import { NOTE_MAX_LENGTH, REJECTED_STAGE_ID } from "../../types";
 
 interface EvaluationPanelProps {
   app: Application | null;
-  jobId: string;
+  job: Pick<Job, "id" | "pipeline" | "status">;
   open: boolean;
   onClose: () => void;
   /** Explicit stage move — the keyboard/no-drag path to the same action. */
-  onStageChange: (app: Application, stage: Stage) => void;
+  onStageChange?: (app: Application, stageId: string) => void;
+  /** Admin oversight / closed job: view only, no moves, no new evaluations. */
+  readOnly?: boolean;
 }
 
 export function EvaluationPanel({
   app,
-  jobId,
+  job,
   open,
   onClose,
   onStageChange,
+  readOnly,
 }: EvaluationPanelProps) {
+  const jobId = job.id;
   const user = useSessionStore((s) => s.user);
   const history = useEvaluations(app?.id);
   const addEvaluation = useAddEvaluation(
@@ -81,7 +97,8 @@ export function EvaluationPanel({
         applicationId: app.id,
         score: values.score,
         note: values.note,
-        stage: app.stage,
+        stageId: app.stageId,
+        stageName: app.stage.name,
       });
       toast.success(
         "Evaluation saved",
@@ -122,30 +139,44 @@ export function EvaluationPanel({
           </div>
         </div>
 
-        {/* ---- Explicit stage control (keyboard-friendly alternative to drag) ---- */}
-        <div className="glass-subtle flex flex-col gap-2 p-4">
-          <label
-            htmlFor="stage-select"
-            className="text-sm font-medium text-[var(--ink)]"
-          >
-            Pipeline stage
-          </label>
-          <select
-            id="stage-select"
-            className="hl-select"
-            value={app.stage}
-            onChange={(e) => onStageChange(app, e.target.value as Stage)}
-          >
-            {STAGE_ORDER.map((s) => (
-              <option key={s} value={s}>
-                {STAGE_LABEL[s]}
-              </option>
-            ))}
-          </select>
-          <p className="text-xs text-[var(--ink-muted)]">
-            Moving a candidate notifies them automatically.
+        {/* ---- Allowed stage moves (keyboard-friendly alternative to drag) ---- */}
+        {!readOnly && onStageChange && (
+          <StageActions app={app} job={job} onMove={(id) => onStageChange(app, id)} />
+        )}
+
+        {app.stage.kind === "rejected" && app.rejectionReason && (
+          <p className="glass-subtle p-3 text-sm text-[var(--ink-2)]">
+            <strong className="text-[var(--ink)]">Rejection message: </strong>
+            {app.rejectionReason}
           </p>
-        </div>
+        )}
+
+        {/* ---- AI match score (recruiter/admin only) ---- */}
+        <section>
+          <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-[var(--ink)]">
+            <SparklesIcon size={15} aria-hidden style={{ color: "var(--role)" }} />
+            AI job match
+          </h3>
+          <div className="glass-subtle flex flex-col gap-2 p-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <MatchScoreBadge score={app.matchScore} label="Match" />
+              <span className="text-xs text-[var(--ink-muted)]">
+                Computed once when they applied · separate from the 1–10 recruiter score
+              </span>
+            </div>
+            {app.matchFeedback?.length ? (
+              <ul className="flex list-disc flex-col gap-1 pl-5 text-sm text-[var(--ink-2)]">
+                {app.matchFeedback.map((f) => (
+                  <li key={f}>{f}</li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-[var(--ink-muted)]">
+                No AI feedback for this application.
+              </p>
+            )}
+          </div>
+        </section>
 
         {/* ---- Resume (own state — Rule 1) ---- */}
         <section>
@@ -202,6 +233,7 @@ export function EvaluationPanel({
         )}
 
         {/* ---- Score + note form ---- */}
+        {!readOnly && (
         <section>
           <h3 className="mb-3 text-sm font-semibold text-[var(--ink)]">
             Add an evaluation
@@ -267,6 +299,7 @@ export function EvaluationPanel({
             </div>
           </form>
         </section>
+        )}
 
         {/* ---- History (own state) ---- */}
         <section>
@@ -298,7 +331,7 @@ export function EvaluationPanel({
             </div>
           ) : !history.data?.length ? (
             <p className="glass-subtle p-4 text-sm text-[var(--ink-muted)]">
-              No evaluations yet — yours will be the first.
+              {readOnly ? "No evaluations yet." : "No evaluations yet — yours will be the first."}
             </p>
           ) : (
             <ul className="flex flex-col gap-3">
@@ -307,7 +340,7 @@ export function EvaluationPanel({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="flex items-center gap-2">
                       <ScoreBadge score={ev.score} />
-                      <StageBadge stage={ev.stage} size="sm" />
+                      <Badge size="sm" color="var(--ink-2)">{ev.stageName}</Badge>
                     </span>
                     <span className="text-xs text-[var(--ink-muted)]">
                       {ev.recruiterName} · {formatDateTime(ev.createdAt)}
@@ -321,5 +354,58 @@ export function EvaluationPanel({
         </section>
       </div>
     </Modal>
+  );
+}
+
+/** The moves this card may make right now, as explicit buttons. */
+function StageActions({
+  app,
+  job,
+  onMove,
+}: {
+  app: Application;
+  job: Pick<Job, "pipeline" | "status">;
+  onMove: (stageId: string) => void;
+}) {
+  const targets = allowedTargets(job, app.stageId).map((id) => stageInfo(job.pipeline, id));
+  const back = targets.find((t) => t.position >= 0 && t.position < app.stage.position);
+  const forward = targets.find((t) => t.position > app.stage.position);
+  const canReject = targets.some((t) => t.id === REJECTED_STAGE_ID);
+
+  return (
+    <div className="glass-subtle flex flex-col gap-2 p-4">
+      <p className="text-sm font-medium text-[var(--ink)]">Move this candidate</p>
+      {targets.length === 0 ? (
+        <p className="text-xs text-[var(--ink-muted)]">
+          {job.status === "closed"
+            ? "This job is closed, so its pipeline can't change."
+            : `${app.stage.name} is final — this card can't be moved.`}
+        </p>
+      ) : (
+        <>
+          <div className="flex flex-wrap gap-2">
+            {back && (
+              <Button size="sm" variant="secondary" leftIcon={<ArrowLeftIcon size={15} />} onClick={() => onMove(back.id)}>
+                Back to {back.name}
+              </Button>
+            )}
+            {forward && (
+              <Button size="sm" rightIcon={<ArrowRightIcon size={15} />} onClick={() => onMove(forward.id)}>
+                {forward.kind === "final" ? `Confirm — ${forward.name}` : `Forward to ${forward.name}`}
+              </Button>
+            )}
+            {canReject && (
+              <Button size="sm" variant="ghost" leftIcon={<XIcon size={15} />} onClick={() => onMove(REJECTED_STAGE_ID)}>
+                Reject
+              </Button>
+            )}
+          </div>
+          <p className="text-xs text-[var(--ink-muted)]">
+            One stage at a time, forward or back, or reject. Moving a candidate
+            notifies them automatically.
+          </p>
+        </>
+      )}
+    </div>
   );
 }

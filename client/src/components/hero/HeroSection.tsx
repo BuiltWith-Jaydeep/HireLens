@@ -1,19 +1,27 @@
+import type { CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import HeroCanvas from "./HeroCanvas";
 
+/** "pending": hidden behind the intro; "play": rising in as the intro lifts away. */
+export type HeroIntroState = "none" | "pending" | "play";
+
 interface HeroSectionProps {
   onReplayIntro: () => void;
+  intro?: HeroIntroState;
 }
 
-export default function HeroSection({ onReplayIntro }: HeroSectionProps) {
+const riseDelay = (i: number) => ({ "--i": i }) as CSSProperties;
+
+export default function HeroSection({ onReplayIntro, intro = "none" }: HeroSectionProps) {
+  const introClass = intro === "none" ? "" : ` hero-intro hero-intro--${intro}`;
   return (
-    <section className="relative w-full min-h-screen bg-neutral-950 text-neutral-200 overflow-hidden">
+    <section className={`relative w-full min-h-screen bg-neutral-950 text-neutral-200 overflow-hidden${introClass}`}>
       {/* Background radial glow */}
       <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-cyan-500/10 blur-[120px] rounded-full pointer-events-none" />
       <div className="absolute top-1/3 left-1/3 w-[300px] h-[300px] bg-fuchsia-500/10 blur-[100px] rounded-full pointer-events-none" />
 
       {/* Glassmorphic Navbar */}
-      <header className="absolute top-0 inset-x-0 z-50 border-b border-neutral-900/40 bg-neutral-950/50 backdrop-blur-md">
+      <header className="hero-rise-nav absolute top-0 inset-x-0 z-50 border-b border-neutral-900/40 bg-neutral-950/50 backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
           <div className="flex items-center">
             <img 
@@ -52,7 +60,7 @@ export default function HeroSection({ onReplayIntro }: HeroSectionProps) {
 
       {/* Dynamic sci-fi "Cyber Data Grid / Digital Matrix" background belt/band */}
       <div className="absolute top-0 left-0 w-full h-[520px] md:h-[620px] overflow-hidden pointer-events-none z-0">
-        <HeroCanvas />
+        <HeroCanvas paused={intro === "pending"} />
         {/* Soft fading gradients to eliminate hard edges at top and bottom borders */}
         <div className="absolute inset-x-0 top-0 h-36 bg-gradient-to-b from-neutral-950 to-transparent pointer-events-none" />
         <div className="absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t from-neutral-950 to-transparent pointer-events-none" />
@@ -60,29 +68,35 @@ export default function HeroSection({ onReplayIntro }: HeroSectionProps) {
 
       {/* Hero Content */}
       <div className="relative z-10 max-w-5xl mx-auto px-6 pt-32 md:pt-44 flex flex-col items-center text-center pb-24">
-        {/* Glowing Badge */}
-        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-cyan-500/30 bg-cyan-950/30 text-cyan-300 text-xs font-semibold tracking-wide backdrop-blur-sm animate-pulse mb-8 shadow-[0_0_15px_rgba(6,182,212,0.15)]">
-          <span className="w-1.5 h-1.5 rounded-full bg-cyan-400" />
-          ✨ Introducing HireLens v1.0
+        {/* Glowing Badge (wrapped so its pulse and the intro rise don't share one animation) */}
+        <div className="hero-rise" style={riseDelay(0)}>
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-cyan-500/30 bg-cyan-950/30 text-cyan-300 text-xs font-semibold tracking-wide backdrop-blur-sm animate-pulse mb-8 shadow-[0_0_15px_rgba(6,182,212,0.15)]">
+            <span className="w-1.5 h-1.5 rounded-full bg-cyan-400" />
+            ✨ Introducing HireLens v1.0
+          </div>
         </div>
 
         {/* Gradient Headline */}
         <h1 className="text-5xl md:text-7xl font-extrabold tracking-tight text-white leading-[1.1]">
-          Ditch the spreadsheets.
-          <br />
-          <span className="bg-gradient-to-r from-cyan-400 via-sky-300 to-fuchsia-400 bg-clip-text text-transparent drop-shadow-sm">
-            Hire faster.
+          <span className="hero-line"><span style={riseDelay(1)}>Ditch the spreadsheets.</span></span>
+          {intro === "none" && <br />}
+          <span className="hero-line">
+            <span style={riseDelay(2)}>
+              <span className="bg-gradient-to-r from-cyan-400 via-sky-300 to-fuchsia-400 bg-clip-text text-transparent drop-shadow-sm">
+                Hire faster.
+              </span>
+            </span>
           </span>
         </h1>
 
         {/* Subtitle */}
-        <p className="mt-8 max-w-2xl text-lg md:text-xl text-neutral-400 leading-relaxed">
+        <p style={riseDelay(3)} className="hero-rise mt-8 max-w-2xl text-lg md:text-xl text-neutral-400 leading-relaxed">
           HireLens transforms your messy tracking sheets into a streamlined,
           visual recruitment pipeline built for growing teams.
         </p>
 
         {/* CTA Buttons */}
-        <div className="mt-10 flex flex-col sm:flex-row items-center gap-4 w-full sm:w-auto">
+        <div style={riseDelay(4)} className="hero-rise mt-10 flex flex-col sm:flex-row items-center gap-4 w-full sm:w-auto">
           <Link to="/signup" className="w-full sm:w-auto px-8 py-4 rounded-xl text-neutral-950 font-bold bg-gradient-to-r from-cyan-400 to-cyan-300 hover:from-cyan-300 hover:to-cyan-200 transition-all hover:scale-[1.02] active:scale-[0.98] shadow-[0_4px_20px_rgba(34,211,238,0.3)] text-center">
             Start Free Trial
           </Link>

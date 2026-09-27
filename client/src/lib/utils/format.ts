@@ -39,8 +39,14 @@ export function formatDateTime(iso: string): string {
   })}`;
 }
 
-/** Compact INR salary range: "₹6L – ₹12L". */
-export function formatSalaryRange(min: number, max: number): string {
+/** Compact INR salary range: "₹6L – ₹12L". Salary is optional on a job. */
+export function formatSalaryRange(
+  min: number | null,
+  max: number | null
+): string {
+  if (min == null && max == null) return "Salary not disclosed";
+  if (min == null) return `Up to ${compactINR(max as number)}`;
+  if (max == null) return `From ${compactINR(min)}`;
   return `${compactINR(min)} – ${compactINR(max)}`;
 }
 

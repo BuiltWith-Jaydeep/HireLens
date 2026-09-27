@@ -19,7 +19,9 @@ export const evaluationSchema = z.object({
 });
 export type EvaluationFormValues = z.infer<typeof evaluationSchema>;
 
-/** Admin creates a recruiter account (the only recruiter-creation path). */
+/** Admin creates/edits a recruiter account (the only recruiter-creation
+ *  path). UML: name, email and company basics; the recruiter can complete
+ *  the rest of their company profile later. */
 export const createRecruiterSchema = z.object({
   name: z
     .string()
@@ -31,6 +33,17 @@ export const createRecruiterSchema = z.object({
     .trim()
     .min(1, "Enter a work email address.")
     .email("That doesn't look like a valid email address."),
+  company: z
+    .string()
+    .trim()
+    .min(2, "Which company do they recruit for?")
+    .max(80, "That company name looks too long."),
+  designation: z.string().trim().max(60, "Keep the designation under 60 characters."),
+  // Forgiving (Rule 7.6): dashes, spaces, +91 are fine — 10+ digits needed.
+  phone: z
+    .string()
+    .trim()
+    .refine((v) => v === "" || v.replace(/\D/g, "").length >= 10, "Enter a 10-digit mobile number."),
 });
 export type CreateRecruiterValues = z.infer<typeof createRecruiterSchema>;
 

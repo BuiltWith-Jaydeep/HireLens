@@ -1,18 +1,19 @@
 // Manage Jobs — 🧑‍💼 (pages-and-dataflow.md §11).
 //
-// List of the recruiter's postings with edit / open-board / close actions.
-// Closing a job is destructive-ish, so it goes through a confirm modal
-// (rules.md Rule 6).
+// The recruiter's postings with their pipeline, capacity (confirmed of
+// vacancies) and status. Closing is a deliberate, confirmed action that asks
+// an admin to finalize it (status "Closing — awaiting admin"); the recruiter
+// can withdraw that request. Reaching the vacancies never closes a job.
 
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useRecruiterJobs, useSetJobStatus } from "../../hooks/useJobs";
+import { useCancelJobClose, useRecruiterJobs, useRequestJobClose } from "../../hooks/useJobs";
 import { useRecruiterApplications } from "../../hooks/useApplications";
 import { useSessionStore } from "../../stores/sessionStore";
 import { toast } from "../../stores/uiStore";
 import {
   Button,
-  ConfirmModal,
+  CapacityMeter,
   DataTable,
   EmptyState,
   JobStatusBadge,
@@ -23,6 +24,8 @@ import {
   type Column,
 } from "../../components/ui";
 import { BriefcaseIcon, PlusIcon } from "../../components/ui/icons";
+import { CloseRequestModal } from "../../features/jobs/CloseRequestModal";
+import { capacity } from "../../lib/pipeline";
 import { formatSalaryRange, timeAgo } from "../../lib/utils/format";
 import type { Job } from "../../types";
 import { JOB_TYPE_LABEL } from "../../types";
@@ -32,17 +35,22 @@ export default function ManageJobs() {
   const navigate = useNavigate();
   const jobs = useRecruiterJobs(user?.id);
   const apps = useRecruiterApplications(user?.id);
-  const setStatus = useSetJobStatus(user?.id ?? "");
+  const requestClose = useRequestJobClose(user?.id ?? "");
+  const cancelClose = useCancelJobClose(user?.id ?? "");
 
   const [closing, setClosing] = useState<Job | null>(null);
+
+  const stageIdsFor = (jobId: string) =>
+    apps.data?.filter((a) => a.jobId === jobId).map((a) => a.stageId) ?? [];
+  const capFor = (job: Job) => capacity(job, stageIdsFor(job.id));
 
   const confirmClose = async () => {
     if (!closing) return;
     try {
-      await setStatus.mutateAsync({ id: closing.id, status: "closed" });
+      await requestClose.mutateAsync(closing.id);
       toast.success(
-        "Job closed",
-        `"${closing.title}" no longer accepts applications.`
+        "Close requested",
+        `"${closing.title}" is off the job board. An admin will finalize the close.`
       );
       setClosing(null);
     } catch (err) {
@@ -51,8 +59,15 @@ export default function ManageJobs() {
     }
   };
 
-  const countFor = (jobId: string) =>
-    apps.data?.filter((a) => a.jobId === jobId).length ?? 0;
+  const withdrawRequest = async (job: Job) => {
+    try {
+      await cancelClose.mutateAsync(job.id);
+      toast.success("Close request withdrawn", `"${job.title}" is open again.`);
+    } catch (err) {
+      const { message, action } = humanizeError(err);
+      toast.error(message, action);
+    }
+  };
 
   const columns: Column<Job>[] = [
     {
@@ -60,10 +75,10 @@ export default function ManageJobs() {
       header: "Role",
       hideOnCard: true,
       cell: (j) => (
-        <div className="min-w-0">
+        <div className="min-w-0 max-w-[18rem]">
           <p className="truncate font-medium text-[var(--ink)]">{j.title}</p>
           <p className="truncate text-xs text-[var(--ink-muted)]">
-            {j.location} · {JOB_TYPE_LABEL[j.type]}
+            {j.location} · {JOB_TYPE_LABEL[j.type]} · {j.pipeline.length} stages
           </p>
         </div>
       ),
@@ -83,17 +98,23 @@ export default function ManageJobs() {
       align: "right",
       cell: (j) => (
         <span className="font-medium tabular-nums text-[var(--ink)]">
-          {countFor(j.id)}
+          {stageIdsFor(j.id).length}
         </span>
       ),
+    },
+    {
+      key: "capacity",
+      header: "Capacity",
+      cell: (j) => {
+        const c = capFor(j);
+        return <CapacityMeter confirmed={c.confirmed} vacancies={c.vacancies} compact className="w-40" />;
+      },
     },
     {
       key: "posted",
       header: "Posted",
       cell: (j) => (
-        <span className="whitespace-nowrap text-[var(--ink-2)]">
-          {timeAgo(j.createdAt)}
-        </span>
+        <span className="whitespace-nowrap text-[var(--ink-2)]">{timeAgo(j.createdAt)}</span>
       ),
     },
     {
@@ -111,23 +132,27 @@ export default function ManageJobs() {
           // Stop the row's click handler from firing when an action is used.
           onClick={(e) => e.stopPropagation()}
         >
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => navigate(`/recruiter/jobs/${j.id}/board`)}
-          >
+          <Button size="sm" variant="secondary" onClick={() => navigate(`/recruiter/jobs/${j.id}/board`)}>
             Board
           </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => navigate(`/recruiter/jobs/${j.id}/edit`)}
-          >
-            Edit
-          </Button>
           {j.status !== "closed" && (
+            <Button size="sm" variant="ghost" onClick={() => navigate(`/recruiter/jobs/${j.id}/edit`)}>
+              Edit
+            </Button>
+          )}
+          {j.status === "published" && (
             <Button size="sm" variant="ghost" onClick={() => setClosing(j)}>
               Close
+            </Button>
+          )}
+          {j.status === "closing" && (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => withdrawRequest(j)}
+              loading={cancelClose.isPending && cancelClose.variables === j.id}
+            >
+              Withdraw close
             </Button>
           )}
         </div>
@@ -139,12 +164,9 @@ export default function ManageJobs() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Manage jobs"
-        description="Create, edit and close your postings."
+        description="Your postings, their pipelines and how close each is to its hiring target."
         action={
-          <Button
-            onClick={() => navigate("/recruiter/jobs/new")}
-            leftIcon={<PlusIcon size={16} />}
-          >
+          <Button onClick={() => navigate("/recruiter/jobs/new")} leftIcon={<PlusIcon size={16} />}>
             Post a job
           </Button>
         }
@@ -161,11 +183,8 @@ export default function ManageJobs() {
           <EmptyState
             icon={<BriefcaseIcon size={24} />}
             title="You haven't posted any jobs yet"
-            description="Your postings will show up here with their status and applicant counts."
-            action={{
-              label: "Post your first job",
-              onClick: () => navigate("/recruiter/jobs/new"),
-            }}
+            description="Your postings will show up here with their status, pipeline and hiring progress."
+            action={{ label: "Post your first job", onClick: () => navigate("/recruiter/jobs/new") }}
           />
         }
       >
@@ -179,7 +198,7 @@ export default function ManageJobs() {
               <div>
                 <p className="truncate">{j.title}</p>
                 <p className="truncate text-xs font-normal text-[var(--ink-muted)]">
-                  {j.location} · {JOB_TYPE_LABEL[j.type]}
+                  {j.location} · {JOB_TYPE_LABEL[j.type]} · {j.pipeline.length} stages
                 </p>
               </div>
             )}
@@ -187,16 +206,16 @@ export default function ManageJobs() {
         )}
       </StateWrapper>
 
-      <ConfirmModal
-        open={Boolean(closing)}
-        onClose={() => setClosing(null)}
-        onConfirm={confirmClose}
-        title="Close this job?"
-        description={`"${closing?.title}" will stop accepting new applications. Candidates already in the pipeline are unaffected, and you can reopen it later by editing the job.`}
-        confirmLabel="Close job"
-        destructive
-        loading={setStatus.isPending}
-      />
+      {closing && (
+        <CloseRequestModal
+          open
+          jobTitle={closing.title}
+          capacity={capFor(closing)}
+          loading={requestClose.isPending}
+          onCancel={() => setClosing(null)}
+          onConfirm={confirmClose}
+        />
+      )}
     </div>
   );
 }

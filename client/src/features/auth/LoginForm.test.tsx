@@ -1,0 +1,48 @@
+import { describe, expect, it } from "vitest";
+import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import LoginForm from "./LoginForm";
+import { renderApp } from "../../test/render";
+import { useSessionStore } from "../../stores/sessionStore";
+import { setUserStatus } from "../../lib/api";
+
+const login = () =>
+  renderApp(<LoginForm />, {
+    route: "/login",
+    path: "/login",
+    extraPaths: ["/recruiter", "/admin", "/app"],
+  });
+
+async function submit(email: string, password = "Password1!") {
+  await userEvent.type(screen.getByLabelText("Email Address"), email);
+  await userEvent.type(screen.getByLabelText("Password"), password);
+  await userEvent.click(screen.getByRole("button", { name: "Log In" }));
+}
+
+describe("normal login still works (demo login intentionally kept for now)", () => {
+  it("logs a recruiter in with email + password", async () => {
+    login();
+    await submit("amit@hirelens.com");
+    expect(await screen.findByText("at /recruiter")).toBeInTheDocument();
+    expect(useSessionStore.getState().user?.role).toBe("recruiter");
+  });
+
+  it("refuses a disabled account with a clear message", async () => {
+    login();
+    await submit("farhan@hirelens.com"); // seeded as disabled
+    expect(await screen.findByText(/account has been disabled/)).toBeInTheDocument();
+    expect(useSessionStore.getState().user).toBeNull();
+  });
+
+  it("lets a re-enabled account in again", async () => {
+    await setUserStatus("u-rec-4", "active");
+    login();
+    await submit("farhan@hirelens.com");
+    expect(await screen.findByText("at /recruiter")).toBeInTheDocument();
+  });
+
+  it("still offers the one-click demo logins (removal deferred until the backend)", () => {
+    login();
+    expect(screen.getByText("Quick 1-Click Demo Logins")).toBeInTheDocument();
+  });
+});

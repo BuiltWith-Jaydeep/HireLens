@@ -1,5 +1,7 @@
-// Notifications — 🧑 Candidate + 🧑‍💼 Recruiter (same pattern, role accent
-// comes from the layout). pages-and-dataflow.md §9 / §21.
+// Notifications — 🧑 Candidate + 🧑‍💼 Recruiter + 🛡️ Admin (same pattern, role
+// accent comes from the layout). pages-and-dataflow.md §9 / §21.
+// Each row carries its kind (e.g. "Capacity reached") and deep-links to the
+// job or application it's about.
 //
 // Rule 5 is the star: an empty list is an ACHIEVEMENT ("You're all caught
 // up 🎉"), not a "no data" message. Mark-as-read is optimistic.
@@ -21,6 +23,7 @@ import {
 import { BellIcon, CheckIcon } from "../../components/ui/icons";
 import { timeAgo } from "../../lib/utils/format";
 import type { AppNotification } from "../../types";
+import { NOTIFICATION_KIND_LABEL } from "../../types";
 import { cn } from "../../lib/utils";
 
 export default function NotificationsPage() {
@@ -39,7 +42,7 @@ export default function NotificationsPage() {
         description={
           unread > 0
             ? `${unread} unread ${unread === 1 ? "update" : "updates"}`
-            : "Updates about your applications appear here."
+            : "Updates about your jobs and applications appear here."
         }
         action={
           unread > 0 ? (
@@ -128,6 +131,8 @@ function NotificationRow({
           {n.message}
         </p>
         <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
+          <span className="font-medium text-[var(--ink-2)]">{NOTIFICATION_KIND_LABEL[n.kind]}</span>
+          {" · "}
           {timeAgo(n.createdAt)}
           {!n.read && (
             <>

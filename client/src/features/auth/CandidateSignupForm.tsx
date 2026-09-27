@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Link, useNavigate } from "react-router-dom";
 import { z } from "zod";
 import { Eye, EyeOff, Mail, Lock, Phone, User, FileText } from "lucide-react";
+import { SignupResumeScore } from "../ai/SignupResumeScore";
 
 // Form schemas
 const step1Schema = z.object({
@@ -634,6 +635,9 @@ export default function CandidateSignupForm() {
                   </div>
                   {step3Form.formState.errors.resume && (
                     <span className="text-[10px] text-rose-500 font-mono mt-0.5 block">{step3Form.formState.errors.resume.message}</span>
+                  )}
+                  {!step3Form.formState.errors.resume && (
+                    <SignupResumeScore file={step3Form.watch("resume")} />
                   )}
                   {step3Form.watch("resume") && !step3Form.formState.errors.resume && (
                     <div className="flex gap-4 mt-2 justify-center select-none">

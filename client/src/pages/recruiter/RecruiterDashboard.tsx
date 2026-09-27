@@ -10,6 +10,7 @@ import { useRecruiterApplications } from "../../hooks/useApplications";
 import { useSessionStore } from "../../stores/sessionStore";
 import {
   Button,
+  CapacityMeter,
   EmptyState,
   JobStatusBadge,
   PageHeader,
@@ -27,6 +28,7 @@ import {
   UsersIcon,
 } from "../../components/ui/icons";
 import { timeAgo } from "../../lib/utils/format";
+import { capacity } from "../../lib/pipeline";
 import type { Application, Job } from "../../types";
 
 export default function RecruiterDashboard() {
@@ -114,8 +116,8 @@ export default function RecruiterDashboard() {
                 <JobRow
                   key={job.id}
                   job={job}
-                  applicants={
-                    apps.data?.filter((a) => a.jobId === job.id).length ?? 0
+                  stageIds={
+                    apps.data?.filter((a) => a.jobId === job.id).map((a) => a.stageId) ?? []
                   }
                 />
               ))}
@@ -129,9 +131,9 @@ export default function RecruiterDashboard() {
 
 function SummaryTiles({ apps, jobs }: { apps: Application[]; jobs: Job[] }) {
   const openJobs = jobs.filter((j) => j.status === "published").length;
-  const newApplicants = apps.filter((a) => a.stage === "applied").length;
-  const inInterview = apps.filter((a) => a.stage === "interview").length;
-  const hired = apps.filter((a) => a.stage === "hired").length;
+  const newApplicants = apps.filter((a) => a.stage.kind === "applied").length;
+  const inProgress = apps.filter((a) => a.stage.kind === "active").length;
+  const confirmed = apps.filter((a) => a.stage.kind === "final").length;
 
   return (
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -149,16 +151,16 @@ function SummaryTiles({ apps, jobs }: { apps: Application[]; jobs: Job[] }) {
         tone="var(--stage-applied)"
       />
       <StatTile
-        label="In interview"
-        value={inInterview}
-        hint="Currently interviewing"
+        label="In progress"
+        value={inProgress}
+        hint="Between Applied and the final stage"
         icon={<ClockIcon size={20} />}
         tone="var(--stage-interview)"
       />
       <StatTile
-        label="Hired"
-        value={hired}
-        hint="Offers accepted"
+        label="Confirmed"
+        value={confirmed}
+        hint="In a job's final stage"
         icon={<UsersIcon size={20} />}
         tone="var(--stage-hired)"
       />
@@ -166,7 +168,9 @@ function SummaryTiles({ apps, jobs }: { apps: Application[]; jobs: Job[] }) {
   );
 }
 
-function JobRow({ job, applicants }: { job: Job; applicants: number }) {
+function JobRow({ job, stageIds }: { job: Job; stageIds: string[] }) {
+  const applicants = stageIds.length;
+  const cap = capacity(job, stageIds);
   return (
     <Link
       to={`/recruiter/jobs/${job.id}/board`}
@@ -189,7 +193,8 @@ function JobRow({ job, applicants }: { job: Job; applicants: number }) {
         </p>
       </div>
 
-      <div className="flex shrink-0 items-center gap-3">
+      <div className="flex shrink-0 flex-wrap items-center gap-3">
+        <CapacityMeter confirmed={cap.confirmed} vacancies={cap.vacancies} compact className="w-36" />
         <span className="text-sm text-[var(--ink-2)]">
           <strong className="text-[var(--ink)]">{applicants}</strong>{" "}
           {applicants === 1 ? "applicant" : "applicants"}

@@ -27,7 +27,15 @@ export class ApiError extends Error {
  * make the demo feel sluggish (rules.md Rule 10: under 1s needs no spinner, so
  * we sit just above it to prove the loading states work).
  */
+let latencyEnabled = true;
+
+/** Tests turn simulated latency off so adapter suites run instantly. */
+export function setLatencyEnabled(enabled: boolean) {
+  latencyEnabled = enabled;
+}
+
 export function latency(min = 320, max = 620): Promise<void> {
+  if (!latencyEnabled) return Promise.resolve();
   const ms = min + Math.random() * (max - min);
   return new Promise((r) => setTimeout(r, ms));
 }

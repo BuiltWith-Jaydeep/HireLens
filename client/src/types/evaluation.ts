@@ -2,8 +2,6 @@
 // CANDIDATES MUST NEVER SEE THIS (prd.md §3) — the candidate side simply never
 // fetches evaluations; the backend enforces it with RBAC later.
 
-import type { Stage } from "./application";
-
 export interface Evaluation {
   id: string;
   applicationId: string;
@@ -13,7 +11,9 @@ export interface Evaluation {
   score: number;
   note: string;
   /** The stage the candidate was in when this evaluation was written. */
-  stage: Stage;
+  stageId: string;
+  /** Snapshot of that stage's name, so history survives a rename. */
+  stageName: string;
   createdAt: string;
 }
 
@@ -21,7 +21,8 @@ export interface EvaluationInput {
   applicationId: string;
   score: number;
   note: string;
-  stage: Stage;
+  stageId: string;
+  stageName: string;
 }
 
 /** Max characters for a note — drives the character counter (rules.md 7.3). */

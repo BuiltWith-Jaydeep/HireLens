@@ -1,0 +1,362 @@
+# HireLens — Pages & Data Flow
+
+> Every page, from landing to the end, for each role: what's on it, its structure,
+> design notes, the UX-state logic to apply, and which role can access it. Pages
+> are grouped by priority — **Must → Should → May → Might.** The last section is a
+> real-life data-flow walkthrough with concrete scenarios.
+> Companion to [prd.md](prd.md), [rules.md](rules.md), [design.md](design.md).
+> **Last updated:** 2026-09-27 (per-job pipelines, manual closing, admin pages, AI scoring)
+
+**Legend**
+- **Access:** 🌐 Public · 🧑 Candidate · 🧑‍💼 Recruiter · 🛡️ Admin
+- **States** = the 4 required states (Loading / Empty / Error / Success) — see [rules.md](rules.md) Part B.
+- Every page is a **thin** component: layout + components + one data hook. Glass styling per [design.md](design.md).
+
+---
+
+# PART 1 — PAGES BY PRIORITY
+
+## 🟥 MUST HAVE (the app fails without these)
+
+### 1. Landing — 🌐 Public
+- **Purpose:** first impression; explain HireLens and route people in.
+- **Structure:** glass navbar (logo, "Browse Jobs", "Login", "Sign up") → hero (headline + subtext + two CTAs: "Browse Jobs", "Get started") → short "how it works" strip → footer.
+- **Design:** big hero over the gradient background; primary CTA = brand accent; a couple of floating glass panels for depth.
+- **UX/states:** mostly static — no data states needed. Ensure CTAs never dead-end.
+
+### 2. Public Job Listings — 🌐 Public (also reused inside 🧑 Candidate)
+- **Purpose:** browse all open jobs without logging in.
+- **Structure:** page title + search bar + filter row (location, job type, keyword) → responsive grid of **JobCard**s (title, company, location, type, salary range, "posted X ago") → each card links to Job Detail.
+- **Design:** glass JobCards in a grid; hover lift; filter controls as glass inputs; role accent on the "Apply"/primary affordance.
+- **UX/states:**
+  - **Loading:** skeleton grid of cards (Rule 12).
+  - **Empty (no jobs at all):** "No open roles right now — check back soon." (Rule 3).
+  - **Empty (search/filter no match):** "No jobs match 'X'. Did you mean '…'? / Clear filters." (Rule 4).
+  - **Error:** inline "Couldn't load jobs — Retry" (Rules 6/9).
+  - Each section (search vs grid) degrades independently (Rule 1).
+
+### 3. Job Detail — 🌐 Public (apply requires 🧑 login)
+- **Purpose:** full job info + entry to apply.
+- **Structure:** back link → job header (title, company, location, type, salary) → full description / responsibilities / requirements → sticky "Apply" button.
+- **Design:** one main glass panel; sticky glass apply bar on scroll.
+- **UX/states:** Loading = skeleton; Error = "Couldn't load this job — Retry"; if the job id doesn't exist → friendly not-found. **Apply while logged out → prompt to log in / sign up**, then return here.
+
+### 4. Login — 🌐 Public
+- **Purpose:** authenticate all three roles through one form.
+- **Structure:** centered glass card → email + password → "Log in" → link to candidate signup.
+- **Design:** small centered glass-strong card over the gradient.
+- **UX/states (Rule 7 + 9):**
+  - **Inline live validation** (email format, required) as they type/blur.
+  - Submit **disabled until valid**, and make it obvious what's missing (Rule 7.1).
+  - **Prefill** remembered email if available (Rule 7.4).
+  - Wrong credentials → human inline error ("Email or password is incorrect", not a raw error) with a clear next step (Rule 9). Never a silent failure.
+  - On success, route to the correct role dashboard.
+  - A **disabled or deleted** account is refused after the credentials match: "This account has been disabled… contact your HireLens admin."
+  - The **1-click demo logins** (Candidate / Recruiter / Admin) are kept for now — removal is deferred until the backend has real auth.
+
+### 5. Candidate Signup — 🌐 Public (creates 🧑 only)
+- **Purpose:** candidate self-registration. **Role auto-assigned = candidate. No role dropdown** (privilege-escalation trap — see [rules.md](rules.md)).
+- **Structure:** glass card → name, email, password (with **live requirement checklist** — Rule 7.5), confirm password → "Create account".
+- **UX/states:** inline live validation; password rules tick off as satisfied; forgiving formatting where relevant (Rule 7.6); disabled-until-valid submit with visible reasons; human error on "email already in use".
+- **AI resume preview:** when a resume is attached in the wizard, an inline card shows "Analyzing your resume…" then a 0–100 score + 2–3 tips. Preview only — not stored (the real score is stored when the resume is uploaded on the Profile page). An unreadable (scanned) PDF shows a non-retryable message; signup continues either way.
+
+### 6. Candidate Dashboard — 🧑 Candidate
+- **Purpose:** the candidate's home — where their applications stand.
+- **Structure:** welcome header (prefilled name) → summary tiles by progress bucket (Applied / In progress / Selected …) → list of their applications with **stage badges showing the job's own stage names** → quick link to browse more jobs.
+- **Design:** coral role accent; glass summary tiles; glass application rows with stage-colored badges.
+- **UX/states:**
+  - **Loading:** skeleton tiles + rows.
+  - **Empty (no applications yet):** helpful empty state — "You haven't applied to any jobs yet. Browse open roles →" (Rule 3), NOT a blank area.
+  - **Error:** section-level retry; other sections still render (Rule 1).
+
+### 7. Apply Flow (modal or page) — 🧑 Candidate
+- **Purpose:** apply to a job with a resume.
+- **Structure:** job title header → resume upload (drag/drop or picker) → **upload progress bar** → optional cover note → "Submit application".
+- **Design:** glass-strong modal; progress bar in role/brand accent.
+- **UX/states (Rules 7, 10, 12):**
+  - **File validation before upload:** PDF only, max 5 MB — clear inline error if wrong ("Please upload a PDF under 5 MB").
+  - **Progress bar** during upload (you know how far along — Rule 12), not a bare spinner.
+  - On success → confirmation + the new application appears (optimistic add is fine).
+  - On failure → human error + retry (Rule 9); never silent.
+  - Prevent duplicate application to the same job (one record per job+candidate).
+
+### 8. My Applications — 🧑 Candidate
+- **Purpose:** list every application + its current stage.
+- **Structure:** filter by **progress** (Applied / In progress / Selected / Rejected / Withdrawn — works across jobs whose stages differ) + sort by date → list/table of applications (job, applied date, **stage badge**) → row → Application Detail.
+- **UX/states:** loading skeleton; empty state with CTA to browse; error retry. **Never shows scores, match scores or recruiter notes.**
+
+### 9. Notifications — 🧑 Candidate (pattern reused for other roles)
+- **Purpose:** in-app alerts (mainly stage changes).
+- **Structure:** bell icon w/ unread badge in navbar → dropdown or page list (message + time + read/unread).
+- **Design:** glass dropdown; unread items accent-tinted.
+- **UX/states (Rule 5 is the star here):**
+  - **Empty = achievement:** "You're all caught up 🎉" with a calm illustration/animation — a *good* empty state, not "no data" (Rule 5).
+  - Loading skeleton; error retry.
+  - Mark-as-read is optimistic (badge updates instantly).
+
+### 10. Recruiter Dashboard — 🧑‍💼 Recruiter
+- **Purpose:** recruiter home — their jobs + activity.
+- **Structure:** header → summary tiles (open jobs / applicants / in progress / selected) → list of their jobs with applicant counts and a **capacity meter** (confirmed / vacancies) → quick "Post a job".
+- **Design:** purple role accent.
+- **UX/states:** loading skeleton; empty ("You haven't posted any jobs yet — Post your first job", Rule 3); section-level error (Rule 1).
+
+### 11. Manage Jobs + Job Form (create/edit/close) — 🧑‍💼 Recruiter
+- **Purpose:** CRUD their job postings.
+- **Structure:** list of their jobs (status: draft / published / **closing — awaiting admin** / closed) with capacity meter, Board / Edit / **Close** actions; a *closing* job offers **Withdraw close request** → **Job Form**.
+- **Job Form — one page, sections + sticky summary rail:** Basics (title, type, location, description with char count) · Company (prefilled from the recruiter) · Hiring (vacancies, optional salary min/max) · Responsibilities and Requirements (list editors) · **Hiring pipeline** (template picker: Standard / Quick exam / Technical / Full corporate, then add / remove / rename / reorder middle stages; Applied and the final stage are locked, the final stage is renamable). The rail shows a live summary + what's missing. Two buttons: **Save as draft** (title only) and **Publish** (everything valid).
+- **Editing an existing job:** the pipeline can be changed any time. Removing a stage that still holds candidates opens *Move candidates before removing* — pick an open destination stage per removed stage; those candidates move and are notified. Lowering vacancies below the confirmed count shows a warning (allowed). A closed job can't be edited.
+- **Close (recruiter):** confirm modal explaining the two steps — the job becomes *closing* (hidden from the job board, no new applicants, board still workable), all admins are notified, and an admin finalizes it.
+- **UX/states (Rule 7):** RHF + Zod inline live validation; character counts; disabled-until-valid submit with visible missing fields; forgiving salary formatting. Loading/empty/error on the list.
+
+### 12. Pipeline / Kanban Board — 🧑‍💼 Recruiter (the flagship page)
+- **Purpose:** move applicants through **this job's** stages visually.
+- **Structure:** job title + status + **capacity meter** (confirmed / vacancies) → banners (capacity reached · closing — awaiting admin · closed = read-only) → **score filter** (All / 80–100 / 60–79 / Below 60 / Not scored, with counts) + sort (newest first / AI match score / recruiter score) → columns = the job's own pipeline, then the system **Rejected** and **Withdrawn** columns → each applicant = a **CandidateCard** (name, applied date, AI match score pill, latest evaluation score) → drag, or use the card's stage actions → click a card opens the Evaluation panel.
+- **Move rules:** one step forward or back, or Reject from any open stage. Final-stage, Rejected and Withdrawn cards don't move. Invalid drops are refused with the reason. Moving into the final stage or Rejected opens a confirm; a move that would put the job **over capacity** adds a warning to the confirm (allowed). Reaching capacity never closes the job.
+- **Design:** `.glass-subtle` columns; column header tinted with its **stage color** ([design.md](design.md)); card lifts while dragging.
+- **UX/states (Rule 12 optimistic UI is the key):**
+  - **Drag = optimistic update:** the card moves instantly; the `stage` change is confirmed in the background; **roll back** if it fails (with a toast — Rule 6).
+  - **Loading:** skeleton columns/cards.
+  - **Empty column:** "No candidates in this stage yet" placeholder, not blank (Rule 3).
+  - **Empty board (no applicants):** "No one's applied to this job yet" (Rule 3).
+  - **Error:** retry; a failed drag never leaves the UI in a wrong state.
+
+### 13. Candidate Evaluation Panel — 🧑‍💼 Recruiter
+- **Purpose:** score + note a candidate, and see the AI match.
+- **Structure:** opens as a modal from a card → candidate info + resume → **AI match** (score, verdict, 2–3 feedback bullets; computed once at application) → **stage actions** (allowed moves only) → numeric **score** (1–10) + **note** → save; history of prior evaluations tagged with the stage name. Read-only for admins and on closed jobs.
+- **UX/states:** inline validation on score range; char count on note if capped; save shows success; error → human message + retry. Resume view has its own loading/error (Rule 1).
+
+### 14. Admin Dashboard — 🛡️ Admin
+- **Purpose:** org-wide oversight + what needs a decision.
+- **Structure:** header → **Needs your attention** (jobs *closing — awaiting your close*, jobs at/over capacity) → org summary tiles → progress-bucket chart → per-recruiter cards.
+- **Design:** blue role accent.
+- **UX/states:** loading skeleton; empty ("No activity yet"); section-level error.
+
+### 15. Recruiters + Recruiter detail — 🛡️ Admin (`/admin/recruiters`, `/admin/recruiters/:id`)
+- **Purpose:** the ONE place recruiter accounts are created and managed.
+- **Structure:** recruiter table (name, email, company, status, active jobs) → **Create recruiter** (name, email, company, designation, phone) → a **temporary password is shown once** (copy button) → per-recruiter actions: **Edit**, **Reset password** (new temp password shown once), **Disable / Enable**, **Delete**. Detail page: profile, status, their jobs, the same actions.
+- **Rules:** a disabled recruiter can't log in; their published jobs stay live. **Delete** is a soft delete; if they own published or closing jobs the admin must pick an active recruiter to receive them (that recruiter is notified). Drafts and closed jobs stay as history.
+- **UX/states:** inline validation; human error on duplicate email; confirm modals; list loading/empty/error. (Admins are never created here.)
+
+### 15a. User Management — 🛡️ Admin (`/admin/users`)
+- All users (candidates + recruiters + admins) with search and role/status filters; disable / enable (admins can't be disabled here). Also has a **Create recruiter** button (same form + one-time temporary password as the Recruiters page); recruiter rows open the recruiter's page.
+
+### 15b. Jobs + Job detail — 🛡️ Admin (`/admin/jobs`, `/admin/jobs/:id`)
+- **Jobs:** every job in the org, any status, with owner, applicants and capacity; search + status/owner filters; *closing* jobs flagged.
+- **Job detail:** job summary + capacity + the **read-only pipeline board** (same columns and score filter as the recruiter's, no moves) + evaluations read-only → **Finalize close** (for a *closing* job; admins can also close a published job directly).
+- **Finalize close modal:** shows what will happen — N applicants in open stages will be rejected ("This position has been closed.") and notified. If **confirmed > vacancies** the admin must choose: **Keep all** or **Pick exactly `vacancies`** (list with score filter + sort; the confirm button stays disabled until exactly that many are ticked). Unpicked confirmed candidates get "The position has been filled." The owner is notified. There is no reopen.
+
+### 15c. Admin Notifications — 🛡️ Admin (`/admin/notifications`)
+- Close requests (and withdrawals of them), capacity reached, candidate selected (final stage), jobs reassigned.
+
+### 16. 404 / Not Found — 🌐 Public
+- **Purpose:** graceful dead-end recovery.
+- **Structure:** friendly message + illustration + "Go home" / "Browse jobs".
+- **UX:** never a raw router error — always a way back (Rule 6).
+
+---
+
+## 🟧 SHOULD HAVE (clearly improves the product / demo)
+
+### 17. Application Detail — 🧑 Candidate
+- A **stepper of the job's real stages** ("Stage 2 of 5") + a dated **timeline**; rejection reason when rejected; **Withdraw** (confirm) while in an open stage. **No scores, match scores or notes.** Loading/empty/error handled.
+
+### 18. Candidate Profile / Resume — 🧑 Candidate
+- Manage profile (name, email — prefilled) + current resume (view/replace). Forgiving formatting (Rule 7.6); upload progress (Rule 12).
+- **AI resume score card:** after every upload/replace, "Analyzing your resume…" (labor illusion, Rule 11) → score ring 0–100 + verdict + 2–3 tips; stored with the resume; **Retry analysis** on a retryable error — an unreadable PDF is not retryable.
+
+### 19. Recruiter Analytics — 🧑‍💼 Recruiter
+- Recharts: applications per **progress bucket** (Applied / In progress / Selected / Rejected / Withdrawn — comparable across jobs with different pipelines), time per bucket, applicants per job, trend; plus **One job's pipeline** — pick a job to see its real stages. **Role-scoped** (only their data). Loading skeleton; empty; error retry.
+
+### 20. Org Analytics — 🛡️ Admin
+- Recharts across the whole org (progress buckets, trend) + recruiter breakdown table. Loading/empty/error.
+
+### 21. Recruiter Notifications — 🧑‍💼 Recruiter
+- Same notification pattern (new applicant, withdrawal, **capacity reached**, job closed, jobs reassigned), purple accent, achievement empty state (Rule 5).
+
+### 22. Global Search (jobs) — 🌐/🧑
+- A search surface with the "did you mean" recovery (Rule 4). Can be part of the listings page rather than a separate route.
+
+---
+
+## 🟨 MAY HAVE (nice, if time allows)
+
+### 23. Withdraw Application — 🧑 Candidate ✅ built
+- Confirm modal (Rule 6). The record is **kept** and moves to the system **Withdrawn** column (read-only for the recruiter); the recruiter is notified.
+
+### 24. Draft Jobs — 🧑‍💼 Recruiter ✅ built
+- **Save as draft** needs only a title; Publish later from the edit form.
+
+### 25. Password Reset — 🌐 Public
+- "Forgot password" → email flow (needs backend + Resend). Live requirement checklist on the new password (Rule 7.5).
+
+### 26. Settings — 🧑/🧑‍💼/🛡️ (per role)
+- Basic account settings (change password, notification preferences).
+
+---
+
+## 🟩 MIGHT HAVE (stretch / polish)
+
+### 27. Interview Scheduling — 🧑‍💼 Recruiter + 🧑 Candidate
+- Propose/confirm interview slots (adds real complexity — only if ahead of schedule).
+
+### 28. AI Resume Scoring — 🧑 / 🧑‍💼 / 🛡️ ✅ built (mock)
+- Replaces keyword match. General score for the candidate; match score + score filter for recruiter/admin. Mock heuristic now; Gemini in the backend phase ([architecture.md](architecture.md) §9.1).
+
+### 29. Export (CSV) — 🧑‍💼 Recruiter / 🛡️ Admin
+- Export applicants or analytics to CSV.
+
+### 30. Public SEO Job Board — 🌐 Public
+- A polished, indexable public jobs page for "real product" feel.
+
+---
+
+# PART 2 — DATA FLOW (real-life scenarios)
+
+> How data actually moves. In the **current frontend phase**, "the server" = the
+> **mock API adapter** (`lib/api/*`) returning mock data with simulated latency.
+> The *shape* of the flow is identical to the real backend later — only the
+> adapter's insides change (mock → `fetch`). See [architecture.md](architecture.md) §3.
+
+### The generic path (every data interaction)
+```
+Page → data hook (TanStack Query) → lib/api/<x>() adapter → [mock data now | real API later] → back up the chain → UI renders the right STATE (loading/empty/error/success)
+```
+UI-only state (modal open, selected filter, dragged card, current mock user) lives in **Zustand**, never in the data layer.
+
+---
+
+### Scenario A — Candidate applies to a job (the core loop)
+
+**Story:** Priya browses jobs, opens "Frontend Intern", uploads her resume, and applies.
+
+1. Priya opens **Public Job Listings** → `useJobs()` → `getJobs()` → mock jobs → grid renders (skeleton while "loading").
+2. She clicks a card → **Job Detail** → `getJob(id)` → the job renders. She clicks **Apply**.
+3. (Logged out → she's sent to **Login/Signup** first, then returned to the job.)
+4. **Apply Flow** modal: she picks a PDF. Frontend **validates type + size** before doing anything (Rule 7 / file validation).
+5. Upload runs with a **progress bar** (Rule 12). In the real backend this is a presigned-URL upload straight to R2; now it's a mock progress simulation.
+6. On finish → `applyToJob({ jobId, resume })` → creates an **Application** record with `stage = "applied"`. TanStack Query **optimistically** adds it so her dashboard updates instantly; rolls back + shows a human error if it fails (Rule 9).
+7. Her **My Applications** / **Candidate Dashboard** now shows the application with an "Applied" badge.
+
+**States exercised:** listings loading/empty/error; apply validation error; upload progress; success confirmation; optimistic add + rollback.
+
+---
+
+### Scenario B — Recruiter moves a candidate through the pipeline (Kanban)
+
+**Story:** Recruiter Amit reviews applicants and drags Priya from "Applied" to "Screening".
+
+1. Amit opens **Kanban Board** for "Frontend Intern" → `useJob(jobId)` + `useApplications(jobId)` → columns are built from **that job's `pipeline`** (+ Rejected/Withdrawn) and cards grouped by `stageId` (skeleton while loading; "No one's applied yet" empty state if none — Rule 3).
+2. He **drags** Priya's card from **Applied → Screening** (`@dnd-kit/core`). `checkMove()` (lib/pipeline.ts) confirms it's one step forward; a two-step jump would be refused with the reason.
+3. **Optimistically**, the card moves to Screening **instantly** (Rule 12) while `updateApplicationStage(appId, "screening-stage-id")` runs in the background; the adapter re-checks the same rules.
+4. **This stage change is the event that fans out** (Scenario D): it creates a **Notification** for Priya (and later sends an email).
+5. If the update fails → the card **rolls back** to Applied + a toast explains why (Rule 6). Never a silent wrong-state.
+
+**States exercised:** board loading/empty/error; optimistic move + rollback; the trigger for notifications.
+
+---
+
+### Scenario C — Recruiter scores a candidate (evaluation)
+
+**Story:** Amit opens Priya's card and gives her 8/10 with a note.
+
+1. Click card → **Evaluation Panel** (modal) → shows Priya's info + resume (resume view has its own loading/error — Rule 1).
+2. Amit reads the **AI match** section (score + feedback, computed once when Priya applied), enters **score = 8** and a **note** (char count — Rule 7.3) → Save → `addEvaluation({ applicationId, score, note })` creates an **Evaluation** row tagged with the current stage's id and name.
+3. Success confirmation; the score can now show on the card.
+4. **Priya never sees this** — evaluations are recruiter-only. Her Application Detail shows only stage/timeline (enforced by not fetching evaluations on the candidate side; on the real backend, enforced by RBAC).
+
+---
+
+### Scenario D — Stage change fans out to notifications (one event, two effects)
+
+**Story:** the moment Amit moved Priya to Screening (Scenario B), Priya should hear about it.
+
+1. The stage-change is the single trigger.
+2. **Effect 1 (in-app, now):** a **Notification** row is created for Priya (`{ userId, message: "Your application for Frontend Intern moved to Screening", read: false }`). Her bell badge updates; her Notifications list shows it (achievement empty state when she clears it — Rule 5).
+3. **Effect 2 (email, backend phase):** the same event calls **Resend** to email her — one backend event handler, two side effects. (Mocked/omitted in the frontend phase.)
+
+**Why it matters:** this is where "Notifications" as a module lives — it has no UI of its own to *create* alerts; it's driven by events from other modules (mainly stage changes).
+
+---
+
+### Scenario E — Admin creates a recruiter (access-control critical)
+
+**Story:** Admin Neha onboards a new recruiter, Raj.
+
+1. Neha opens **User Management** (🛡️ Admin only — a candidate/recruiter can't even reach this route; frontend `RoleRoute` blocks it, backend RBAC enforces it for real later).
+2. She opens **Recruiters → Create recruiter** → `createRecruiter({ name, email, company, designation, phone })` → a **User** with `role = "recruiter"`, `status = "invited"` is created and a **temporary password** is returned and shown once.
+3. Raj logs in with it (backend phase). Recruiter creation in the app exists *only* here (candidates self-register; admins are seeded) — the privilege-escalation guardrail from [prd.md](prd.md) §3. *(The pre-existing public recruiter wizard is a known deviation — [prd.md](prd.md) §12.)*
+4. Later Neha can **edit** Raj, **reset his password**, **disable/enable** him, or **delete** him — if he owns published/closing jobs she must reassign them to an active recruiter, who is notified.
+
+---
+
+### Scenario F — Analytics (role-scoped aggregation)
+
+**Story:** Amit views his numbers; Neha views the org's.
+
+1. Amit → **Recruiter Analytics** → `getRecruiterAnalytics(recruiterId)` → returns **only his** aggregated data as **progress buckets** (every job's stages map to Applied / In progress / Selected / Rejected / Withdrawn, so different pipelines add up). He picks a job → `getJobPipelineAnalytics(jobId, recruiterId)` → counts for **that job's real stages**.
+2. Neha → **Org Analytics** → `getOrgAnalytics()` → org-wide aggregates across all recruiters/jobs.
+3. **Role-scoping is enforced in the query, not the UI** — a recruiter's analytics call is filtered to their own id; the frontend never fetches everything and hides rows. (In the backend phase this is a `WHERE recruiter_id = ...` at the DB level.)
+
+---
+
+### Data-flow rules to remember (recap)
+- Server-ish data → **TanStack Query** through the **mock API adapter**; UI-only state → **Zustand**.
+- Every fetch renders one of the **4 states** (loading/empty/error/success) via `<StateWrapper>`.
+- **Stage change** is the pivotal event — it drives notifications (and later email), capacity notices and hire alerts.
+- **Pipelines are per job.** Never assume a global stage list; use `lib/pipeline.ts`.
+- **Jobs never auto-close.** Capacity notifies; the recruiter requests and an admin finalizes.
+- **Access control** is real only on the backend later; frontend role routing is UX. Recruiter creation lives ONLY in Admin → User Management.
+- The adapter boundary means the **backend swaps in with zero page changes.**
+
+---
+
+### Scenario G — Capacity reached (notify, never close)
+
+**Story:** "QA Engineer" has **3 vacancies**. Amit moves the third candidate into its final stage, "Hired".
+
+1. `updateApplicationStage()` moves the card; confirmed = 3 = vacancies.
+2. `syncCapacity(job)` sees the crossing and `capacityNotifiedAt` is empty → **one** `capacity-reached` notification to Amit and **every active admin**: "Required hiring capacity reached…". `capacityNotifiedAt` is set, so re-renders or more moves don't repeat it.
+3. **The job stays published.** Amit's board shows a "capacity reached" banner; he can keep working.
+4. If Amit moves a fourth candidate to Hired, the confirm warns "this puts the job over capacity (4/3)"; he can proceed. If the count later drops below 3, `capacityNotifiedAt` is cleared, so a new crossing notifies again.
+
+### Scenario H — Two-step manual close (with over-capacity choice)
+
+**Story:** "Backend Engineer" has 2 vacancies and 3 confirmed. Amit is done hiring.
+
+1. Amit clicks **Close** → confirm → `requestJobClose(jobId, amitId)` → status **closing**. The job leaves the public board, new applications are refused, the board stays workable. Every admin gets `close-requested`. (He could still **Withdraw close request** → back to published, admins get `close-cancelled`.)
+2. Neha sees it under **Needs your attention** → `/admin/jobs/:id` → **Finalize close**.
+3. Because 3 > 2 the modal **requires a choice**: *Keep all 3* or *Pick exactly 2*. She filters by match score, ticks two, confirms → `finalizeJobClose(jobId, nehaId, { mode: "select", keepIds })`.
+4. Result: the unpicked confirmed candidate → Rejected, reason "The position has been filled."; everyone still in an open stage → Rejected, "This position has been closed."; each is notified (`job-closed`); Amit is notified; status **closed**, the board becomes read-only. *(Future: email the closing stats to admins.)*
+
+### Scenario I — AI resume scoring (mock now, Gemini later)
+
+1. **General score:** Priya uploads/replaces her resume on **Profile** → `updateResume()` stores the file and runs `scoreResumeGeneral()` → the card shows "Analyzing…" then 0–100 + tips. Stored on the resume (`generalScore`, `generalFeedback`, `scoredAt`). The same scorer previews inline in the signup wizard (not stored).
+2. **Match score:** when she applies, `applyToJob()` runs `scoreJobMatch()` against the job's title, requirements and responsibilities **once** and stores `matchScore` + `matchFeedback` on the application.
+3. Amit sees the pill on her card, filters the board to "80–100", and reads the feedback in the Evaluation panel. **Priya never sees the match score** — `getMyApplications()` / `getApplication()` strip it.
+4. Backend phase: the same adapter calls hit `POST /api/resumes/score-general` and `POST /api/applications`, which call Gemini — see [architecture.md](architecture.md) §9.1.
+
+### Scenario J — Editing a pipeline that already has candidates
+
+1. Amit edits "Frontend Intern" (Standard) and removes **Screening**, which holds 2 candidates.
+2. On save, `occupiedRemovedStages()` finds them → *Move candidates before removing* dialog → he picks **Applied** (only open stages of the new pipeline are offered).
+3. `updateJob(jobId, input, { screeningId: "applied" })` saves the new pipeline, moves both applications, adds a timeline event and notifies both candidates. Renaming or reordering never touches applications, because stage ids are stable.
+
+---
+
+# PART 3 — DEVIATIONS FROM UML
+
+The UML set in `Resources/UML` (use case, activity, sequence and class diagrams, 2026-09-20) is the reference design. The `.drawio` files are **not** edited; the frontend deliberately differs from them here:
+
+| # | UML says | Built (frontend phase) | Why |
+|---|---|---|---|
+| 1 | Fixed stages Applied → Screening → Interview → Offer → Hired, plus Rejected/Withdrawn | **Per-job pipelines**: templates or custom stages; Applied locked first; final stage locked last (renamable); Rejected/Withdrawn are system columns | Different roles hire differently (exam-only vs. multi-round) |
+| 2 | **Auto-Close Job** `<<extend>>` Move Application Stage `[all vacancies filled]`; hiring blocked once vacancies are filled | **No automatic close.** Reaching vacancies sends one "capacity reached" notice to the owner + all admins; moves over capacity are allowed after a warning confirm | Closing must always be a human decision |
+| 3 | Recruiter's Close Job includes Auto-Reject + Notify; Offers stay pending | **Two-step close**: the recruiter *requests* (status `closing`), an admin *finalizes* (auto-reject open applicants, notify). Over capacity → the admin must keep all or keep exactly `vacancies`. Admins can also close directly | Admin oversight of every close |
+| 4 | Job lifecycle: Publish, Unpublish, Reopen, Delete `[no applicants]` | Only Save as draft / Publish / Close. No unpublish, reopen or delete | Fewer states; "closed" is final |
+| 5 | Move rule: one step ±, Reject from anywhere, **Hired**/Rejected/Withdrawn final | Same rule, on each job's own order; "Hired" is the job's final stage, whatever it is named; moves into final/Rejected need a confirm | Follows #1 |
+| 6 | Candidate notified on stage change | Same, plus candidates moved because a stage was removed, and applicants rejected at close (with a reason) | Follows #1 and #3 |
+| 7 | Resume scoring not modelled | **AI scoring added**: a general score (candidate-visible; profile + signup preview) and a per-application match score (recruiter/admin only) with a score filter | New requirement |
+| 8 | Guest diagram: no public recruiter signup | The pre-existing public `/signup/recruiter` wizard still exists next to admin creation | Auth cleanup deferred until the backend is built |
+| 9 | Email verification before login; no demo accounts | Not built; the **1-click demo logins are kept** | Auth cleanup deferred until the backend is built |
+| 10 | Save Job, Schedule Interview, Email Candidate, Export, Change Password, Delete Account | Not built yet | Out of this phase's scope |
+| 11 | Notifications in-app only | In-app only; emailing the closing stats to admins is future work | To be decided later |

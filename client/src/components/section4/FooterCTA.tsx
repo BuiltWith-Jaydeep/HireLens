@@ -286,13 +286,6 @@ export default function FooterCTA() {
     mousePosRef.current.y = -9999;
   };
 
-  const handleScrollToTop = () => {
-    window.scrollTo({
-      top: 0,
-      behavior: "smooth"
-    });
-  };
-
   return (
     <div 
       ref={containerRef}
@@ -346,7 +339,7 @@ export default function FooterCTA() {
       <h2 className="sr-only">Lets work together!</h2>
 
       {/* Interactive CTA Link Button (Positioned outside multiply blend block to remain crisp & color-correct) */}
-      <div className="absolute bottom-28 left-1/2 -translate-x-1/2 z-20 pointer-events-auto">
+      <div className="absolute bottom-16 sm:bottom-20 left-1/2 -translate-x-1/2 z-20 pointer-events-auto">
         <a 
           href="mailto:contact@hirelens.com"
           className="inline-flex items-center gap-3 px-8 py-3.5 rounded-full border border-cyan-500/30 bg-cyan-950/20 text-cyan-400 text-xs font-semibold uppercase tracking-[0.25em] hover:bg-cyan-500 hover:text-black hover:shadow-[0_0_25px_rgba(6,182,212,0.45)] active:scale-95 transition-all duration-300 pointer-events-auto cursor-pointer"
@@ -356,19 +349,6 @@ export default function FooterCTA() {
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M14 5l7 7m0 0l-7 7m7-7H3" />
           </svg>
         </a>
-      </div>
-
-      {/* Centered Scroll Button at the bottom visible fold */}
-      <div className="absolute bottom-8 left-1/2 -translate-x-1/2 z-20 select-none pointer-events-auto">
-        <button 
-          onClick={handleScrollToTop}
-          className="px-7 py-3 rounded-full border border-neutral-900 bg-neutral-950/70 backdrop-blur-md text-[9px] font-bold tracking-[0.25em] text-neutral-400 hover:text-white hover:border-cyan-500/40 hover:shadow-[0_0_20px_rgba(6,182,212,0.2)] transition-all cursor-pointer flex items-center gap-3 group active:scale-95 duration-200"
-        >
-          <span>BACK TO TOP</span>
-          <svg className="w-3.5 h-3.5 text-cyan-400 group-hover:-translate-y-0.5 transition-transform duration-300 animate-pulse" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 15l7-7 7 7" />
-          </svg>
-        </button>
       </div>
     </div>
   );

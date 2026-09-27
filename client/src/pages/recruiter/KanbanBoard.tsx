@@ -1,123 +1,48 @@
 // Pipeline / Kanban Board — 🧑‍💼 THE FLAGSHIP PAGE (pages-and-dataflow.md §12).
 //
-// Columns = stages, cards = applicants, drag = one PATCH on `stage`.
-// Rule 12 optimistic UI is the key behaviour: the card moves INSTANTLY and
-// rolls back with a toast if the update fails (handled in useUpdateStage).
+// The columns are THIS job's own pipeline (then Rejected / Withdrawn). A drop
+// is checked against the move rules first: an invalid move never moves the
+// card and a toast explains why; moves into the final stage or Rejected ask
+// for confirmation; everything else is optimistic (Rule 12) and rolls back
+// with a toast if the save fails (useUpdateStage).
 //
-// RESPONSIVE: the board scrolls horizontally on small screens (that is the
-// correct interaction for a Kanban, not a broken layout) — but because
-// horizontal drag on a horizontally-scrolling touch surface is awkward, every
-// card also exposes an explicit stage <select> in the evaluation panel. On
-// mobile we additionally offer a single-column stage picker so the board is
-// genuinely usable, not just technically present.
+// The header shows the job's capacity. Reaching it only raises a banner — the
+// job stays open until the owner closes it.
 
 import { useMemo, useState } from "react";
-import {
-  DndContext,
-  DragOverlay,
-  KeyboardSensor,
-  PointerSensor,
-  closestCorners,
-  useSensor,
-  useSensors,
-  type DragEndEvent,
-  type DragStartEvent,
-} from "@dnd-kit/core";
-import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { useApplications, useUpdateStage } from "../../hooks/useApplications";
-import { useJob } from "../../hooks/useJobs";
+import { useCancelJobClose, useJob, useRequestJobClose } from "../../hooks/useJobs";
+import { useSessionStore } from "../../stores/sessionStore";
 import { toast } from "../../stores/uiStore";
-import { StageColumn } from "../../features/kanban/StageColumn";
-import { CandidateCard } from "../../features/kanban/CandidateCard";
+import { PipelineBoard } from "../../features/kanban/PipelineBoard";
+import { boardColumns } from "../../features/kanban/boardModel";
 import { EvaluationPanel } from "../../features/kanban/EvaluationPanel";
+import { MoveConfirmModal } from "../../features/kanban/MoveConfirmModal";
+import { CloseRequestModal } from "../../features/jobs/CloseRequestModal";
 import {
+  Banner,
   Button,
   Card,
+  CapacityMeter,
   EmptyState,
   ErrorBoundary,
+  JobStatusBadge,
   PageHeader,
   Skeleton,
   StateWrapper,
   humanizeError,
 } from "../../components/ui";
-import { ArrowLeftIcon, UsersIcon } from "../../components/ui/icons";
-import type { Application, Stage } from "../../types";
-import { STAGE_LABEL, STAGE_ORDER } from "../../types";
+import { ArrowLeftIcon, PencilIcon, UsersIcon } from "../../components/ui/icons";
+import { capacity, checkMove, needsConfirm, stageInfo } from "../../lib/pipeline";
+import type { Application, Job, StageInfo } from "../../types";
 
 export default function KanbanBoard() {
   const { id: jobId } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const user = useSessionStore((s) => s.user);
   const job = useJob(jobId);
   const apps = useApplications(jobId);
-  const updateStage = useUpdateStage(jobId ?? "");
-
-  const [dragging, setDragging] = useState<Application | null>(null);
-  const [selected, setSelected] = useState<Application | null>(null);
-  // Mobile-only: which single stage column is visible.
-  const [mobileStage, setMobileStage] = useState<Stage>("applied");
-
-  const sensors = useSensors(
-    // A small activation distance keeps a tap-to-open from starting a drag.
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
-    })
-  );
-
-  const byStage = useMemo(() => {
-    const map = new Map<Stage, Application[]>();
-    for (const s of STAGE_ORDER) map.set(s, []);
-    for (const a of apps.data ?? []) map.get(a.stage)?.push(a);
-    return map;
-  }, [apps.data]);
-
-  const move = (app: Application, stage: Stage) => {
-    if (app.stage === stage) return;
-    updateStage.mutate(
-      { applicationId: app.id, stage },
-      {
-        onSuccess: () => {
-          toast.success(
-            `${app.candidateName} moved to ${STAGE_LABEL[stage]}`,
-            "They've been notified."
-          );
-          // Keep the open panel in sync with the new stage.
-          setSelected((cur) =>
-            cur && cur.id === app.id ? { ...cur, stage } : cur
-          );
-        },
-        onError: (err) => {
-          const { message, action } = humanizeError(err);
-          // Rule 6: the rollback already happened; the toast explains why.
-          toast.error(message, action);
-        },
-      }
-    );
-  };
-
-  const handleDragStart = (e: DragStartEvent) => {
-    const app = (e.active.data.current as { app?: Application } | undefined)?.app;
-    setDragging(app ?? null);
-  };
-
-  const handleDragEnd = (e: DragEndEvent) => {
-    setDragging(null);
-    const { active, over } = e;
-    if (!over) return;
-
-    const app = (active.data.current as { app?: Application } | undefined)?.app;
-    if (!app) return;
-
-    // The drop target is either a column (droppable id = stage) or another
-    // card (in which case we take that card's stage).
-    const overId = String(over.id);
-    const overStage = STAGE_ORDER.includes(overId as Stage)
-      ? (overId as Stage)
-      : ((over.data.current as { app?: Application } | undefined)?.app?.stage ??
-        null);
-
-    if (overStage) move(app, overStage);
-  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -125,9 +50,7 @@ export default function KanbanBoard() {
         title={job.data?.title ?? "Pipeline"}
         description={
           job.data
-            ? `${job.data.location} · ${apps.data?.length ?? 0} applicant${
-                (apps.data?.length ?? 0) === 1 ? "" : "s"
-              }`
+            ? `${job.data.location} · ${apps.data?.length ?? 0} applicant${(apps.data?.length ?? 0) === 1 ? "" : "s"} · ${job.data.pipeline.length}-stage pipeline`
             : "Loading the board…"
         }
         above={
@@ -140,12 +63,13 @@ export default function KanbanBoard() {
           </Link>
         }
         action={
-          job.data ? (
+          job.data && job.data.status !== "closed" ? (
             <Button
               variant="secondary"
-              onClick={() => window.open(`/jobs/${job.data.id}`, "_blank")}
+              leftIcon={<PencilIcon size={15} />}
+              onClick={() => navigate(`/recruiter/jobs/${job.data.id}/edit`)}
             >
-              View public posting
+              Edit job & pipeline
             </Button>
           ) : undefined
         }
@@ -153,18 +77,19 @@ export default function KanbanBoard() {
 
       <ErrorBoundary area="the pipeline board">
         <StateWrapper
-          isLoading={apps.isLoading}
-          isError={apps.isError}
-          error={apps.error}
-          data={apps.data}
-          onRetry={() => apps.refetch()}
+          isLoading={job.isLoading || apps.isLoading}
+          isError={job.isError || apps.isError}
+          error={job.error ?? apps.error}
+          data={job.data && apps.data ? { job: job.data, apps: apps.data } : undefined}
+          isEmpty={() => false}
+          onRetry={() => {
+            job.refetch();
+            apps.refetch();
+          }}
           loading={
             <div className="hl-scroll flex gap-4 overflow-x-auto pb-2">
-              {STAGE_ORDER.map((s) => (
-                <div
-                  key={s}
-                  className="glass-subtle flex w-[17rem] shrink-0 flex-col gap-2.5 p-2.5 sm:w-[19rem]"
-                >
+              {[0, 1, 2, 3, 4].map((s) => (
+                <div key={s} className="glass-subtle flex w-[17rem] shrink-0 flex-col gap-2.5 p-2.5">
                   <Skeleton className="h-8 w-full" />
                   <Skeleton className="h-20 w-full" />
                   <Skeleton className="h-20 w-full" />
@@ -172,95 +97,202 @@ export default function KanbanBoard() {
               ))}
             </div>
           }
-          empty={
-            <EmptyState
-              icon={<UsersIcon size={24} />}
-              title="No one's applied to this job yet"
-              description="As soon as candidates apply they'll appear here as cards you can move through the pipeline."
-            >
-              {job.data && (
-                <Button
-                  variant="secondary"
-                  onClick={() => window.open(`/jobs/${job.data.id}`, "_blank")}
-                >
-                  View the public posting
-                </Button>
-              )}
-            </EmptyState>
-          }
+          empty={null}
         >
-          {() => (
-            <DndContext
-              sensors={sensors}
-              collisionDetection={closestCorners}
-              onDragStart={handleDragStart}
-              onDragEnd={handleDragEnd}
-              onDragCancel={() => setDragging(null)}
-            >
-              {/* ---------- Tablet + desktop: full board ---------- */}
-              <div className="hl-scroll -mx-4 hidden gap-4 overflow-x-auto px-4 pb-3 sm:flex">
-                {STAGE_ORDER.map((stage) => (
-                  <StageColumn
-                    key={stage}
-                    stage={stage}
-                    apps={byStage.get(stage) ?? []}
-                    onOpen={setSelected}
-                  />
-                ))}
-              </div>
-
-              {/* ---------- Mobile: one stage at a time ---------- */}
-              <div className="flex flex-col gap-3 sm:hidden">
-                <Card padded={false} className="p-2">
-                  <label htmlFor="mobile-stage" className="sr-only">
-                    Choose a pipeline stage
-                  </label>
-                  <select
-                    id="mobile-stage"
-                    className="hl-select"
-                    value={mobileStage}
-                    onChange={(e) => setMobileStage(e.target.value as Stage)}
-                  >
-                    {STAGE_ORDER.map((s) => (
-                      <option key={s} value={s}>
-                        {STAGE_LABEL[s]} ({byStage.get(s)?.length ?? 0})
-                      </option>
-                    ))}
-                  </select>
-                </Card>
-
-                <div className="w-full [&>div]:w-full">
-                  <StageColumn
-                    stage={mobileStage}
-                    apps={byStage.get(mobileStage) ?? []}
-                    onOpen={setSelected}
-                  />
-                </div>
-
-                <p className="text-center text-xs text-[var(--ink-muted)]">
-                  Tap a candidate to review them and change their stage.
-                </p>
-              </div>
-
-              {/* The card that follows the cursor while dragging. */}
-              <DragOverlay>
-                {dragging ? (
-                  <div className="w-[17rem] sm:w-[19rem]">
-                    <CandidateCard app={dragging} onOpen={() => {}} isDragging />
-                  </div>
-                ) : null}
-              </DragOverlay>
-            </DndContext>
-          )}
+          {({ job: j, apps: rows }) =>
+            j.postedByRecruiterId !== user?.id ? (
+              // Owners only (UML: each recruiter sees only their own jobs).
+              <EmptyState
+                icon={<UsersIcon size={24} />}
+                title="This board belongs to another recruiter"
+                description="You can only manage the pipelines of jobs you own."
+                action={{ label: "Back to my jobs", onClick: () => navigate("/recruiter/jobs") }}
+              />
+            ) : (
+              <Board job={j} apps={rows} />
+            )
+          }
         </StateWrapper>
       </ErrorBoundary>
+    </div>
+  );
+}
+
+function Board({ job, apps }: { job: Job; apps: Application[] }) {
+  const user = useSessionStore((s) => s.user);
+  const updateStage = useUpdateStage(job);
+  const requestClose = useRequestJobClose(user?.id ?? "");
+  const cancelClose = useCancelJobClose(user?.id ?? "");
+
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [pending, setPending] = useState<{ app: Application; target: StageInfo } | null>(null);
+  const [closing, setClosing] = useState(false);
+
+  const cap = useMemo(() => capacity(job, apps.map((a) => a.stageId)), [job, apps]);
+  // The panel always shows the LIVE record (e.g. right after a move).
+  const selected = apps.find((a) => a.id === selectedId) ?? null;
+  const readOnly = job.status === "closed";
+
+  const save = (app: Application, stageId: string) => {
+    const target = stageInfo(job.pipeline, stageId);
+    updateStage.mutate(
+      { applicationId: app.id, stageId },
+      {
+        onSuccess: () =>
+          toast.success(
+            target.kind === "rejected"
+              ? `${app.candidateName} was rejected`
+              : `${app.candidateName} moved to ${target.name}`,
+            "They've been notified."
+          ),
+        onError: (err) => {
+          const { message, action } = humanizeError(err);
+          // Rule 6: the rollback already happened; the toast explains why.
+          toast.error(message, action);
+        },
+      }
+    );
+  };
+
+  /** Every move — drag or button — goes through the same rules. */
+  const requestMove = (app: Application, stageId: string) => {
+    const check = checkMove(job, app.stageId, stageId);
+    if (!check.ok) {
+      toast.error("That move isn't allowed", check.reason);
+      return;
+    }
+    if (needsConfirm(job.pipeline, stageId)) {
+      // One dialog at a time: the confirmation replaces the candidate panel.
+      setSelectedId(null);
+      setPending({ app, target: stageInfo(job.pipeline, stageId) });
+      return;
+    }
+    save(app, stageId);
+  };
+
+  const onRequestClose = async () => {
+    try {
+      await requestClose.mutateAsync(job.id);
+      toast.success("Close requested", "The job is off the job board. An admin will finalize it.");
+      setClosing(false);
+    } catch (err) {
+      const { message, action } = humanizeError(err);
+      toast.error(message, action);
+    }
+  };
+
+  const onCancelClose = async () => {
+    try {
+      await cancelClose.mutateAsync(job.id);
+      toast.success("Close request withdrawn", "The job is open and on the job board again.");
+    } catch (err) {
+      const { message, action } = humanizeError(err);
+      toast.error(message, action);
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-4">
+      {/* ---- Status + capacity strip ---- */}
+      <Card className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center gap-3">
+          <JobStatusBadge status={job.status} />
+          <span className="text-xs text-[var(--ink-muted)]">
+            {boardColumns(job.pipeline).length - 2} stages · Rejected and Withdrawn are added automatically
+          </span>
+        </div>
+        <CapacityMeter confirmed={cap.confirmed} vacancies={cap.vacancies} className="sm:w-64" />
+      </Card>
+
+      {job.status === "closing" && (
+        <Banner
+          tone="warning"
+          action={
+            <Button size="sm" variant="secondary" onClick={onCancelClose} loading={cancelClose.isPending}>
+              Withdraw close request
+            </Button>
+          }
+        >
+          <strong>Closing — awaiting admin.</strong> The job is off the job board
+          and takes no new applications. You can still move candidates until an
+          admin finalizes the close.
+        </Banner>
+      )}
+      {job.status === "published" && cap.reached && (
+        <Banner
+          tone={cap.exceeded ? "warning" : "info"}
+          action={
+            <Button size="sm" variant="secondary" onClick={() => setClosing(true)}>
+              Close job
+            </Button>
+          }
+        >
+          <strong>Required hiring capacity reached ({cap.confirmed}/{cap.vacancies}).</strong>{" "}
+          This job is still open. Close it when you don't need more candidates.
+        </Banner>
+      )}
+      {readOnly && (
+        <Banner tone="info">
+          <strong>This job is closed.</strong> Its pipeline is kept read-only for
+          your records.
+        </Banner>
+      )}
+
+      {apps.length === 0 ? (
+        <EmptyState
+          icon={<UsersIcon size={24} />}
+          title="No one's applied to this job yet"
+          description={
+            job.status === "draft"
+              ? "This job is still a draft. Publish it and applicants will appear here as cards you can move through your pipeline."
+              : "As soon as candidates apply they'll appear here as cards you can move through the pipeline."
+          }
+        >
+          {job.status === "published" && (
+            <Button variant="secondary" onClick={() => window.open(`/jobs/${job.id}`, "_blank")}>
+              View the public posting
+            </Button>
+          )}
+        </EmptyState>
+      ) : (
+        <PipelineBoard
+          job={job}
+          apps={apps}
+          onOpen={(a) => setSelectedId(a.id)}
+          onMove={requestMove}
+          readOnly={readOnly}
+        />
+      )}
 
       <EvaluationPanel
         app={selected}
-        jobId={jobId ?? ""}
+        job={job}
         open={Boolean(selected)}
-        onClose={() => setSelected(null)}
-        onStageChange={move}
+        onClose={() => setSelectedId(null)}
+        onStageChange={requestMove}
+        readOnly={readOnly}
+      />
+
+      {pending && (
+        <MoveConfirmModal
+          app={pending.app}
+          target={pending.target}
+          capacity={cap}
+          onCancel={() => setPending(null)}
+          onConfirm={() => {
+            save(pending.app, pending.target.id);
+            setPending(null);
+          }}
+        />
+      )}
+
+      <CloseRequestModal
+        jobTitle={job.title}
+        capacity={cap}
+        open={closing}
+        loading={requestClose.isPending}
+        onCancel={() => setClosing(false)}
+        onConfirm={onRequestClose}
       />
     </div>
   );

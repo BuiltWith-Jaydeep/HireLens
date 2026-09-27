@@ -1,36 +1,48 @@
 // Application endpoints — the core record (prd.md §5 module 3).
-// The Kanban board is just getApplications(jobId) grouped by `stage`.
+// The Kanban board is just getApplications(jobId) grouped by stage; every
+// application's stage belongs to its own job's pipeline.
 
-import type { Application, Stage } from "../../types";
-import { STAGE_LABEL } from "../../types";
-import { ApiError, clone, latency, maybeFail, nextId } from "./client";
+import type { Application } from "../../types";
+import { WITHDRAWN_STAGE_ID } from "../../types";
+import { checkMove, isOpenKind, stageInfo, APPLIED_STAGE_ID } from "../pipeline";
+import { scoreJobMatch } from "../scoring";
+import { ApiError, latency, maybeFail, nextId } from "./client";
+import {
+  activeAdmins,
+  moveRecord,
+  notify,
+  syncCapacity,
+  toApplication,
+  toCandidateApplication,
+} from "./internal";
 import { db } from "./store";
 
-/** GET /api/jobs/:jobId/applications — recruiter view (Kanban source). */
+/** GET /api/jobs/:jobId/applications — recruiter/admin view (Kanban source).
+ *  Only this job's applications are ever returned. */
 export async function getApplications(jobId: string): Promise<Application[]> {
   await latency();
   maybeFail("load the pipeline", "Retry in a moment.");
 
-  const rows = db.applications
+  return db.applications
     .filter((a) => a.jobId === jobId)
-    .sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt));
-  return clone(rows);
+    .sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt))
+    .map(toApplication);
 }
 
-/** GET /api/me/applications — candidate's own applications. */
+/** GET /api/me/applications — candidate's own applications (no scores). */
 export async function getMyApplications(
   candidateId: string
 ): Promise<Application[]> {
   await latency();
   maybeFail("load your applications", "Retry in a moment.");
 
-  const rows = db.applications
+  return db.applications
     .filter((a) => a.candidateId === candidateId)
-    .sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt));
-  return clone(rows);
+    .sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt))
+    .map(toCandidateApplication);
 }
 
-/** GET /api/applications/:id */
+/** GET /api/applications/:id — the candidate's Application Detail. */
 export async function getApplication(id: string): Promise<Application> {
   await latency();
   maybeFail("load this application", "Retry in a moment.");
@@ -43,7 +55,7 @@ export async function getApplication(id: string): Promise<Application> {
       "Go back to your applications."
     );
   }
-  return clone(app);
+  return toCandidateApplication(app);
 }
 
 /** All applications a recruiter owns, across their jobs (dashboard summary). */
@@ -56,10 +68,10 @@ export async function getRecruiterApplications(
   const jobIds = new Set(
     db.jobs.filter((j) => j.postedByRecruiterId === recruiterId).map((j) => j.id)
   );
-  const rows = db.applications
+  return db.applications
     .filter((a) => jobIds.has(a.jobId))
-    .sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt));
-  return clone(rows);
+    .sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt))
+    .map(toApplication);
 }
 
 export interface ApplyInput {
@@ -74,7 +86,9 @@ export interface ApplyInput {
 
 /**
  * POST /api/applications — candidate applies.
- * Enforces one record per (job, candidate) pair (prd.md §5).
+ * Enforces one record per (job, candidate) pair and only published jobs.
+ * After the application is created the job-match score is computed ONCE
+ * (backend: one Gemini call with the job description) and stored on it.
  */
 export async function applyToJob(input: ApplyInput): Promise<Application> {
   await latency(500, 900);
@@ -92,16 +106,17 @@ export async function applyToJob(input: ApplyInput): Promise<Application> {
   }
 
   const job = db.jobs.find((j) => j.id === input.jobId);
-  if (!job) {
+  if (!job || job.status !== "published") {
     throw new ApiError(
-      "That job is no longer accepting applications.",
-      404,
+      "This job is no longer accepting applications.",
+      409,
       "Browse the other open roles."
     );
   }
 
   const nowIso = new Date().toISOString();
-  const app: Application = {
+  const applied = stageInfo(job.pipeline, APPLIED_STAGE_ID);
+  const record = {
     id: nextId("app"),
     jobId: input.jobId,
     candidateId: input.candidateId,
@@ -109,7 +124,8 @@ export async function applyToJob(input: ApplyInput): Promise<Application> {
     company: job.company,
     candidateName: input.candidateName,
     candidateEmail: input.candidateEmail,
-    stage: "applied",
+    stageId: APPLIED_STAGE_ID,
+    rejectionReason: null,
     resume: {
       key: `resumes/${input.candidateId}-${Date.now()}.pdf`,
       fileName: input.resumeFileName,
@@ -118,38 +134,70 @@ export async function applyToJob(input: ApplyInput): Promise<Application> {
     },
     coverNote: input.coverNote,
     timeline: [
-      { stage: "applied", at: nowIso, label: "Application submitted" },
+      {
+        stageId: APPLIED_STAGE_ID,
+        stageName: applied.name,
+        kind: applied.kind,
+        at: nowIso,
+        label: "Application submitted",
+      },
     ],
     latestScore: null,
+    matchScore: null as number | null,
+    matchFeedback: null as string[] | null,
     createdAt: nowIso,
     updatedAt: nowIso,
   };
-  db.applications.unshift(app);
+  db.applications.unshift(record);
 
-  // Notify the recruiter who owns the job (pages-and-dataflow.md Scenario D).
-  db.notifications.unshift({
-    id: nextId("n"),
-    userId: job.postedByRecruiterId,
-    kind: "new-applicant",
-    message: `${input.candidateName} applied to "${job.title}".`,
-    read: false,
-    href: `/recruiter/jobs/${job.id}/board`,
-    createdAt: nowIso,
-  });
+  // Job-match score — computed once, at submission. A scoring failure never
+  // blocks the application; the card simply shows "Not scored".
+  try {
+    const profile = db.profiles.find((p) => p.userId === input.candidateId);
+    const match = scoreJobMatch({
+      job,
+      candidate: {
+        headline: profile?.headline,
+        skills: profile?.skills,
+        coverNote: input.coverNote,
+        resumeFileName: input.resumeFileName,
+      },
+    });
+    record.matchScore = match.matchScore;
+    record.matchFeedback = match.feedback;
+  } catch {
+    // leave unscored
+  }
 
-  return clone(app);
+  // UML 3.2.3: notify the candidate and the job's recruiter.
+  notify(
+    input.candidateId,
+    "stage-change",
+    `Your application for "${job.title}" was received.`,
+    { href: `/app/applications/${record.id}`, jobId: job.id }
+  );
+  notify(
+    job.postedByRecruiterId,
+    "new-applicant",
+    `${input.candidateName} applied to "${job.title}".`,
+    { href: `/recruiter/jobs/${job.id}/board`, jobId: job.id }
+  );
+
+  return toCandidateApplication(record);
 }
 
 /**
  * PATCH /api/applications/:id/stage — the Kanban drag.
  *
- * THIS IS THE PIVOTAL EVENT (pages-and-dataflow.md Scenario D): one stage
- * change fans out to a notification for the candidate (and, in the backend
- * phase, an email through Resend).
+ * The same rules the board shows (lib/pipeline.ts checkMove) are enforced
+ * here, so a bad drop is refused like the backend will refuse it. This is the
+ * pivotal event: it notifies the candidate, alerts admins when a candidate
+ * reaches the final stage, and re-checks the job's capacity. It never closes
+ * the job.
  */
 export async function updateApplicationStage(
   applicationId: string,
-  stage: Stage
+  stageId: string
 ): Promise<Application> {
   await latency(360, 700);
   maybeFail(
@@ -158,7 +206,8 @@ export async function updateApplicationStage(
   );
 
   const app = db.applications.find((a) => a.id === applicationId);
-  if (!app) {
+  const job = app && db.jobs.find((j) => j.id === app.jobId);
+  if (!app || !job) {
     throw new ApiError(
       "We couldn't find that application — it may have been withdrawn.",
       404,
@@ -166,47 +215,74 @@ export async function updateApplicationStage(
     );
   }
 
-  const nowIso = new Date().toISOString();
-  app.stage = stage;
-  app.updatedAt = nowIso;
-  app.timeline.push({
-    stage,
-    at: nowIso,
-    label:
-      stage === "hired"
-        ? "Offer accepted — hired"
-        : stage === "rejected"
-          ? "Application closed"
-          : `Moved to ${STAGE_LABEL[stage]}`,
-  });
+  const check = checkMove(job, app.stageId, stageId);
+  if (!check.ok) {
+    throw new ApiError(check.reason, 400, "The card has been put back.");
+  }
+
+  const info = moveRecord(app, job, stageId);
+  if (info.kind === "rejected") app.rejectionReason = "Not selected for this role.";
 
   // Effect 1: in-app notification for the candidate.
-  db.notifications.unshift({
-    id: nextId("n"),
-    userId: app.candidateId,
-    kind: "stage-change",
-    message: `Your application for "${app.jobTitle}" moved to ${STAGE_LABEL[stage]}.`,
-    read: false,
-    href: `/app/applications/${app.id}`,
-    createdAt: nowIso,
-  });
+  notify(
+    app.candidateId,
+    "stage-change",
+    info.kind === "rejected"
+      ? `Your application for "${job.title}" was not taken forward.`
+      : `Your application for "${job.title}" moved to ${info.name}.`,
+    { href: `/app/applications/${app.id}`, jobId: job.id }
+  );
   // Effect 2 (email via Resend) lands in the backend phase.
 
-  return clone(app);
+  // UML: admins are alerted whenever a candidate is hired (final stage).
+  if (info.kind === "final") {
+    for (const admin of activeAdmins()) {
+      notify(
+        admin.id,
+        "candidate-hired",
+        `${app.candidateName} was selected for "${job.title}" (${info.name}).`,
+        { href: `/admin/jobs/${job.id}`, jobId: job.id }
+      );
+    }
+  }
+
+  syncCapacity(job);
+  return toApplication(app);
 }
 
-/** DELETE /api/applications/:id — candidate withdraws (MAY-have, wired for reuse). */
-export async function withdrawApplication(id: string): Promise<void> {
+/**
+ * PATCH /api/applications/:id/withdraw — candidate withdraws.
+ * The record is KEPT with the Withdrawn outcome (history, UML), and the job's
+ * recruiter is notified. Allowed from any stage before the final one.
+ */
+export async function withdrawApplication(id: string): Promise<Application> {
   await latency(320, 600);
   maybeFail("withdraw this application", "Try again in a moment.");
 
-  const idx = db.applications.findIndex((a) => a.id === id);
-  if (idx < 0) {
+  const app = db.applications.find((a) => a.id === id);
+  const job = app && db.jobs.find((j) => j.id === app.jobId);
+  if (!app || !job) {
     throw new ApiError(
       "We couldn't find that application.",
       404,
       "Refresh the page."
     );
   }
-  db.applications.splice(idx, 1);
+  const current = stageInfo(job.pipeline, app.stageId);
+  if (!isOpenKind(current.kind) || job.status === "closed") {
+    throw new ApiError(
+      "This application can no longer be withdrawn.",
+      409,
+      "It has already reached a final decision."
+    );
+  }
+
+  moveRecord(app, job, WITHDRAWN_STAGE_ID);
+  notify(
+    job.postedByRecruiterId,
+    "application-withdrawn",
+    `${app.candidateName} withdrew from "${job.title}".`,
+    { href: `/recruiter/jobs/${job.id}/board`, jobId: job.id }
+  );
+  return toCandidateApplication(app);
 }
