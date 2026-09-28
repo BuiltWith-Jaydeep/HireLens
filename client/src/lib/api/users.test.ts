@@ -78,7 +78,8 @@ describe("admin → recruiter management (UML 3.2.6)", () => {
 
   it("summarises each recruiter's job load and capacity alerts", async () => {
     const amit = await getRecruiter("u-rec-1");
-    expect(amit.jobCounts).toMatchObject({ published: 3, draft: 1 });
+    // job-1, job-2, job-5 and the exam demo job-8.
+    expect(amit.jobCounts).toMatchObject({ published: 4, draft: 1 });
     expect(amit.atCapacity).toBe(1); // job-5 at 3/3
   });
 });

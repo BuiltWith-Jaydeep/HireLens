@@ -3,5 +3,6 @@ export * from "./user";
 export * from "./job";
 export * from "./application";
 export * from "./evaluation";
+export * from "./exam";
 export * from "./notification";
 export * from "./analytics";

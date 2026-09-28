@@ -18,6 +18,9 @@ export const qk = {
 
   evaluations: (applicationId: string) => ["evaluations", applicationId] as const,
 
+  examResults: (jobId: string) => ["exam-results", jobId] as const,
+  examImports: (jobId: string) => ["exam-imports", jobId] as const,
+
   notifications: (userId: string) => ["notifications", userId] as const,
 
   recruiterAnalytics: (recruiterId: string) =>
@@ -53,6 +56,8 @@ export function invalidateHiring(qc: QueryClient) {
     "org-analytics",
     "recruiters",
     "recruiter",
+    "exam-results",
+    "exam-imports",
   ]) {
     qc.invalidateQueries({ queryKey: [key] });
   }

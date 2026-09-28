@@ -20,7 +20,7 @@ get three completely different experiences:
 | Role | What they do | Accent color |
 |---|---|---|
 | **Candidate** | Browse jobs → apply with a resume → track their application through *that job's* stages → see their own AI resume score | Coral `#f97362` |
-| **Recruiter** | Post jobs with their own pipeline + vacancies → move applicants across the job's Kanban board → score & note them (with an AI match score) → request a job's close | Purple `#8b5cf6` |
+| **Recruiter** | Post jobs with their own pipeline + vacancies → move applicants across the job's Kanban board → score & note them (with an AI match score) → import exam results into exam stages → request a job's close | Purple `#8b5cf6` |
 | **Admin** | Manage recruiter accounts → oversee every job (read-only pipeline) → finalize job closes → org-wide analytics | Teal `#2da8b8` |
 
 The core object is an **Application** (one per job+candidate pair). It has a `stageId`
@@ -29,6 +29,10 @@ that points into **its job's own pipeline** (or the system outcomes `rejected` /
 (Applied first, a renamable final stage last, middle stages free). The Kanban board is
 just a *view* of one job's applications grouped by `stageId` — moving a card changes one
 field, and that single change is what triggers notifications and the capacity check.
+
+**Exams are a stage type.** Any middle stage can be `type: "exam"` with its own config
+(max marks, pass %, eligibility, categories). Its column gets **Import results**; results
+are stored per attempt against `(jobId, stageId, applicationId)` and never move a card.
 
 **Jobs never close by themselves.** When the final stage reaches the job's `vacancies`,
 the owner and all admins get one "capacity reached" notification. Closing is manual and
@@ -46,6 +50,8 @@ client/src/
 │   ├── application.ts        Application (stageId + derived stage: StageInfo), StageEvent,
 │   │                         REJECTED/WITHDRAWN ids, progress buckets, stageColor()
 │   ├── evaluation.ts         Evaluation (recruiter-only score + note, tagged with the stage)
+│   ├── exam.ts               StageType, ExamConfig, ExamEligibility, ExamResult (one per attempt),
+│   │                         ExamImport (batch), ExamImportInput, labels
 │   ├── notification.ts       AppNotification, NotificationKind (10 kinds)
 │   ├── analytics.ts          Recruiter/Org analytics, JobPipelineAnalytics
 │   └── index.ts              Barrel — import everything from "../../types"
@@ -55,9 +61,19 @@ client/src/
 │   │                         validatePipeline, checkMove, allowedTargets, needsConfirm,
 │   │                         capacity, capacityNoticeAction, occupiedRemovedStages, planFinalClose
 │   ├── scoring.ts          ← Mock AI scoring: scoreResumeGeneral, scoreJobMatch, score bands/colors
+│   ├── exam/               ← Exam import — one concern per file, all pure except extract.ts:
+│   │   ├── extract.ts        validateExamFile, extractExamFile (SheetJS lazy; PDFs → mockOcr)
+│   │   ├── mockOcr.ts        SIMULATED PDF text / OCR + parseTextTable (text → rows)
+│   │   ├── columns.ts        EXAM_FIELDS (header variants), detectMapping, findHeaderRow, validateMapping
+│   │   ├── normalize.ts      parseRows ("45/50", "84%", "AB", Pass/Fail…), nameKey
+│   │   ├── matching.ts       matchRows — ID → email → exact name, within ONE job
+│   │   ├── eligibility.ts    checkEligibility, examStages, isExamStage
+│   │   ├── scoring.ts        defaultExamConfig, resolveScore, passFail, categorize, examStageStats
+│   │   └── preview.ts        tableFromSheet, buildPreview (+ per-row decisions)
 │   ├── api/                ← THE ADAPTER BOUNDARY (most important folder)
-│   │   ├── mockData.ts       Seed: 1 admin, 4 recruiters (1 disabled), 14 candidates,
-│   │   │                     jobs with different pipelines, 32 applications, notifications
+│   │   ├── mockData.ts       Seed: 1 admin, 4 recruiters (1 disabled), 16 candidates,
+│   │   │                     8 jobs with different pipelines (job-5 and job-8 have exam stages),
+│   │   │                     43 applications, notifications; no exam results
 │   │   ├── store.ts          In-memory "database", seeded from mockData (resetDb for tests)
 │   │   ├── client.ts         latency(), maybeFail(), ApiError, clone(), nextId()
 │   │   ├── internal.ts       Shared, not exported: notify, syncCapacity, moveRecord,
@@ -71,6 +87,7 @@ client/src/
 │   │   │                     resetRecruiterPassword, setUserStatus, deleteRecruiter, getAccountStatus,
 │   │   │                     getProfile, updateProfile, scoreResume, updateResume, rescoreResume
 │   │   ├── evaluations.ts    getEvaluations, addEvaluation
+│   │   ├── exams.ts          getExamResults, getExamImports, commitExamImport (re-checks every row)
 │   │   ├── notifications.ts  getNotifications, markNotificationRead, markAllNotificationsRead
 │   │   ├── analytics.ts      getRecruiterAnalytics, getJobPipelineAnalytics, getOrgAnalytics
 │   │   ├── upload.ts         validateResume() (PDF, ≤ 5 MB), uploadResume() with progress
@@ -89,6 +106,7 @@ client/src/
 │   ├── useApplications.ts    useApplications, useMyApplications, useApplication,
 │   │                         useApplyToJob, useUpdateStage(job) (OPTIMISTIC), useWithdrawApplication
 │   ├── useEvaluations.ts     useEvaluations, useAddEvaluation
+│   ├── useExams.ts           useExamResults, useExamImports, useCommitExamImport
 │   ├── useNotifications.ts   useNotifications, useUnreadCount, useMarkNotificationRead, useMarkAllRead
 │   ├── useAnalytics.ts       useRecruiterAnalytics, useJobPipelineAnalytics, useOrgAnalytics
 │   └── useUsers.ts           useUsers, useRecruiters, useRecruiter, useCreateRecruiter,
@@ -120,7 +138,7 @@ client/src/
 │   ├── auth/               ← Pre-existing login/signup. Minimal edits only (see §8)
 │   ├── apply/ApplyModal.tsx       Resume upload + progress + cover note
 │   ├── jobs/
-│   │   ├── PipelineBuilder.tsx    Template picker + add/remove/rename/reorder stages
+│   │   ├── PipelineBuilder.tsx    Template picker + add/remove/rename/reorder stages + Exam toggle
 │   │   ├── ListEditor.tsx         Responsibilities / requirements lists
 │   │   ├── RemoveStagesDialog.tsx "Move candidates before removing" (occupied stages)
 │   │   └── CloseRequestModal.tsx  Recruiter's close request (explains the two steps)
@@ -132,6 +150,11 @@ client/src/
 │   │   ├── ScoreFilterBar.tsx     All / 80–100 / 60–79 / Below 60 / Not scored + sort
 │   │   ├── MoveConfirmModal.tsx   Confirm for final/Rejected moves + over-capacity warning
 │   │   └── EvaluationPanel.tsx    AI match, stage actions, score + note (read-only mode for admins)
+│   ├── exam/
+│   │   ├── ExamStageConfig.tsx      Exam settings under a builder row (max marks, pass %, bands…)
+│   │   ├── ExamImportModal.tsx      File → progress → parse → mapping → preview → confirm
+│   │   ├── ExamResultsSection.tsx   "Exam results" in the candidate panel (attempts)
+│   │   └── ExamBits.tsx             Card result line, column summary + Import button, PassBadge
 │   ├── admin/
 │   │   ├── RecruiterFormModal.tsx   Create / edit recruiter
 │   │   ├── TempPasswordModal.tsx    Temporary password shown once (copy)
@@ -206,7 +229,7 @@ The router is **HashRouter**, so URLs look like `http://localhost:5173/#/jobs`.
 | `/recruiter/jobs` | ManageJobs | Table with Board / Edit / Close (or Withdraw close request) |
 | `/recruiter/jobs/new` | JobForm | One page with sections + sticky summary rail; pipeline builder; Save as draft / Publish |
 | `/recruiter/jobs/:id/edit` | JobForm | Same component, prefilled; safe stage removal |
-| `/recruiter/jobs/:id/board` | **KanbanBoard** | ★ The job's own pipeline as a drag-and-drop board |
+| `/recruiter/jobs/:id/board` | **KanbanBoard** | ★ The job's own pipeline as a drag-and-drop board; exam columns have **Import results** |
 | `/recruiter/analytics` | RecruiterAnalytics | Progress buckets + "One job's pipeline" view, own data only |
 | `/recruiter/notifications` | NotificationsPage | Same component, purple accent |
 
@@ -216,7 +239,7 @@ The router is **HashRouter**, so URLs look like `http://localhost:5173/#/jobs`.
 |---|---|---|
 | `/admin` | AdminDashboard | **Needs your attention** (jobs awaiting close, capacity) + org tiles + charts |
 | `/admin/jobs` | AdminJobs | Every job, any status; search + status/owner filters |
-| `/admin/jobs/:id` | AdminJobDetail | Read-only pipeline board + evaluations; **Finalize close** |
+| `/admin/jobs/:id` | AdminJobDetail | Read-only pipeline board + evaluations + exam results (no import); **Finalize close** |
 | `/admin/recruiters` | Recruiters | Create (temp password once) / edit / reset password / disable / enable / delete |
 | `/admin/recruiters/:id` | RecruiterDetail | One recruiter: profile, status, jobs, same actions |
 | `/admin/users` | UserManagement | All users; search + role/status filters; disable/enable; Create recruiter |
@@ -241,6 +264,8 @@ RECRUITER
                  ├──> candidate notified
                  ├──> final stage reaches vacancies ──> "capacity reached" to owner + admins
                  │                                       (job stays open)
+                 ├──> exam column → [Import results] → preview → confirm
+                 │        (results attached to THAT stage; no card moves)
                  └──> [Close] ──> status "closing" ──> admins notified
 
 ADMIN
@@ -292,6 +317,30 @@ updateApplicationStage(id, stageId)   adapter re-checks the rules, writes the st
 ```
 
 In the backend phase the same event will also send an email through Resend.
+
+### Example: importing exam results (separate concerns, human confirm)
+
+```
+Recruiter clicks "Import results" under Exam 1
+   ↓
+extractExamFile(file)            read locally (progress bar); .xlsx/.xls/.csv → SheetJS (no OCR)
+                                 .pdf / image-only workbook → mockOcr (SIMULATED text)
+tableFromSheet + detectMapping   header row found; columns mapped conservatively (conflicts left
+                                 unmapped); the recruiter can remap any field
+parseRows                        "45/50", "84%", "AB", "Qualified"… → typed values + row errors
+matchRows                        THIS job's applications only: ID → email → exact name;
+                                 ambiguous / duplicate → Needs review, never auto-assigned
+checkEligibility                 the stage's rule: in it / in it or past it / any application
+resolveScore, passFail,          total from file → else stage max marks → else error;
+categorize                       stage pass % → else file Result; the stage's own bands
+buildPreview                     Detected · Matched · Needs review · Unmatched · Invalid · Excluded
+   ↓  recruiter fixes rows, presses "Import N results"
+commitExamImport(input)          adapter re-checks: owner, job open/closing, stage id is an exam
+                                 stage of this job, each application in this job + eligible,
+                                 once per batch, marks in range → stores attempt N+1 per row
+   ↓
+exam-results query invalidated → cards/summary/panel update. Nothing is moved.
+```
 
 ### Example: closing a job (two steps, always manual)
 
@@ -444,9 +493,9 @@ bun run lint
 
 | Level | Files |
 |---|---|
-| Pure rules | `lib/pipeline.test.ts`, `lib/scoring.test.ts` |
-| Adapters (the future API) | `lib/api/applications.test.ts`, `jobs.test.ts`, `users.test.ts` |
-| Components / pages | `features/jobs/PipelineBuilder.test.tsx`, `pages/recruiter/JobForm.test.tsx`, `pages/recruiter/KanbanBoard.test.tsx`, `pages/admin/adminFlows.test.tsx`, `pages/candidate/candidateViews.test.tsx`, `features/auth/LoginForm.test.tsx`, `routes/roleAccess.test.tsx` |
+| Pure rules | `lib/pipeline.test.ts`, `lib/scoring.test.ts`, `lib/exam/exam.test.ts` (mapping, normalization, scoring, matching, eligibility, preview, simulated OCR), `lib/exam/extract.test.ts` (real spreadsheet bytes, bad files, PDF routing) |
+| Adapters (the future API) | `lib/api/applications.test.ts`, `jobs.test.ts`, `users.test.ts`, `exams.test.ts` (isolation, attempts, eligibility, edit guard) |
+| Components / pages | `features/exam/examUi.test.tsx` (exam controls, full import flow, builder toggle), `features/jobs/PipelineBuilder.test.tsx`, `pages/recruiter/JobForm.test.tsx`, `pages/recruiter/KanbanBoard.test.tsx`, `pages/admin/adminFlows.test.tsx`, `pages/candidate/candidateViews.test.tsx`, `features/auth/LoginForm.test.tsx`, `routes/roleAccess.test.tsx` |
 | Whole system | `test/system.test.ts` (one hiring lifecycle across all roles), `test/pages.smoke.test.tsx` (every page renders for its role) |
 
 **Seeded scenarios worth opening** (log in with the demo buttons):
@@ -456,6 +505,8 @@ bun run lint
 4. `/#/admin` → job-4 is **closing** and over capacity (3/2) → finalize it to see the keep-all / pick-exactly-2 choice.
 5. `/#/admin/recruiters` — Farhan Ali is disabled; try delete with reassignment.
 6. `/#/app/profile` — Priya's AI resume score; replace the resume to re-score.
+7. `/#/recruiter/jobs/job-8/board` — **Graduate Engineer Trainee**: Exam 1 → Technical Interview → Exam 2, two applicants both named Aarav Kumar. Import files from `Resources/Testing Docs/OCR test/files/` (the folder's README lists the expected preview for each).
+8. `/#/recruiter/jobs/job-5/board` — QA Engineer's single exam stage (no max marks, no pass mark).
 
 **To test error states:** in the browser console run `__hirelensFailureRate(0.5)` — half of
 all requests now fail with human-readable errors and Retry buttons. Reset with
@@ -479,9 +530,13 @@ Everything below the adapter boundary. **No page component needs to change.**
 6. **File storage:** replace `upload.ts`'s simulated progress with a presigned Cloudflare R2 PUT.
 7. **AI scoring:** Gemini behind `POST /api/resumes/score-general` and inside `POST /api/applications`
    (`GEMINI_API_KEY` is already listed in `server/.env.example`).
-8. **Email:** add Resend next to each `notify()` call; later, email closing stats to admins
+8. **Exam results:** `ExamResult` + `ExamImport` tables; `POST /api/jobs/:jobId/stages/:stageId/exam-imports`
+   re-validating rows like `commitExamImport`; replace `lib/exam/mockOcr.ts` with real `pdf-parse`
+   and an OCR engine (same text → table interface). Results must survive a refresh
+   (the mock resets on reload). Spec: `docs/architecture.md` §9.3.
+9. **Email:** add Resend next to each `notify()` call; later, email closing stats to admins
    (`TODO(backend)` in `finalizeJobClose`).
-9. **Delete** `lib/api/mockData.ts` and `lib/api/store.ts`.
+10. **Delete** `lib/api/mockData.ts` and `lib/api/store.ts`.
 
 ---
 
@@ -502,6 +557,7 @@ The UML set in `Resources/UML` (use case, activity, sequence and class diagrams,
 | 9 | Email verification before login; no demo accounts | Not built; the **1-click demo logins are kept** | Auth cleanup deferred until the backend is built |
 | 10 | Save Job, Schedule Interview, Email Candidate, Export, Change Password, Delete Account | Not built yet | Out of this phase's scope |
 | 11 | Notifications in-app only | In-app only; emailing the closing stats to admins is future work | To be decided later |
+| 12 | No exams and no result import | **Exam stage type**: any middle stage can be an exam (per-stage max marks, pass %, editable categories, eligibility). "Import results" reads Excel/CSV (SheetJS) with a column-mapping layer, matches rows to THIS job's applicants (ID → email → exact name), previews and needs a confirm; attempts are kept; nothing auto-moves. PDF text extraction / OCR is **simulated** in the frontend phase | New requirement (campus/exam hiring) |
 
 ---
 
@@ -512,6 +568,9 @@ The UML set in `Resources/UML` (use case, activity, sequence and class diagrams,
 | Change a hiring rule (moves, capacity, close) | `lib/pipeline.ts` (+ its tests) |
 | Add or change a pipeline template | `PIPELINE_TEMPLATES` in `lib/pipeline.ts` |
 | Change the mock AI scoring | `lib/scoring.ts` |
+| Recognise another exam export's column name | the `variants` in `EXAM_FIELDS` (`lib/exam/columns.ts`) + a test in `lib/exam/exam.test.ts` |
+| Change exam matching / scoring / categories | `lib/exam/matching.ts` / `lib/exam/scoring.ts` (defaults: `defaultExamConfig`) |
+| Swap simulated OCR for a real one | `lib/exam/mockOcr.ts` (return plain text; the rest stays) |
 | Change a color / spacing / the glass look | `styles/glass.css` |
 | Add a nav item | `components/shared/navConfig.tsx` |
 | Add a route | `App.tsx` |

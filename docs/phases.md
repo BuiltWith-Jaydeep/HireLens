@@ -108,7 +108,7 @@
 
 ## Phase 7b — Per-job pipelines, manual closing, recruiter management, AI scoring · L ✅ (2026-09-27)
 **Building:** the UML-driven hiring rules, adapted (see [prd.md](prd.md) §12 Deviations from UML).
-- Per-job pipelines: templates (Standard / Quick exam / Technical / Full corporate) + custom stages; pipeline builder in the one-page Job Form; safe stage removal (move candidates first).
+- Per-job pipelines: templates (Standard / Quick exam / Technical / Full corporate; "Two exams" added in 7c) + custom stages; pipeline builder in the one-page Job Form; safe stage removal (move candidates first).
 - Dynamic Kanban: columns = the job's stages + Rejected/Withdrawn; move rules; confirms; score filter + sort.
 - Vacancies + capacity notice (owner + admins, once per crossing) — **no auto-close**.
 - Two-step manual close: recruiter request (`closing`) → admin finalize (auto-reject + notify; keep-all or pick exactly N when over capacity).
@@ -116,6 +116,18 @@
 - AI resume scoring (mock): general score on profile + signup preview; per-application match score for recruiter/admin.
 - Tests: Vitest + RTL module tests + whole-system test.
 - **Not done here (deferred until the backend):** demo-login removal and the public recruiter signup cleanup.
+
+---
+
+## Phase 7c — Exam stages + exam result import · M ✅ (2026-09-28)
+**Building:** exams as a configurable stage type inside each job's pipeline (frontend + mock only).
+- Stage type Normal / Exam on any middle stage; per-stage exam name, max marks, pass %, eligibility, editable categories. "Quick exam" uses an exam stage; new "Two exams" template.
+- Import Results per exam column: SheetJS (lazy) for .xlsx/.xls/.csv; header-row detection; column-mapping layer with manual remap; matching ID → email → exact name inside the job; Needs review / Unmatched / Invalid / Excluded with per-row fixes; preview + confirm; attempts kept; no auto-move.
+- PDFs: **simulated** text-layer extraction and OCR through the same text → table flow (real engines in the backend phase).
+- Board: exam tag, column summary, result on cards; candidate panel "Exam results"; admin read-only.
+- Seed: job-5's Exam is an exam stage; demo job-8 with two exam stages and a same-name pair.
+- Tests: 68 new (189 total). Generated test files with expected outcomes in `Resources/Testing Docs/OCR test/`.
+- **Done when:** every scenario in that folder's README behaves as listed. ✅
 
 ---
 
@@ -187,3 +199,4 @@ The UML set in `Resources/UML` (use case, activity, sequence and class diagrams,
 | 9 | Email verification before login; no demo accounts | Not built; the **1-click demo logins are kept** | Auth cleanup deferred until the backend is built |
 | 10 | Save Job, Schedule Interview, Email Candidate, Export, Change Password, Delete Account | Not built yet | Out of this phase's scope |
 | 11 | Notifications in-app only | In-app only; emailing the closing stats to admins is future work | To be decided later |
+| 12 | No exams and no result import | **Exam stage type**: any middle stage can be an exam (per-stage max marks, pass %, editable categories, eligibility). "Import results" reads Excel/CSV (SheetJS) with a column-mapping layer, matches rows to THIS job's applicants (ID → email → exact name), previews and needs a confirm; attempts are kept; nothing auto-moves. PDF text extraction / OCR is **simulated** in the frontend phase | New requirement (campus/exam hiring) |

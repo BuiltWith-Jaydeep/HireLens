@@ -6,6 +6,7 @@ export * from "./client";
 export * from "./jobs";
 export * from "./applications";
 export * from "./evaluations";
+export * from "./exams";
 export * from "./notifications";
 export * from "./analytics";
 export * from "./users";

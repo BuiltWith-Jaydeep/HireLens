@@ -16,6 +16,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useCreateJob, useJob, useUpdateJob } from "../../hooks/useJobs";
 import { useApplications } from "../../hooks/useApplications";
+import { useExamResults } from "../../hooks/useExams";
 import { useSessionStore } from "../../stores/sessionStore";
 import { toast } from "../../stores/uiStore";
 import {
@@ -60,6 +61,7 @@ import { cn } from "../../lib/utils";
 import {
   JOB_TYPE_LABEL,
   type Application,
+  type ExamResult,
   type Job,
   type JobInput,
   type JobType,
@@ -90,6 +92,7 @@ export default function JobForm() {
   const isEdit = Boolean(id);
   const existing = useJob(isEdit ? id : undefined);
   const apps = useApplications(isEdit ? id : undefined);
+  const results = useExamResults(isEdit ? id : undefined);
 
   return (
     <div className="flex w-full flex-col gap-6">
@@ -113,14 +116,19 @@ export default function JobForm() {
 
       {isEdit ? (
         <StateWrapper
-          isLoading={existing.isLoading || apps.isLoading}
-          isError={existing.isError || apps.isError}
-          error={existing.error ?? apps.error}
-          data={existing.data && apps.data ? { job: existing.data, apps: apps.data } : undefined}
+          isLoading={existing.isLoading || apps.isLoading || results.isLoading}
+          isError={existing.isError || apps.isError || results.isError}
+          error={existing.error ?? apps.error ?? results.error}
+          data={
+            existing.data && apps.data && results.data
+              ? { job: existing.data, apps: apps.data, results: results.data }
+              : undefined
+          }
           isEmpty={() => false}
           onRetry={() => {
             existing.refetch();
             apps.refetch();
+            results.refetch();
           }}
           loading={
             <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
@@ -137,7 +145,7 @@ export default function JobForm() {
           }
           empty={null}
         >
-          {({ job, apps: rows }) =>
+          {({ job, apps: rows, results: examRows }) =>
             job.status === "closed" ? (
               <EmptyState
                 icon={<BriefcaseIcon size={24} />}
@@ -145,7 +153,7 @@ export default function JobForm() {
                 description="Closed jobs can't be edited. Post a new job if you're hiring for this role again."
               />
             ) : (
-              <JobFormBody key={job.id} job={job} apps={rows} />
+              <JobFormBody key={job.id} job={job} apps={rows} examResults={examRows} />
             )
           }
         </StateWrapper>
@@ -156,7 +164,15 @@ export default function JobForm() {
   );
 }
 
-function JobFormBody({ job, apps = [] }: { job?: Job; apps?: Application[] }) {
+function JobFormBody({
+  job,
+  apps = [],
+  examResults = [],
+}: {
+  job?: Job;
+  apps?: Application[];
+  examResults?: ExamResult[];
+}) {
   const user = useSessionStore((s) => s.user);
   const navigate = useNavigate();
   const createJob = useCreateJob(user?.id ?? "");
@@ -220,6 +236,11 @@ function JobFormBody({ job, apps = [] }: { job?: Job; apps?: Application[] }) {
     for (const a of apps) map[a.stageId] = (map[a.stageId] ?? 0) + 1;
     return map;
   }, [apps]);
+  const resultCounts = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const r of examResults) map[r.stageId] = (map[r.stageId] ?? 0) + 1;
+    return map;
+  }, [examResults]);
   const confirmed = occupancy[FINAL_STAGE_ID] ?? 0;
   const vacancies = Number.isFinite(values.vacancies) ? values.vacancies : 0;
   const belowConfirmed = Boolean(job) && vacancies > 0 && vacancies < confirmed;
@@ -516,6 +537,7 @@ function JobFormBody({ job, apps = [] }: { job?: Job; apps?: Application[] }) {
               }}
               issues={shownPipelineIssues}
               occupancy={job ? occupancy : undefined}
+              resultCounts={job ? resultCounts : undefined}
             />
           </FormSection>
         </form>

@@ -56,4 +56,7 @@ export {
   Info as InfoIcon,
   Save as SaveIcon,
   Send as SendIcon,
+  ClipboardCheck as ExamIcon,
+  FileSpreadsheet as SpreadsheetIcon,
+  ScanText as ScanIcon,
 } from "lucide-react";

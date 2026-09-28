@@ -4,7 +4,7 @@ Welcome to **HireLens**, a recruitment SaaS application designed to replace mess
 
 This document is the developer manual for the whole project: what is built, where it lives, how each page and rule works, and what is still planned — so that both **humans** and **AIs** can grasp the codebase quickly. For a code-level map see [FRONTEND-GUIDE.md](FRONTEND-GUIDE.md); for requirements and design see [docs/](docs/).
 
-> **Last updated:** 2026-09-27
+> **Last updated:** 2026-09-28
 
 ---
 
@@ -20,11 +20,12 @@ This document is the developer manual for the whole project: what is built, wher
 | Admin portal (dashboard, jobs, job detail + finalize close, recruiters, recruiter detail, users, analytics, notifications) | ✅ Built on mock data |
 | Per-job pipelines, vacancies + capacity notice, two-step manual close | ✅ Built (rules in `lib/pipeline.ts`) |
 | AI resume scoring | ✅ Mock heuristic · ⏳ Gemini in the backend |
+| Exam stages + exam result import (Excel/CSV, preview, matching, categories, attempts) | ✅ Built on mock data · PDF text / OCR **simulated** · ⏳ real OCR + persistence in the backend |
 | Tests | ✅ Vitest + React Testing Library: module tests + whole-system test |
 | Backend (Express, Prisma, auth, R2, Resend, Gemini) | ⏳ Planned — `server/` is a scaffold |
 | Demo-login removal, recruiter-signup cleanup, email verification | ⏳ Deferred until the backend exists |
 
-All app data is **in memory** and resets on reload.
+All app data is **in memory** and resets on reload — imported exam results included. (In the real backend build, imported results must survive a refresh.)
 
 ---
 
@@ -70,6 +71,7 @@ PROJECT/
 │   │   │   │                         #   RecruiterSignupForm, RoleSelector, authStore
 │   │   │   ├── apply/                # ApplyModal
 │   │   │   ├── jobs/                 # PipelineBuilder, ListEditor, RemoveStagesDialog, CloseRequestModal
+│   │   │   ├── exam/                 # ExamStageConfig, ExamImportModal, ExamResultsSection, ExamBits
 │   │   │   ├── kanban/               # PipelineBoard, StageColumn, CandidateCard, EvaluationPanel,
 │   │   │   │                         #   MoveConfirmModal, ScoreFilterBar, boardModel
 │   │   │   ├── admin/                # RecruiterFormModal, TempPasswordModal, DeleteRecruiterModal,
@@ -82,6 +84,8 @@ PROJECT/
 │   │   │   ├── api/                  # Adapters (future REST calls) + in-memory store + seed data
 │   │   │   ├── pipeline.ts           # Per-job pipeline rules (pure)
 │   │   │   ├── scoring.ts            # Mock AI scoring
+│   │   │   ├── exam/                 # Exam import: extract, mockOcr, columns, normalize, matching,
+│   │   │   │                         #   eligibility, scoring, preview (one concern per file)
 │   │   │   ├── validation/           # Zod schemas
 │   │   │   ├── utils/format.ts
 │   │   │   └── utils.ts              # cn()
@@ -92,7 +96,7 @@ PROJECT/
 │   │   ├── stores/                   # sessionStore, uiStore
 │   │   ├── styles/glass.css
 │   │   ├── test/                     # setup, fixtures, render helper, system + smoke tests
-│   │   ├── types/                    # user, job, application, evaluation, notification, analytics
+│   │   ├── types/                    # user, job, application, evaluation, exam, notification, analytics
 │   │   ├── App.tsx                   # Route tree
 │   │   └── main.tsx                  # HashRouter mount
 │   ├── .env.example
@@ -141,7 +145,7 @@ Routes are declared in [App.tsx](client/src/App.tsx). App pages sit behind [Role
 All rules live in [lib/pipeline.ts](client/src/lib/pipeline.ts) (pure, unit-tested). The mock adapters in [lib/api](client/src/lib/api/) enforce them exactly as the backend will.
 
 ### 1. Every job has its own pipeline
-*   Templates: **Standard** (Applied → Screening → Interview → Offer → Hired), **Quick exam** (Applied → Exam → Selected), **Technical** (Applied → Technical Interview → Coding Round → HR Interview → Selected), **Full corporate** (Applied → Resume Screening → Technical Interview → Manager Interview → Offer → Hired) — or a custom pipeline of 2–10 stages.
+*   Templates: **Standard** (Applied → Screening → Interview → Offer → Hired), **Quick exam** (Applied → *Exam* → Selected), **Technical** (Applied → Technical Interview → Coding Round → HR Interview → Selected), **Full corporate** (Applied → Resume Screening → Technical Interview → Manager Interview → Offer → Hired), **Two exams** (Applied → *Exam 1* → Interview 1 → *Exam 2* → Interview 2 → Selected) — or a custom pipeline of 2–10 stages. *Italic* = created as an exam stage.
 *   **Applied** is always first and locked. The **final (hiring) stage** is always last; it can be renamed but not moved or removed. Middle stages can be added, removed, renamed and reordered at any time.
 *   **Rejected** and **Withdrawn** are system outcome columns at the end of every board. Only the candidate can withdraw; the record is kept as Withdrawn.
 *   Removing a stage that still holds candidates requires choosing an open destination stage; those candidates move and are notified. Stage ids are stable, so renames and reorders never touch applications.
@@ -167,7 +171,17 @@ All rules live in [lib/pipeline.ts](client/src/lib/pipeline.ts) (pure, unit-test
 *   **Edit**, **Reset password** (new temporary password shown once), **Disable / Enable** (a disabled recruiter can't log in; their jobs stay live).
 *   **Delete** (soft): if they own published or closing jobs, the admin must reassign them to another active recruiter, who is notified. Drafts and closed jobs stay as history.
 
-### 6. AI resume scoring
+### 6. Exam stages and exam results
+*   Any **middle** stage can be an **exam stage** (a job may have none, one or several). Each keeps its own settings: exam name, **maximum marks** (used when the file has no Total), **pass mark %**, **who can receive results** (only candidates in this stage · in it or past it · any application of the job) and **editable categories** (default Excellent 90 · Good 75 · Average 60 · Low 0).
+*   **Import results** (owner recruiter; published or closing jobs) reads the exam software's export: `.xlsx` / `.xls` / `.csv` via SheetJS (no OCR). A `.pdf` or an image-only workbook goes through a **simulated** text-extraction / OCR step (clearly bannered; the real content is not read in this frontend build).
+*   **Column mapping** recognises common header variants (Name / Candidate Name / Student Name, Email / E-mail ID, Roll No / Enrollment No, Marks / Score / Obtained Marks, Total / Max Marks / Out Of, Percentage / %, Result / Status / Pass/Fail, Attendance, Correct / Incorrect, Rank, Category, Exam, Attempt, First + Last name). Unclear columns are **left unmapped** with an error; the recruiter can remap any field.
+*   **Matching** only within the same job: HireLens application/candidate ID → email → exact name (case, spacing, punctuation and word order ignored). Several possible applicants, an ID/email disagreement or the same applicant twice in the file → **Needs review** (never auto-assigned). Unknown or ineligible people → **Unmatched** with the reason. Bad values → **Invalid**.
+*   **Scoring:** total = file Total → else stage max marks → else an error (never guessed); % = marks ÷ total (or the file's %); pass/fail = stage pass mark → else the file's Result column; category = the stage's own bands. "AB"/"Absent" rows are stored as **Absent** attempts.
+*   **Preview first, then confirm.** Nothing is saved until **Import N results**. The adapter re-checks every row. Each import adds a new **attempt** (older ones kept; the latest is shown). **Importing never moves a card.**
+*   Results are keyed by job + stage **id** + application, so "Exam 1" of one job never shows another job's results. An exam stage with results can't be removed or switched back to normal.
+*   Recruiters and admins see results (card line in the exam column, column summary, "Exam results" in the panel). **Candidates never see them.**
+
+### 7. AI resume scoring
 *   **General score** (0–100 + 2–3 tips), judged on the resume alone: runs on every resume upload/replace on the Profile page (stored) and as an inline preview in the signup wizard (not stored). Visible to the candidate.
 *   **Match score** (0–100 + feedback) against one job: computed once when the candidate applies. Visible to **recruiters and admins only**; candidate screens strip it.
 *   Now: a deterministic mock in [lib/scoring.ts](client/src/lib/scoring.ts). Later: Gemini behind the backend (spec in [docs/architecture.md](docs/architecture.md) §9.1; `GEMINI_API_KEY` in `server/.env.example`).
@@ -187,13 +201,14 @@ All rules live in [lib/pipeline.ts](client/src/lib/pipeline.ts) (pure, unit-test
 *   **Dashboard** — open jobs, new applicants, in progress, confirmed; jobs with capacity meters.
 *   **Manage jobs** — status (draft / published / closing — awaiting admin / closed), capacity, Board / Edit / Close / Withdraw close request.
 *   **Job form** — one page with sections and a sticky summary rail: basics, company (prefilled), vacancies, optional salary, responsibilities and requirements lists, and the **pipeline builder**. **Save as draft** (title only) or **Publish**.
-*   **Kanban board** — the job's own columns + Rejected/Withdrawn; drag or card actions; confirms; banners (capacity reached / closing / closed); **score filter** (All / 80–100 / 60–79 / Below 60 / Not scored) and sort (newest / AI match score / recruiter score); Evaluation panel with the AI match, stage actions, score (1–10) + note and history.
+*   **Kanban board** — the job's own columns + Rejected/Withdrawn; drag or card actions; confirms; banners (capacity reached / closing / closed); **score filter** (All / 80–100 / 60–79 / Below 60 / Not scored) and sort (newest / AI match score / recruiter score); Evaluation panel with the AI match, exam results, stage actions, score (1–10) + note and history. **Exam columns** show an "Exam" tag, a summary (results · awaiting · attended · absent · passed · failed), **Import results**, and each card's latest result.
+*   **Import exam results** — file → progress → parsing → detected columns (remappable) → preview with filters (Detected / Matched / Needs review / Unmatched / Invalid / Excluded) and per-row fixes → confirm → summary.
 *   **Analytics** — progress buckets across all their jobs, time per bucket, applicants per job, trend, and "One job's pipeline".
 *   **Notifications** — new applicants, withdrawals, capacity reached, job closed, jobs reassigned.
 
 ### Admin (teal)
 *   **Dashboard** — **Needs your attention** (jobs awaiting their close, capacity reached), org tiles, charts, per-recruiter cards.
-*   **Jobs / Job detail** — every job with owner, applicants and capacity; the read-only pipeline and evaluations; **Finalize close**.
+*   **Jobs / Job detail** — every job with owner, applicants and capacity; the read-only pipeline, evaluations and exam results (no import); **Finalize close**.
 *   **Recruiters / Recruiter detail** — all recruiter actions above.
 *   **User management** — everyone; search and role/status filters; disable/enable; create recruiter.
 *   **Org analytics** — org-wide charts and a recruiter breakdown table.
@@ -308,7 +323,7 @@ Two panes: a glass form card on the left and a dark brand banner on the right.
 
 [server/.env.example](server/.env.example) documents `PORT`, `NODE_ENV`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `CLIENT_URL` and `GEMINI_API_KEY` (server-only; never a `VITE_*` variable).
 
-The backend plan (Prisma schema incl. `PipelineStage` and score fields, endpoints for the two-step close and recruiter management, Gemini scoring with one retry on HTTP 429) is in [docs/architecture.md](docs/architecture.md) §9.
+The backend plan (Prisma schema incl. `PipelineStage` (with stage type + exam config), `ExamResult`/`ExamImport` and score fields, endpoints for the two-step close, recruiter management and exam imports, Gemini scoring with one retry on HTTP 429, real PDF text + OCR) is in [docs/architecture.md](docs/architecture.md) §9.
 
 ---
 
@@ -324,7 +339,9 @@ bun run build       # tsc -b && vite build
 bun run lint
 ```
 
-Tests go module by module (pipeline rules, scoring, adapters, pipeline builder, job form, Kanban, admin flows, candidate views, login, role access) and then the whole system ([test/system.test.ts](client/src/test/system.test.ts): one hiring lifecycle across all three roles; [test/pages.smoke.test.tsx](client/src/test/pages.smoke.test.tsx): every page renders for its role).
+**Exam import test files:** `../Resources/Testing Docs/OCR test/` holds 40 generated exports (normal cases, header variants, ambiguous / unmatched / wrong-job rows, absent and invalid values, broken files, PDFs) and a README with the expected preview for each. Log in as Amit and use **Graduate Engineer Trainee** (job-8) or **QA Engineer** (job-5).
+
+Tests go module by module (pipeline rules, scoring, adapters, pipeline builder, job form, Kanban, exam import — mapping, normalization, matching, scoring, extraction, adapter isolation and the full UI flow — admin flows, candidate views, login, role access) and then the whole system ([test/system.test.ts](client/src/test/system.test.ts): one hiring lifecycle across all three roles; [test/pages.smoke.test.tsx](client/src/test/pages.smoke.test.tsx): every page renders for its role).
 
 ---
 
@@ -338,6 +355,8 @@ Tests go module by module (pipeline rules, scoring, adapters, pipeline builder, 
 ### 2. Data & rules
 *   Pages never import mock data; go through hooks → `lib/api/*`.
 *   Hiring rules belong in `lib/pipeline.ts` — never hard-code a stage list; every job has its own pipeline.
+*   Exam import concerns stay separate (`lib/exam/*`): extraction, mapping, normalization, matching, scoring/categorisation, preview, adapter commit. Add new exam-export column names to `EXAM_FIELDS`; never map a column silently; never auto-assign an ambiguous row; never move a card on import.
+*   Never show exam results to candidates.
 *   Never show match scores, recruiter scores or notes to candidates.
 *   Jobs never close automatically.
 
@@ -368,6 +387,7 @@ The UML set in `Resources/UML` (use case, activity, sequence and class diagrams,
 | 9 | Email verification before login; no demo accounts | Not built; the **1-click demo logins are kept** | Auth cleanup deferred until the backend is built |
 | 10 | Save Job, Schedule Interview, Email Candidate, Export, Change Password, Delete Account | Not built yet | Out of this phase's scope |
 | 11 | Notifications in-app only | In-app only; emailing the closing stats to admins is future work | To be decided later |
+| 12 | No exams and no result import | **Exam stage type**: any middle stage can be an exam (per-stage max marks, pass %, editable categories, eligibility). "Import results" reads Excel/CSV (SheetJS) with a column-mapping layer, matches rows to THIS job's applicants (ID → email → exact name), previews and needs a confirm; attempts are kept; nothing auto-moves. PDF text extraction / OCR is **simulated** in the frontend phase | New requirement (campus/exam hiring) |
 
 ---
 *HireLens developer manual — originally written 2026-07-14, rewritten 2026-09-27.*

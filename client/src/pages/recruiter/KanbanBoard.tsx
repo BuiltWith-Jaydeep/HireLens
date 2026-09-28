@@ -8,11 +8,17 @@
 //
 // The header shows the job's capacity. Reaching it only raises a banner — the
 // job stays open until the owner closes it.
+//
+// Exam stages get an "Import results" action. The import dialog previews
+// everything and writes only exam data — no card is moved by an import.
 
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useApplications, useUpdateStage } from "../../hooks/useApplications";
 import { useCancelJobClose, useJob, useRequestJobClose } from "../../hooks/useJobs";
+import { useExamResults } from "../../hooks/useExams";
+import { ExamImportModal } from "../../features/exam/ExamImportModal";
+import { isExamStage } from "../../lib/exam/eligibility";
 import { useSessionStore } from "../../stores/sessionStore";
 import { toast } from "../../stores/uiStore";
 import { PipelineBoard } from "../../features/kanban/PipelineBoard";
@@ -35,7 +41,7 @@ import {
 } from "../../components/ui";
 import { ArrowLeftIcon, PencilIcon, UsersIcon } from "../../components/ui/icons";
 import { capacity, checkMove, needsConfirm, stageInfo } from "../../lib/pipeline";
-import type { Application, Job, StageInfo } from "../../types";
+import type { Application, ExamResult, Job, StageInfo } from "../../types";
 
 export default function KanbanBoard() {
   const { id: jobId } = useParams<{ id: string }>();
@@ -43,6 +49,7 @@ export default function KanbanBoard() {
   const user = useSessionStore((s) => s.user);
   const job = useJob(jobId);
   const apps = useApplications(jobId);
+  const results = useExamResults(jobId);
 
   return (
     <div className="flex flex-col gap-6">
@@ -77,14 +84,19 @@ export default function KanbanBoard() {
 
       <ErrorBoundary area="the pipeline board">
         <StateWrapper
-          isLoading={job.isLoading || apps.isLoading}
-          isError={job.isError || apps.isError}
-          error={job.error ?? apps.error}
-          data={job.data && apps.data ? { job: job.data, apps: apps.data } : undefined}
+          isLoading={job.isLoading || apps.isLoading || results.isLoading}
+          isError={job.isError || apps.isError || results.isError}
+          error={job.error ?? apps.error ?? results.error}
+          data={
+            job.data && apps.data && results.data
+              ? { job: job.data, apps: apps.data, results: results.data }
+              : undefined
+          }
           isEmpty={() => false}
           onRetry={() => {
             job.refetch();
             apps.refetch();
+            results.refetch();
           }}
           loading={
             <div className="hl-scroll flex gap-4 overflow-x-auto pb-2">
@@ -99,7 +111,7 @@ export default function KanbanBoard() {
           }
           empty={null}
         >
-          {({ job: j, apps: rows }) =>
+          {({ job: j, apps: rows, results: examRows }) =>
             j.postedByRecruiterId !== user?.id ? (
               // Owners only (UML: each recruiter sees only their own jobs).
               <EmptyState
@@ -109,7 +121,7 @@ export default function KanbanBoard() {
                 action={{ label: "Back to my jobs", onClick: () => navigate("/recruiter/jobs") }}
               />
             ) : (
-              <Board job={j} apps={rows} />
+              <Board job={j} apps={rows} examResults={examRows} />
             )
           }
         </StateWrapper>
@@ -118,7 +130,7 @@ export default function KanbanBoard() {
   );
 }
 
-function Board({ job, apps }: { job: Job; apps: Application[] }) {
+function Board({ job, apps, examResults }: { job: Job; apps: Application[]; examResults: ExamResult[] }) {
   const user = useSessionStore((s) => s.user);
   const updateStage = useUpdateStage(job);
   const requestClose = useRequestJobClose(user?.id ?? "");
@@ -127,6 +139,10 @@ function Board({ job, apps }: { job: Job; apps: Application[] }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [pending, setPending] = useState<{ app: Application; target: StageInfo } | null>(null);
   const [closing, setClosing] = useState(false);
+  const [importStageId, setImportStageId] = useState<string | null>(null);
+  const importStage = job.pipeline.find((s) => s.id === importStageId);
+  // Owner boards of published or closing jobs can import; closed are read-only.
+  const canImport = job.status === "published" || job.status === "closing";
 
   const cap = useMemo(() => capacity(job, apps.map((a) => a.stageId)), [job, apps]);
   // The panel always shows the LIVE record (e.g. right after a move).
@@ -261,6 +277,19 @@ function Board({ job, apps }: { job: Job; apps: Application[] }) {
           onOpen={(a) => setSelectedId(a.id)}
           onMove={requestMove}
           readOnly={readOnly}
+          examResults={examResults}
+          onImportExam={canImport ? setImportStageId : undefined}
+        />
+      )}
+
+      {isExamStage(importStage) && (
+        <ExamImportModal
+          open
+          onClose={() => setImportStageId(null)}
+          job={job}
+          stage={importStage}
+          apps={apps}
+          existing={examResults}
         />
       )}
 
@@ -271,6 +300,7 @@ function Board({ job, apps }: { job: Job; apps: Application[] }) {
         onClose={() => setSelectedId(null)}
         onStageChange={requestMove}
         readOnly={readOnly}
+        examResults={examResults}
       />
 
       {pending && (

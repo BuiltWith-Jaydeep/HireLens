@@ -22,6 +22,7 @@
 | Drag & drop | **@dnd-kit/core** | Kanban board; actively maintained (NOT react-beautiful-dnd, deprecated) |
 | Charts | **Recharts** | Analytics; no D3 knowledge needed |
 | Routing | **React Router** (HashRouter) | Standard, Vite-compatible; role-based protected routes |
+| Spreadsheets | **SheetJS (`xlsx`)** — from the official CDN tarball, lazy-loaded | Reads exam exports (.xlsx, .xls, .csv) in the browser; only downloaded when a recruiter imports results |
 | Tests | **Vitest + React Testing Library** (jsdom) | Module-by-module unit/integration tests + one whole-system test |
 | Package manager | **bun** | Installs and scripts — no npm, no `package-lock.json` |
 
@@ -113,13 +114,23 @@ PROJECT/
 │   │   │   ├── job.ts              Job, JobStatus (draft|published|closing|closed), PipelineStage, JobInput
 │   │   │   ├── application.ts      Application (stageId + derived StageInfo), StageEvent, progress buckets
 │   │   │   ├── evaluation.ts       Evaluation (score + note, tagged with the stage)
+│   │   │   ├── exam.ts             StageType, ExamConfig, ExamResult (attempts), ExamImport
 │   │   │   ├── notification.ts     AppNotification + NotificationKind
 │   │   │   └── analytics.ts
 │   │   ├── lib/
 │   │   │   ├── pipeline.ts         ← pure per-job pipeline rules (templates, move rules, capacity, close plan)
 │   │   │   ├── scoring.ts          ← mock AI scoring (general + job match), score bands
+│   │   │   ├── exam/               ← exam import, one concern per file (pure except extract.ts)
+│   │   │   │   ├── extract.ts      file inspection + SheetJS reading; PDFs/image-only → mockOcr
+│   │   │   │   ├── mockOcr.ts      SIMULATED PDF text / OCR (frontend stand-in) + text → table
+│   │   │   │   ├── columns.ts      header normalization + column mapping + mapping validation
+│   │   │   │   ├── normalize.ts    cells → typed row values ("45/50", "84%", "AB", Pass/Fail)
+│   │   │   │   ├── matching.ts     rows → this job's applications (ID → email → name)
+│   │   │   │   ├── eligibility.ts  who may receive a result for an exam stage
+│   │   │   │   ├── scoring.ts      %, pass/fail, categories, stage stats (per-stage config)
+│   │   │   │   └── preview.ts      combines the steps into the import preview
 │   │   │   ├── api/                ← one function per future endpoint (mock-backed now)
-│   │   │   │   ├── jobs.ts, applications.ts, users.ts, evaluations.ts,
+│   │   │   │   ├── jobs.ts, applications.ts, users.ts, evaluations.ts, exams.ts,
 │   │   │   │   ├── notifications.ts, analytics.ts, upload.ts
 │   │   │   │   ├── internal.ts     shared helpers (notify, capacity sync, move) — not exported
 │   │   │   │   ├── store.ts        in-memory "database" (resets on reload)
@@ -132,6 +143,7 @@ PROJECT/
 │   │   ├── components/shared/      ← navConfig, NotificationBell, JobCard
 │   │   ├── features/               ← feature-scoped composites
 │   │   │   ├── jobs/               PipelineBuilder, ListEditor, RemoveStagesDialog, CloseRequestModal
+│   │   │   ├── exam/               ExamStageConfig, ExamImportModal, ExamResultsSection, ExamBits
 │   │   │   ├── kanban/             PipelineBoard, StageColumn, CandidateCard, EvaluationPanel,
 │   │   │   │                       MoveConfirmModal, ScoreFilterBar, boardModel.ts
 │   │   │   ├── admin/              RecruiterFormModal, TempPasswordModal, DeleteRecruiterModal, FinalizeCloseModal
@@ -218,20 +230,31 @@ Resume          { key, fileName, sizeBytes, uploadedAt,
 Job             { id, title, description, responsibilities[], requirements[], company, location, type,
                   salaryMin?, salaryMax?, vacancies, status: 'draft'|'published'|'closing'|'closed',
                   postedByRecruiterId, createdAt, closeRequestedAt?, closedAt?, capacityNotifiedAt? }
-PipelineStage   { id, jobId, name, order }            ← one row per stage of ONE job
+PipelineStage   { id, jobId, name, order, type: 'normal'|'exam', exam?: ExamConfig }  ← one row per stage of ONE job
+ExamConfig      { examName?, maxMarks?, passPercent?, eligibility: 'in-stage'|'reached'|'any',
+                  categories: { id, name, minPercent }[] }                      ← per exam stage (JSON column)
 Application     { id, jobId, candidateId, resumeKey, coverNote?, stageId, rejectionReason?,
                   matchScore?: 0-100, matchFeedback?: string[], createdAt, updatedAt }
                   stageId = a PipelineStage id of the same job, or the system ids 'rejected' | 'withdrawn'
 StageEvent      { id, applicationId, stageId, stageName, kind, label, at }   ← timeline (stage name snapshot)
 Evaluation      { id, applicationId, recruiterId, score: 1-10, note, stageId, stageName, createdAt }
+ExamImport      { id, jobId, stageId, stageName, fileName, source: 'excel'|'csv'|'pdf-text'|'ocr',
+                  rowCount, imported, unmatched, needsReview, excluded, invalid, importedBy, createdAt }
+ExamResult      { id, jobId, stageId, applicationId, candidateId, importId, attempt,
+                  absent, obtained?, total?, percentage?, fileResult?: 'pass'|'fail', fileCategory?,
+                  correct?, incorrect?, rank?, externalId?, attemptLabel?, source, sourceRow, createdAt }
+                  ← one row per ATTEMPT; unique (applicationId, stageId, attempt). Pass/fail and category
+                    are DERIVED from the stage's current ExamConfig, never stored
 Notification    { id, userId, kind, message, read: boolean, href?, jobId?, createdAt }
                   kind = stage-change | new-applicant | application-withdrawn | job-closed | capacity-reached |
                          close-requested | close-cancelled | candidate-hired | job-reassigned | account
 ```
 
-Relationships: a `Job` has many `PipelineStage`s and many `Application`s; an `Application` belongs to one `Job` and one candidate `User`, sits in one stage of **its own job's** pipeline, and has many `Evaluation`s and `StageEvent`s; a `User` has exactly one `role`. This is textbook relational (foreign keys) — the reason Postgres is chosen over Mongo.
+Relationships: a `Job` has many `PipelineStage`s and many `Application`s; an `Application` belongs to one `Job` and one candidate `User`, sits in one stage of **its own job's** pipeline, and has many `Evaluation`s, `StageEvent`s and `ExamResult`s (each tied to one exam `PipelineStage` of the same job and one `ExamImport`); a `User` has exactly one `role`. This is textbook relational (foreign keys) — the reason Postgres is chosen over Mongo.
 
 **Pipeline invariants** (enforced in `lib/pipeline.ts` now, in the API later): the first stage is `applied`, the last is `final` (renamable); 2–10 stages; stage ids are stable, so renaming or reordering never touches an application; a stage that still holds applications can only be removed together with a destination for them. **Confirmed** = applications in the final stage. **Capacity** = confirmed vs. `vacancies`; `capacityNotifiedAt` makes the notice fire once per crossing.
+
+**Exam invariants:** only middle stages can be exam stages; a job can have any number of them. Results are keyed by `(jobId, stageId, applicationId)` — never by stage name — so "Exam 1" of one job never sees another job's "Exam 1". An exam stage that holds results can't be removed or switched back to normal. A re-import adds attempt N+1 (older attempts kept; the latest is shown). Importing never moves a card.
 
 ---
 
@@ -296,6 +319,24 @@ PATCH  /api/applications/:id/stage         move rules enforced server-side; capa
 PATCH  /api/applications/:id/withdraw      candidate; record kept as Withdrawn
 ```
 
+### 9.3 Exam results (mirrors `lib/api/exams.ts`)
+
+```
+GET    /api/jobs/:jobId/exam-results                  owner recruiter / admin — every attempt of that job
+GET    /api/jobs/:jobId/exam-imports                  the import batches, newest first
+POST   /api/jobs/:jobId/stages/:stageId/exam-imports  owner only; job published|closing; the stage must be an
+                                                      exam stage of THIS job; body = the rows the recruiter
+                                                      confirmed ({ applicationId, absent, obtained, total,
+                                                      percentage, fileResult, … }). Every row is re-checked:
+                                                      application in this job, eligible for this stage, once per
+                                                      batch, marks in range. All-or-nothing.
+```
+
+- **Parsing today** happens in the browser (`lib/exam/*`) so the preview is instant; the server re-validates the confirmed rows. The backend may later accept the raw file and run the same parser server-side.
+- **PDF / OCR:** today `lib/exam/mockOcr.ts` returns **simulated** text — the PDF's real content is not read. Planned: `pdf-parse` for text-layer PDFs and an OCR engine (e.g. Tesseract on the server, or a cloud OCR API) for scanned pages. Both return plain text that goes through the same `parseTextTable → columns → matching` flow, so only `mockOcr.ts` is replaced.
+- **Persistence:** the frontend mock keeps results in memory, so a browser reload resets them together with all other demo data. **In the real (backend) build, imported results MUST survive a page refresh** — they are `ExamResult` / `ExamImport` rows.
+- **RBAC:** candidate-facing responses never include exam results (same rule as evaluations).
+
 **Future (decided later):** when an admin finalizes a close, email the closing stats to the admins (a `TODO(backend)` marks the spot in `finalizeJobClose`).
 
 > The frontend never needs to be rewritten because the adapter boundary was drawn correctly on day one.
@@ -314,8 +355,9 @@ bun run build       # tsc -b && vite build
 bun run lint
 ```
 
+- **Exam test files:** `Resources/Testing Docs/OCR test/` holds 40 generated exam exports (normal files, variant headers, ambiguous/unmatched/wrong-job rows, bad values, broken files, PDFs) with a README of the expected preview for each — see §9.3.
 - `src/test/setup.ts` resets the in-memory store and turns simulated latency off before every test, so tests are fast and independent.
-- **Module tests:** `lib/pipeline.test.ts`, `lib/scoring.test.ts`, `lib/api/{applications,jobs,users}.test.ts` (adapters enforce the rules like the backend will), `features/jobs/PipelineBuilder.test.tsx`, `pages/recruiter/{JobForm,KanbanBoard}.test.tsx`, `pages/admin/adminFlows.test.tsx`, `pages/candidate/candidateViews.test.tsx`, `features/auth/LoginForm.test.tsx`, `routes/roleAccess.test.tsx`.
+- **Module tests:** `lib/pipeline.test.ts`, `lib/scoring.test.ts`, `lib/api/{applications,jobs,users,exams}.test.ts` (adapters enforce the rules like the backend will), `lib/exam/exam.test.ts` (mapping, normalization, scoring, matching, eligibility, preview, simulated OCR), `lib/exam/extract.test.ts` (real .xlsx/.xls/.csv bytes, bad files, PDF routing), `features/exam/examUi.test.tsx` (board controls, the full import flow, the builder's exam toggle), `features/jobs/PipelineBuilder.test.tsx`, `pages/recruiter/{JobForm,KanbanBoard}.test.tsx`, `pages/admin/adminFlows.test.tsx`, `pages/candidate/candidateViews.test.tsx`, `features/auth/LoginForm.test.tsx`, `routes/roleAccess.test.tsx`.
 - **Whole-system:** `test/system.test.ts` runs one hiring lifecycle across all three roles (recruiter created → two jobs with different pipelines → applications with match scores → capacity notice without auto-close → pipeline edit → close request → admin finalize over capacity → candidate outcome → analytics). `test/pages.smoke.test.tsx` renders every page for its role.
 
 ---
@@ -337,3 +379,4 @@ The UML set in `Resources/UML` (use case, activity, sequence and class diagrams,
 | 9 | Email verification before login; no demo accounts | Not built; the **1-click demo logins are kept** | Auth cleanup deferred until the backend is built |
 | 10 | Save Job, Schedule Interview, Email Candidate, Export, Change Password, Delete Account | Not built yet | Out of this phase's scope |
 | 11 | Notifications in-app only | In-app only; emailing the closing stats to admins is future work | To be decided later |
+| 12 | No exams and no result import | **Exam stage type**: any middle stage can be an exam (per-stage max marks, pass %, editable categories, eligibility). "Import results" reads Excel/CSV (SheetJS) with a column-mapping layer, matches rows to THIS job's applicants (ID → email → exact name), previews and needs a confirm; attempts are kept; nothing auto-moves. PDF text extraction / OCR is **simulated** in the frontend phase | New requirement (campus/exam hiring) |

@@ -9,7 +9,9 @@ import type { Application, StageInfo } from "../../types";
 import { stageColor } from "../../types";
 import { CandidateCard } from "./CandidateCard";
 import { cn } from "../../lib/utils";
-import { LockIcon } from "../../components/ui/icons";
+import { ExamIcon, LockIcon } from "../../components/ui/icons";
+import type { ExamResultView, ExamStageStats } from "../../lib/exam/scoring";
+import { ExamColumnSummary } from "../exam/ExamBits";
 
 interface StageColumnProps {
   stage: Pick<StageInfo, "id" | "name" | "kind" | "position">;
@@ -24,6 +26,13 @@ interface StageColumnProps {
   /** Drop hint while a card is being dragged: can it land here? */
   dropState?: "ok" | "blocked" | null;
   className?: string;
+  /** Present when this column is an exam stage. */
+  exam?: {
+    stats: ExamStageStats;
+    resultFor: (appId: string) => ExamResultView | null;
+    /** Omitted on a read-only board: no Import action. */
+    onImport?: () => void;
+  };
 }
 
 export function StageColumn({
@@ -35,6 +44,7 @@ export function StageColumn({
   dropDisabled,
   dropState,
   className,
+  exam,
 }: StageColumnProps) {
   const { setNodeRef, isOver } = useDroppable({
     id: stage.id,
@@ -74,6 +84,14 @@ export function StageColumn({
           <span className="truncate text-sm font-semibold" style={{ color }} title={stage.name}>
             {stage.name}
           </span>
+          {exam && (
+            <span
+              className="inline-flex shrink-0 items-center gap-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--ink-muted)]"
+              title="Exam stage"
+            >
+              <ExamIcon size={11} aria-hidden /> Exam
+            </span>
+          )}
           {stage.kind === "final" && (
             <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
               Final
@@ -94,6 +112,8 @@ export function StageColumn({
         </span>
       </div>
 
+      {exam && <ExamColumnSummary stats={exam.stats} onImport={exam.onImport} stageName={stage.name} />}
+
       <div className="hl-scroll flex max-h-[34rem] flex-1 flex-col gap-2.5 overflow-y-auto p-2.5">
         <SortableContext items={apps.map((a) => a.id)} strategy={verticalListSortingStrategy}>
           {apps.length === 0 ? (
@@ -111,7 +131,13 @@ export function StageColumn({
             </div>
           ) : (
             apps.map((app) => (
-              <CandidateCard key={app.id} app={app} onOpen={onOpen} readOnly={readOnly || outcome || stage.kind === "final"} />
+              <CandidateCard
+                key={app.id}
+                app={app}
+                onOpen={onOpen}
+                readOnly={readOnly || outcome || stage.kind === "final"}
+                exam={exam ? { result: exam.resultFor(app.id) } : undefined}
+              />
             ))
           )}
         </SortableContext>

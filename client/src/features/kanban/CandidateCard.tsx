@@ -9,6 +9,8 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import type { Application } from "../../types";
+import type { ExamResultView } from "../../lib/exam/scoring";
+import { ExamResultLine } from "../exam/ExamBits";
 import { Avatar, MatchScoreBadge, ScoreBadge } from "../../components/ui";
 import { GripIcon, LockIcon } from "../../components/ui/icons";
 import { timeAgo } from "../../lib/utils/format";
@@ -20,9 +22,12 @@ interface CandidateCardProps {
   /** True while this card is the one being dragged (overlay copy). */
   isDragging?: boolean;
   readOnly?: boolean;
+  /** Set only for a card in an EXAM column: its latest result for that
+   *  stage, or null while it's still awaiting one. */
+  exam?: { result: ExamResultView | null };
 }
 
-export function CandidateCard({ app, onOpen, isDragging, readOnly }: CandidateCardProps) {
+export function CandidateCard({ app, onOpen, isDragging, readOnly, exam }: CandidateCardProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging: sorting } =
     useSortable({ id: app.id, data: { app }, disabled: readOnly });
 
@@ -71,6 +76,12 @@ export function CandidateCard({ app, onOpen, isDragging, readOnly }: CandidateCa
           <p className="truncate text-xs text-[var(--ink-muted)]">Applied {timeAgo(app.createdAt)}</p>
         </button>
       </div>
+
+      {exam && (
+        <div className="pl-6">
+          <ExamResultLine result={exam.result} />
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-1.5 pl-6">
         <MatchScoreBadge score={app.matchScore} />

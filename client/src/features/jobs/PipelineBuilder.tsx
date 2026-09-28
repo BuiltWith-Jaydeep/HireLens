@@ -5,6 +5,11 @@
 // locked in place; the final stage can be renamed ("Hired", "Selected"…).
 // Rejected and Withdrawn are added to every job automatically.
 //
+// Any middle stage can be switched to an EXAM stage, which opens its own
+// settings (max marks, pass mark, eligibility, categories). Once an exam
+// stage has imported results it can't be removed or switched back — the
+// row explains why.
+//
 // Reordering uses the dnd-kit the project already ships with, and every row
 // also has up/down buttons, so it works by keyboard and on touch.
 
@@ -31,6 +36,7 @@ import {
   ArrowDownIcon,
   ArrowUpIcon,
   CheckIcon,
+  ExamIcon,
   GripIcon,
   LockIcon,
   PlusIcon,
@@ -40,6 +46,9 @@ import {
   MAX_STAGES,
   PIPELINE_TEMPLATES,
   STAGE_NAME_MAX,
+  asExamStage,
+  asNormalStage,
+  isExam,
   matchTemplate,
   newStageId,
   normalizeOrder,
@@ -47,8 +56,10 @@ import {
   sorted,
   type PipelineIssue,
 } from "../../lib/pipeline";
+import { validateExamConfig } from "../../lib/exam/scoring";
 import { cn } from "../../lib/utils";
-import type { PipelineStage } from "../../types";
+import type { ExamConfig, PipelineStage } from "../../types";
+import { ExamStageConfig } from "../exam/ExamStageConfig";
 import { stageColor } from "../../types";
 
 interface PipelineBuilderProps {
@@ -57,6 +68,8 @@ interface PipelineBuilderProps {
   issues: PipelineIssue[];
   /** Edit mode: how many applications currently sit in each stage id. */
   occupancy?: Record<string, number>;
+  /** Edit mode: how many exam results each stage id already holds. */
+  resultCounts?: Record<string, number>;
 }
 
 export function PipelineBuilder({
@@ -64,6 +77,7 @@ export function PipelineBuilder({
   onChange,
   issues,
   occupancy,
+  resultCounts,
 }: PipelineBuilderProps) {
   const stages = sorted(value);
   const middle = stages.slice(1, -1);
@@ -81,6 +95,12 @@ export function PipelineBuilder({
     commit(stages.map((s) => (s.id === id ? { ...s, name } : s)));
 
   const remove = (id: string) => commit(stages.filter((s) => s.id !== id));
+
+  const setType = (id: string, exam: boolean) =>
+    commit(stages.map((s) => (s.id === id ? (exam ? asExamStage(s) : asNormalStage(s)) : s)));
+
+  const setExam = (id: string, exam: ExamConfig) =>
+    commit(stages.map((s) => (s.id === id ? { ...s, exam } : s)));
 
   const move = (id: string, dir: -1 | 1) => {
     const i = stages.findIndex((s) => s.id === id);
@@ -106,7 +126,12 @@ export function PipelineBuilder({
     commit(arrayMove(stages, from, to));
   };
 
-  const issueFor = (id: string) => issues.find((i) => i.stageId === id)?.message;
+  // Exam-setting problems are shown inside the exam panel, not on the name.
+  const issueFor = (id: string) => {
+    const stage = stages.find((s) => s.id === id);
+    const examMsgs = stage?.exam ? validateExamConfig(stage.exam) : [];
+    return issues.find((i) => i.stageId === id && !examMsgs.includes(i.message))?.message;
+  };
   const pipelineIssue = issues.find((i) => i.stageId === null)?.message;
 
   return (
@@ -198,8 +223,11 @@ export function PipelineBuilder({
                   total={stages.length}
                   error={issueFor(s.id)}
                   count={occupancy?.[s.id]}
+                  results={resultCounts?.[s.id]}
                   onRename={(name) => rename(s.id, name)}
                   onRemove={() => remove(s.id)}
+                  onType={(exam) => setType(s.id, exam)}
+                  onExam={(exam) => setExam(s.id, exam)}
                   onUp={() => move(s.id, -1)}
                   onDown={() => move(s.id, 1)}
                   canUp={i > 0}
@@ -236,7 +264,7 @@ export function PipelineBuilder({
           <span className="text-xs text-[var(--ink-muted)]">
             {full
               ? `That's the maximum of ${MAX_STAGES} stages.`
-              : "New stages go just before the final stage. Drag or use the arrows to reorder."}
+              : "New stages go just before the final stage. Drag or use the arrows to reorder. Mark a stage as an exam to import results into it."}
           </span>
         </div>
 
@@ -278,8 +306,9 @@ export function PipelinePreview({ stages }: { stages: PipelineStage[] }) {
                 background: `color-mix(in srgb, ${color} 15%, transparent)`,
                 color,
               }}
-              title={s.name}
+              title={isExam(s) ? `${s.name} (exam stage)` : s.name}
             >
+              {isExam(s) && <ExamIcon size={11} aria-label="Exam" className="-mt-0.5 mr-1 inline" />}
               {s.name.trim() || "Untitled stage"}
             </span>
             {i < list.length - 1 && (
@@ -386,8 +415,11 @@ function SortableRow({
   total,
   error,
   count,
+  results,
   onRename,
   onRemove,
+  onType,
+  onExam,
   onUp,
   onDown,
   canUp,
@@ -398,8 +430,12 @@ function SortableRow({
   total: number;
   error?: string;
   count?: number;
+  /** Imported exam results in this stage — locks the type and removal. */
+  results?: number;
   onRename: (name: string) => void;
   onRemove: () => void;
+  onType: (exam: boolean) => void;
+  onExam: (exam: ExamConfig) => void;
   onUp: () => void;
   onDown: () => void;
   canUp: boolean;
@@ -408,6 +444,8 @@ function SortableRow({
   const inputId = useId();
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({ id: stage.id });
+  const exam = isExam(stage);
+  const locked = exam && Boolean(results);
 
   return (
     <li
@@ -447,6 +485,22 @@ function SortableRow({
           autoFocus={!stage.name}
         />
         <OccupancyTag count={count} />
+        <button
+          type="button"
+          aria-pressed={exam}
+          aria-label={`Exam stage: ${stage.name || "this stage"}`}
+          title={locked ? "This exam stage has imported results, so it stays an exam stage" : exam ? "Exam stage — click to make it a normal stage" : "Make this an exam stage"}
+          disabled={locked}
+          onClick={() => onType(!exam)}
+          className={cn(
+            "inline-flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed",
+            exam ? "text-white" : "text-[var(--ink-muted)] hover:bg-white/60 hover:text-[var(--ink)]"
+          )}
+          style={exam ? { background: "var(--role)" } : undefined}
+        >
+          <ExamIcon size={14} aria-hidden />
+          Exam
+        </button>
         <div className="flex shrink-0 items-center">
           <IconButton label="Move up" onClick={onUp} disabled={!canUp}>
             <ArrowUpIcon size={15} />
@@ -454,11 +508,17 @@ function SortableRow({
           <IconButton label="Move down" onClick={onDown} disabled={!canDown}>
             <ArrowDownIcon size={15} />
           </IconButton>
-          <IconButton label={`Remove ${stage.name || "stage"}`} onClick={onRemove} danger>
+          <IconButton label={`Remove ${stage.name || "stage"}`} onClick={onRemove} danger disabled={locked}>
             <TrashIcon size={15} />
           </IconButton>
         </div>
       </div>
+      {locked && (
+        <p className="pl-[4.25rem] text-xs text-[var(--ink-muted)]">
+          {results} exam result{results === 1 ? " is" : "s are"} stored for this stage, so it can't be removed or made a normal stage.
+        </p>
+      )}
+      {exam && stage.exam && <ExamStageConfig stageName={stage.name} value={stage.exam} onChange={onExam} />}
       {(error || count) && (
         <p
           className="pl-[4.25rem] text-xs"

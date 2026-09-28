@@ -137,3 +137,12 @@ export function moveRecord(
   });
   return info;
 }
+
+/** How many stored exam results each stage of a job has (guards edits). */
+export function examResultCounts(jobId: string): Record<string, number> {
+  const map: Record<string, number> = {};
+  for (const r of db.examResults) {
+    if (r.jobId === jobId) map[r.stageId] = (map[r.stageId] ?? 0) + 1;
+  }
+  return map;
+}
