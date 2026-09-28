@@ -103,8 +103,8 @@
 ### 11. Manage Jobs + Job Form (create/edit/close) — 🧑‍💼 Recruiter
 - **Purpose:** CRUD their job postings.
 - **Structure:** list of their jobs (status: draft / published / **closing — awaiting admin** / closed) with capacity meter, Board / Edit / **Close** actions; a *closing* job offers **Withdraw close request** → **Job Form**.
-- **Job Form — one page, sections + sticky summary rail:** Basics (title, type, location, description with char count) · Company (prefilled from the recruiter) · Hiring (vacancies, optional salary min/max) · Responsibilities and Requirements (list editors) · **Hiring pipeline** (template picker: Standard / Quick exam / Technical / Full corporate, then add / remove / rename / reorder middle stages; Applied and the final stage are locked, the final stage is renamable). The rail shows a live summary + what's missing. Two buttons: **Save as draft** (title only) and **Publish** (everything valid).
-- **Editing an existing job:** the pipeline can be changed any time. Removing a stage that still holds candidates opens *Move candidates before removing* — pick an open destination stage per removed stage; those candidates move and are notified. Lowering vacancies below the confirmed count shows a warning (allowed). A closed job can't be edited.
+- **Job Form — one page, sections + sticky summary rail:** Basics (title, type, location, description with char count) · Company (prefilled from the recruiter) · Hiring (vacancies, optional salary min/max) · Responsibilities and Requirements (list editors) · **Hiring pipeline** (template picker: Standard / Quick exam / Technical / Full corporate / Two exams, then add / remove / rename / reorder middle stages; Applied and the final stage are locked, the final stage is renamable). Any middle stage can be toggled to an **Exam** stage, which opens its settings: exam name, maximum marks, pass mark %, *who can receive results* (only candidates in this stage / in it or past it / any application of the job) and editable categories (default Excellent 90 · Good 75 · Average 60 · Low 0). The rail shows a live summary + what's missing. Two buttons: **Save as draft** (title only) and **Publish** (everything valid).
+- **Editing an existing job:** the pipeline can be changed any time. Removing a stage that still holds candidates opens *Move candidates before removing* — pick an open destination stage per removed stage; those candidates move and are notified. Lowering vacancies below the confirmed count shows a warning (allowed). A closed job can't be edited. An exam stage that already has imported results can't be removed or switched back to a normal stage (the row explains why); its settings can still change.
 - **Close (recruiter):** confirm modal explaining the two steps — the job becomes *closing* (hidden from the job board, no new applicants, board still workable), all admins are notified, and an admin finalizes it.
 - **UX/states (Rule 7):** RHF + Zod inline live validation; character counts; disabled-until-valid submit with visible missing fields; forgiving salary formatting. Loading/empty/error on the list.
 
@@ -112,6 +112,7 @@
 - **Purpose:** move applicants through **this job's** stages visually.
 - **Structure:** job title + status + **capacity meter** (confirmed / vacancies) → banners (capacity reached · closing — awaiting admin · closed = read-only) → **score filter** (All / 80–100 / 60–79 / Below 60 / Not scored, with counts) + sort (newest first / AI match score / recruiter score) → columns = the job's own pipeline, then the system **Rejected** and **Withdrawn** columns → each applicant = a **CandidateCard** (name, applied date, AI match score pill, latest evaluation score) → drag, or use the card's stage actions → click a card opens the Evaluation panel.
 - **Move rules:** one step forward or back, or Reject from any open stage. Final-stage, Rejected and Withdrawn cards don't move. Invalid drops are refused with the reason. Moving into the final stage or Rejected opens a confirm; a move that would put the job **over capacity** adds a warning to the confirm (allowed). Reaching capacity never closes the job.
+- **Exam stages:** an exam column carries an "Exam" tag, a summary (results · awaiting · attended · absent · passed · failed) and **Import results**. Cards in it show their latest result for that stage ("42/50 · 84% · Good · Passed") or "Awaiting result". A job with no exam stage shows none of this. Importing never moves a card. See §12a.
 - **Design:** `.glass-subtle` columns; column header tinted with its **stage color** ([design.md](design.md)); card lifts while dragging.
 - **UX/states (Rule 12 optimistic UI is the key):**
   - **Drag = optimistic update:** the card moves instantly; the `stage` change is confirmed in the background; **roll back** if it fails (with a toast — Rule 6).
@@ -120,9 +121,16 @@
   - **Empty board (no applicants):** "No one's applied to this job yet" (Rule 3).
   - **Error:** retry; a failed drag never leaves the UI in a wrong state.
 
+### 12a. Import Exam Results (dialog) — 🧑‍💼 Recruiter
+- **Purpose:** attach an external exam's results to ONE exam stage of ONE job.
+- **Structure:** fact strip (job · exam stage · who can receive results · max marks · pass mark) → choose/drop a file (.xlsx / .xls / .csv; PDFs go through simulated text extraction/OCR; 10 MB max) → **progress bar** while reading → "Parsing…" → **Detected columns** (a select per field, "Not in file", first value, unused columns) + mapping problems → **Import preview**: filter chips with counts (Detected / Matched / Needs review / Unmatched / Invalid / Excluded) → row table (row no. · what the file says · matched candidate + how · score · category + pass/fail · status + reasons · action) → **Import N results** → summary.
+- **Per-row fixes:** choose the applicant for a Needs-review row, assign an Unmatched row to an eligible applicant, exclude/include any row, undo an assignment.
+- **Rules:** nothing is saved before Import; only Matched rows are sent; the adapter re-checks every row (this job, this stage id, eligibility, once per batch, marks in range). Blocking mapping errors (no identifier, no marks, marks without any total, two columns for one field) disable Import. A re-import adds a new attempt and says so.
+- **UX/states:** file errors inline (wrong type, empty, too large, renamed, damaged, password-protected, no data); simulated PDF/OCR shows a warning banner; per-row reasons are in plain words.
+
 ### 13. Candidate Evaluation Panel — 🧑‍💼 Recruiter
 - **Purpose:** score + note a candidate, and see the AI match.
-- **Structure:** opens as a modal from a card → candidate info + resume → **AI match** (score, verdict, 2–3 feedback bullets; computed once at application) → **stage actions** (allowed moves only) → numeric **score** (1–10) + **note** → save; history of prior evaluations tagged with the stage name. Read-only for admins and on closed jobs.
+- **Structure:** opens as a modal from a card → candidate info + resume → **AI match** (score, verdict, 2–3 feedback bullets; computed once at application) → **stage actions** (allowed moves only) → numeric **score** (1–10) + **note** → save; history of prior evaluations tagged with the stage name. **Exam results** (only when the job has exam stages): one block per exam stage with the latest attempt (marks, %, category, pass/fail, source file row) and earlier attempts below. Read-only for admins and on closed jobs.
 - **UX/states:** inline validation on score range; char count on note if capped; save shows success; error → human message + retry. Resume view has its own loading/error (Rule 1).
 
 ### 14. Admin Dashboard — 🛡️ Admin
@@ -299,11 +307,26 @@ UI-only state (modal open, selected filter, dragged card, current mock user) liv
 
 ---
 
+### Scenario G — Recruiter imports exam results
+
+**Story:** Amit ran the online aptitude test for "Graduate Engineer Trainee" and has the exam software's Excel export.
+
+1. On the board, the **Exam 1** column shows "0 results · 5 awaiting". He clicks **Import results** under it.
+2. He drops `results.xlsx`. The file is read locally (progress bar), then `extractExamFile()` (SheetJS, lazy-loaded) returns the sheets. No OCR runs for a spreadsheet.
+3. `tableFromSheet()` finds the header row; `detectMapping()` maps "Student Name", "E-mail ID", "Marks Obtained (out of 50)"… to fields. Anything unclear stays unmapped with an error — nothing is guessed.
+4. `parseRows()` normalises cells; `matchRows()` matches rows to **this job's** applications only (ID → email → exact name); `checkEligibility()` applies Exam 1's rule; `resolveScore()`/`categorize()`/`passFail()` use Exam 1's own settings. `buildPreview()` shows e.g. *Detected 120 · Matched 112 · Unmatched 5 · Needs review 3*.
+5. He picks the right "Aarav Kumar" for an ambiguous row, excludes a duplicate, and presses **Import 113 results**.
+6. `commitExamImport()` re-checks every row and stores one attempt per row (`attempt = previous + 1`). **No card moves.** Cards in Exam 1 now show their marks/category/pass; the column summary updates; the candidate panel lists attempts.
+7. The same file uploaded to another job's "Exam 1" can't touch these applications: rows are matched only within that job, and the adapter rejects any application id of another job.
+
+---
+
 ### Data-flow rules to remember (recap)
 - Server-ish data → **TanStack Query** through the **mock API adapter**; UI-only state → **Zustand**.
 - Every fetch renders one of the **4 states** (loading/empty/error/success) via `<StateWrapper>`.
 - **Stage change** is the pivotal event — it drives notifications (and later email), capacity notices and hire alerts.
 - **Pipelines are per job.** Never assume a global stage list; use `lib/pipeline.ts`.
+- **Exam import keeps concerns apart:** extraction (`extract.ts`/`mockOcr.ts`) → mapping (`columns.ts`) → normalization → matching → scoring/categorisation → preview → adapter commit. Results are keyed by stage **id**, never name; importing never moves a card.
 - **Jobs never auto-close.** Capacity notifies; the recruiter requests and an admin finalizes.
 - **Access control** is real only on the backend later; frontend role routing is UX. Recruiter creation lives ONLY in Admin → User Management.
 - The adapter boundary means the **backend swaps in with zero page changes.**
@@ -360,3 +383,4 @@ The UML set in `Resources/UML` (use case, activity, sequence and class diagrams,
 | 9 | Email verification before login; no demo accounts | Not built; the **1-click demo logins are kept** | Auth cleanup deferred until the backend is built |
 | 10 | Save Job, Schedule Interview, Email Candidate, Export, Change Password, Delete Account | Not built yet | Out of this phase's scope |
 | 11 | Notifications in-app only | In-app only; emailing the closing stats to admins is future work | To be decided later |
+| 12 | No exams and no result import | **Exam stage type**: any middle stage can be an exam (per-stage max marks, pass %, editable categories, eligibility). "Import results" reads Excel/CSV (SheetJS) with a column-mapping layer, matches rows to THIS job's applicants (ID → email → exact name), previews and needs a confirm; attempts are kept; nothing auto-moves. PDF text extraction / OCR is **simulated** in the frontend phase | New requirement (campus/exam hiring) |

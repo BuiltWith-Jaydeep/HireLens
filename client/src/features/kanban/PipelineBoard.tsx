@@ -10,6 +10,10 @@
 // RESPONSIVE: tablet/desktop scroll horizontally (the right interaction for a
 // Kanban); a job with only a few stages stretches its columns to fill the
 // width. Mobile shows one stage at a time with a picker.
+//
+// EXAM stages look like every other column plus an "Exam" tag, a result
+// summary, the Import action (owner boards only) and each card's latest
+// result for that stage. Importing never moves a card.
 
 import { useMemo, useState } from "react";
 import {
@@ -26,8 +30,10 @@ import {
 import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { Card } from "../../components/ui";
 import { checkMove } from "../../lib/pipeline";
+import { isExamStage } from "../../lib/exam/eligibility";
+import { examStageStats, latestResults, resultKey, viewResult } from "../../lib/exam/scoring";
 import type { ScoreBand } from "../../lib/scoring";
-import type { Application, Job, StageInfo } from "../../types";
+import type { Application, ExamResult, Job, StageInfo } from "../../types";
 import { CandidateCard } from "./CandidateCard";
 import { ScoreFilterBar } from "./ScoreFilterBar";
 import { boardColumns, filterAndSort, type CardSort } from "./boardModel";
@@ -40,6 +46,10 @@ interface PipelineBoardProps {
   /** Called with a drop target; the page decides (rules, confirm, save). */
   onMove?: (app: Application, stageId: string) => void;
   readOnly?: boolean;
+  /** This job's exam results (all attempts). */
+  examResults?: ExamResult[];
+  /** Opens the import flow for an exam stage; omitted = no Import action. */
+  onImportExam?: (stageId: string) => void;
 }
 
 /** Cards grouped by the column they sit in (only this job's columns). */
@@ -49,7 +59,15 @@ function groupByStage(list: Application[], columns: StageInfo[]) {
   return map;
 }
 
-export function PipelineBoard({ job, apps, onOpen, onMove, readOnly }: PipelineBoardProps) {
+export function PipelineBoard({
+  job,
+  apps,
+  onOpen,
+  onMove,
+  readOnly,
+  examResults = [],
+  onImportExam,
+}: PipelineBoardProps) {
   const [band, setBand] = useState<ScoreBand>("all");
   const [sort, setSort] = useState<CardSort>("newest");
   const [dragging, setDragging] = useState<Application | null>(null);
@@ -60,6 +78,7 @@ export function PipelineBoard({ job, apps, onOpen, onMove, readOnly }: PipelineB
   const visible = useMemo(() => filterAndSort(apps, band, sort), [apps, band, sort]);
 
   const byStage = useMemo(() => groupByStage(visible, columns), [visible, columns]);
+  const latest = useMemo(() => latestResults(examResults), [examResults]);
   const totals = useMemo(() => groupByStage(apps, columns), [apps, columns]);
 
   const sensors = useSensors(
@@ -89,8 +108,22 @@ export function PipelineBoard({ job, apps, onOpen, onMove, readOnly }: PipelineB
   const dropState = (stageId: string): "ok" | "blocked" | null =>
     dragging ? (checkMove(job, dragging.stageId, stageId).ok ? "ok" : "blocked") : null;
 
+  const examFor = (c: StageInfo) => {
+    const stage = job.pipeline.find((s) => s.id === c.id);
+    if (!isExamStage(stage)) return undefined;
+    return {
+      stats: examStageStats(stage.id, stage.exam, apps, examResults),
+      resultFor: (appId: string) => {
+        const r = latest.get(resultKey(appId, stage.id));
+        return r ? viewResult(r, stage.exam) : null;
+      },
+      onImport: onImportExam && !locked ? () => onImportExam(stage.id) : undefined,
+    };
+  };
+
   const column = (c: StageInfo, className?: string) => (
     <StageColumn
+      exam={examFor(c)}
       key={c.id}
       stage={c}
       apps={byStage.get(c.id) ?? []}

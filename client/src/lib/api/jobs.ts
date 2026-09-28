@@ -27,6 +27,7 @@ import { ApiError, clone, latency, maybeFail, nextId } from "./client";
 import {
   activeAdmins,
   capacityOf,
+  examResultCounts,
   jobApps,
   moveRecord,
   notify,
@@ -145,6 +146,9 @@ export async function createJob(
  * holds applications is refused unless `stageMoves` says where each removed
  * stage's applicants go (an open stage of the NEW pipeline). Those applicants
  * are moved, get a timeline event and are notified like any other move.
+ *
+ * An exam stage that already has imported results can't be removed or turned
+ * back into a normal stage — its results would be orphaned.
  */
 export async function updateJob(
   id: string,
@@ -166,6 +170,18 @@ export async function updateJob(
   if (input.pipeline) {
     assertPipeline({ pipeline: input.pipeline });
     const next = sorted(input.pipeline).map((s, order) => ({ ...s, name: s.name.trim(), order }));
+    const counts = examResultCounts(job.id);
+    for (const old of job.pipeline) {
+      if (!counts[old.id]) continue;
+      const kept = next.find((s) => s.id === old.id);
+      if (!kept || kept.type !== "exam") {
+        throw new ApiError(
+          `"${old.name}" already has ${counts[old.id]} imported exam result${counts[old.id] === 1 ? "" : "s"}, so it can't be ${kept ? "changed to a normal stage" : "removed"}.`,
+          409,
+          "Keep it as an exam stage."
+        );
+      }
+    }
     const apps = jobApps(job.id);
     const occupied = occupiedRemovedStages(job.pipeline, next, apps.map((a) => a.stageId));
 

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="6" viewBox="0 0 1200 6" role="presentation">
+<defs><linearGradient id="d" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f97362"/><stop offset="0.5" stop-color="#8b5cf6"/><stop offset="1" stop-color="#2da8b8"/></linearGradient>
+<linearGradient id="s" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="0.5" stop-color="#fff" stop-opacity="0.85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<clipPath id="k"><rect y="1" width="1200" height="4" rx="2"/></clipPath></defs>
+<g clip-path="url(#k)"><rect y="1" width="1200" height="4" fill="url(#d)" fill-opacity="0.85"/>
+<rect x="-200" y="1" width="200" height="4" fill="url(#s)"><animateTransform attributeName="transform" type="translate" values="0 0;1400 0" dur="4.5s" repeatCount="indefinite"/></rect></g></svg>

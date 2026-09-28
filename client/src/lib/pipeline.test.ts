@@ -27,12 +27,13 @@ const jobB = {
 const idOf = (p: PipelineStage[], name: string) => p.find((s) => s.name === name)!.id;
 
 describe("templates & building", () => {
-  it("offers the four agreed templates", () => {
+  it("offers the agreed templates", () => {
     expect(PIPELINE_TEMPLATES.map((t) => t.name)).toEqual([
       "Standard",
       "Quick exam",
       "Technical",
       "Full corporate",
+      "Two exams",
     ]);
   });
 

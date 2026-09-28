@@ -12,12 +12,18 @@
 //   job-5  QA Engineer           Quick exam pipeline    3 of 3 — capacity reached, still open
 //   job-4  Backend Engineer      Full corporate         3 of 2 — over capacity, recruiter asked
 //                                                       to close, admin must decide who to keep
+//   job-8  Graduate Engineer Trainee  Exam 1 → Technical Interview → Exam 2 — two exam
+//                                     stages; two applicants share a name (the
+//                                     ambiguous-match demo). No results are seeded.
 
 import type {
   AppNotification,
   ApplicationRecord,
   CandidateProfile,
   Evaluation,
+  ExamConfig,
+  ExamImport,
+  ExamResult,
   Job,
   PipelineStage,
   StageEvent,
@@ -102,6 +108,9 @@ export const mockUsers: User[] = [
       ["u-cand-12", "Pooja Nair", "pooja", 24, "active"],
       ["u-cand-13", "Rahul Bose", "rahul", 20, "active"],
       ["u-cand-14", "Tanvi Shah", "tanvi", 15, "active"],
+      // Two different people with the same name (job-8's ambiguous-match demo).
+      ["u-cand-15", "Aarav Kumar", "aarav.kumar", 11, "active"],
+      ["u-cand-16", "Aarav Kumar", "aarav.k", 10, "active"],
     ] as const
   ).map(
     ([id, name, handle, age, status]): User => ({
@@ -130,6 +139,31 @@ const STANDARD = () =>
     ["offer", "Offer"],
     ["final", "Hired"]
   );
+
+/** A seed exam stage. Category ids are readable so tests can refer to them. */
+const exam = (id: string, name: string, config: Partial<ExamConfig> = {}): PipelineStage => ({
+  id,
+  name,
+  order: 0,
+  type: "exam",
+  exam: {
+    examName: "",
+    maxMarks: null,
+    passPercent: null,
+    eligibility: "in-stage",
+    categories: [
+      { id: `${id}-excellent`, name: "Excellent", minPercent: 90 },
+      { id: `${id}-good`, name: "Good", minPercent: 75 },
+      { id: `${id}-average`, name: "Average", minPercent: 60 },
+      { id: `${id}-low`, name: "Low", minPercent: 0 },
+    ],
+    ...config,
+  },
+});
+
+/** Like `pipe`, but entries may also be full stages (exam stages). */
+const pipeWith = (...stages: ([string, string] | PipelineStage)[]): PipelineStage[] =>
+  stages.map((s, order) => (Array.isArray(s) ? { id: s[0], name: s[1], order } : { ...s, order }));
 
 // ----------------------------------------------------------------- jobs -----
 
@@ -285,7 +319,7 @@ export const mockJobs: Job[] = [
     salaryMin: 900000,
     salaryMax: 1400000,
     vacancies: 3,
-    pipeline: pipe(["applied", "Applied"], ["exam", "Exam"], ["final", "Selected"]),
+    pipeline: pipeWith(["applied", "Applied"], exam("exam", "Exam"), ["final", "Selected"]),
     status: "published",
     capacityNotifiedAt: daysAgo(1),
     postedByRecruiterId: "u-rec-1",
@@ -341,6 +375,47 @@ export const mockJobs: Job[] = [
     closedAt: daysAgo(30),
     postedByRecruiterId: "u-rec-2",
     createdAt: daysAgo(60),
+  },
+  {
+    id: "job-8",
+    title: "Graduate Engineer Trainee",
+    company: "HireLens",
+    description:
+      "A campus-hiring programme for fresh engineering graduates. Candidates take an online aptitude test, a technical interview, then a coding test before the final selection.",
+    responsibilities: [
+      "Rotate across frontend, backend and QA teams",
+      "Ship small features under a mentor's guidance",
+      "Present a capstone project at the end of the programme",
+    ],
+    requirements: [
+      "B.E./B.Tech or MCA, graduating this year",
+      "Solid programming fundamentals in any language",
+      "Good problem-solving and communication skills",
+    ],
+    location: "Pune, India",
+    type: "full-time",
+    salaryMin: 450000,
+    salaryMax: 600000,
+    vacancies: 10,
+    pipeline: pipeWith(
+      ["applied", "Applied"],
+      exam("exam-1", "Exam 1", {
+        examName: "Technical Aptitude Test",
+        maxMarks: 50,
+        passPercent: 40,
+        eligibility: "reached",
+      }),
+      ["tech", "Technical Interview"],
+      exam("exam-2", "Exam 2", {
+        examName: "Coding Test",
+        maxMarks: 100,
+        passPercent: 60,
+      }),
+      ["final", "Selected"]
+    ),
+    status: "published",
+    postedByRecruiterId: "u-rec-1",
+    createdAt: daysAgo(10),
   },
 ];
 
@@ -432,6 +507,20 @@ const applicationSeeds: Seed[] = [
   { id: "app-26", jobId: "job-5", candidateId: "u-cand-4", stage: "final", days: 4, score: 7, match: 74 },
   { id: "app-27", jobId: "job-5", candidateId: "u-cand-6", stage: "final", days: 4, score: 8, match: 80 },
   { id: "app-28", jobId: "job-5", candidateId: "u-cand-7", stage: "exam", days: 3, match: 59 },
+  // Graduate Engineer Trainee (job-8) — two exam stages. Exam 1 accepts
+  // candidates in it or past it; Exam 2 only candidates in it. The two
+  // "Aarav Kumar"s are different people, so a name-only row is ambiguous.
+  { id: "app-40", jobId: "job-8", candidateId: "u-cand-2", stage: "exam-1", days: 9, match: 61 },
+  { id: "app-41", jobId: "job-8", candidateId: "u-cand-3", stage: "exam-1", days: 9, match: 83 },
+  { id: "app-42", jobId: "job-8", candidateId: "u-cand-9", stage: "exam-1", days: 8, match: 76 },
+  { id: "app-43", jobId: "job-8", candidateId: "u-cand-15", stage: "exam-1", days: 8, match: 68 },
+  { id: "app-44", jobId: "job-8", candidateId: "u-cand-16", stage: "exam-1", days: 7, match: 57 },
+  { id: "app-45", jobId: "job-8", candidateId: "u-cand-10", stage: "tech", days: 9, score: 7, match: 80 },
+  { id: "app-46", jobId: "job-8", candidateId: "u-cand-11", stage: "exam-2", days: 10, score: 8, match: 85 },
+  { id: "app-47", jobId: "job-8", candidateId: "u-cand-14", stage: "exam-2", days: 10, score: 7, match: 72 },
+  { id: "app-48", jobId: "job-8", candidateId: "u-cand-13", stage: "applied", days: 3, match: 49 },
+  { id: "app-49", jobId: "job-8", candidateId: "u-cand-12", stage: REJECTED_STAGE_ID, from: "exam-1", days: 9, match: 44, reason: "Not selected for this role." },
+  { id: "app-50", jobId: "job-8", candidateId: "u-cand-6", stage: WITHDRAWN_STAGE_ID, from: "exam-1", days: 8, match: 63 },
   // Priya (the demo candidate) also has an older application on a closed job.
   { id: "app-19", jobId: "job-7", candidateId: "u-cand-1", stage: REJECTED_STAGE_ID, from: "screening", days: 45, score: 5, match: 52, reason: "This position has been closed." },
 ];
@@ -719,3 +808,10 @@ export const mockProfiles: CandidateProfile[] = [
     },
   },
 ];
+
+// --------------------------------------------------------- exam results -----
+
+// No results are seeded: every exam stage starts "awaiting results". The
+// sample files in Resources/Testing Docs/OCR test fill them in.
+export const mockExamResults: ExamResult[] = [];
+export const mockExamImports: ExamImport[] = [];

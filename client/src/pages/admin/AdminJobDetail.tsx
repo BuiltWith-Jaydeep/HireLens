@@ -5,11 +5,13 @@
 // evaluations, but can't move candidates or edit the job. When the owner has
 // asked to close the job — or when the admin decides to close it directly —
 // the Finalize dialog handles open applicants and any over-capacity choice.
+// Exam stages show their results and stats read-only (no Import action).
 
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useApplications } from "../../hooks/useApplications";
 import { useJobOverview } from "../../hooks/useJobs";
+import { useExamResults } from "../../hooks/useExams";
 import {
   Banner,
   Button,
@@ -33,6 +35,7 @@ export default function AdminJobDetail() {
   const { id } = useParams<{ id: string }>();
   const job = useJobOverview(id);
   const apps = useApplications(id);
+  const results = useExamResults(id);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [closing, setClosing] = useState(false);
 
@@ -65,14 +68,15 @@ export default function AdminJobDetail() {
 
       <ErrorBoundary area="this job's pipeline">
         <StateWrapper
-          isLoading={job.isLoading || apps.isLoading}
-          isError={job.isError || apps.isError}
-          error={job.error ?? apps.error}
-          data={job.data && apps.data ? { job: job.data, apps: apps.data } : undefined}
+          isLoading={job.isLoading || apps.isLoading || results.isLoading}
+          isError={job.isError || apps.isError || results.isError}
+          error={job.error ?? apps.error ?? results.error}
+          data={job.data && apps.data && results.data ? { job: job.data, apps: apps.data } : undefined}
           isEmpty={() => false}
           onRetry={() => {
             job.refetch();
             apps.refetch();
+            results.refetch();
           }}
           loading={
             <div className="flex flex-col gap-4">
@@ -140,7 +144,13 @@ export default function AdminJobDetail() {
                     description="Candidates who apply to this job will appear here."
                   />
                 ) : (
-                  <PipelineBoard job={j} apps={rows} onOpen={(a) => setSelectedId(a.id)} readOnly />
+                  <PipelineBoard
+                    job={j}
+                    apps={rows}
+                    onOpen={(a) => setSelectedId(a.id)}
+                    readOnly
+                    examResults={results.data ?? []}
+                  />
                 )}
 
                 <EvaluationPanel
@@ -149,6 +159,7 @@ export default function AdminJobDetail() {
                   open={Boolean(selected)}
                   onClose={() => setSelectedId(null)}
                   readOnly
+                  examResults={results.data ?? []}
                 />
 
                 {closing && (

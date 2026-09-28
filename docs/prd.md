@@ -67,7 +67,7 @@ The project is 7 modules with clean boundaries. Do **not** shrink the module cou
 | 1 | **Auth & Role Management** | User accounts, login/signup, JWT issuing, role-based access (Admin/Recruiter/Candidate) | Register/login, JWT, 3 roles, protected routes (frontend + backend) | Password reset via email |
 | 2 | **Job Postings** | Recruiters create/edit listings with **their own pipeline + vacancies**; two-step manual close (recruiter requests, admin finalizes); Candidates browse/search open jobs | CRUD by Recruiter, pipeline builder with templates, vacancies + capacity notice, draft/published/closing/closed, public list with filters | — (all built) |
 | 3 | **Application Management** | The core application record: candidate applies to a job, resume attached, current stage **of that job's pipeline** (`stageId`). **Kanban is a *view* on this data, not a separate module.** | Candidate applies with resume upload; one record per (job, candidate) pair; move rules enforced; withdraw keeps the record as Withdrawn | — (withdraw built) |
-| 4 | **Candidate Evaluation** | Scoring + notes, tied to an application, written by recruiters; **AI resume scoring** (general score for the candidate, job-match score for recruiter/admin) | Recruiter adds numeric score + text note per candidate per stage; AI match score + score filter on the board | Weighted scoring across multiple recruiters; real Gemini call (backend) |
+| 4 | **Candidate Evaluation** | Scoring + notes, tied to an application, written by recruiters; **AI resume scoring** (general score for the candidate, job-match score for recruiter/admin); **exam results** imported per exam stage | Recruiter adds numeric score + text note per candidate per stage; AI match score + score filter on the board; exam stages with Excel/CSV result import, preview + confirm, per-stage categories and pass mark | Weighted scoring across multiple recruiters; real Gemini call (backend) |
 | 5 | **Notifications** | Hiring events trigger in-app (later also email) alerts: stage change, new applicant, withdrawal, capacity reached, close requested/withdrawn, job closed, candidate selected, jobs reassigned | In-app notification rows for every event above | Email for the same events (via Resend); emailing closing stats to admins |
 | 6 | **Analytics Dashboard** | Role-scoped aggregated stats and charts | Progress buckets (Applied / In progress / Selected / Rejected / Withdrawn) across jobs + a per-job view of that job's real stages | Charts filterable by date range |
 | 7 | **File Handling** | Resume upload/download via presigned URLs | Upload PDF resume, download later, type + size validation | Multiple attachments / preview |
@@ -76,7 +76,8 @@ The project is 7 modules with clean boundaries. Do **not** shrink the module cou
 
 A **pipeline** is the sequence of stages a candidate moves through. **Every job owns its own pipeline** — there is no global stage list:
 
-- The recruiter picks a template (Standard: Applied → Screening → Interview → Offer → Hired; Quick exam: Applied → Exam → Selected; Technical: Applied → Technical Interview → Coding Round → HR Interview → Selected; Full corporate: Applied → Resume Screening → Technical Interview → Manager Interview → Offer → Hired) or builds a custom one (2–10 stages), and can add / remove / rename / reorder stages later, even after candidates applied.
+- The recruiter picks a template (Standard: Applied → Screening → Interview → Offer → Hired; Quick exam: Applied → **Exam** → Selected; Technical: Applied → Technical Interview → Coding Round → HR Interview → Selected; Full corporate: Applied → Resume Screening → Technical Interview → Manager Interview → Offer → Hired; Two exams: Applied → **Exam 1** → Interview 1 → **Exam 2** → Interview 2 → Selected) or builds a custom one (2–10 stages), and can add / remove / rename / reorder stages later, even after candidates applied.
+- **Exam stages.** Any middle stage can be an **exam stage** — a job may have none, one or several. Each has its own settings (exam name, maximum marks, pass mark %, who can receive results, editable categories such as Excellent / Good / Average / Low). Its column gets **Import results**: the recruiter uploads the exam software's export (Excel/CSV; PDFs via simulated text/OCR in the frontend phase), checks a preview (detected columns, matched / needs review / unmatched / invalid rows) and confirms. Results attach to that stage of that job only (by stage id), earlier attempts are kept, and **nothing moves a candidate automatically**. Candidates never see exam results.
 - **Applied** is always first (locked). The **final (hiring) stage** is always last (locked position, renamable — e.g. "Hired" or "Selected"). Middle stages are free.
 - **Rejected** and **Withdrawn** are system outcome columns shown at the end of every board. Withdrawn is set only by the candidate.
 - Removing a stage that still holds candidates asks the recruiter where to move them (an open stage); those candidates are notified.
@@ -95,7 +96,7 @@ A **Kanban board** is the visual version — each stage is a column, each candid
 - Public landing page + job listings (browsable without login).
 - Auth: candidate signup, login for all roles, JWT session, protected + role-based routes.
 - Candidate: apply to a job with resume upload; view own applications and their stage.
-- Recruiter: create/edit a job with its own pipeline and vacancies; request a close; Kanban board per job; move cards between that job's stages; score + note a candidate.
+- Recruiter: create/edit a job with its own pipeline and vacancies; request a close; Kanban board per job; move cards between that job's stages; score + note a candidate; import exam results into an exam stage (preview + confirm).
 - Admin: manage recruiter accounts; oversee all jobs; finalize job closes; org-wide analytics.
 - Notifications: in-app notification on stage change (candidate sees it).
 - Every page implements the **4 states** — loading, success, empty, error (see [rules.md](rules.md)).
@@ -147,8 +148,9 @@ A **Kanban board** is the visual version — each stage is a column, each candid
 | Recruiter Dashboard | Must | Summary of their postings + active applications |
 | Manage Jobs | Must | List of their jobs with capacity meter; create / edit / request close / withdraw a close request |
 | Job Form (create/edit) | Must | One page with sections + sticky summary rail: basics, company (prefilled), vacancies, optional salary, responsibilities/requirements lists, **pipeline builder with templates**; Save as draft / Publish |
-| Pipeline / Kanban Board | Must | Columns = **this job's** stages + Rejected/Withdrawn; cards = applicants; drag or buttons to move (optimistic UI); capacity meter; AI match-score filter + sort |
-| Candidate Evaluation panel | Must | Opens as a modal from a card: resume, AI match score + feedback, stage actions, score + note |
+| Pipeline / Kanban Board | Must | Columns = **this job's** stages + Rejected/Withdrawn; cards = applicants; drag or buttons to move (optimistic UI); capacity meter; AI match-score filter + sort; exam columns with result summary + **Import results** |
+| Import Exam Results (dialog) | Should | File → progress → parsing → column mapping → preview with per-row fixes → confirm → summary |
+| Candidate Evaluation panel | Must | Opens as a modal from a card: resume, AI match score + feedback, exam results per exam stage (with attempts), stage actions, score + note |
 | Recruiter Analytics | Should | Their metrics: applications per stage, time-in-stage (Recharts) |
 | Notifications | Should | Recruiter-relevant events |
 
@@ -195,7 +197,8 @@ A **Kanban board** is the visual version — each stage is a column, each candid
 - Mobile native apps (responsive web only).
 - Payments / billing.
 - Multi-tenant org separation beyond the single demo org.
-- Automated AI decisions: the AI score only *informs* a recruiter; it never moves or rejects a candidate by itself.
+- Automated AI decisions: the AI score only *informs* a recruiter; it never moves or rejects a candidate by itself. The same goes for exam results — importing them never moves a candidate.
+- Real OCR / PDF text extraction in the frontend phase (simulated until the backend).
 - Automatic job closing (closing is always manual — see §5).
 
 ---
@@ -233,3 +236,4 @@ The UML set in `Resources/UML` (use case, activity, sequence and class diagrams,
 | 9 | Email verification before login; no demo accounts | Not built; the **1-click demo logins are kept** | Auth cleanup deferred until the backend is built |
 | 10 | Save Job, Schedule Interview, Email Candidate, Export, Change Password, Delete Account | Not built yet | Out of this phase's scope |
 | 11 | Notifications in-app only | In-app only; emailing the closing stats to admins is future work | To be decided later |
+| 12 | No exams and no result import | **Exam stage type**: any middle stage can be an exam (per-stage max marks, pass %, editable categories, eligibility). "Import results" reads Excel/CSV (SheetJS) with a column-mapping layer, matches rows to THIS job's applicants (ID → email → exact name), previews and needs a confirm; attempts are kept; nothing auto-moves. PDF text extraction / OCR is **simulated** in the frontend phase | New requirement (campus/exam hiring) |

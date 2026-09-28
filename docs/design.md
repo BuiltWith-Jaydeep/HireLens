@@ -184,6 +184,10 @@ As a Tailwind utility (add to `index.css` `@layer components`):
 | **Modal / Dialog / Sheet** | `.glass-strong` over a dimmed+blurred backdrop (`bg-black/20 backdrop-blur-sm`) |
 | **Kanban column** | `.glass-subtle` column body; column header tinted with its stage color; Rejected/Withdrawn system columns sit at the end, visually separated |
 | **Kanban card** | `.glass` card; while dragging, raise opacity + `--glass-shadow-lg` |
+| **Exam column** | Same column as any stage (header tinted with its stage color) plus a small muted **"Exam"** tag with the clipboard-check icon, a one-line result summary (results · awaiting · attended · absent · passed · failed) and a secondary **Import results** button under the header. Never a separate screen or a different look. |
+| **Exam result on a card** | Only on cards in an exam column: a role-tinted marks pill ("42/50 · 84%", "#2" for later attempts), an `--info` category pill and a Passed (`--success`) / Failed (`--danger`) badge — always text + color. "Awaiting result" in muted ink when there's none. |
+| **Import results dialog** | `Modal` size lg. Top: a `--role-soft` fact strip (job, exam stage, who can receive results, max marks, pass mark). Steps: dashed drop zone → `Progress` bar while reading → "Parsing…" status → column-mapping table with a select per field → filter chips with counts (Detected / Matched / Needs review / Unmatched / Invalid / Excluded) → row table with a status badge and per-row actions. Simulated PDF/OCR shows a **warning banner**. Mapping errors use `--danger-soft` rows with `role="alert"`. |
+| **Pipeline builder — exam stage** | An **Exam** toggle button on each middle stage row (filled with the role accent when on). Exam settings open underneath on a `--role-soft` panel. Locked (disabled + explanation) once the stage holds results. |
 | **Buttons (primary)** | Solid accent fill (`--accent` or role accent), `--ink-invert` text, `rounded-xl` |
 | **Buttons (secondary)** | `.glass` fill, `--ink` text, subtle border |
 | **Inputs** | Translucent fill (`rgba(255,255,255,0.4)`), `--glass-border-soft`, focus ring in the role/brand accent |
@@ -244,3 +248,4 @@ The UML set in `Resources/UML` (use case, activity, sequence and class diagrams,
 | 9 | Email verification before login; no demo accounts | Not built; the **1-click demo logins are kept** | Auth cleanup deferred until the backend is built |
 | 10 | Save Job, Schedule Interview, Email Candidate, Export, Change Password, Delete Account | Not built yet | Out of this phase's scope |
 | 11 | Notifications in-app only | In-app only; emailing the closing stats to admins is future work | To be decided later |
+| 12 | No exams and no result import | **Exam stage type**: any middle stage can be an exam (per-stage max marks, pass %, editable categories, eligibility). "Import results" reads Excel/CSV (SheetJS) with a column-mapping layer, matches rows to THIS job's applicants (ID → email → exact name), previews and needs a confirm; attempts are kept; nothing auto-moves. PDF text extraction / OCR is **simulated** in the frontend phase | New requirement (campus/exam hiring) |

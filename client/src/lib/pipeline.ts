@@ -13,6 +13,9 @@
 //   • A closed job's board is read-only; a job that is "closing" (awaiting
 //     the admin's final close) is still workable.
 //   • Reaching the vacancies never closes a job and never blocks a move.
+//   • Any MIDDLE stage may be an exam stage (type "exam") with its own
+//     config; a job can have none, one or several. Applied and the final
+//     stage are always normal stages.
 
 import type {
   Job,
@@ -21,6 +24,7 @@ import type {
   StageKind,
 } from "../types";
 import { REJECTED_STAGE_ID, WITHDRAWN_STAGE_ID } from "../types";
+import { defaultExamConfig, validateExamConfig } from "./exam/scoring";
 
 export const APPLIED_STAGE_ID = "applied";
 export const FINAL_STAGE_ID = "final";
@@ -37,6 +41,8 @@ export interface PipelineTemplate {
   description: string;
   /** Stage names in order, first = Applied, last = final stage. */
   stages: string[];
+  /** Names (from `stages`) that are created as exam stages. */
+  examStages?: string[];
 }
 
 export const PIPELINE_TEMPLATES: PipelineTemplate[] = [
@@ -51,6 +57,7 @@ export const PIPELINE_TEMPLATES: PipelineTemplate[] = [
     name: "Quick exam",
     description: "One written or online exam decides it.",
     stages: ["Applied", "Exam", "Selected"],
+    examStages: ["Exam"],
   },
   {
     id: "technical",
@@ -71,6 +78,13 @@ export const PIPELINE_TEMPLATES: PipelineTemplate[] = [
       "Hired",
     ],
   },
+  {
+    id: "two-exams",
+    name: "Two exams",
+    description: "Alternating exam and interview rounds.",
+    stages: ["Applied", "Exam 1", "Interview 1", "Exam 2", "Interview 2", "Selected"],
+    examStages: ["Exam 1", "Exam 2"],
+  },
 ];
 
 export const DEFAULT_TEMPLATE_ID = "standard";
@@ -84,36 +98,62 @@ export function newStageId(): string {
 }
 
 /** Build a pipeline from stage names: first gets the Applied id, last gets
- *  the final id, the middle get fresh ids. */
-export function buildPipeline(names: string[]): PipelineStage[] {
-  return names.map((name, i) => ({
-    id:
-      i === 0
-        ? APPLIED_STAGE_ID
-        : i === names.length - 1
-          ? FINAL_STAGE_ID
-          : newStageId(),
-    name,
-    order: i,
-  }));
+ *  the final id, the middle get fresh ids. Middle stages named in
+ *  `examStages` become exam stages with the default exam config. */
+export function buildPipeline(names: string[], examStages: string[] = []): PipelineStage[] {
+  return names.map((name, i) => {
+    const middle = i > 0 && i < names.length - 1;
+    const stage: PipelineStage = {
+      id:
+        i === 0
+          ? APPLIED_STAGE_ID
+          : i === names.length - 1
+            ? FINAL_STAGE_ID
+            : newStageId(),
+      name,
+      order: i,
+    };
+    return middle && examStages.includes(name) ? asExamStage(stage) : stage;
+  });
 }
 
 export function pipelineFromTemplate(templateId: string): PipelineStage[] {
   const t =
     PIPELINE_TEMPLATES.find((x) => x.id === templateId) ??
     PIPELINE_TEMPLATES[0];
-  return buildPipeline(t.stages);
+  return buildPipeline(t.stages, t.examStages);
 }
 
-/** Which template (if any) a pipeline still matches exactly, by names. */
+/** Which template (if any) a pipeline still matches exactly, by names and
+ *  stage types. */
 export function matchTemplate(stages: PipelineStage[]): string | null {
-  const names = sorted(stages).map((s) => s.name.trim().toLowerCase());
+  const list = sorted(stages);
+  const names = list.map((s) => s.name.trim().toLowerCase());
   const hit = PIPELINE_TEMPLATES.find(
     (t) =>
       t.stages.length === names.length &&
-      t.stages.every((n, i) => n.toLowerCase() === names[i])
+      t.stages.every((n, i) => n.toLowerCase() === names[i]) &&
+      t.stages.every((n, i) => (t.examStages ?? []).includes(n) === isExam(list[i]))
   );
   return hit?.id ?? null;
+}
+
+// ------------------------------------------------------------ stage type ---
+
+export function isExam(stage: Pick<PipelineStage, "type"> | undefined): boolean {
+  return stage?.type === "exam";
+}
+
+/** Turn a stage into an exam stage, keeping any config it already has. */
+export function asExamStage(stage: PipelineStage): PipelineStage {
+  return { ...stage, type: "exam", exam: stage.exam ?? defaultExamConfig() };
+}
+
+/** Back to a normal stage (the config is dropped). */
+export function asNormalStage(stage: PipelineStage): PipelineStage {
+  const next: PipelineStage = { ...stage, type: "normal" };
+  delete next.exam;
+  return next;
 }
 
 export function sorted(stages: PipelineStage[]): PipelineStage[] {
@@ -185,6 +225,20 @@ export function validatePipeline(stages: PipelineStage[]): PipelineIssue[] {
       seen.set(key, s.id);
     }
   }
+
+  list.forEach((s, i) => {
+    if (!isExam(s)) return;
+    if (i === 0 || i === list.length - 1) {
+      issues.push({ stageId: s.id, message: "Applied and the final stage can't be exam stages." });
+      return;
+    }
+    if (!s.exam) {
+      issues.push({ stageId: s.id, message: "This exam stage has no exam settings." });
+      return;
+    }
+    const first = validateExamConfig(s.exam)[0];
+    if (first) issues.push({ stageId: s.id, message: first });
+  });
   return issues;
 }
 

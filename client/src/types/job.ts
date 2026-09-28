@@ -5,6 +5,8 @@
 // global stage list: the Kanban board renders exactly the stages of the job it
 // shows. See lib/pipeline.ts for the rules that operate on it.
 
+import type { ExamConfig, StageType } from "./exam";
+
 export type JobType = "full-time" | "part-time" | "internship" | "contract";
 
 /**
@@ -25,6 +27,11 @@ export interface PipelineStage {
   /** 0-based position. The first stage is always Applied, the last is the
    *  job's final (hiring) stage. */
   order: number;
+  /** "exam" makes this a configurable exam stage (middle stages only).
+   *  Omitted = "normal", so older pipelines need no migration. */
+  type?: StageType;
+  /** Present when type = "exam". */
+  exam?: ExamConfig;
 }
 
 export interface Job {

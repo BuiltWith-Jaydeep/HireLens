@@ -10,6 +10,8 @@
 import {
   mockApplications,
   mockEvaluations,
+  mockExamImports,
+  mockExamResults,
   mockJobs,
   mockNotifications,
   mockProfiles,
@@ -21,6 +23,8 @@ import type {
   ApplicationRecord,
   CandidateProfile,
   Evaluation,
+  ExamImport,
+  ExamResult,
   Job,
   User,
 } from "../../types";
@@ -32,6 +36,9 @@ interface Db {
   evaluations: Evaluation[];
   notifications: AppNotification[];
   profiles: CandidateProfile[];
+  /** Exam attempts, keyed by (jobId, stageId, applicationId). */
+  examResults: ExamResult[];
+  examImports: ExamImport[];
 }
 
 function seed(): Db {
@@ -42,6 +49,8 @@ function seed(): Db {
     evaluations: clone(mockEvaluations),
     notifications: clone(mockNotifications),
     profiles: clone(mockProfiles),
+    examResults: clone(mockExamResults),
+    examImports: clone(mockExamImports),
   };
 }
 

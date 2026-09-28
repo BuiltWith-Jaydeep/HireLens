@@ -39,6 +39,7 @@
 - **Pipelines are per job.** Applied first, final stage last, Rejected/Withdrawn are system columns. Rules in `lib/pipeline.ts`.
 - **Jobs never auto-close.** Capacity only notifies; recruiter requests close → admin finalizes.
 - **Scores:** candidates see only their own general resume score; match scores and evaluations are recruiter/admin only.
+- **Exams are a stage TYPE, not a global stage.** Any middle stage can be an exam with its own config; results are keyed by (job, stage id, application); importing never moves a card; attempts are kept. PDF text/OCR is simulated in the frontend. Results reset on reload with the rest of the mock data — the real build must persist them.
 - **UML deviations** are listed in prd.md §12 — the `.drawio` files are not edited.
 
 ---
@@ -60,10 +61,18 @@ The UML set in `Resources/UML` (use case, activity, sequence and class diagrams,
 | 9 | Email verification before login; no demo accounts | Not built; the **1-click demo logins are kept** | Auth cleanup deferred until the backend is built |
 | 10 | Save Job, Schedule Interview, Email Candidate, Export, Change Password, Delete Account | Not built yet | Out of this phase's scope |
 | 11 | Notifications in-app only | In-app only; emailing the closing stats to admins is future work | To be decided later |
+| 12 | No exams and no result import | **Exam stage type**: any middle stage can be an exam (per-stage max marks, pass %, editable categories, eligibility). "Import results" reads Excel/CSV (SheetJS) with a column-mapping layer, matches rows to THIS job's applicants (ID → email → exact name), previews and needs a confirm; attempts are kept; nothing auto-moves. PDF text extraction / OCR is **simulated** in the frontend phase | New requirement (campus/exam hiring) |
 
 ---
 
 ## Log (newest first)
+
+## 2026-09-28 — Exam stages + exam result import (Excel/CSV, simulated PDF/OCR) — frontend + mock
+- **Phase:** 7c (see phases.md).
+- **Done:** `type: "exam"` on pipeline stages with per-stage config (exam name, max marks, pass %, eligibility, editable categories); "Quick exam" template uses an exam stage; new "Two exams" template; job-5's Exam is an exam stage; new demo job-8 "Graduate Engineer Trainee" (Exam 1 → Technical Interview → Exam 2, two applicants named Aarav Kumar). Import flow: SheetJS (lazy) reads .xlsx/.xls/.csv; header-row detection; column-mapping layer with conservative variants + manual remap; matching ID → email → exact name (order-insensitive); Needs review / Unmatched / Invalid / Excluded with per-row fixes; preview + explicit confirm; adapter re-checks job, stage id, eligibility, ownership. Exam column summary + Import button, card result line, candidate panel "Exam results" with attempts; admin read-only. 68 new tests (189 total). 40 generated test files + README + generator in `Resources/Testing Docs/OCR test/`.
+- **Decisions made:** OCR and PDF text are SIMULATED (mockOcr.ts) — real contents not read; images not accepted. No roll-number tier (roll numbers used only if they equal a HireLens id). Eligibility per exam stage (default "only in this stage"). Keep all attempts, show latest. Stage pass % wins, else the file's Result column. Total from the file, else the stage's max marks, else an error (never guessed). Absent rows stored as Absent attempts. Duplicate rows for one candidate → both Needs review. Candidates never see exam results. No auto-move. An exam stage with results can't be removed or switched to normal. Mock stays in memory (reload resets) — documented that the real build must persist.
+- **Next:** backend — `ExamResult` / `ExamImport` tables, the import endpoint re-validating rows, real `pdf-parse` + OCR behind the same text interface.
+- **Gotchas / notes:** SheetJS is installed from the official CDN tarball (the npm registry copy is outdated). The simulated OCR builds its rows from the exam's eligible applicants so the demo matches something.
 
 ## 2026-09-27 — Per-job pipelines, manual closing, recruiter management, AI scoring (frontend + mock)
 - **Phase:** 7b (see phases.md).

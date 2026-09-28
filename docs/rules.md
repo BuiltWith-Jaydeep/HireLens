@@ -21,8 +21,9 @@
 - **Seed realistic demo data** so no screen looks empty in a viva.
 - **Optimistic UI for the Kanban drag** (update instantly, roll back on failure).
 - **Pipeline rules live in one place** — `lib/pipeline.ts` (pure, unit-tested). The adapters enforce them like the backend will; the UI uses the same functions to explain a move *before* it is attempted. Never hard-code a stage list: every job has its own pipeline.
+- **Exam import keeps its concerns separate** — extraction (`lib/exam/extract.ts`, `mockOcr.ts`), column mapping (`columns.ts`), normalization, matching, scoring/categorisation and the Kanban state (adapter) each live in their own module. Never hard-code one exam software's column names; add variants to `EXAM_FIELDS`. Never map a column silently when unsure — leave it unmapped and let the recruiter choose. Key results by stage **id**, never by name. Never assign an ambiguous row, and never move a card because of an import.
 - **Closing a job is always a human decision.** Reaching vacancies only notifies (once per crossing). Recruiter requests → admin finalizes.
-- **Destructive or irreversible hiring actions confirm first:** moving into the final stage or Rejected, going over capacity, removing an occupied stage, requesting a close, finalizing a close, deleting a recruiter.
+- **Destructive or irreversible hiring actions confirm first:** moving into the final stage or Rejected, going over capacity, removing an occupied stage, requesting a close, finalizing a close, deleting a recruiter, importing exam results (preview first, then an explicit Import).
 - **Use bun** for every install and script (`bun install`, `bun run dev|build|lint|test|typecheck`, `bunx …`). No npm, no `package-lock.json`.
 - **Test module by module, then the whole system** (Vitest + RTL; `bun run test`). Keep `bun run build`, `bun run typecheck` and `bun run test` green before handing work over.
 
@@ -209,3 +210,4 @@ The UML set in `Resources/UML` (use case, activity, sequence and class diagrams,
 | 9 | Email verification before login; no demo accounts | Not built; the **1-click demo logins are kept** | Auth cleanup deferred until the backend is built |
 | 10 | Save Job, Schedule Interview, Email Candidate, Export, Change Password, Delete Account | Not built yet | Out of this phase's scope |
 | 11 | Notifications in-app only | In-app only; emailing the closing stats to admins is future work | To be decided later |
+| 12 | No exams and no result import | **Exam stage type**: any middle stage can be an exam (per-stage max marks, pass %, editable categories, eligibility). "Import results" reads Excel/CSV (SheetJS) with a column-mapping layer, matches rows to THIS job's applicants (ID → email → exact name), previews and needs a confirm; attempts are kept; nothing auto-moves. PDF text extraction / OCR is **simulated** in the frontend phase | New requirement (campus/exam hiring) |

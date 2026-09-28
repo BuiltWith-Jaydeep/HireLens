@@ -1,262 +1,359 @@
-# HireLens 👁️🔍
+<div align="center">
 
-> **Modern Enterprise-Grade Recruitment SaaS Platform**  
-> Streamline recruitment workflows and replace static hiring spreadsheets with a dynamic, visual, and candidate-centric pipeline.
+<img src="docs/assets/banner.svg" alt="HireLens: Ditch the spreadsheets. Hire faster." width="100%" />
 
----
+<br/>
 
-## 📌 Table of Contents
+<img src="docs/assets/typing.svg" alt="Per-job Kanban pipelines for every role you hire. Vacancies fill up, only a human closes the job. AI scores resumes, recruiters make the call." width="820" />
 
-- [Overview](#-overview)
-- [Current Status](#-current-status)
-- [Key Features](#-key-features)
-- [Tech Stack](#-tech-stack)
-- [Project Structure](#-project-structure)
-- [Getting Started](#-getting-started)
-  - [Prerequisites](#prerequisites)
-  - [Installation (bun)](#installation-bun)
-  - [Running Development Servers](#running-development-servers)
-  - [Demo Logins](#demo-logins)
-  - [Tests & Checks](#tests--checks)
-- [Environment Configuration](#-environment-configuration)
-- [Documentation](#-documentation)
-- [Deviations from UML](#-deviations-from-uml)
-- [Git & Branching Workflow](#-git--branching-workflow)
-- [License](#-license)
+<br/><br/>
 
----
+[![Live demo](https://img.shields.io/badge/Live_demo-hire--lens--wheat.vercel.app-22d3ee?style=for-the-badge&logo=vercel&logoColor=white)](https://hire-lens-wheat.vercel.app)
 
-## 🚀 Overview
+![Frontend](https://img.shields.io/badge/Frontend-complete-34d399?style=flat-square)
+![Backend](https://img.shields.io/badge/Backend-planned-fbbf24?style=flat-square)
+![Data](https://img.shields.io/badge/Data-in--memory_mock-94a3b8?style=flat-square)
 
-**HireLens** is an end-to-end recruitment management SaaS solution for candidates, recruiters and admins. It offers:
+![React](https://img.shields.io/badge/React_19-20232a?style=flat-square&logo=react&logoColor=61DAFB)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite_8-646CFF?style=flat-square&logo=vite&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_v4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
+![Framer Motion](https://img.shields.io/badge/Framer_Motion-0055FF?style=flat-square&logo=framer&logoColor=white)
+![TanStack Query](https://img.shields.io/badge/TanStack_Query-FF4154?style=flat-square&logo=reactquery&logoColor=white)
+![Vitest](https://img.shields.io/badge/Vitest-6E9F18?style=flat-square&logo=vitest&logoColor=white)
+![bun](https://img.shields.io/badge/bun-000000?style=flat-square&logo=bun&logoColor=white)
 
-- **Per-job hiring pipelines**: every job has its own stages (from templates or custom), shown as a drag-and-drop Kanban board.
-- **Vacancies with manual closing**: reaching a job's vacancies notifies the recruiter and admins — a job is never closed automatically. The recruiter requests the close; an admin finalizes it.
-- **Admin-managed recruiters**: admins create, edit, reset, disable/enable and delete recruiter accounts.
-- **AI resume scoring**: a general resume score for candidates and a per-application match score for recruiters/admins (mock now, Google Gemini in the backend phase).
-- **Glassmorphic & Motion UI**: responsive UI powered by Tailwind CSS v4 and Framer Motion.
-- **Decoupled Architecture**: React 19 frontend behind an API adapter, so the Express + TypeScript backend slots in without page changes.
+**[Live demo](https://hire-lens-wheat.vercel.app)** · **[Screenshots](#-screenshots)** · **[Features](#-features)** · **[How it works](#-how-it-works)** · **[Getting started](#-getting-started)**
 
----
+</div>
 
-## 📍 Current Status
+<br/>
+
+<img src="docs/assets/divider.svg" alt="" width="100%" />
+
+## 🎯 Why HireLens
+
+Small teams track hiring in spreadsheets and email threads. Sheets drift out of sync, nobody can see where candidates are stuck, resumes are scattered across inboxes, interview feedback lives in chat, and candidates hear nothing.
+
+HireLens replaces that with one visual pipeline. Candidates browse and apply, recruiters move people through **their own per-job stages** on a drag-and-drop Kanban board, and admins oversee every job and finalize every close.
+
+> Want to look around? Open the **[live demo](https://hire-lens-wheat.vercel.app)** and use the role switcher in the top bar to explore the Candidate, Recruiter and Admin views. Data is mock data held in memory, so it resets on reload.
+
+## 📍 Project status
 
 | Part | Status |
 | :--- | :--- |
-| Frontend (`client/`) | ✅ Built for all three roles, running on **in-memory mock data** (resets on reload) |
-| Backend (`server/`) | ⏳ Scaffold only (`package.json`, `tsconfig.json`, `.env.example`) — planned |
-| AI scoring | Mock heuristic in the frontend; Gemini integration specified in `docs/architecture.md` §9.1 |
-| Demo logins | Kept on purpose until real auth exists |
+| Frontend (`client/`) | ✅ Built for all three roles. Runs on an in-memory mock layer |
+| Backend (`server/`) | ⏳ Scaffold only. Not built yet |
+| AI resume scoring | 🧪 Mock heuristic today. Google Gemini is specified for the backend phase |
+| Exam result import | ✅ Excel/CSV parsed in the browser (SheetJS). 🧪 PDF text extraction and OCR are simulated until the backend |
+| Deployment | ✅ Frontend live on Vercel |
 
----
+The frontend talks to the data layer only through an adapter boundary (`client/src/lib/api/*`), so the Express backend can slot in later without rewriting pages or hooks.
 
-## ✨ Key Features
+<img src="docs/assets/divider.svg" alt="" width="100%" />
 
-- 🔐 **Authentication & Onboarding**: login for all roles, candidate signup wizard (with an inline AI resume score preview), disabled accounts refused.
-- 🧭 **Per-job pipelines**: templates — Standard, Quick exam, Technical, Full corporate — or a custom pipeline; add, remove, rename and reorder stages at any time (candidates in a removed stage are moved and notified).
-- 🗂️ **Dynamic Kanban**: columns come from the job's own pipeline plus Rejected/Withdrawn; one step forward/back or Reject; confirmations for final/reject/over-capacity moves; AI match-score filter and sort.
-- 📊 **Vacancies & capacity**: capacity meter everywhere; one "capacity reached" notification per crossing to the owner and all admins; the job stays open.
-- 🛑 **Two-step manual close**: recruiter requests → admin finalizes (open applicants auto-rejected and notified; over capacity → keep all or pick exactly the number of vacancies).
-- 🛡️ **Admin console**: jobs overview, read-only pipeline, recruiter management with job reassignment, user management, org analytics, notifications.
-- 🤖 **AI resume scoring**: general score (0–100 + tips) for candidates; match score for recruiters/admins only.
-- 📈 **Analytics**: progress buckets across jobs + each job's real stages.
-- 🎨 **Landing experience**: hero canvas physics, intro gate, 3D feature cards, team showcase.
-- 🔒 **Planned backend security**: Helmet, CORS, rate limiting, httpOnly JWT cookies, bcrypt.
+## 🧭 One pipeline per job
 
----
+There is no global stage list. Every job owns its pipeline, and the recruiter moves candidates one step at a time. When the vacancies fill up, HireLens **notifies** the recruiter and admins. It never closes the job on its own.
 
-## 🛠️ Tech Stack
+<div align="center">
+<img src="docs/assets/pipeline.svg" alt="Animated Kanban: a candidate card moves from Applied through Screening, Interview and Offer to Hired, and the vacancy meter reaches 2 of 2 while the job stays open." width="100%" />
+</div>
+
+Start from a template or build your own (2 to 10 stages). Stages can be added, renamed, reordered and removed at any time, even after people have applied. Candidates in a removed stage are moved and notified.
+
+| Template | Stages |
+| :--- | :--- |
+| Standard | Applied → Screening → Interview → Offer → Hired |
+| Quick exam | Applied → Exam → Selected |
+| Technical | Applied → Technical Interview → Coding Round → HR Interview → Selected |
+| Full corporate | Applied → Resume Screening → Technical Interview → Manager Interview → Offer → Hired |
+| Two exams | Applied → Exam 1 → Interview 1 → Exam 2 → Interview 2 → Selected |
+
+Any middle stage can be marked as an **exam stage**, with its own max marks, pass percentage and result categories.
+
+<img src="docs/assets/divider.svg" alt="" width="100%" />
+
+## 📸 Screenshots
+
+<div align="center">
+
+<img src="docs/assets/screenshots/01-landing.png" alt="HireLens landing page with an interactive particle network hero" width="100%" />
+
+<sub>Landing page: interactive particle-network hero, intro gate, 3D feature deck.</sub>
+
+<br/><br/>
+
+<table>
+<tr>
+<td width="50%"><img src="docs/assets/screenshots/02-candidate-dashboard.png" alt="Candidate dashboard showing active applications and their stages" /><br/><sub><b>Candidate</b>: dashboard with each application's current stage.</sub></td>
+<td width="50%"><img src="docs/assets/screenshots/03-job-board.png" alt="Public job board with search, location and type filters" /><br/><sub><b>Public job board</b>: search and filters, no account needed.</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/assets/screenshots/04-recruiter-dashboard.png" alt="Recruiter dashboard with open jobs, new applicants and capacity meters" /><br/><sub><b>Recruiter</b>: jobs with live capacity meters.</sub></td>
+<td width="50%"><img src="docs/assets/screenshots/05-admin-recruiters.png" alt="Admin recruiter management with status and job counts" /><br/><sub><b>Admin</b>: recruiter management.</sub></td>
+</tr>
+</table>
+
+<img src="docs/assets/screenshots/06-org-analytics.png" alt="Organisation analytics with pipeline distribution and applications over time" width="100%" />
+
+<sub>Admin: organisation analytics across every recruiter and job.</sub>
+
+</div>
+
+<img src="docs/assets/divider.svg" alt="" width="100%" />
+
+## ✨ Features
+
+<table>
+<tr>
+<th width="33%">🟠 Candidate</th>
+<th width="33%">🟣 Recruiter</th>
+<th width="33%">🟢 Admin</th>
+</tr>
+<tr valign="top">
+<td>
+
+- Browse and search published jobs, with "did you mean?" typo recovery
+- 3-step signup wizard with a live AI resume score preview
+- Apply with a PDF resume (up to 5 MB) and a cover note
+- Track a stepper of **that job's real stages**
+- Withdraw from any open stage
+- General AI resume score with tips on the profile page
+- In-app notifications on every stage change
+
+</td>
+<td>
+
+- Post jobs with vacancies and a per-job pipeline
+- Drag-and-drop Kanban with optimistic moves and rollback
+- AI match score pill, plus filter and sort by score
+- Private 1 to 10 scorecards and notes
+- Exam stages: import results from the exam software's Excel/CSV export, review the preview (column mapping, matched / needs review / unmatched rows), then confirm
+- Capacity meter and a one-time "capacity reached" notice
+- Request a close, or withdraw the request
+- Analytics scoped to your own jobs
+
+</td>
+<td>
+
+- "Needs your attention" dashboard
+- Read-only view of every job's pipeline
+- Finalize closes, including the over-capacity choice
+- Create, edit, reset, disable and delete recruiters, with job reassignment
+- User management across all roles
+- Organisation-wide analytics
+- Notifications for capacity, close requests and hires
+
+</td>
+</tr>
+</table>
+
+**Landing experience:** interactive canvas hero with mouse-repulsion physics, a video intro gate, a swipeable 3D feature deck, a 3D particle face-mesh team section and an animated 404 page.
+
+### Rules the product enforces
+
+- **Jobs never close automatically.** Closing is a human decision: the recruiter requests, an admin finalizes.
+- **Candidates never see scores.** Evaluation scores, private notes and the AI match score are stripped from every candidate-facing response.
+- **AI informs, it never decides.** A score never moves, rejects or hides a candidate by itself.
+- **Exam results never move candidates.** Imported results are scored and categorised; the recruiter still decides who moves on.
+- **Recruiters are created by admins.** Candidates self-register. Admin accounts are never self-service.
+
+<img src="docs/assets/divider.svg" alt="" width="100%" />
+
+## 🔧 How it works
+
+### Job lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> Draft: Save as draft
+    [*] --> Published: Publish
+    Draft --> Published: Publish
+    Published --> Closing: Recruiter requests close
+    Closing --> Published: Recruiter withdraws request
+    Closing --> Closed: Admin finalizes
+    Published --> Closed: Admin closes directly
+    Closed --> [*]
+```
+
+When an admin finalizes a close, applicants still in an open stage are rejected with a reason and notified. If more candidates are confirmed than there are vacancies, the admin must either keep all of them or pick exactly the number of vacancies to keep.
+
+### Architecture
+
+```mermaid
+flowchart LR
+    UI["Pages and components"] --> Hooks["TanStack Query hooks"]
+    Hooks --> Adapter["API adapters<br/>client/src/lib/api"]
+    Rules["Hiring rules<br/>lib/pipeline.ts"] --- Adapter
+    Adapter -->|today| Mock[("In-memory store")]
+    Adapter -.->|planned| API["Express + PostgreSQL"]
+```
+
+Pages call hooks, hooks call the adapters, and the pure hiring rules in `lib/pipeline.ts` are enforced by the adapters exactly as the backend will enforce them. Switching to the real backend means changing the adapter bodies, not the UI.
+
+<img src="docs/assets/divider.svg" alt="" width="100%" />
+
+## 🛠️ Tech stack
 
 ### Frontend (`client/`)
-| Technology | Purpose |
+
+| Area | Technology |
 | :--- | :--- |
-| **React 19** | Core UI library (`TypeScript`) |
-| **Vite** | Build tool & HMR dev server |
-| **Tailwind CSS v4** | Utility-first styling + glassmorphism tokens |
-| **Framer Motion** | Layout and card animations |
-| **TanStack Query** | Server state, caching, optimistic updates |
-| **Zustand** | Client/UI state (session, toasts, wizard persistence) |
-| **React Hook Form + Zod** | Forms & schema validation |
-| **@dnd-kit** | Kanban drag and drop |
-| **Recharts** | Analytics charts |
-| **Lucide React** | Icons |
-| **Vitest + React Testing Library** | Tests |
+| Framework | React 19 + TypeScript 6 |
+| Build | Vite 8 |
+| Styling | Tailwind CSS v4 with glassmorphism tokens and per-role accent themes |
+| Animation | Framer Motion 12 |
+| Server state | TanStack Query 5 |
+| Client state | Zustand 5 |
+| Forms | React Hook Form + Zod 4 |
+| Routing | React Router 7 (HashRouter) |
+| Drag and drop | @dnd-kit |
+| Charts | Recharts 3 |
+| Icons | Lucide React |
+| Exam import | SheetJS (`xlsx`), lazy-loaded, installed from the official SheetJS CDN tarball |
+| Tests | Vitest 5 + React Testing Library + jsdom |
+| Package manager | bun |
 
-### Backend (`server/`) — planned
-| Technology | Purpose |
+### Backend (`server/`): planned
+
+| Area | Technology |
 | :--- | :--- |
-| **Node.js + Express** | Web server framework (`TypeScript`) |
-| **Security Middlewares** | `helmet`, `express-rate-limit`, `cors`, `cookie-parser` |
-| **Auth & Encryption** | `jsonwebtoken` (JWT) & `bcryptjs` password hashing |
-| **AI** | Google Gemini `gemini-2.0-flash-lite` for resume scoring (server-side only) |
-| **Execution Engine** | `tsx` |
+| Server | Node.js + Express + TypeScript |
+| Database | PostgreSQL with Prisma |
+| Auth | JWT in httpOnly cookies + bcrypt |
+| Hardening | Helmet, CORS, rate limiting |
+| Files | Cloudflare R2 with presigned uploads |
+| Email | Resend |
+| AI scoring | Google Gemini (`gemini-2.0-flash-lite`), server-side only |
 
----
+<img src="docs/assets/divider.svg" alt="" width="100%" />
 
-## 📂 Project Structure
+## 🚀 Getting started
 
-```text
-HireLens/
-├── client/                           # React frontend
-│   ├── public/                       # Static media (intro videos, images, logos)
-│   ├── src/
-│   │   ├── types/                    # Domain types (User, Job + PipelineStage, Application, …)
-│   │   ├── lib/
-│   │   │   ├── pipeline.ts           # Per-job pipeline rules (pure, tested)
-│   │   │   ├── scoring.ts            # Mock AI resume scoring
-│   │   │   ├── api/                  # API adapters (mock now, fetch later) + seed data
-│   │   │   └── validation/           # Zod schemas
-│   │   ├── hooks/                    # TanStack Query hooks
-│   │   ├── stores/                   # Zustand stores
-│   │   ├── components/               # Landing sections + ui/ design system + shared/
-│   │   ├── features/                 # auth, apply, jobs, kanban, admin, ai, analytics
-│   │   ├── layouts/                  # App shell + role layouts
-│   │   ├── pages/                    # public / candidate / recruiter / admin / shared
-│   │   ├── routes/                   # RoleRoute guard
-│   │   ├── test/                     # Test setup + whole-system tests
-│   │   ├── App.tsx                   # Route tree
-│   │   └── main.tsx                  # React mount (HashRouter)
-│   ├── package.json                  # Scripts: dev, build, lint, test, typecheck
-│   ├── vite.config.ts
-│   └── vitest.config.ts
-│
-├── server/                           # Express backend (scaffold)
-│   ├── .env.example
-│   ├── package.json
-│   └── tsconfig.json
-│
-├── docs/                             # PRD, architecture, rules, design, pages & data flow, phases, memory
-├── FRONTEND-GUIDE.md                 # Map of the frontend
-├── HowMuchDone.md                    # Developer manual (whole app)
-├── HIRELENS_A_TO_Z_SYSTEM_DOCUMENTATION.md
-├── use_case_diagrams.md              # Use case diagrams (Mermaid) for the report
-└── README.md
-```
-
----
-
-## ⚙️ Getting Started
-
-### Prerequisites
-
-- **bun** (v1.0.0 or higher) — the only package manager used in this repo (no npm, no `package-lock.json`)
-- **Node.js** (v18.0.0 or higher)
-- **Git**
-
-### Installation (bun)
+**Prerequisites:** [bun](https://bun.sh) 1.x, Node.js 20.19+ (22 LTS recommended), Git.
 
 ```bash
-cd client
+git clone https://github.com/BuiltWith-Jaydeep/HireLens.git
+cd HireLens/client
 bun install
-
-cd ../server
-bun install
-```
-
-### Running Development Servers
-
-**Client (frontend):**
-```bash
-cd client
 bun run dev
 ```
-> Available at `http://localhost:5173` (HashRouter URLs, e.g. `http://localhost:5173/#/jobs`).
 
-**Server (backend):** not implemented yet — `server/` is a scaffold with no `dev` script. The frontend runs fully on mock data.
+The app runs at `http://localhost:5173`. It uses HashRouter, so routes look like `http://localhost:5173/#/jobs`. Everything runs on mock data, so no backend or `.env` file is needed yet.
 
-### Demo Logins
+### Scripts (run inside `client/`)
 
-Kept on purpose until the backend has real auth. On `/login`, use the **1-click demo buttons** (Candidate: Priya · Recruiter: Amit · Admin: Neha), or a seeded email with any password of 6+ characters, e.g. `amit@hirelens.com` / `Password1!`. Data resets on every reload.
+| Command | What it does |
+| :--- | :--- |
+| `bun run dev` | Start the Vite dev server |
+| `bun run build` | Type-check, then build for production |
+| `bun run preview` | Preview the production build |
+| `bun run test` | Run the Vitest suite, including a whole-system lifecycle test |
+| `bun run typecheck` | `tsc -b` |
+| `bun run lint` | ESLint |
 
-### Tests & Checks
+<details>
+<summary><b>Environment variables (only needed once the backend exists)</b></summary>
 
-```bash
-cd client
-bun run test        # Vitest + React Testing Library (module tests + whole-system test)
-bun run typecheck   # tsc -b
-bun run build       # tsc -b && vite build
-bun run lint
-```
+<br/>
 
----
+`client/.env`
 
-## 🔑 Environment Configuration
-
-Copy the examples to `.env` in `client/` and `server/`:
-
-### Client (`client/.env`)
 ```env
 VITE_API_BASE_URL=http://localhost:5000/api
 ```
 
-### Server (`server/.env`)
+`server/.env`
+
 ```env
 PORT=5000
 NODE_ENV=development
 JWT_SECRET=your_jwt_secret_key
 JWT_EXPIRES_IN=7d
 CLIENT_URL=http://localhost:5173
-GEMINI_API_KEY=your_gemini_api_key_here   # AI resume scoring — server only, never VITE_*
+GEMINI_API_KEY=your_gemini_api_key_here   # server only, never a VITE_* variable
 ```
 
----
+</details>
+
+<details>
+<summary><b>Simulate API failures while developing</b></summary>
+
+<br/>
+
+In the browser console:
+
+```js
+__hirelensFailureRate(0.5)  // 50% of adapter calls fail
+__hirelensFailureRate(0)    // back to normal
+```
+
+</details>
+
+<img src="docs/assets/divider.svg" alt="" width="100%" />
+
+## 📂 Project structure
+
+```text
+HireLens/
+├── client/                       # React frontend
+│   └── src/
+│       ├── types/                # Domain types (User, Job + PipelineStage, Application, ...)
+│       ├── lib/
+│       │   ├── pipeline.ts       # Per-job pipeline rules (pure, tested)
+│       │   ├── scoring.ts        # Mock AI resume scoring
+│       │   ├── exam/             # Exam import: extract, (mock) OCR, column mapping, matching, scoring, preview
+│       │   ├── api/              # API adapters (mock now, fetch later) + seed data
+│       │   └── validation/       # Zod schemas
+│       ├── hooks/                # TanStack Query hooks
+│       ├── stores/               # Zustand stores
+│       ├── components/           # Landing sections, ui/ design system, shared/
+│       ├── features/             # auth, apply, jobs, kanban, exam, admin, ai, analytics
+│       ├── layouts/              # App shell + role layouts
+│       ├── pages/                # public / candidate / recruiter / admin / shared
+│       ├── routes/               # RoleRoute guard
+│       └── test/                 # Test setup + whole-system test
+├── server/                       # Express backend (scaffold)
+├── docs/                         # Project docs + README assets
+├── FRONTEND-GUIDE.md
+├── HowMuchDone.md
+└── HIRELENS_A_TO_Z_SYSTEM_DOCUMENTATION.md
+```
 
 ## 📚 Documentation
 
 | Doc | What's in it |
 | :--- | :--- |
-| `docs/prd.md` | Product requirements, modules, page inventory |
-| `docs/architecture.md` | Stack, data model, routes, backend + AI scoring spec, testing |
-| `docs/pages-and-dataflow.md` | Every page + real-life data-flow scenarios |
-| `docs/rules.md` | Engineering do/avoid + UI/UX rulebook |
-| `docs/design.md` | Glassmorphism design system |
-| `docs/phases.md` / `docs/memory.md` | Build phases / running project log |
-| `FRONTEND-GUIDE.md` | Map of the frontend code |
-| `HowMuchDone.md` | Developer manual of the whole app |
 | `HIRELENS_A_TO_Z_SYSTEM_DOCUMENTATION.md` | Full system specification |
-| `use_case_diagrams.md` | Use case diagrams + descriptions for the report |
-
----
-
-## 🧩 Deviations from UML
-
-The UML set in `Resources/UML` (use case, activity, sequence and class diagrams, 2026-09-20) is the reference design. The `.drawio` files are **not** edited; the frontend deliberately differs from them here:
-
-| # | UML says | Built (frontend phase) | Why |
-|---|---|---|---|
-| 1 | Fixed stages Applied → Screening → Interview → Offer → Hired, plus Rejected/Withdrawn | **Per-job pipelines**: templates or custom stages; Applied locked first; final stage locked last (renamable); Rejected/Withdrawn are system columns | Different roles hire differently (exam-only vs. multi-round) |
-| 2 | **Auto-Close Job** `<<extend>>` Move Application Stage `[all vacancies filled]`; hiring blocked once vacancies are filled | **No automatic close.** Reaching vacancies sends one "capacity reached" notice to the owner + all admins; moves over capacity are allowed after a warning confirm | Closing must always be a human decision |
-| 3 | Recruiter's Close Job includes Auto-Reject + Notify; Offers stay pending | **Two-step close**: the recruiter *requests* (status `closing`), an admin *finalizes* (auto-reject open applicants, notify). Over capacity → the admin must keep all or keep exactly `vacancies`. Admins can also close directly | Admin oversight of every close |
-| 4 | Job lifecycle: Publish, Unpublish, Reopen, Delete `[no applicants]` | Only Save as draft / Publish / Close. No unpublish, reopen or delete | Fewer states; "closed" is final |
-| 5 | Move rule: one step ±, Reject from anywhere, **Hired**/Rejected/Withdrawn final | Same rule, on each job's own order; "Hired" is the job's final stage, whatever it is named; moves into final/Rejected need a confirm | Follows #1 |
-| 6 | Candidate notified on stage change | Same, plus candidates moved because a stage was removed, and applicants rejected at close (with a reason) | Follows #1 and #3 |
-| 7 | Resume scoring not modelled | **AI scoring added**: a general score (candidate-visible; profile + signup preview) and a per-application match score (recruiter/admin only) with a score filter | New requirement |
-| 8 | Guest diagram: no public recruiter signup | The pre-existing public `/signup/recruiter` wizard still exists next to admin creation | Auth cleanup deferred until the backend is built |
-| 9 | Email verification before login; no demo accounts | Not built; the **1-click demo logins are kept** | Auth cleanup deferred until the backend is built |
-| 10 | Save Job, Schedule Interview, Email Candidate, Export, Change Password, Delete Account | Not built yet | Out of this phase's scope |
-| 11 | Notifications in-app only | In-app only; emailing the closing stats to admins is future work | To be decided later |
-
----
-
-## 🌿 Git & Branching Workflow
-
-| Branch | Purpose |
-| :--- | :--- |
-| `main` | Production & primary stable codebase |
-| `jaydeep` | Feature branch for Jaydeep |
-| `harshil` | Feature branch for Harshil |
-| `het` | Feature branch for Het |
-
----
+| `docs/prd.md` | Product requirements and page inventory |
+| `docs/architecture.md` | Stack, data model, routes, backend and AI scoring spec |
+| `docs/pages-and-dataflow.md` | Every page, with real-life data-flow scenarios |
+| `docs/rules.md` | Engineering and UI/UX rulebook |
+| `docs/design.md` | Glassmorphism design system |
+| `docs/phases.md`, `docs/memory.md` | Build phases and running project log |
+| `FRONTEND-GUIDE.md` | Map of the frontend code |
+| `HowMuchDone.md` | Developer manual for the whole app |
 
 ## 👥 Team
 
-- **Jaydeep** (`jaydeep`)
-- **Harshil** (`harshil`)
-- **Het** (`het`)
+| Name | GitHub | Branch |
+| :--- | :--- | :--- |
+| Jaydeep Prajapati | [@BuiltWith-Jaydeep](https://github.com/BuiltWith-Jaydeep) | `jaydeep` |
+| Harshil Lalluvadiya | | `harshil` |
+| Het Pagi | | `het` |
 
----
+`main` is the stable branch. Each member works on their own branch.
 
-## 📄 License
+<br/>
 
-Distributed under the MIT License. See `LICENSE` for details.
+<img src="docs/assets/divider.svg" alt="" width="100%" />
+
+<div align="center">
+
+**[Try the live demo](https://hire-lens-wheat.vercel.app)**
+
+<sub>Ditch the spreadsheets. Hire faster.</sub>
+
+</div>

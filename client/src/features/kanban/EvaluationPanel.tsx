@@ -39,7 +39,8 @@ import {
   type EvaluationFormValues,
 } from "../../lib/validation/formSchemas";
 import { formatDateTime, formatFileSize } from "../../lib/utils/format";
-import type { Application, Job } from "../../types";
+import type { Application, ExamResult, Job } from "../../types";
+import { ExamResultsSection } from "../exam/ExamResultsSection";
 import { NOTE_MAX_LENGTH, REJECTED_STAGE_ID } from "../../types";
 
 interface EvaluationPanelProps {
@@ -51,6 +52,8 @@ interface EvaluationPanelProps {
   onStageChange?: (app: Application, stageId: string) => void;
   /** Admin oversight / closed job: view only, no moves, no new evaluations. */
   readOnly?: boolean;
+  /** This job's exam results; shown per exam stage (recruiter/admin only). */
+  examResults?: ExamResult[];
 }
 
 export function EvaluationPanel({
@@ -60,6 +63,7 @@ export function EvaluationPanel({
   onClose,
   onStageChange,
   readOnly,
+  examResults = [],
 }: EvaluationPanelProps) {
   const jobId = job.id;
   const user = useSessionStore((s) => s.user);
@@ -150,6 +154,9 @@ export function EvaluationPanel({
             {app.rejectionReason}
           </p>
         )}
+
+        {/* ---- Exam results per exam stage (renders nothing without exams) ---- */}
+        <ExamResultsSection job={job} applicationId={app.id} results={examResults} />
 
         {/* ---- AI match score (recruiter/admin only) ---- */}
         <section>
