@@ -12,7 +12,7 @@ import { useApplyToJob } from "../../hooks/useApplications";
 import { useSessionStore } from "../../stores/sessionStore";
 import { toast } from "../../stores/uiStore";
 import { humanizeError } from "../../components/ui";
-import { Button, Modal, Progress, TextAreaField } from "../../components/ui";
+import { Button, ConfirmModal, Modal, Progress, TextAreaField } from "../../components/ui";
 import { CheckIcon, FileTextIcon, UploadIcon, XIcon } from "../../components/ui/icons";
 import { formatFileSize } from "../../lib/utils/format";
 import { uploadResume, validateResume } from "../../lib/api";
@@ -57,6 +57,13 @@ export function ApplyModal({ job, open, onClose }: ApplyModalProps) {
     if (phase === "uploading") return; // don't abandon an in-flight upload
     reset();
     onClose();
+  };
+
+  // A chosen resume or typed cover note would be lost on close — ask first.
+  const [confirmClose, setConfirmClose] = useState(false);
+  const requestClose = () => {
+    if (phase === "form" && (file || coverNote.trim())) setConfirmClose(true);
+    else handleClose();
   };
 
   const pickFile = (f: File | undefined) => {
@@ -142,16 +149,17 @@ export function ApplyModal({ job, open, onClose }: ApplyModalProps) {
   }
 
   return (
+    <>
     <Modal
       open={open}
-      onClose={handleClose}
+      onClose={requestClose}
       title={`Apply to ${job.title}`}
       description={`${job.company} · ${job.location}`}
       footer={
         <>
           <Button
             variant="secondary"
-            onClick={handleClose}
+            onClick={requestClose}
             disabled={phase === "uploading"}
           >
             Cancel
@@ -291,5 +299,19 @@ export function ApplyModal({ job, open, onClose }: ApplyModalProps) {
         )}
       </div>
     </Modal>
+      <ConfirmModal
+        open={confirmClose}
+        onClose={() => setConfirmClose(false)}
+        onConfirm={() => {
+          setConfirmClose(false);
+          handleClose();
+        }}
+        title="Discard this application?"
+        description="Your resume and cover note haven't been submitted yet."
+        confirmLabel="Discard"
+        cancelLabel="Keep applying"
+        destructive
+      />
+    </>
   );
 }

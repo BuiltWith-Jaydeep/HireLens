@@ -13,6 +13,9 @@ export interface Toast {
   /** Optional recovery action — rules.md Rule 6: never a dead end. */
   actionLabel?: string;
   onAction?: () => void;
+  /** Override the auto-dismiss time. Undo toasts show a countdown. */
+  durationMs?: number;
+  countdown?: boolean;
 }
 
 interface UiState {
@@ -54,4 +57,21 @@ export const toast = {
     }),
   info: (title: string, description?: string) =>
     useUiStore.getState().pushToast({ kind: "info", title, description }),
+  /** "Done — Undo" toast. `onUndo` runs only if the user clicks Undo within
+   *  `ms`; returns the toast id so the caller can dismiss it early. */
+  undo: (title: string, description: string | undefined, onUndo: () => void, ms = UNDO_MS) =>
+    useUiStore.getState().pushToast({
+      kind: "info",
+      title,
+      description,
+      actionLabel: "Undo",
+      onAction: onUndo,
+      durationMs: ms,
+      countdown: true,
+    }),
+  dismiss: (id: string) => useUiStore.getState().dismissToast(id),
 };
+
+/** How long an undo window stays open (rules.md: destructive actions get a
+ *  short safety net after their confirm). */
+export const UNDO_MS = 10_000;

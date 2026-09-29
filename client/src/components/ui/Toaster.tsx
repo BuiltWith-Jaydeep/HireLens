@@ -1,7 +1,7 @@
 // Global toast host — rules.md Rule 6 (transient, non-blocking surface).
 // design.md §6: glass-strong with a status-colored left border.
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import type { ReactElement } from "react";
 import { createPortal } from "react-dom";
 import { useUiStore, type Toast as ToastModel } from "../../stores/uiStore";
@@ -38,13 +38,21 @@ const TONE: Record<ToastModel["kind"], { color: string; icon: ReactElement }> = 
 function ToastItem({ toast }: { toast: ToastModel }) {
   const dismiss = useUiStore((s) => s.dismissToast);
   const tone = TONE[toast.kind];
+  // Errors linger longer; the user may need to read the recovery step.
+  const ms = toast.durationMs ?? (toast.kind === "error" ? 7000 : 4000);
+  const [left, setLeft] = useState(Math.ceil(ms / 1000));
 
   useEffect(() => {
-    // Errors linger longer; the user may need to read the recovery step.
-    const ms = toast.kind === "error" ? 7000 : 4000;
     const t = setTimeout(() => dismiss(toast.id), ms);
     return () => clearTimeout(t);
-  }, [toast.id, toast.kind, dismiss]);
+  }, [toast.id, ms, dismiss]);
+
+  useEffect(() => {
+    if (!toast.countdown) return;
+    const started = Date.now();
+    const i = setInterval(() => setLeft(Math.max(0, Math.ceil((ms - (Date.now() - started)) / 1000))), 250);
+    return () => clearInterval(i);
+  }, [toast.countdown, ms]);
 
   return (
     <div
@@ -75,6 +83,7 @@ function ToastItem({ toast }: { toast: ToastModel }) {
             style={{ color: tone.color }}
           >
             {toast.actionLabel}
+            {toast.countdown && <span className="ml-1 font-normal tabular-nums">({left}s)</span>}
           </button>
         )}
       </div>

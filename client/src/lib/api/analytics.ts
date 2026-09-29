@@ -19,7 +19,7 @@ import type {
   TrendPoint,
 } from "../../types";
 import { BUCKET_LABEL, BUCKET_ORDER, bucketOf } from "../../types";
-import { capacity, sorted, stageInfo } from "../pipeline";
+import { OUTCOME_STAGE_IDS, capacity, sorted, stageInfo } from "../pipeline";
 import { ApiError, clone, latency, maybeFail } from "./client";
 import { db } from "./store";
 
@@ -135,7 +135,7 @@ export async function getJobPipelineAnalytics(
     }
   }
 
-  const ids = [...sorted(job.pipeline).map((s) => s.id), "rejected", "withdrawn"];
+  const ids = [...sorted(job.pipeline).map((s) => s.id), ...OUTCOME_STAGE_IDS];
   return clone({
     jobId: job.id,
     jobTitle: job.title,

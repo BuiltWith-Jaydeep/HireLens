@@ -1,10 +1,13 @@
-// Confirmation for moves that can't be undone (UML 3.2.5): into the job's
-// final stage, or to Rejected. When the final stage is already at (or over)
-// the job's vacancies, the dialog says so — the move is still allowed, and the
-// job stays open.
+// Confirmation for moves that end a candidate's path (UML 3.2.5): into the
+// job's final stage, to Rejected, or (from the final stage) to Offer
+// declined. When the final stage is already at (or over) the job's vacancies,
+// the dialog says so — the move is still allowed, and the job stays open.
+// After confirming, the board gives a short Undo window before it saves.
 
-import { Button, Modal } from "../../components/ui";
+import { useState } from "react";
+import { Button, Modal, TextAreaField } from "../../components/ui";
 import { WarningIcon } from "../../components/ui/icons";
+import { DECLINE_REASON_MAX } from "../../lib/api";
 import type { CapacityState } from "../../lib/pipeline";
 import type { Application, StageInfo } from "../../types";
 
@@ -13,11 +16,14 @@ interface MoveConfirmModalProps {
   target: StageInfo;
   capacity: CapacityState;
   onCancel: () => void;
-  onConfirm: () => void;
+  /** `reason` is only given for a move to Offer declined. */
+  onConfirm: (reason?: string) => void;
 }
 
 export function MoveConfirmModal({ app, target, capacity, onCancel, onConfirm }: MoveConfirmModalProps) {
+  const [reason, setReason] = useState("");
   const toFinal = target.kind === "final";
+  const toDeclined = target.kind === "declined";
   const after = capacity.confirmed + 1;
   const overAfter = toFinal && after > capacity.vacancies;
 
@@ -26,14 +32,23 @@ export function MoveConfirmModal({ app, target, capacity, onCancel, onConfirm }:
       open
       onClose={onCancel}
       size="sm"
-      title={toFinal ? `Move ${app.candidateName} to ${target.name}?` : `Reject ${app.candidateName}?`}
+      title={
+        toFinal
+          ? `Move ${app.candidateName} to ${target.name}?`
+          : toDeclined
+            ? `Mark ${app.candidateName}'s offer as declined?`
+            : `Reject ${app.candidateName}?`
+      }
       footer={
         <>
           <Button variant="secondary" onClick={onCancel}>
             Keep in {app.stage.name}
           </Button>
-          <Button variant={toFinal ? "primary" : "danger"} onClick={onConfirm}>
-            {toFinal ? `Move to ${target.name}` : "Reject candidate"}
+          <Button
+            variant={toFinal ? "primary" : "danger"}
+            onClick={() => onConfirm(toDeclined ? reason : undefined)}
+          >
+            {toFinal ? `Move to ${target.name}` : toDeclined ? "Mark offer declined" : "Reject candidate"}
           </Button>
         </>
       }
@@ -42,8 +57,13 @@ export function MoveConfirmModal({ app, target, capacity, onCancel, onConfirm }:
         {toFinal ? (
           <p>
             <strong>{target.name}</strong> is this job's final stage — once moved,
-            the card can't be moved again. This makes {app.candidateName} confirmed
+            the card can only be marked as offer declined. This makes {app.candidateName} confirmed
             hire <strong>{after}</strong> of <strong>{capacity.vacancies}</strong>.
+          </p>
+        ) : toDeclined ? (
+          <p>
+            Use this when {app.candidateName} turned the offer down. Their seat opens
+            up again and they'll be notified. Offer declined is final.
           </p>
         ) : (
           <p>
@@ -51,7 +71,20 @@ export function MoveConfirmModal({ app, target, capacity, onCancel, onConfirm }:
             will be notified that their application wasn't taken forward.
           </p>
         )}
+        <p className="text-xs text-[var(--ink-muted)]">
+          You'll have 10 seconds to undo before it's saved.
+        </p>
 
+        {toDeclined && (
+          <TextAreaField
+            label="Reason (optional)"
+            rows={3}
+            value={reason}
+            maxLength={DECLINE_REASON_MAX}
+            count={{ value: reason.length, max: DECLINE_REASON_MAX }}
+            onChange={(e) => setReason(e.target.value)}
+          />
+        )}
         {overAfter && (
           <div
             className="flex items-start gap-2.5 rounded-xl p-3"

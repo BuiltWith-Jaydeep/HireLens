@@ -10,7 +10,7 @@
 //      (open applicants are rejected; if over capacity the admin decides who
 //      stays). An admin may also close any published job directly.
 
-import type { Job, JobInput, JobStatus, JobType, StageMoves } from "../../types";
+import type { Job, JobInput, JobStatus, JobType, Role, StageMoves } from "../../types";
 import { REJECTED_STAGE_ID } from "../../types";
 import {
   capacity,
@@ -68,11 +68,20 @@ export async function getJobs(filters: JobFilters = {}): Promise<Job[]> {
   return clone(rows);
 }
 
-/** GET /api/jobs/:id — returns any status so the owner/admin can preview. */
-export async function getJob(id: string): Promise<Job> {
+/** GET /api/jobs/:id — published, closing and closed jobs for anyone; a
+ *  DRAFT only for its owner or an admin (anyone else gets the same 404 as a
+ *  missing id, so unpublished postings can't be read by URL). */
+export async function getJob(
+  id: string,
+  viewer?: { id: string; role: Role } | null
+): Promise<Job> {
   await latency();
   maybeFail("load this job", "Retry in a moment.");
-  return clone(findJob(id));
+  const job = findJob(id);
+  if (job.status === "draft" && viewer?.role !== "admin" && viewer?.id !== job.postedByRecruiterId) {
+    throw notFound();
+  }
+  return clone(job);
 }
 
 /** GET /api/recruiters/:id/jobs — a recruiter's own postings (all statuses). */
@@ -403,14 +412,15 @@ export async function getJobOverview(id: string): Promise<JobOverview> {
   return overview(findJob(id));
 }
 
+const notFound = () =>
+  new ApiError(
+    "We couldn't find that job — it may have been removed.",
+    404,
+    "Go back to the job list."
+  );
+
 function findJob(id: string): Job {
   const job = db.jobs.find((j) => j.id === id);
-  if (!job) {
-    throw new ApiError(
-      "We couldn't find that job — it may have been removed.",
-      404,
-      "Go back to the job list."
-    );
-  }
+  if (!job) throw notFound();
   return job;
 }

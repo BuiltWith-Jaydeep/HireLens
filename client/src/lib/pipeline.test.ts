@@ -17,7 +17,7 @@ import {
   stageInfo,
   validatePipeline,
 } from "./pipeline";
-import { REJECTED_STAGE_ID, WITHDRAWN_STAGE_ID, type PipelineStage } from "../types";
+import { DECLINED_STAGE_ID, REJECTED_STAGE_ID, WITHDRAWN_STAGE_ID, type PipelineStage } from "../types";
 
 const jobA = { pipeline: buildPipeline(["Applied", "Exam", "Selected"]), status: "published" as const };
 const jobB = {
@@ -116,10 +116,25 @@ describe("checkMove (UML 3.2.5 adapted)", () => {
     expect(checkMove(jobB, hr, REJECTED_STAGE_ID).ok).toBe(true);
   });
 
-  it("treats final, rejected and withdrawn as final", () => {
+  it("treats final, rejected, withdrawn and declined as final", () => {
     expect(checkMove(jobB, FINAL_STAGE_ID, hr).ok).toBe(false);
+    expect(checkMove(jobB, FINAL_STAGE_ID, REJECTED_STAGE_ID).ok).toBe(false);
     expect(checkMove(jobB, REJECTED_STAGE_ID, APPLIED_STAGE_ID).ok).toBe(false);
     expect(checkMove(jobB, WITHDRAWN_STAGE_ID, APPLIED_STAGE_ID).ok).toBe(false);
+    expect(checkMove(jobB, DECLINED_STAGE_ID, FINAL_STAGE_ID).ok).toBe(false);
+  });
+
+  it("lets only a final-stage card go to Declined, and not on a closed job", () => {
+    expect(checkMove(jobB, FINAL_STAGE_ID, DECLINED_STAGE_ID).ok).toBe(true);
+    expect(checkMove({ ...jobB, status: "closing" }, FINAL_STAGE_ID, DECLINED_STAGE_ID).ok).toBe(true);
+    expect(checkMove({ ...jobB, status: "closed" }, FINAL_STAGE_ID, DECLINED_STAGE_ID).ok).toBe(false);
+    expect(checkMove(jobB, hr, DECLINED_STAGE_ID).ok).toBe(false);
+    expect(checkMove(jobB, REJECTED_STAGE_ID, DECLINED_STAGE_ID).ok).toBe(false);
+  });
+
+  it("reserves the Declined name", () => {
+    const p = buildPipeline(["Applied", "Declined", "Hired"]);
+    expect(validatePipeline(p).some((i) => /added to every job/.test(i.message))).toBe(true);
   });
 
   it("never lets a recruiter set Withdrawn", () => {
@@ -141,12 +156,14 @@ describe("checkMove (UML 3.2.5 adapted)", () => {
 
   it("lists the allowed targets for the no-drag controls", () => {
     expect(allowedTargets(jobB, coding)).toEqual([tech, hr, REJECTED_STAGE_ID]);
-    expect(allowedTargets(jobB, FINAL_STAGE_ID)).toEqual([]);
+    expect(allowedTargets(jobB, FINAL_STAGE_ID)).toEqual([DECLINED_STAGE_ID]);
+    expect(allowedTargets(jobB, DECLINED_STAGE_ID)).toEqual([]);
   });
 
-  it("asks for confirmation only for final and rejected", () => {
+  it("asks for confirmation only for final, rejected and declined", () => {
     expect(needsConfirm(jobB.pipeline, FINAL_STAGE_ID)).toBe(true);
     expect(needsConfirm(jobB.pipeline, REJECTED_STAGE_ID)).toBe(true);
+    expect(needsConfirm(jobB.pipeline, DECLINED_STAGE_ID)).toBe(true);
     expect(needsConfirm(jobB.pipeline, tech)).toBe(false);
   });
 });
@@ -207,6 +224,8 @@ describe("planFinalClose", () => {
     { id: "o1", stageId: APPLIED_STAGE_ID },
     { id: "r1", stageId: REJECTED_STAGE_ID },
     { id: "w1", stageId: WITHDRAWN_STAGE_ID },
+    // Declined is an outcome: never rejected again at close.
+    { id: "d1", stageId: DECLINED_STAGE_ID },
   ];
 
   it("within capacity: rejects only open applicants", () => {

@@ -36,7 +36,8 @@
 - **Design:** glassmorphism only, single theme, no dark/light toggle (see design.md).
 - **Build order:** one role fully before the next — Candidate → Recruiter → Admin.
 - **Every page:** 4 states (loading / success / empty / error).
-- **Pipelines are per job.** Applied first, final stage last, Rejected/Withdrawn are system columns. Rules in `lib/pipeline.ts`.
+- **Pipelines are per job.** Applied first, final stage last, Rejected / Withdrawn / Offer declined are system columns. A final-stage card can only go to Offer declined (frees the seat). Rules in `lib/pipeline.ts`.
+- **Final Kanban moves get a 10s Undo (delayed commit)**; destructive actions confirm first; typed work is never discarded silently (rules.md Part A).
 - **Jobs never auto-close.** Capacity only notifies; recruiter requests close → admin finalizes.
 - **Scores:** candidates see only their own general resume score; match scores and evaluations are recruiter/admin only.
 - **Exams are a stage TYPE, not a global stage.** Any middle stage can be an exam with its own config; results are keyed by (job, stage id, application); importing never moves a card; attempts are kept. PDF text/OCR is simulated in the frontend. Results reset on reload with the rest of the mock data — the real build must persist them.
@@ -50,22 +51,30 @@ The UML set in `Resources/UML` (use case, activity, sequence and class diagrams,
 
 | # | UML says | Built (frontend phase) | Why |
 |---|---|---|---|
-| 1 | Fixed stages Applied → Screening → Interview → Offer → Hired, plus Rejected/Withdrawn | **Per-job pipelines**: templates or custom stages; Applied locked first; final stage locked last (renamable); Rejected/Withdrawn are system columns | Different roles hire differently (exam-only vs. multi-round) |
+| 1 | Fixed stages Applied → Screening → Interview → Offer → Hired, plus Rejected/Withdrawn | **Per-job pipelines**: templates or custom stages; Applied locked first; final stage locked last (renamable); Rejected / Withdrawn / Offer declined are system columns | Different roles hire differently (exam-only vs. multi-round) |
 | 2 | **Auto-Close Job** `<<extend>>` Move Application Stage `[all vacancies filled]`; hiring blocked once vacancies are filled | **No automatic close.** Reaching vacancies sends one "capacity reached" notice to the owner + all admins; moves over capacity are allowed after a warning confirm | Closing must always be a human decision |
 | 3 | Recruiter's Close Job includes Auto-Reject + Notify; Offers stay pending | **Two-step close**: the recruiter *requests* (status `closing`), an admin *finalizes* (auto-reject open applicants, notify). Over capacity → the admin must keep all or keep exactly `vacancies`. Admins can also close directly | Admin oversight of every close |
 | 4 | Job lifecycle: Publish, Unpublish, Reopen, Delete `[no applicants]` | Only Save as draft / Publish / Close. No unpublish, reopen or delete | Fewer states; "closed" is final |
-| 5 | Move rule: one step ±, Reject from anywhere, **Hired**/Rejected/Withdrawn final | Same rule, on each job's own order; "Hired" is the job's final stage, whatever it is named; moves into final/Rejected need a confirm | Follows #1 |
+| 5 | Move rule: one step ±, Reject from anywhere, **Hired**/Rejected/Withdrawn final | Same rule, on each job's own order; "Hired" is the job's final stage, whatever it is named. A final-stage card can only go to **Offer declined** (candidate or recruiter, optional reason, only while the job isn't closed), which frees the seat. Moves into final/Rejected/Offer declined need a confirm, then get a 10-second **Undo** before anything is saved or sent | Follows #1; offers get turned down in real life |
 | 6 | Candidate notified on stage change | Same, plus candidates moved because a stage was removed, and applicants rejected at close (with a reason) | Follows #1 and #3 |
 | 7 | Resume scoring not modelled | **AI scoring added**: a general score (candidate-visible; profile + signup preview) and a per-application match score (recruiter/admin only) with a score filter | New requirement |
-| 8 | Guest diagram: no public recruiter signup | The pre-existing public `/signup/recruiter` wizard still exists next to admin creation | Auth cleanup deferred until the backend is built |
-| 9 | Email verification before login; no demo accounts | Not built; the **1-click demo logins are kept** | Auth cleanup deferred until the backend is built |
+| 8 | Guest diagram: no public recruiter signup | `/signup/recruiter` is now a **request-access** page: it creates no account and tells the person to ask their admin. Candidate signup creates a real (in-memory) candidate account; `/dashboard` has no role picker | Recruiters come only from an admin (prd.md §3) |
+| 9 | Email verification before login; no demo accounts | Not built; the **1-click demo logins are kept** (they go through the same login checks, so a disabled demo account is refused), and so is the in-app demo role switcher | Auth cleanup deferred until the backend is built |
 | 10 | Save Job, Schedule Interview, Email Candidate, Export, Change Password, Delete Account | Not built yet | Out of this phase's scope |
 | 11 | Notifications in-app only | In-app only; emailing the closing stats to admins is future work | To be decided later |
 | 12 | No exams and no result import | **Exam stage type**: any middle stage can be an exam (per-stage max marks, pass %, editable categories, eligibility). "Import results" reads Excel/CSV (SheetJS) with a column-mapping layer, matches rows to THIS job's applicants (ID → email → exact name), previews and needs a confirm; attempts are kept; nothing auto-moves. PDF text extraction / OCR is **simulated** in the frontend phase | New requirement (campus/exam hiring) |
+| 13 | Delete recruiter reassigns active jobs; disable not modelled | Disabling a recruiter who owns published/closing jobs requires reassigning them (drafts stay). Delete reassigns active **and** draft jobs. Invited recruiters can receive jobs | Every live board keeps an owner who can work it |
 
 ---
 
 ## Log (newest first)
+
+## 2026-09-29 — Edge-case audit fixes: Offer declined, undo, auth, reassignment, confirm/undo audit
+- **Phase:** 7c follow-up (frontend + mock).
+- **Done:** "Offer declined" outcome (candidate button on Application Detail + recruiter action; optional reason; only while the job isn't closed; frees the seat and resets the capacity notice). 10-second Undo with delayed commit for final/Rejected/Declined moves (flushed when leaving the board). Disabling a recruiter with active jobs requires reassignment; delete also moves drafts; invited recruiters can receive jobs. Real mock accounts: candidate signup creates the user + profile + scored resume and signs in; login reads the live users (admin email edits, admin-created recruiters with their temporary password, 1-click logins all go through the same checks); `/dashboard` role picker removed; `/signup/recruiter` is request-access only; a session whose account vanished after a reload is signed out with a note; query cache cleared on user change. Candidates can only open their own applications; drafts are private. Confirm/undo audit: template switch confirm (+ same-named stages keep their candidates), undo for stage/list/category removal and exam→normal, discard guards (job form Cancel + browser prompt, exam import review, evaluation note, apply modal), withdraw-close-request and resume-replace confirms, Mark-all-read undo. Stepper uses the timeline. Modal no longer steals focus when its parent re-renders.
+- **Decisions made:** see the user's answers in this session — no re-apply after withdraw/reject; mock data still resets on reload; role switcher kept; unsaved guard without a router change; disable reassigns active jobs only.
+- **Next:** backend — enforce the same ownership checks, store bcrypt hashes, delayed-commit semantics stay client-side.
+- **Gotchas / notes:** signed-up accounts live in memory only (reload → signed out). The signup display name is first name + surname (father's name is not included).
 
 ## 2026-09-28 — Exam stages + exam result import (Excel/CSV, simulated PDF/OCR) — frontend + mock
 - **Phase:** 7c (see phases.md).

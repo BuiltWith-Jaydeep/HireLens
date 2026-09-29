@@ -3,7 +3,7 @@
 // A recruiter picks a template, then adds, renames, removes and reorders the
 // stages of THIS job. Applied (first) and the final hiring stage (last) are
 // locked in place; the final stage can be renamed ("Hired", "Selected"…).
-// Rejected and Withdrawn are added to every job automatically.
+// Rejected, Withdrawn and Offer declined are added to every job automatically.
 //
 // Any middle stage can be switched to an EXAM stage, which opens its own
 // settings (max marks, pass mark, eligibility, categories). Once an exam
@@ -13,7 +13,8 @@
 // Reordering uses the dnd-kit the project already ships with, and every row
 // also has up/down buttons, so it works by keyboard and on touch.
 
-import { useId } from "react";
+import { useId, useState } from "react";
+import { useLatest } from "../../hooks/useLatest";
 import {
   DndContext,
   KeyboardSensor,
@@ -31,7 +32,8 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Button } from "../../components/ui";
+import { Button, ConfirmModal } from "../../components/ui";
+import { toast } from "../../stores/uiStore";
 import {
   ArrowDownIcon,
   ArrowUpIcon,
@@ -91,13 +93,68 @@ export function PipelineBuilder({
 
   const commit = (list: PipelineStage[]) => onChange(normalizeOrder(list));
 
+  // The latest pipeline, so an Undo restores into what's on screen NOW rather
+  // than overwriting edits made after the removal.
+  const latest = useLatest(stages);
+  const editing = occupancy !== undefined;
+  const [pendingTemplate, setPendingTemplate] = useState<string | null>(null);
+
+  /** Replace the stages with a template. When editing a job, a template stage
+   *  whose name matches an existing middle stage keeps that stage's id (and
+   *  exam settings), so the candidates in it stay where they are. */
+  const applyTemplate = (templateId: string) => {
+    const previous = stages;
+    let next = pipelineFromTemplate(templateId);
+    if (editing) {
+      const pool = new Map(middle.map((s) => [s.name.trim().toLowerCase(), s]));
+      next = next.map((s, i) => {
+        if (i === 0 || i === next.length - 1) return s;
+        const old = pool.get(s.name.toLowerCase());
+        if (!old) return s;
+        pool.delete(s.name.toLowerCase());
+        return isExam(s) ? { ...s, id: old.id, exam: old.exam ?? s.exam } : { ...s, id: old.id };
+      });
+      // The final stage keeps the job's own (possibly renamed) name.
+      next[next.length - 1] = { ...next[next.length - 1], name: stages[stages.length - 1].name };
+    }
+    onChange(next);
+    const name = PIPELINE_TEMPLATES.find((t) => t.id === templateId)?.name ?? "the template";
+    toast.undo(`Switched to ${name}`, "Your previous stages were replaced.", () => onChange(previous));
+  };
+
+  /** Switching template throws away custom work, so it asks first — unless
+   *  the pipeline is still an untouched template on a new job. */
+  const pickTemplate = (templateId: string) => {
+    if (templateId === activeTemplate) return;
+    if (editing || activeTemplate === null) setPendingTemplate(templateId);
+    else applyTemplate(templateId);
+  };
+
   const rename = (id: string, name: string) =>
     commit(stages.map((s) => (s.id === id ? { ...s, name } : s)));
 
-  const remove = (id: string) => commit(stages.filter((s) => s.id !== id));
+  const remove = (id: string) => {
+    const index = stages.findIndex((s) => s.id === id);
+    const removed = stages[index];
+    commit(stages.filter((s) => s.id !== id));
+    toast.undo(`Removed "${removed.name.trim() || "Untitled stage"}"`, undefined, () => {
+      const now = latest.current;
+      if (now.some((s) => s.id === id)) return;
+      const at = Math.min(index, now.length - 1); // never after the final stage
+      commit([...now.slice(0, at), removed, ...now.slice(at)]);
+    });
+  };
 
-  const setType = (id: string, exam: boolean) =>
+  const setType = (id: string, exam: boolean) => {
+    const before = stages.find((s) => s.id === id);
     commit(stages.map((s) => (s.id === id ? (exam ? asExamStage(s) : asNormalStage(s)) : s)));
+    // Turning an exam stage back to normal drops its exam settings.
+    if (!exam && before?.exam) {
+      toast.undo(`"${before.name.trim() || "Stage"}" is a normal stage now`, "Its exam settings were removed.", () =>
+        commit(latest.current.map((s) => (s.id === id ? before : s)))
+      );
+    }
+  };
 
   const setExam = (id: string, exam: ExamConfig) =>
     commit(stages.map((s) => (s.id === id ? { ...s, exam } : s)));
@@ -149,7 +206,7 @@ export function PipelineBuilder({
                 key={t.id}
                 type="button"
                 aria-pressed={selected}
-                onClick={() => onChange(pipelineFromTemplate(t.id))}
+                onClick={() => pickTemplate(t.id)}
                 className={cn(
                   "glass-subtle flex flex-col gap-1 rounded-xl p-3 text-left transition-all hover:bg-white/60",
                   selected && "ring-2"
@@ -265,6 +322,8 @@ export function PipelineBuilder({
             {full
               ? `That's the maximum of ${MAX_STAGES} stages.`
               : "New stages go just before the final stage. Drag or use the arrows to reorder. Mark a stage as an exam to import results into it."}
+            {editing && middle.some((s) => (occupancy?.[s.id] ?? 0) > 0) &&
+              " Reordering never moves candidates: they stay in their stage wherever it sits, and still move one step at a time from there."}
           </span>
         </div>
 
@@ -282,10 +341,27 @@ export function PipelineBuilder({
         </p>
         <PipelinePreview stages={stages} />
         <p className="mt-2 text-xs text-[var(--ink-muted)]">
-          <strong>Rejected</strong> and <strong>Withdrawn</strong> columns are
-          added to every job automatically.
+          <strong>Rejected</strong>, <strong>Withdrawn</strong> and{" "}
+          <strong>Offer declined</strong> columns are added to every job
+          automatically.
         </p>
       </div>
+
+      <ConfirmModal
+        open={pendingTemplate !== null}
+        onClose={() => setPendingTemplate(null)}
+        onConfirm={() => {
+          if (pendingTemplate) applyTemplate(pendingTemplate);
+          setPendingTemplate(null);
+        }}
+        title={`Switch to the ${PIPELINE_TEMPLATES.find((t) => t.id === pendingTemplate)?.name ?? ""} template?`}
+        description={
+          editing
+            ? "This replaces your current stages. Stages with the same name keep their candidates; when you save, you'll choose where candidates in any removed stage should go."
+            : "This replaces the stages you've set up."
+        }
+        confirmLabel="Switch template"
+      />
     </div>
   );
 }

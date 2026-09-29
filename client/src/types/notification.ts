@@ -6,6 +6,8 @@ export type NotificationKind =
   | "stage-change"
   | "new-applicant"
   | "application-withdrawn"
+  /** A candidate in the final stage declined the offer. */
+  | "offer-declined"
   | "job-closed"
   /** A job's confirmed count reached its vacancies. Attention only — the job
    *  stays open. Sent to the owner and all admins, once per crossing. */
@@ -36,6 +38,7 @@ export const NOTIFICATION_KIND_LABEL: Record<NotificationKind, string> = {
   "stage-change": "Stage change",
   "new-applicant": "New applicant",
   "application-withdrawn": "Withdrawn",
+  "offer-declined": "Offer declined",
   "job-closed": "Job closed",
   "capacity-reached": "Capacity reached",
   "close-requested": "Close request",

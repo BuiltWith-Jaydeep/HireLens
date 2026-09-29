@@ -6,10 +6,13 @@
 // is seeded directly in the database. There is deliberately no createAdmin().
 //
 // Recruiter management follows UML 3.2.6: create / edit / reset password
-// (temporary password shown once) / disable / enable / soft delete — delete is
-// blocked while the recruiter still has active (published or closing) jobs,
-// unless those are reassigned to another active recruiter, who is notified.
-// None of the other actions notify anyone.
+// (temporary password shown once) / disable / enable / soft delete. Nobody's
+// jobs are left without an owner who can work them:
+//   • disabling a recruiter who owns active (published or closing) jobs
+//     requires reassigning those jobs;
+//   • deleting one requires reassigning their active AND draft jobs.
+// Jobs go to another active or invited recruiter, who is notified. None of
+// the other actions notify anyone.
 
 import type {
   CandidateProfile,
@@ -141,7 +144,9 @@ export async function createRecruiter(
     createdAt: new Date().toISOString(),
   };
   db.users.unshift(user);
-  return { user: clone(user), temporaryPassword: temporaryPassword() };
+  const password = temporaryPassword();
+  db.passwords[user.id] = password;
+  return { user: clone(user), temporaryPassword: password };
 }
 
 /** PATCH /api/admin/recruiters/:id */
@@ -172,14 +177,60 @@ export async function resetRecruiterPassword(
   await latency(420, 760);
   maybeFail("reset the password", "Try again in a moment.");
   findRecruiter(id);
-  return { temporaryPassword: temporaryPassword() };
+  const password = temporaryPassword();
+  db.passwords[id] = password;
+  return { temporaryPassword: password };
 }
 
+/** Can this recruiter receive another recruiter's jobs? Invited recruiters
+ *  count: they can log in with their temporary password. */
+export function canReceiveJobs(u: Pick<User, "role" | "status" | "deletedAt">): boolean {
+  return u.role === "recruiter" && (u.status === "active" || u.status === "invited") && !u.deletedAt;
+}
+
+/** The recruiters who could take over `from`'s jobs. */
+export function reassignReceivers<T extends User>(from: Pick<User, "id">, all: T[]): T[] {
+  return all.filter((r) => r.id !== from.id && canReceiveJobs(r));
+}
+
+/** Move `jobs` from `from` to the recruiter `toId`, and tell them. */
+function reassignJobs(from: User, jobs: Job[], toId: string | undefined, verb: string) {
+  if (!jobs.length) return;
+  if (!toId) {
+    throw new ApiError(
+      `${from.name} still owns ${jobs.length} job${jobs.length === 1 ? "" : "s"}. Reassign them before ${verb}.`,
+      409,
+      "Choose a recruiter to receive the jobs."
+    );
+  }
+  const target = db.users.find((u) => u.id === toId);
+  if (!target || target.id === from.id || !canReceiveJobs(target)) {
+    throw new ApiError(
+      "Jobs can only be reassigned to another active or invited recruiter.",
+      400,
+      "Pick a different recruiter."
+    );
+  }
+  for (const job of jobs) job.postedByRecruiterId = target.id;
+  notify(
+    target.id,
+    "job-reassigned",
+    `${jobs.length} job${jobs.length === 1 ? " was" : "s were"} reassigned to you from ${from.name}: ${jobs.map((j) => `"${j.title}"`).join(", ")}.`,
+    { href: "/recruiter/jobs" }
+  );
+}
+
+const ownedJobs = (id: string, statuses: Job["status"][]) =>
+  db.jobs.filter((j) => j.postedByRecruiterId === id && statuses.includes(j.status));
+
 /** PATCH /api/admin/users/:id/status — disable or re-enable an account.
- *  A disabled recruiter can't log in; their published jobs stay live. */
+ *  A disabled user can't log in. Disabling a recruiter who owns active
+ *  (published or closing) jobs requires `reassignToId`, so those boards keep
+ *  an owner who can work them. Their drafts stay, for when they're enabled. */
 export async function setUserStatus(
   id: string,
-  status: Extract<UserStatus, "active" | "disabled">
+  status: Extract<UserStatus, "active" | "disabled">,
+  reassignToId?: string
 ): Promise<User> {
   await latency(320, 600);
   maybeFail("update this account", "Try again in a moment.");
@@ -191,15 +242,18 @@ export async function setUserStatus(
   if (user.role === "admin") {
     throw new ApiError("Admin accounts can't be disabled here.", 403, "Admins are managed during setup.");
   }
+  if (status === "disabled" && user.role === "recruiter" && user.status !== "disabled") {
+    reassignJobs(user, ownedJobs(id, ["published", "closing"]), reassignToId, "disabling the account");
+  }
   user.status = status;
   return clone(user);
 }
 
 /**
  * DELETE /api/admin/recruiters/:id — soft delete.
- * Active (published or closing) jobs block the delete unless `reassignToId`
- * names another ACTIVE recruiter; those jobs move to them and they are
- * notified. Draft and closed jobs stay under the deleted recruiter as history.
+ * Their active (published or closing) AND draft jobs must move to another
+ * active or invited recruiter (`reassignToId`), who is notified. Closed jobs
+ * stay under the deleted recruiter as history.
  */
 export async function deleteRecruiter(
   id: string,
@@ -209,36 +263,7 @@ export async function deleteRecruiter(
   maybeFail("delete this recruiter", "Nothing was changed — try again.");
 
   const user = findRecruiter(id);
-  const active = db.jobs.filter(
-    (j) => j.postedByRecruiterId === id && (j.status === "published" || j.status === "closing")
-  );
-
-  if (active.length) {
-    if (!reassignToId) {
-      throw new ApiError(
-        `${user.name} still owns ${active.length} active job${active.length === 1 ? "" : "s"}. Reassign them before deleting.`,
-        409,
-        "Choose an active recruiter to receive the jobs."
-      );
-    }
-    const target = db.users.find(
-      (u) => u.id === reassignToId && u.role === "recruiter" && u.status === "active" && !u.deletedAt
-    );
-    if (!target || target.id === id) {
-      throw new ApiError(
-        "Jobs can only be reassigned to another active recruiter.",
-        400,
-        "Pick a different recruiter."
-      );
-    }
-    for (const job of active) job.postedByRecruiterId = target.id;
-    notify(
-      target.id,
-      "job-reassigned",
-      `${active.length} job${active.length === 1 ? " was" : "s were"} reassigned to you: ${active.map((j) => `"${j.title}"`).join(", ")}.`,
-      { href: "/recruiter/jobs" }
-    );
-  }
+  reassignJobs(user, ownedJobs(id, ["published", "closing", "draft"]), reassignToId, "deleting");
 
   user.deletedAt = new Date().toISOString();
   user.status = "disabled";
@@ -248,10 +273,12 @@ export async function deleteRecruiter(
  * Frontend-phase login check: is this account allowed in? The real backend
  * checks status only after the password is confirmed (UML 3.2.2).
  */
-export async function getAccountStatus(userId: string): Promise<UserStatus | "deleted"> {
+export async function getAccountStatus(userId: string): Promise<UserStatus | "deleted" | "missing"> {
   await latency(80, 160);
   const user = db.users.find((u) => u.id === userId);
-  if (!user) return "active";
+  // "missing": e.g. an account signed up before a page reload reset the
+  // in-memory data — the session must end.
+  if (!user) return "missing";
   return user.deletedAt ? "deleted" : user.status;
 }
 

@@ -8,6 +8,7 @@ import { useCallback, useEffect, useId, useRef } from "react";
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "../../lib/utils";
+import { useLatest } from "../../hooks/useLatest";
 import { Button } from "./Button";
 
 interface ModalProps {
@@ -44,13 +45,16 @@ export function Modal({
   // Unique per dialog, so a dialog opened on top of another is named correctly.
   const titleId = useId();
   const previouslyFocused = useRef<HTMLElement | null>(null);
+  // Read through a ref so a parent re-render (e.g. typing in a field inside
+  // the dialog) never re-runs the open/focus effect and steals focus.
+  const onCloseRef = useLatest(onClose);
 
   // Trap focus inside the dialog and close on Escape.
   const onKeyDown = useCallback(
     (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (e.key !== "Tab" || !panelRef.current) return;
@@ -70,7 +74,7 @@ export function Modal({
         first.focus();
       }
     },
-    [onClose]
+    [onCloseRef]
   );
 
   useEffect(() => {
@@ -169,9 +173,14 @@ interface ConfirmModalProps {
   title: string;
   description: string;
   confirmLabel?: string;
+  cancelLabel?: string;
   /** Destructive actions get the danger button (rules.md Rule 6). */
   destructive?: boolean;
   loading?: boolean;
+  /** Keep the confirm button disabled (e.g. until a required choice). */
+  confirmDisabled?: boolean;
+  /** Extra content under the description (e.g. an optional reason field). */
+  children?: ReactNode;
 }
 
 /** Blocking confirmation for destructive-ish actions (Rule 6: modal surface). */
@@ -182,8 +191,11 @@ export function ConfirmModal({
   title,
   description,
   confirmLabel = "Confirm",
+  cancelLabel = "Cancel",
   destructive,
   loading,
+  confirmDisabled,
+  children,
 }: ConfirmModalProps) {
   return (
     <Modal
@@ -194,11 +206,12 @@ export function ConfirmModal({
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={loading}>
-            Cancel
+            {cancelLabel}
           </Button>
           <Button
             variant={destructive ? "danger" : "primary"}
             onClick={onConfirm}
+            disabled={confirmDisabled}
             loading={loading}
           >
             {confirmLabel}
@@ -207,6 +220,7 @@ export function ConfirmModal({
       }
     >
       <p className="text-sm text-[var(--ink-2)]">{description}</p>
+      {children && <div className="mt-4">{children}</div>}
     </Modal>
   );
 }

@@ -6,6 +6,7 @@ import {
   getNotifications,
   markAllNotificationsRead,
   markNotificationRead,
+  markNotificationsUnread,
 } from "../lib/api";
 import type { AppNotification } from "../types";
 import { qk } from "./queryKeys";
@@ -57,6 +58,17 @@ export function useMarkAllRead(userId: string) {
     onError: (_e, _v, ctx) => {
       if (ctx?.previous) qc.setQueryData(qk.notifications(userId), ctx.previous);
     },
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: qk.notifications(userId) });
+    },
+  });
+}
+
+/** Undo for "Mark all read". */
+export function useMarkUnread(userId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (ids: string[]) => markNotificationsUnread(userId, ids),
     onSettled: () => {
       qc.invalidateQueries({ queryKey: qk.notifications(userId) });
     },

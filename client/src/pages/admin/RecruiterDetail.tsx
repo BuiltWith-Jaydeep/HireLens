@@ -47,6 +47,7 @@ import {
 import { RecruiterFormModal } from "../../features/admin/RecruiterFormModal";
 import { TempPasswordModal } from "../../features/admin/TempPasswordModal";
 import { DeleteRecruiterModal } from "../../features/admin/DeleteRecruiterModal";
+import { ReassignJobsField } from "../../features/admin/ReassignJobsField";
 import { formatDate, formatPhone, timeAgo } from "../../lib/utils/format";
 import type { RecruiterSummary } from "../../lib/api";
 import { USER_STATUS_COLOR, USER_STATUS_LABEL } from "../../types";
@@ -102,9 +103,13 @@ function Detail({ r }: { r: RecruiterSummary }) {
   const reset = useResetRecruiterPassword();
   const setStatus = useSetUserStatus();
   const [dialog, setDialog] = useState<Dialog>(null);
+  const [target, setTarget] = useState("");
   const [password, setPassword] = useState<string | null>(null);
 
   const disabled = r.status === "disabled";
+  // Disabling needs a new owner for their live jobs (drafts stay with them).
+  const activeJobs = r.jobCounts.published + r.jobCounts.closing;
+  const needsReassign = !disabled && activeJobs > 0;
 
   const onReset = async () => {
     try {
@@ -119,12 +124,22 @@ function Detail({ r }: { r: RecruiterSummary }) {
 
   const onToggleStatus = async () => {
     try {
-      await setStatus.mutateAsync({ id: r.id, status: disabled ? "active" : "disabled" });
+      await setStatus.mutateAsync({
+        id: r.id,
+        status: disabled ? "active" : "disabled",
+        reassignToId: needsReassign ? target : undefined,
+      });
+      const receiver = all.data?.find((x) => x.id === target);
       toast.success(
         disabled ? "Recruiter enabled" : "Recruiter disabled",
-        disabled ? `${r.name} can log in again.` : `${r.name} can't log in. Their published jobs stay live.`
+        disabled
+          ? `${r.name} can log in again.`
+          : needsReassign && receiver
+            ? `${r.name} can't log in. Their ${activeJobs} active job${activeJobs === 1 ? " was" : "s were"} moved to ${receiver.name}, who has been notified.`
+            : `${r.name} can't log in.`
       );
       setDialog(null);
+      setTarget("");
     } catch (err) {
       const { message, action } = humanizeError(err);
       toast.error(message, action);
@@ -237,18 +252,34 @@ function Detail({ r }: { r: RecruiterSummary }) {
 
       <ConfirmModal
         open={dialog === "status"}
-        onClose={() => setDialog(null)}
+        onClose={() => {
+          setDialog(null);
+          setTarget("");
+        }}
         onConfirm={onToggleStatus}
         title={disabled ? `Enable ${r.name}?` : `Disable ${r.name}?`}
         description={
           disabled
             ? "They'll be able to log in and manage their jobs again."
-            : "They won't be able to log in. Their published jobs stay live and keep receiving applications."
+            : needsReassign
+              ? `They won't be able to log in. They own ${activeJobs} active job${activeJobs === 1 ? "" : "s"}, which must move to another recruiter so their candidates keep moving. Their drafts stay with them.`
+              : "They won't be able to log in until you enable the account again."
         }
-        confirmLabel={disabled ? "Enable account" : "Disable account"}
+        confirmLabel={disabled ? "Enable account" : needsReassign ? "Reassign & disable" : "Disable account"}
         destructive={!disabled}
         loading={setStatus.isPending}
-      />
+        confirmDisabled={needsReassign && !target}
+      >
+        {needsReassign && (
+          <ReassignJobsField
+            recruiter={r}
+            others={all.data ?? []}
+            value={target}
+            onChange={setTarget}
+            what="active jobs"
+          />
+        )}
+      </ConfirmModal>
 
       {dialog === "delete" && (
         <DeleteRecruiterModal

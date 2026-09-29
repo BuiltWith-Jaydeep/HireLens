@@ -133,6 +133,8 @@ export function moveRecord(
         ? "Application closed"
         : info.kind === "withdrawn"
           ? "Application withdrawn"
+          : info.kind === "declined"
+            ? "Offer declined"
           : `Moved to ${info.name}`),
   });
   return info;

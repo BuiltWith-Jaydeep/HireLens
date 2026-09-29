@@ -4,6 +4,8 @@
 
 import { useId } from "react";
 import { PlusIcon, TrashIcon } from "../../components/ui/icons";
+import { useLatest } from "../../hooks/useLatest";
+import { toast } from "../../stores/uiStore";
 import {
   CATEGORY_NAME_MAX,
   EXAM_NAME_MAX,
@@ -27,6 +29,17 @@ export function ExamStageConfig({ stageName, value, onChange }: ExamStageConfigP
   const id = useId();
   const issues = validateExamConfig(value);
   const set = (patch: Partial<ExamConfig>) => onChange({ ...value, ...patch });
+  const latest = useLatest({ value, onChange });
+  const removeCategory = (id: string) => {
+    const removed = value.categories.find((x) => x.id === id);
+    set({ categories: value.categories.filter((x) => x.id !== id) });
+    if (!removed) return;
+    toast.undo(`Removed the "${removed.name.trim() || "unnamed"}" category`, undefined, () => {
+      const now = latest.current;
+      if (now.value.categories.some((x) => x.id === id)) return;
+      now.onChange({ ...now.value, categories: [...now.value.categories, removed] });
+    });
+  };
   const bands = [...value.categories].sort((a, b) => b.minPercent - a.minPercent);
 
   return (
@@ -133,7 +146,7 @@ export function ExamStageConfig({ stageName, value, onChange }: ExamStageConfigP
                 type="button"
                 aria-label={`Remove category ${c.name || ""}`.trim()}
                 title="Remove category"
-                onClick={() => set({ categories: value.categories.filter((x) => x.id !== c.id) })}
+                onClick={() => removeCategory(c.id)}
                 className="grid h-8 w-8 place-items-center rounded-lg text-[var(--ink-muted)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)]"
               >
                 <TrashIcon size={14} />

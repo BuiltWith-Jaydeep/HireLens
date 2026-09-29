@@ -8,8 +8,9 @@
 //   • Every pipeline starts with a locked "Applied" stage and ends with a
 //     locked final (hiring) stage the recruiter may rename.
 //   • A move is one step forward or back in the job's own order, or Reject
-//     from any open stage. Final, Rejected and Withdrawn cards are final.
-//   • Withdrawn is set only by the candidate.
+//     from any open stage. Rejected, Withdrawn and Declined cards are final.
+//   • A final-stage card can only go to Declined (the offer was turned
+//     down), which frees its seat. Withdrawn is set only by the candidate.
 //   • A closed job's board is read-only; a job that is "closing" (awaiting
 //     the admin's final close) is still workable.
 //   • Reaching the vacancies never closes a job and never blocks a move.
@@ -23,7 +24,7 @@ import type {
   StageInfo,
   StageKind,
 } from "../types";
-import { REJECTED_STAGE_ID, WITHDRAWN_STAGE_ID } from "../types";
+import { DECLINED_STAGE_ID, REJECTED_STAGE_ID, WITHDRAWN_STAGE_ID } from "../types";
 import { defaultExamConfig, validateExamConfig } from "./exam/scoring";
 
 export const APPLIED_STAGE_ID = "applied";
@@ -213,7 +214,7 @@ export function validatePipeline(stages: PipelineStage[]): PipelineIssue[] {
       });
     }
     const key = name.toLowerCase();
-    if (key === REJECTED_STAGE_ID || key === WITHDRAWN_STAGE_ID) {
+    if (key === REJECTED_STAGE_ID || key === WITHDRAWN_STAGE_ID || key === DECLINED_STAGE_ID) {
       issues.push({
         stageId: s.id,
         message: `"${name}" is added to every job automatically — pick another name.`,
@@ -247,7 +248,11 @@ export function validatePipeline(stages: PipelineStage[]): PipelineIssue[] {
 const OUTCOME_NAME: Record<string, string> = {
   [REJECTED_STAGE_ID]: "Rejected",
   [WITHDRAWN_STAGE_ID]: "Withdrawn",
+  [DECLINED_STAGE_ID]: "Offer declined",
 };
+
+/** The system outcome ids, in board order. */
+export const OUTCOME_STAGE_IDS = [REJECTED_STAGE_ID, WITHDRAWN_STAGE_ID, DECLINED_STAGE_ID];
 
 /** Display info for a stage id within a job's pipeline. */
 export function stageInfo(
@@ -255,7 +260,7 @@ export function stageInfo(
   stageId: string
 ): StageInfo {
   const list = sorted(pipeline);
-  if (stageId === REJECTED_STAGE_ID || stageId === WITHDRAWN_STAGE_ID) {
+  if (OUTCOME_STAGE_IDS.includes(stageId)) {
     return {
       id: stageId,
       name: OUTCOME_NAME[stageId],
@@ -279,6 +284,11 @@ export function isOpenKind(kind: StageKind): boolean {
   return kind === "applied" || kind === "active";
 }
 
+/** Rejected, Withdrawn and Declined — the end states outside the pipeline. */
+export function isOutcomeKind(kind: StageKind): boolean {
+  return kind === "rejected" || kind === "withdrawn" || kind === "declined";
+}
+
 // ----------------------------------------------------------------- moves ---
 
 export type MoveCheck = { ok: true } | { ok: false; reason: string };
@@ -299,11 +309,19 @@ export function checkMove(
   }
 
   const from = stageInfo(job.pipeline, fromId);
-  if (from.kind === "final") {
+  if (isOutcomeKind(from.kind)) {
     return { ok: false, reason: `${from.name} is final — this candidate can't be moved.` };
   }
-  if (from.kind === "rejected" || from.kind === "withdrawn") {
-    return { ok: false, reason: `${from.name} is final — this candidate can't be moved.` };
+  if (from.kind === "final") {
+    // The only way out of the final stage: the offer was turned down.
+    if (toId === DECLINED_STAGE_ID) return { ok: true };
+    return {
+      ok: false,
+      reason: `${from.name} is final — the candidate can only be marked as having declined the offer.`,
+    };
+  }
+  if (toId === DECLINED_STAGE_ID) {
+    return { ok: false, reason: "Only a candidate in the final stage can decline an offer." };
   }
 
   if (toId === WITHDRAWN_STAGE_ID) {
@@ -324,10 +342,11 @@ export function checkMove(
   return { ok: true };
 }
 
-/** Moves into the final stage or Rejected are final, so they need a confirm. */
+/** Moves into the final stage, Rejected or Declined are final, so they need
+ *  a confirm (and get a short undo window on the board). */
 export function needsConfirm(pipeline: PipelineStage[], toId: string): boolean {
   const kind = stageInfo(pipeline, toId).kind;
-  return kind === "final" || kind === "rejected";
+  return kind === "final" || kind === "rejected" || kind === "declined";
 }
 
 /** Stage ids a card may move to right now (for the no-drag stage picker). */
@@ -335,7 +354,7 @@ export function allowedTargets(
   job: Pick<Job, "pipeline" | "status">,
   fromId: string
 ): string[] {
-  const ids = [...sorted(job.pipeline).map((s) => s.id), REJECTED_STAGE_ID];
+  const ids = [...sorted(job.pipeline).map((s) => s.id), REJECTED_STAGE_ID, DECLINED_STAGE_ID];
   return ids.filter((id) => checkMove(job, fromId, id).ok);
 }
 
@@ -442,12 +461,7 @@ export function planFinalClose(
 
   const confirmed = apps.filter((a) => a.stageId === FINAL_STAGE_ID).map((a) => a.id);
   const open = apps
-    .filter(
-      (a) =>
-        a.stageId !== FINAL_STAGE_ID &&
-        a.stageId !== REJECTED_STAGE_ID &&
-        a.stageId !== WITHDRAWN_STAGE_ID
-    )
+    .filter((a) => a.stageId !== FINAL_STAGE_ID && !OUTCOME_STAGE_IDS.includes(a.stageId))
     .map((a) => a.id);
   const exceeded = confirmed.length > job.vacancies;
 

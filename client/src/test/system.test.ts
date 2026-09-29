@@ -91,7 +91,7 @@ describe("HireLens end to end (frontend phase)", () => {
     // 10. Analytics agree with the board.
     const jobStats = await getJobPipelineAnalytics(jobA.id, raj.id);
     expect(jobStats.confirmed).toBe(2);
-    expect(jobStats.stages.map((s) => s.name)).toEqual(["Applied", "Exam", "Selected", "Rejected", "Withdrawn"]);
+    expect(jobStats.stages.map((s) => s.name)).toEqual(["Applied", "Exam", "Selected", "Rejected", "Withdrawn", "Offer declined"]);
     const org = await getOrgAnalytics();
     expect(org.bucketCounts.reduce((n, b) => n + b.count, 0)).toBe(org.totalApplications);
   });

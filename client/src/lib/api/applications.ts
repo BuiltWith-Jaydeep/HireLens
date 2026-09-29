@@ -2,8 +2,8 @@
 // The Kanban board is just getApplications(jobId) grouped by stage; every
 // application's stage belongs to its own job's pipeline.
 
-import type { Application } from "../../types";
-import { WITHDRAWN_STAGE_ID } from "../../types";
+import type { Application, ApplicationRecord, Job } from "../../types";
+import { DECLINED_STAGE_ID, WITHDRAWN_STAGE_ID } from "../../types";
 import { checkMove, isOpenKind, stageInfo, APPLIED_STAGE_ID } from "../pipeline";
 import { scoreJobMatch } from "../scoring";
 import { ApiError, latency, maybeFail, nextId } from "./client";
@@ -42,12 +42,14 @@ export async function getMyApplications(
     .map(toCandidateApplication);
 }
 
-/** GET /api/applications/:id — the candidate's Application Detail. */
-export async function getApplication(id: string): Promise<Application> {
+/** GET /api/applications/:id — the candidate's Application Detail.
+ *  Only the candidate who owns it can read it; anyone else gets the same 404
+ *  as a missing id, so ids can't be probed. */
+export async function getApplication(id: string, candidateId: string): Promise<Application> {
   await latency();
   maybeFail("load this application", "Retry in a moment.");
 
-  const app = db.applications.find((a) => a.id === id);
+  const app = db.applications.find((a) => a.id === id && a.candidateId === candidateId);
   if (!app) {
     throw new ApiError(
       "We couldn't find that application.",
@@ -186,6 +188,9 @@ export async function applyToJob(input: ApplyInput): Promise<Application> {
   return toCandidateApplication(record);
 }
 
+/** Longest optional reason accepted when an offer is declined. */
+export const DECLINE_REASON_MAX = 300;
+
 /**
  * PATCH /api/applications/:id/stage — the Kanban drag.
  *
@@ -194,10 +199,15 @@ export async function applyToJob(input: ApplyInput): Promise<Application> {
  * pivotal event: it notifies the candidate, alerts admins when a candidate
  * reaches the final stage, and re-checks the job's capacity. It never closes
  * the job.
+ *
+ * Moving a final-stage card to Declined records that the candidate turned the
+ * offer down (the recruiter marks it, e.g. after a call); `reason` is
+ * optional and only used for that move.
  */
 export async function updateApplicationStage(
   applicationId: string,
-  stageId: string
+  stageId: string,
+  opts: { reason?: string } = {}
 ): Promise<Application> {
   await latency(360, 700);
   maybeFail(
@@ -218,6 +228,11 @@ export async function updateApplicationStage(
   const check = checkMove(job, app.stageId, stageId);
   if (!check.ok) {
     throw new ApiError(check.reason, 400, "The card has been put back.");
+  }
+
+  if (stageId === DECLINED_STAGE_ID) {
+    recordDecline(app, job, opts.reason, "recruiter");
+    return toApplication(app);
   }
 
   const info = moveRecord(app, job, stageId);
@@ -251,15 +266,94 @@ export async function updateApplicationStage(
 }
 
 /**
+ * PATCH /api/applications/:id/decline — the candidate turns the offer down.
+ * Only from the job's final stage, only while the job isn't closed, and only
+ * by the candidate who owns the application. The seat is freed (capacity is
+ * re-checked) and the recruiter + admins are notified.
+ */
+export async function declineOffer(
+  id: string,
+  candidateId: string,
+  reason?: string
+): Promise<Application> {
+  await latency(320, 600);
+  maybeFail("decline this offer", "Try again in a moment.");
+
+  const app = db.applications.find((a) => a.id === id && a.candidateId === candidateId);
+  const job = app && db.jobs.find((j) => j.id === app.jobId);
+  if (!app || !job) {
+    throw new ApiError("We couldn't find that application.", 404, "Refresh the page.");
+  }
+  const check = checkMove(job, app.stageId, DECLINED_STAGE_ID);
+  if (!check.ok) {
+    throw new ApiError(
+      "This offer can no longer be declined.",
+      409,
+      job.status === "closed"
+        ? "The job has been closed — contact the recruiter directly."
+        : "Refresh the page to see the latest status."
+    );
+  }
+
+  recordDecline(app, job, reason, "candidate");
+  return toCandidateApplication(app);
+}
+
+/** Shared by both decline paths: move to Declined, keep the reason, notify,
+ *  and re-check capacity (the seat is free again). */
+function recordDecline(
+  app: ApplicationRecord,
+  job: Job,
+  rawReason: string | undefined,
+  by: "candidate" | "recruiter"
+) {
+  const reason = rawReason?.trim().slice(0, DECLINE_REASON_MAX) || null;
+  moveRecord(
+    app,
+    job,
+    DECLINED_STAGE_ID,
+    by === "candidate" ? "You declined the offer" : "Marked as offer declined"
+  );
+  app.declineReason = reason;
+
+  const suffix = reason ? ` Reason: "${reason}"` : "";
+  if (by === "candidate") {
+    notify(
+      job.postedByRecruiterId,
+      "offer-declined",
+      `${app.candidateName} declined the offer for "${job.title}". The seat is open again.${suffix}`,
+      { href: `/recruiter/jobs/${job.id}/board`, jobId: job.id }
+    );
+  } else {
+    notify(
+      app.candidateId,
+      "stage-change",
+      `Your application for "${job.title}" was marked as offer declined.`,
+      { href: `/app/applications/${app.id}`, jobId: job.id }
+    );
+  }
+  for (const admin of activeAdmins()) {
+    notify(
+      admin.id,
+      "offer-declined",
+      `${app.candidateName} declined the offer for "${job.title}".${suffix}`,
+      { href: `/admin/jobs/${job.id}`, jobId: job.id }
+    );
+  }
+  syncCapacity(job);
+}
+
+/**
  * PATCH /api/applications/:id/withdraw — candidate withdraws.
  * The record is KEPT with the Withdrawn outcome (history, UML), and the job's
- * recruiter is notified. Allowed from any stage before the final one.
+ * recruiter is notified. Allowed from any stage before the final one, and
+ * only by the candidate who owns the application.
  */
-export async function withdrawApplication(id: string): Promise<Application> {
+export async function withdrawApplication(id: string, candidateId: string): Promise<Application> {
   await latency(320, 600);
   maybeFail("withdraw this application", "Try again in a moment.");
 
-  const app = db.applications.find((a) => a.id === id);
+  const app = db.applications.find((a) => a.id === id && a.candidateId === candidateId);
   const job = app && db.jobs.find((j) => j.id === app.jobId);
   if (!app || !job) {
     throw new ApiError(

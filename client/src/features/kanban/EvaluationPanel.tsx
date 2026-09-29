@@ -6,7 +6,7 @@
 // history section is independent of the form so a failed fetch never blocks
 // scoring. `readOnly` (admin oversight, closed jobs) hides every control.
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useAddEvaluation, useEvaluations } from "../../hooks/useEvaluations";
@@ -22,6 +22,7 @@ import {
   Skeleton,
   StageBadge,
   TextAreaField,
+  ConfirmModal,
   humanizeError,
 } from "../../components/ui";
 import {
@@ -41,7 +42,7 @@ import {
 import { formatDateTime, formatFileSize } from "../../lib/utils/format";
 import type { Application, ExamResult, Job } from "../../types";
 import { ExamResultsSection } from "../exam/ExamResultsSection";
-import { NOTE_MAX_LENGTH, REJECTED_STAGE_ID } from "../../types";
+import { DECLINED_STAGE_ID, NOTE_MAX_LENGTH, REJECTED_STAGE_ID } from "../../types";
 
 interface EvaluationPanelProps {
   app: Application | null;
@@ -115,12 +116,17 @@ export function EvaluationPanel({
     }
   });
 
+  // A typed-but-unsaved note is lost on close, so ask first.
+  const [confirmClose, setConfirmClose] = useState(false);
+  const requestClose = () => (note.trim() ? setConfirmClose(true) : onClose());
+
   if (!app) return null;
 
   return (
+    <>
     <Modal
       open={open}
-      onClose={onClose}
+      onClose={requestClose}
       title={app.candidateName}
       description={app.candidateEmail}
       size="lg"
@@ -361,6 +367,21 @@ export function EvaluationPanel({
         </section>
       </div>
     </Modal>
+      <ConfirmModal
+        open={confirmClose}
+        onClose={() => setConfirmClose(false)}
+        onConfirm={() => {
+          setConfirmClose(false);
+          reset({ score: 7, note: "" });
+          onClose();
+        }}
+        title="Discard your note?"
+        description="Your score and note for this candidate haven't been saved."
+        confirmLabel="Discard note"
+        cancelLabel="Keep writing"
+        destructive
+      />
+    </>
   );
 }
 
@@ -378,6 +399,7 @@ function StageActions({
   const back = targets.find((t) => t.position >= 0 && t.position < app.stage.position);
   const forward = targets.find((t) => t.position > app.stage.position);
   const canReject = targets.some((t) => t.id === REJECTED_STAGE_ID);
+  const canDecline = targets.some((t) => t.id === DECLINED_STAGE_ID);
 
   return (
     <div className="glass-subtle flex flex-col gap-2 p-4">
@@ -388,6 +410,18 @@ function StageActions({
             ? "This job is closed, so its pipeline can't change."
             : `${app.stage.name} is final — this card can't be moved.`}
         </p>
+      ) : canDecline ? (
+        <>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="ghost" leftIcon={<XIcon size={15} />} onClick={() => onMove(DECLINED_STAGE_ID)}>
+              Mark offer declined
+            </Button>
+          </div>
+          <p className="text-xs text-[var(--ink-muted)]">
+            {app.stage.name} is final. If the candidate turned the offer down,
+            mark it here — the seat opens up again and they're notified.
+          </p>
+        </>
       ) : (
         <>
           <div className="flex flex-wrap gap-2">
