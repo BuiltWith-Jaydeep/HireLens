@@ -3,7 +3,7 @@
 // never by fetching everything and hiding rows (pages-and-dataflow.md Scenario F).
 //
 // Every job has its own pipeline, so cross-job charts count PROGRESS BUCKETS
-// (Applied / In progress / Selected / Rejected / Withdrawn). A single job's
+// (Applied / In progress / Selected / Rejected / Withdrawn / Offer declined). A single job's
 // real stages are shown by the per-job view (JobPipelineAnalytics).
 
 import type { ProgressBucket, StageKind } from "./application";

@@ -26,6 +26,16 @@ export async function markNotificationRead(id: string): Promise<void> {
   if (n) n.read = true;
 }
 
+/** PATCH /api/me/notifications/unread — the Undo of "Mark all read": marks
+ *  these of the user's own notifications unread again. */
+export async function markNotificationsUnread(userId: string, ids: string[]): Promise<void> {
+  await latency(180, 360);
+  const set = new Set(ids);
+  db.notifications.forEach((n) => {
+    if (n.userId === userId && set.has(n.id)) n.read = false;
+  });
+}
+
 /** PATCH /api/me/notifications/read-all */
 export async function markAllNotificationsRead(userId: string): Promise<void> {
   await latency(240, 460);

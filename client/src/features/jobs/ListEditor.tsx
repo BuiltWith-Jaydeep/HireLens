@@ -3,6 +3,8 @@
 
 import { useId, useState } from "react";
 import { Button } from "../../components/ui";
+import { useLatest } from "../../hooks/useLatest";
+import { toast } from "../../stores/uiStore";
 import { PlusIcon, XIcon } from "../../components/ui/icons";
 import { LIST_ITEM_MAX, LIST_MAX } from "../../lib/validation/jobSchema";
 
@@ -26,6 +28,16 @@ export function ListEditor({
   const inputId = useId();
   const [draft, setDraft] = useState("");
   const full = value.length >= LIST_MAX;
+  const latest = useLatest({ value, onChange });
+
+  const remove = (i: number) => {
+    const item = value[i];
+    onChange(value.filter((_, j) => j !== i));
+    toast.undo(`Removed "${item.length > 40 ? `${item.slice(0, 40)}…` : item || "empty item"}"`, undefined, () => {
+      const now = latest.current;
+      now.onChange([...now.value.slice(0, i), item, ...now.value.slice(i)]);
+    });
+  };
 
   const add = () => {
     const item = draft.trim();
@@ -61,7 +73,7 @@ export function ListEditor({
               <button
                 type="button"
                 aria-label={`Remove item ${i + 1}`}
-                onClick={() => onChange(value.filter((_, j) => j !== i))}
+                onClick={() => remove(i)}
                 className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-[var(--ink-muted)] transition-colors hover:bg-[var(--danger-soft)] hover:text-[var(--danger)]"
               >
                 <XIcon size={15} />

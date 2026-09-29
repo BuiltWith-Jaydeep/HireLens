@@ -1,9 +1,11 @@
 // Pipeline / Kanban Board — 🧑‍💼 THE FLAGSHIP PAGE (pages-and-dataflow.md §12).
 //
-// The columns are THIS job's own pipeline (then Rejected / Withdrawn). A drop
+// The columns are THIS job's own pipeline (then Rejected / Withdrawn / Offer declined). A drop
 // is checked against the move rules first: an invalid move never moves the
-// card and a toast explains why; moves into the final stage or Rejected ask
-// for confirmation; everything else is optimistic (Rule 12) and rolls back
+// card and a toast explains why; moves into the final stage, Rejected or
+// Offer declined ask for confirmation and then get a 10-second Undo window —
+// the card moves at once, but nothing is saved (and nobody is notified) until
+// the window ends. Everything else is optimistic (Rule 12) and rolls back
 // with a toast if the save fails (useUpdateStage).
 //
 // The header shows the job's capacity. Reaching it only raises a banner — the
@@ -12,17 +14,19 @@
 // Exam stages get an "Import results" action. The import dialog previews
 // everything and writes only exam data — no card is moved by an import.
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { useApplications, useUpdateStage } from "../../hooks/useApplications";
+import { invalidateHiring } from "../../hooks/queryKeys";
+import { updateApplicationStage } from "../../lib/api";
 import { useCancelJobClose, useJob, useRequestJobClose } from "../../hooks/useJobs";
 import { useExamResults } from "../../hooks/useExams";
 import { ExamImportModal } from "../../features/exam/ExamImportModal";
 import { isExamStage } from "../../lib/exam/eligibility";
 import { useSessionStore } from "../../stores/sessionStore";
-import { toast } from "../../stores/uiStore";
+import { UNDO_MS, toast } from "../../stores/uiStore";
 import { PipelineBoard } from "../../features/kanban/PipelineBoard";
-import { boardColumns } from "../../features/kanban/boardModel";
 import { EvaluationPanel } from "../../features/kanban/EvaluationPanel";
 import { MoveConfirmModal } from "../../features/kanban/MoveConfirmModal";
 import { CloseRequestModal } from "../../features/jobs/CloseRequestModal";
@@ -31,6 +35,7 @@ import {
   Button,
   Card,
   CapacityMeter,
+  ConfirmModal,
   EmptyState,
   ErrorBoundary,
   JobStatusBadge,
@@ -130,9 +135,40 @@ export default function KanbanBoard() {
   );
 }
 
-function Board({ job, apps, examResults }: { job: Job; apps: Application[]; examResults: ExamResult[] }) {
+/** A confirmed final move waiting out its undo window (or being saved). */
+interface DelayedMove {
+  stageId: string;
+  reason?: string;
+  timer: ReturnType<typeof setTimeout> | null;
+  toastId: string;
+}
+
+function Board({ job, apps: storedApps, examResults }: { job: Job; apps: Application[]; examResults: ExamResult[] }) {
   const user = useSessionStore((s) => s.user);
+  const qc = useQueryClient();
   const updateStage = useUpdateStage(job);
+
+  // Delayed moves live outside the query cache so a background refetch can't
+  // undo them visually. The board shows the stored apps with them applied.
+  const delayed = useRef(new Map<string, DelayedMove>());
+  const [delayedView, setDelayedView] = useState<Record<string, string>>({});
+  const apps = useMemo(
+    () =>
+      storedApps.map((a) =>
+        delayedView[a.id]
+          ? { ...a, stageId: delayedView[a.id], stage: stageInfo(job.pipeline, delayedView[a.id]) }
+          : a
+      ),
+    [storedApps, delayedView, job.pipeline]
+  );
+  const forget = (appId: string) => {
+    delayed.current.delete(appId);
+    setDelayedView((v) => {
+      const next = { ...v };
+      delete next[appId];
+      return next;
+    });
+  };
   const requestClose = useRequestJobClose(user?.id ?? "");
   const cancelClose = useCancelJobClose(user?.id ?? "");
 
@@ -148,6 +184,63 @@ function Board({ job, apps, examResults }: { job: Job; apps: Application[]; exam
   // The panel always shows the LIVE record (e.g. right after a move).
   const selected = apps.find((a) => a.id === selectedId) ?? null;
   const readOnly = job.status === "closed";
+
+  /** Confirmed final moves: show now, save after the undo window. */
+  const saveLater = (app: Application, stageId: string, reason?: string) => {
+    const target = stageInfo(job.pipeline, stageId);
+    const title =
+      target.kind === "rejected"
+        ? `${app.candidateName} was rejected`
+        : target.kind === "declined"
+          ? `${app.candidateName}'s offer marked as declined`
+          : `${app.candidateName} moved to ${target.name}`;
+    const toastId = toast.undo(title, "They'll be notified when the undo window ends.", () => {
+      const move = delayed.current.get(app.id);
+      if (!move?.timer) return; // already saving
+      clearTimeout(move.timer);
+      forget(app.id);
+      toast.info("Move undone", `${app.candidateName} is back in ${app.stage.name}.`);
+    });
+    const timer = setTimeout(() => commit(app), UNDO_MS);
+    delayed.current.set(app.id, { stageId, reason, timer, toastId });
+    setDelayedView((v) => ({ ...v, [app.id]: stageId }));
+  };
+
+  const commit = (app: Application) => {
+    const move = delayed.current.get(app.id);
+    if (!move) return;
+    move.timer = null;
+    updateStage.mutate(
+      { applicationId: app.id, stageId: move.stageId, reason: move.reason },
+      {
+        onError: (err) => {
+          const { message, action } = humanizeError(err);
+          toast.error(message, action);
+        },
+        onSettled: () => forget(app.id),
+      }
+    );
+  };
+
+  // Leaving the board ends every open undo window: save those moves now, so
+  // nothing the recruiter confirmed is silently lost.
+  useEffect(() => {
+    const pending = delayed.current;
+    return () => {
+      for (const [appId, move] of pending) {
+        if (!move.timer) continue;
+        clearTimeout(move.timer);
+        toast.dismiss(move.toastId);
+        updateApplicationStage(appId, move.stageId, { reason: move.reason })
+          .catch((err) => {
+            const { message, action } = humanizeError(err);
+            toast.error(message, action);
+          })
+          .finally(() => invalidateHiring(qc));
+      }
+      pending.clear();
+    };
+  }, [qc]);
 
   const save = (app: Application, stageId: string) => {
     const target = stageInfo(job.pipeline, stageId);
@@ -172,6 +265,10 @@ function Board({ job, apps, examResults }: { job: Job; apps: Application[]; exam
 
   /** Every move — drag or button — goes through the same rules. */
   const requestMove = (app: Application, stageId: string) => {
+    if (delayed.current.has(app.id)) {
+      toast.info("Still saving the last move", "Undo it, or wait a few seconds before moving this candidate again.");
+      return;
+    }
     const check = checkMove(job, app.stageId, stageId);
     if (!check.ok) {
       toast.error("That move isn't allowed", check.reason);
@@ -197,10 +294,12 @@ function Board({ job, apps, examResults }: { job: Job; apps: Application[]; exam
     }
   };
 
+  const [reopening, setReopening] = useState(false);
   const onCancelClose = async () => {
     try {
       await cancelClose.mutateAsync(job.id);
       toast.success("Close request withdrawn", "The job is open and on the job board again.");
+      setReopening(false);
     } catch (err) {
       const { message, action } = humanizeError(err);
       toast.error(message, action);
@@ -214,7 +313,7 @@ function Board({ job, apps, examResults }: { job: Job; apps: Application[]; exam
         <div className="flex flex-wrap items-center gap-3">
           <JobStatusBadge status={job.status} />
           <span className="text-xs text-[var(--ink-muted)]">
-            {boardColumns(job.pipeline).length - 2} stages · Rejected and Withdrawn are added automatically
+            {job.pipeline.length} stages · Rejected, Withdrawn and Offer declined are added automatically
           </span>
         </div>
         <CapacityMeter confirmed={cap.confirmed} vacancies={cap.vacancies} className="sm:w-64" />
@@ -224,7 +323,7 @@ function Board({ job, apps, examResults }: { job: Job; apps: Application[]; exam
         <Banner
           tone="warning"
           action={
-            <Button size="sm" variant="secondary" onClick={onCancelClose} loading={cancelClose.isPending}>
+            <Button size="sm" variant="secondary" onClick={() => setReopening(true)}>
               Withdraw close request
             </Button>
           }
@@ -309,12 +408,23 @@ function Board({ job, apps, examResults }: { job: Job; apps: Application[]; exam
           target={pending.target}
           capacity={cap}
           onCancel={() => setPending(null)}
-          onConfirm={() => {
-            save(pending.app, pending.target.id);
+          onConfirm={(reason) => {
+            saveLater(pending.app, pending.target.id, reason);
             setPending(null);
           }}
         />
       )}
+
+      <ConfirmModal
+        open={reopening}
+        onClose={() => setReopening(false)}
+        onConfirm={onCancelClose}
+        title="Withdraw the close request?"
+        description={`"${job.title}" goes back on the job board and accepts applications again. The admins will be notified.`}
+        confirmLabel="Withdraw request"
+        cancelLabel="Keep closing"
+        loading={cancelClose.isPending}
+      />
 
       <CloseRequestModal
         jobTitle={job.title}

@@ -3,8 +3,8 @@
 // model (prd.md §5).
 //
 // An application stores only a stable `stageId`: either one of its job's
-// pipeline stage ids, or one of the two system outcomes (rejected /
-// withdrawn). Everything a screen needs to DISPLAY the stage (name, kind,
+// pipeline stage ids, or one of the three system outcomes (rejected /
+// withdrawn / declined). Everything a screen needs to DISPLAY the stage (name, kind,
 // position) is derived from the job at read time into `stage`, so renaming or
 // reordering a job's stages can never leave applications out of sync.
 
@@ -13,7 +13,11 @@ import type { ResumeFile } from "./user";
 /** System outcomes that sit outside every job's configurable pipeline. */
 export const REJECTED_STAGE_ID = "rejected";
 export const WITHDRAWN_STAGE_ID = "withdrawn";
-export type OutcomeStageId = typeof REJECTED_STAGE_ID | typeof WITHDRAWN_STAGE_ID;
+export const DECLINED_STAGE_ID = "declined";
+export type OutcomeStageId =
+  | typeof REJECTED_STAGE_ID
+  | typeof WITHDRAWN_STAGE_ID
+  | typeof DECLINED_STAGE_ID;
 
 /**
  * applied   — the job's locked first stage.
@@ -22,15 +26,17 @@ export type OutcomeStageId = typeof REJECTED_STAGE_ID | typeof WITHDRAWN_STAGE_I
  *             "confirmed" hires that count toward the job's vacancies.
  * rejected  — system outcome, set by the recruiter (or by a final close).
  * withdrawn — system outcome, set by the candidate.
+ * declined  — system outcome: a candidate in the final stage turned the offer
+ *             down (marked by the candidate or the recruiter). Frees the seat.
  */
-export type StageKind = "applied" | "active" | "final" | "rejected" | "withdrawn";
+export type StageKind = "applied" | "active" | "final" | "rejected" | "withdrawn" | "declined";
 
 /** Display info for an application's current stage, derived from its job. */
 export interface StageInfo {
   id: string;
   name: string;
   kind: StageKind;
-  /** 0-based position in the job's pipeline; -1 for rejected/withdrawn. */
+  /** 0-based position in the job's pipeline; -1 for the system outcomes. */
   position: number;
   /** Number of stages in the job's pipeline. */
   total: number;
@@ -52,6 +58,8 @@ export interface Application {
   /** Message shown to the candidate when rejected (e.g. "This position has
    *  been closed."). */
   rejectionReason?: string | null;
+  /** Optional reason given when the offer was declined. */
+  declineReason?: string | null;
   resume: ResumeFile | null;
   coverNote?: string;
   /** Stage transition history — powers the candidate's timeline. */
@@ -84,7 +92,7 @@ export interface StageEvent {
  * stages are called. Used where applications from different pipelines are
  * counted together (analytics, candidate filters, dashboards).
  */
-export type ProgressBucket = "applied" | "in-progress" | "final" | "rejected" | "withdrawn";
+export type ProgressBucket = "applied" | "in-progress" | "final" | "rejected" | "withdrawn" | "declined";
 
 export const BUCKET_ORDER: ProgressBucket[] = [
   "applied",
@@ -92,6 +100,7 @@ export const BUCKET_ORDER: ProgressBucket[] = [
   "final",
   "rejected",
   "withdrawn",
+  "declined",
 ];
 
 export const BUCKET_LABEL: Record<ProgressBucket, string> = {
@@ -100,6 +109,7 @@ export const BUCKET_LABEL: Record<ProgressBucket, string> = {
   final: "Selected",
   rejected: "Rejected",
   withdrawn: "Withdrawn",
+  declined: "Offer declined",
 };
 
 export const BUCKET_COLOR: Record<ProgressBucket, string> = {
@@ -108,6 +118,7 @@ export const BUCKET_COLOR: Record<ProgressBucket, string> = {
   final: "var(--stage-hired)",
   rejected: "var(--stage-rejected)",
   withdrawn: "var(--stage-withdrawn)",
+  declined: "var(--stage-declined)",
 };
 
 export function bucketOf(kind: StageKind): ProgressBucket {
@@ -115,7 +126,7 @@ export function bucketOf(kind: StageKind): ProgressBucket {
 }
 
 /** Colors cycled through a job's middle stages, in order. Applied, final,
- *  rejected and withdrawn always keep their own fixed colors. */
+ *  rejected, withdrawn and declined always keep their own fixed colors. */
 const MIDDLE_STAGE_COLORS = [
   "var(--stage-screening)",
   "var(--stage-interview)",
@@ -136,6 +147,8 @@ export function stageColor(stage: Pick<StageInfo, "kind" | "position">): string 
       return "var(--stage-rejected)";
     case "withdrawn":
       return "var(--stage-withdrawn)";
+    case "declined":
+      return "var(--stage-declined)";
     default:
       return MIDDLE_STAGE_COLORS[(Math.max(1, stage.position) - 1) % MIDDLE_STAGE_COLORS.length];
   }

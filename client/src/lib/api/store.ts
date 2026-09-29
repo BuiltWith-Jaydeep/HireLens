@@ -39,6 +39,10 @@ interface Db {
   /** Exam attempts, keyed by (jobId, stageId, applicationId). */
   examResults: ExamResult[];
   examImports: ExamImport[];
+  /** FRONTEND-PHASE ONLY: plain passwords for accounts created in this
+   *  session (signed-up candidates, admin-issued temporary passwords). The
+   *  backend stores bcrypt hashes instead. Seeded demo accounts have none. */
+  passwords: Record<string, string>;
 }
 
 function seed(): Db {
@@ -51,6 +55,7 @@ function seed(): Db {
     profiles: clone(mockProfiles),
     examResults: clone(mockExamResults),
     examImports: clone(mockExamImports),
+    passwords: {},
   };
 }
 

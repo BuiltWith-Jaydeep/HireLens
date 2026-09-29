@@ -1,12 +1,14 @@
 // Delete (soft) a recruiter — UML 3.2.6. Blocked while they own active
-// (published or closing) jobs, unless those move to another ACTIVE recruiter,
-// who is notified. Draft and closed jobs stay for history.
+// (published or closing) or draft jobs, unless those move to another active
+// or invited recruiter, who is notified. Closed jobs stay for history.
 
 import { useState } from "react";
 import { useDeleteRecruiter } from "../../hooks/useUsers";
 import { toast } from "../../stores/uiStore";
 import { Button, Modal, humanizeError } from "../../components/ui";
 import { WarningIcon } from "../../components/ui/icons";
+import { ReassignJobsField } from "./ReassignJobsField";
+import { reassignReceivers } from "../../lib/api";
 import type { RecruiterSummary } from "../../lib/api";
 
 interface DeleteRecruiterModalProps {
@@ -19,8 +21,9 @@ interface DeleteRecruiterModalProps {
 
 export function DeleteRecruiterModal({ recruiter, others, onClose, onDeleted }: DeleteRecruiterModalProps) {
   const del = useDeleteRecruiter();
-  const activeJobs = recruiter.jobCounts.published + recruiter.jobCounts.closing;
-  const receivers = others.filter((r) => r.id !== recruiter.id && r.status === "active");
+  const activeJobs =
+    recruiter.jobCounts.published + recruiter.jobCounts.closing + recruiter.jobCounts.draft;
+  const receivers = reassignReceivers(recruiter, others);
   const [target, setTarget] = useState("");
   const blocked = activeJobs > 0 && receivers.length === 0;
   const ready = activeJobs === 0 || Boolean(target);
@@ -32,7 +35,7 @@ export function DeleteRecruiterModal({ recruiter, others, onClose, onDeleted }: 
       toast.success(
         "Recruiter deleted",
         activeJobs && receiver
-          ? `${activeJobs} active job${activeJobs === 1 ? " was" : "s were"} moved to ${receiver.name}, who has been notified.`
+          ? `${activeJobs} job${activeJobs === 1 ? " was" : "s were"} moved to ${receiver.name}, who has been notified.`
           : `${recruiter.name} can no longer log in.`
       );
       onDeleted();
@@ -68,37 +71,24 @@ export function DeleteRecruiterModal({ recruiter, others, onClose, onDeleted }: 
                 <WarningIcon size={15} aria-hidden />
               </span>
               <span>
-                {recruiter.name} still owns <strong>{activeJobs}</strong> active job
-                {activeJobs === 1 ? "" : "s"} (published or awaiting close). They must be
-                reassigned to another active recruiter first.
+                {recruiter.name} still owns <strong>{activeJobs}</strong> active or draft job
+                {activeJobs === 1 ? "" : "s"}. They must be reassigned to another
+                recruiter first.
               </span>
             </p>
-            {blocked ? (
-              <p className="glass-subtle p-3 text-[var(--ink)]">
-                No active recruiter can receive the jobs. Create or enable another
-                recruiter first.
-              </p>
-            ) : (
-              <label className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium text-[var(--ink)]">Move their active jobs to</span>
-                <select className="hl-select" value={target} onChange={(e) => setTarget(e.target.value)}>
-                  <option value="" disabled>
-                    Choose a recruiter…
-                  </option>
-                  {receivers.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.name} — {r.jobCounts.published} open job{r.jobCounts.published === 1 ? "" : "s"}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
+            <ReassignJobsField
+              recruiter={recruiter}
+              others={others}
+              value={target}
+              onChange={setTarget}
+              what="active and draft jobs"
+            />
           </>
         ) : (
-          <p>They have no active jobs, so nothing needs to be reassigned.</p>
+          <p>They have no active or draft jobs, so nothing needs to be reassigned.</p>
         )}
         <p className="text-xs text-[var(--ink-muted)]">
-          Draft and closed jobs stay on record under their name. Nobody else is
+          Closed jobs stay on record under their name. Nobody else is
           notified{activeJobs ? " except the recruiter receiving the jobs" : ""}.
         </p>
       </div>

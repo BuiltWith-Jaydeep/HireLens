@@ -19,6 +19,7 @@ import {
 import type { CloseChoice } from "../lib/pipeline";
 import type { JobInput, StageMoves } from "../types";
 import { invalidateHiring, qk } from "./queryKeys";
+import { useSessionStore } from "../stores/sessionStore";
 
 export function useJobs(filters: JobFilters = {}) {
   return useQuery({
@@ -30,10 +31,12 @@ export function useJobs(filters: JobFilters = {}) {
   });
 }
 
+/** One job, as the signed-in user may see it (drafts: owner/admin only). */
 export function useJob(id: string | undefined) {
+  const user = useSessionStore((s) => s.user);
   return useQuery({
     queryKey: qk.job(id ?? ""),
-    queryFn: () => getJob(id as string),
+    queryFn: () => getJob(id as string, user),
     enabled: Boolean(id),
   });
 }

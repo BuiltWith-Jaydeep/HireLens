@@ -9,7 +9,7 @@
 
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useSetUserStatus, useUsers } from "../../hooks/useUsers";
+import { useRecruiters, useSetUserStatus, useUsers } from "../../hooks/useUsers";
 import { toast } from "../../stores/uiStore";
 import {
   Avatar,
@@ -29,6 +29,7 @@ import {
 import { SearchIcon, UserPlusIcon, UsersIcon } from "../../components/ui/icons";
 import { RecruiterFormModal } from "../../features/admin/RecruiterFormModal";
 import { TempPasswordModal } from "../../features/admin/TempPasswordModal";
+import { ReassignJobsField } from "../../features/admin/ReassignJobsField";
 import { formatDate } from "../../lib/utils/format";
 import {
   ROLE_LABEL,
@@ -56,6 +57,19 @@ export default function UserManagement() {
   const [creating, setCreating] = useState(false);
   const [created, setCreated] = useState<{ user: User; password: string } | null>(null);
   const [toggling, setToggling] = useState<User | null>(null);
+  const [target, setTarget] = useState("");
+  const recruiters = useRecruiters();
+  // Disabling a recruiter who owns active jobs needs a new owner for them.
+  const togglingRecruiter =
+    toggling?.role === "recruiter" ? recruiters.data?.find((r) => r.id === toggling.id) : undefined;
+  const activeJobs = togglingRecruiter
+    ? togglingRecruiter.jobCounts.published + togglingRecruiter.jobCounts.closing
+    : 0;
+  const needsReassign = toggling?.status !== "disabled" && activeJobs > 0;
+  const closeToggle = () => {
+    setToggling(null);
+    setTarget("");
+  };
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -69,12 +83,21 @@ export default function UserManagement() {
     if (!toggling) return;
     const enable = toggling.status === "disabled";
     try {
-      await setStatus.mutateAsync({ id: toggling.id, status: enable ? "active" : "disabled" });
+      await setStatus.mutateAsync({
+        id: toggling.id,
+        status: enable ? "active" : "disabled",
+        reassignToId: needsReassign ? target : undefined,
+      });
+      const receiver = recruiters.data?.find((r) => r.id === target);
       toast.success(
         enable ? "Account enabled" : "Account disabled",
-        enable ? `${toggling.name} can log in again.` : `${toggling.name} can no longer log in.`
+        enable
+          ? `${toggling.name} can log in again.`
+          : needsReassign && receiver
+            ? `${toggling.name} can no longer log in. Their active jobs were moved to ${receiver.name}.`
+            : `${toggling.name} can no longer log in.`
       );
-      setToggling(null);
+      closeToggle();
     } catch (err) {
       const { message, action } = humanizeError(err);
       toast.error(message, action);
@@ -274,20 +297,36 @@ export default function UserManagement() {
 
       <ConfirmModal
         open={Boolean(toggling)}
-        onClose={() => setToggling(null)}
+        onClose={closeToggle}
         onConfirm={onToggle}
         title={toggling?.status === "disabled" ? `Enable ${toggling?.name}?` : `Disable ${toggling?.name}?`}
         description={
           toggling?.status === "disabled"
             ? "They'll be able to log in again."
-            : toggling?.role === "recruiter"
-              ? "They won't be able to log in. Their published jobs stay live and keep receiving applications."
+            : needsReassign
+              ? `They won't be able to log in. They own ${activeJobs} active job${activeJobs === 1 ? "" : "s"}, which must move to another recruiter so their candidates keep moving. Their drafts stay with them.`
               : "They won't be able to log in until you enable the account again."
         }
-        confirmLabel={toggling?.status === "disabled" ? "Enable" : "Disable"}
+        confirmLabel={toggling?.status === "disabled" ? "Enable" : needsReassign ? "Reassign & disable" : "Disable"}
         destructive={toggling?.status !== "disabled"}
         loading={setStatus.isPending}
-      />
+        // A recruiter's job counts must be known before we can say whether
+        // their jobs need a new owner.
+        confirmDisabled={
+          (toggling?.role === "recruiter" && toggling.status !== "disabled" && !togglingRecruiter) ||
+          (needsReassign && !target)
+        }
+      >
+        {needsReassign && togglingRecruiter && (
+          <ReassignJobsField
+            recruiter={togglingRecruiter}
+            others={recruiters.data ?? []}
+            value={target}
+            onChange={setTarget}
+            what="active jobs"
+          />
+        )}
+      </ConfirmModal>
     </div>
   );
 }

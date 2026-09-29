@@ -10,7 +10,7 @@
 // validation (RHF + Zod, mode "onChange") · 7.3 character count on the
 // description · 7.6 forgiving salary input ("6L", "6,00,000", "600000").
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -22,6 +22,7 @@ import { toast } from "../../stores/uiStore";
 import {
   Button,
   Card,
+  ConfirmModal,
   EmptyState,
   PageHeader,
   SelectField,
@@ -93,6 +94,19 @@ export default function JobForm() {
   const existing = useJob(isEdit ? id : undefined);
   const apps = useApplications(isEdit ? id : undefined);
   const results = useExamResults(isEdit ? id : undefined);
+  const navigate = useNavigate();
+
+  // Unsaved-changes guard (Cancel / "Manage jobs" link, and the browser's own
+  // prompt on reload or tab close). Other navigation isn't intercepted.
+  const [dirty, setDirty] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const leave = () => (dirty ? setLeaving(true) : navigate("/recruiter/jobs"));
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
 
   return (
     <div className="flex w-full flex-col gap-6">
@@ -106,6 +120,11 @@ export default function JobForm() {
         above={
           <Link
             to="/recruiter/jobs"
+            onClick={(e) => {
+              if (!dirty) return;
+              e.preventDefault();
+              setLeaving(true);
+            }}
             className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-[var(--ink-2)] no-underline transition-colors hover:text-[var(--ink)]"
           >
             <ArrowLeftIcon size={16} aria-hidden />
@@ -153,13 +172,35 @@ export default function JobForm() {
                 description="Closed jobs can't be edited. Post a new job if you're hiring for this role again."
               />
             ) : (
-              <JobFormBody key={job.id} job={job} apps={rows} examResults={examRows} />
+              <JobFormBody
+                key={job.id}
+                job={job}
+                apps={rows}
+                examResults={examRows}
+                onDirtyChange={setDirty}
+                onLeave={leave}
+              />
             )
           }
         </StateWrapper>
       ) : (
-        <JobFormBody />
+        <JobFormBody onDirtyChange={setDirty} onLeave={leave} />
       )}
+
+      <ConfirmModal
+        open={leaving}
+        onClose={() => setLeaving(false)}
+        onConfirm={() => {
+          setLeaving(false);
+          setDirty(false);
+          navigate("/recruiter/jobs");
+        }}
+        title="Discard your changes?"
+        description="You have unsaved changes to this job. If you leave now, they'll be lost."
+        confirmLabel="Discard changes"
+        cancelLabel="Keep editing"
+        destructive
+      />
     </div>
   );
 }
@@ -168,10 +209,15 @@ function JobFormBody({
   job,
   apps = [],
   examResults = [],
+  onDirtyChange,
+  onLeave,
 }: {
   job?: Job;
   apps?: Application[];
   examResults?: ExamResult[];
+  onDirtyChange: (dirty: boolean) => void;
+  /** Cancel: leaves, asking first when there are unsaved changes. */
+  onLeave: () => void;
 }) {
   const user = useSessionStore((s) => s.user);
   const navigate = useNavigate();
@@ -197,7 +243,7 @@ function JobFormBody({
     getValues,
     trigger,
     watch,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<JobFormValues>({
     resolver: zodResolver(jobSchema),
     mode: "onChange",
@@ -214,6 +260,12 @@ function JobFormBody({
       vacancies: job?.vacancies ?? 1,
     },
   });
+
+  const [initialPipeline] = useState(pipeline);
+  const dirty = isDirty || pipeline !== initialPipeline;
+  useEffect(() => {
+    onDirtyChange(dirty);
+  }, [dirty, onDirtyChange]);
 
   const values = watch();
   const responsibilities = values.responsibilities ?? [];
@@ -293,6 +345,7 @@ function JobFormBody({
             : "Candidates can now find and apply to it."
         );
       }
+      onDirtyChange(false);
       navigate("/recruiter/jobs");
     } catch (err) {
       const { message, action } = humanizeError(err);
@@ -386,7 +439,7 @@ function JobFormBody({
       <Button
         type="button"
         variant="ghost"
-        onClick={() => navigate("/recruiter/jobs")}
+        onClick={onLeave}
         disabled={busy}
         fullWidth
       >

@@ -5,6 +5,9 @@ import { Link, useNavigate } from "react-router-dom";
 import { z } from "zod";
 import { Eye, EyeOff, Mail, Lock, Phone, User, FileText } from "lucide-react";
 import { SignupResumeScore } from "../ai/SignupResumeScore";
+import { registerCandidate } from "../../lib/api";
+import { humanizeError } from "../../components/ui/humanizeError";
+import { useSessionStore } from "../../stores/sessionStore";
 
 // Form schemas
 const step1Schema = z.object({
@@ -78,6 +81,8 @@ export default function CandidateSignupForm() {
   const [resumePreviewUrl, setResumePreviewUrl] = useState<string | null>(null);
   const [submitState, setSubmitState] = useState("idle");
   const [submitMessage, setSubmitMessage] = useState("Creating your account…");
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const signIn = useSessionStore((s) => s.signIn);
   const [logoError, setLogoError] = useState(false);
 
   // Set page tab title
@@ -184,25 +189,40 @@ export default function CandidateSignupForm() {
 
   // Submission handler
   const onFinalSubmit = async (values: Step3Values) => {
+    setSubmitError(null);
     setSubmitState("submitting");
     setSubmitMessage("Creating your account…");
 
     const timer = window.setTimeout(() => {
       setSubmitMessage("Setting up your profile…");
-    }, 2000);
+    }, 1000);
 
-    // Mimic API delay
-    await new Promise((resolve) => window.setTimeout(resolve, 3500));
-    clearTimeout(timer);
-    
-    // Console log complete unified form data
-    console.log("Unified Form Submission:", {
-      ...step1Form.getValues(),
-      ...step2Form.getValues(),
-      ...values,
-    });
-
-    navigate("/dashboard");
+    const step1 = step1Form.getValues();
+    const step2 = step2Form.getValues();
+    try {
+      // Creates a real (in-memory) candidate account and signs in as it.
+      const user = await registerCandidate({
+        firstName: step1.firstName,
+        surname: step1.surname,
+        email: step1.email,
+        mobile: step1.mobile,
+        password: step1.password,
+        location: step2.location,
+        jobTitle: step2.jobTitle,
+        skills: step2.skills,
+        linkedIn: values.linkedIn,
+        portfolio: values.portfolio,
+        resume: values.resume ? { fileName: values.resume.name, sizeBytes: values.resume.size } : null,
+      });
+      signIn(user);
+      navigate("/app", { replace: true });
+    } catch (err) {
+      const { message, action } = humanizeError(err);
+      setSubmitError(action ? `${message} ${action}` : message);
+      setSubmitState("idle");
+    } finally {
+      clearTimeout(timer);
+    }
   };
 
   return (
@@ -779,11 +799,18 @@ export default function CandidateSignupForm() {
                   )}
                 </div>
 
+                {submitError && (
+                  <div className="rounded-xl border border-rose-500/20 bg-rose-500/10 px-4 py-3 text-xs text-rose-500 font-mono tracking-wide leading-relaxed text-left">
+                    ⚠ {submitError}{" "}
+                    <Link to="/login" className="font-bold underline">Log in</Link>
+                  </div>
+                )}
+
                 {/* Card Actions */}
                 <div className="flex items-center justify-between gap-4 pt-5 mt-3 border-t border-white/5">
-                  <button 
-                    type="button" 
-                    onClick={() => setStep(2)} 
+                  <button
+                    type="button"
+                    onClick={() => setStep(2)}
                     className="rounded-2xl border border-white/10 text-slate-400 hover:text-white hover:bg-slate-900 px-6 py-2.5 text-xs font-bold uppercase tracking-widest transition cursor-pointer"
                   >
                     Back

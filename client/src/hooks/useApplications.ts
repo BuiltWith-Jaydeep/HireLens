@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   applyToJob,
+  declineOffer,
   getApplication,
   getApplications,
   getMyApplications,
@@ -31,11 +32,12 @@ export function useMyApplications(candidateId: string | undefined) {
   });
 }
 
-export function useApplication(id: string | undefined) {
+/** The signed-in candidate's own application (anyone else's id is a 404). */
+export function useApplication(id: string | undefined, candidateId: string | undefined) {
   return useQuery({
     queryKey: qk.application(id ?? ""),
-    queryFn: () => getApplication(id as string),
-    enabled: Boolean(id),
+    queryFn: () => getApplication(id as string, candidateId as string),
+    enabled: Boolean(id && candidateId),
   });
 }
 
@@ -69,8 +71,16 @@ export function useUpdateStage(job: Pick<Job, "id" | "pipeline"> | undefined) {
   const jobId = job?.id ?? "";
 
   return useMutation({
-    mutationFn: ({ applicationId, stageId }: { applicationId: string; stageId: string }) =>
-      updateApplicationStage(applicationId, stageId),
+    mutationFn: ({
+      applicationId,
+      stageId,
+      reason,
+    }: {
+      applicationId: string;
+      stageId: string;
+      /** Only used for a move to Declined. */
+      reason?: string;
+    }) => updateApplicationStage(applicationId, stageId, { reason }),
 
     onMutate: async ({ applicationId, stageId }) => {
       // Stop in-flight refetches from clobbering our optimistic write.
@@ -104,10 +114,20 @@ export function useUpdateStage(job: Pick<Job, "id" | "pipeline"> | undefined) {
   });
 }
 
-export function useWithdrawApplication() {
+export function useWithdrawApplication(candidateId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => withdrawApplication(id),
+    mutationFn: (id: string) => withdrawApplication(id, candidateId),
+    onSuccess: () => invalidateHiring(qc),
+  });
+}
+
+/** The candidate turns down an offer (final stage → Declined). */
+export function useDeclineOffer(candidateId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason?: string }) =>
+      declineOffer(id, candidateId, reason),
     onSuccess: () => invalidateHiring(qc),
   });
 }

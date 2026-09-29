@@ -7,6 +7,7 @@ import { useDroppable } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import type { Application, StageInfo } from "../../types";
 import { stageColor } from "../../types";
+import { isOutcomeKind } from "../../lib/pipeline";
 import { CandidateCard } from "./CandidateCard";
 import { cn } from "../../lib/utils";
 import { ExamIcon, LockIcon } from "../../components/ui/icons";
@@ -51,7 +52,7 @@ export function StageColumn({
     disabled: readOnly || dropDisabled,
   });
   const color = stageColor(stage);
-  const outcome = stage.kind === "rejected" || stage.kind === "withdrawn";
+  const outcome = isOutcomeKind(stage.kind);
   const filtered = apps.length !== total;
 
   return (
@@ -124,6 +125,8 @@ export function StageColumn({
                   ? "No candidates in this score range"
                   : stage.kind === "withdrawn"
                     ? "Nobody has withdrawn"
+                    : stage.kind === "declined"
+                      ? "No offers declined"
                     : stage.kind === "rejected"
                       ? "No one rejected yet"
                       : "No candidates in this stage yet"}

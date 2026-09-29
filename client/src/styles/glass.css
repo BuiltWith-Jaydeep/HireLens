@@ -70,6 +70,7 @@
   --stage-hired: #22b07d;
   --stage-rejected: #e5535b;
   --stage-withdrawn: #9aa0b4;
+  --stage-declined: #c07a3a;
 
   /* Repaint the surface: index.css sets a dark body for the landing page. */
   min-height: 100vh;

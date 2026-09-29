@@ -63,12 +63,15 @@ describe("admin: recruiter management", () => {
     expect((await getRecruiters()).find((r) => r.email === "raj@hirelens.com")?.status).toBe("invited");
   });
 
-  it("disables and re-enables a recruiter with confirmation", async () => {
+  it("disables (reassigning active jobs) and re-enables a recruiter with confirmation", async () => {
     renderApp(<RecruiterDetail />, { as: "admin", route: "/admin/recruiters/u-rec-1", path: "/admin/recruiters/:id" });
     await userEvent.click(await screen.findByRole("button", { name: "Disable account" }));
     const confirm = await screen.findByRole("dialog", { name: "Disable Amit Verma?" });
-    expect(within(confirm).getByText(/published jobs stay live/)).toBeInTheDocument();
-    await userEvent.click(within(confirm).getByRole("button", { name: "Disable account" }));
+    expect(within(confirm).getByText(/must move to another recruiter/)).toBeInTheDocument();
+    const go = within(confirm).getByRole("button", { name: "Reassign & disable" });
+    expect(go).toBeDisabled();
+    await userEvent.selectOptions(within(confirm).getByRole("combobox"), "u-rec-2");
+    await userEvent.click(go);
     await waitFor(async () => expect(await getAccountStatus("u-rec-1")).toBe("disabled"));
     await userEvent.click(await screen.findByRole("button", { name: "Enable account" }));
     await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Enable account" }));

@@ -9,10 +9,12 @@
 import { useNavigate } from "react-router-dom";
 import {
   useMarkAllRead,
+  useMarkUnread,
   useMarkNotificationRead,
   useNotifications,
 } from "../../hooks/useNotifications";
 import { useSessionStore } from "../../stores/sessionStore";
+import { toast } from "../../stores/uiStore";
 import {
   AchievementState,
   Button,
@@ -32,6 +34,18 @@ export default function NotificationsPage() {
   const query = useNotifications(user?.id);
   const markRead = useMarkNotificationRead(user?.id ?? "");
   const markAll = useMarkAllRead(user?.id ?? "");
+  const markUnread = useMarkUnread(user?.id ?? "");
+  const markAllWithUndo = () => {
+    const ids = query.data?.filter((n) => !n.read).map((n) => n.id) ?? [];
+    markAll.mutate(undefined, {
+      onSuccess: () =>
+        toast.undo(
+          `Marked ${ids.length} notification${ids.length === 1 ? "" : "s"} as read`,
+          undefined,
+          () => markUnread.mutate(ids)
+        ),
+    });
+  };
 
   const unread = query.data?.filter((n) => !n.read).length ?? 0;
 
@@ -48,7 +62,7 @@ export default function NotificationsPage() {
           unread > 0 ? (
             <Button
               variant="secondary"
-              onClick={() => markAll.mutate()}
+              onClick={markAllWithUndo}
               loading={markAll.isPending}
               leftIcon={<CheckIcon size={16} />}
             >

@@ -3,7 +3,7 @@
 // ROLE-SCOPED: getRecruiterAnalytics(recruiterId) returns only this
 // recruiter's aggregates — the frontend never fetches org data and hides it.
 // Jobs have different pipelines, so the overview counts progress buckets
-// (Applied / In progress / Selected / Rejected / Withdrawn); the "One job"
+// (Applied / In progress / Selected / Rejected / Withdrawn / Offer declined); the "One job"
 // section shows a single job's real stages. Each chart owns its empty state.
 
 import { useState } from "react";

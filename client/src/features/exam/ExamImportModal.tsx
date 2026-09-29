@@ -12,7 +12,7 @@ import { useMemo, useState } from "react";
 import { useCommitExamImport } from "../../hooks/useExams";
 import { useSessionStore } from "../../stores/sessionStore";
 import { toast } from "../../stores/uiStore";
-import { Badge, Banner, Button, Modal, Progress, humanizeError } from "../../components/ui";
+import { Badge, Banner, Button, ConfirmModal, Modal, Progress, humanizeError } from "../../components/ui";
 import { ExamIcon, ScanIcon, SpreadsheetIcon, UploadIcon, WarningIcon } from "../../components/ui/icons";
 import { EXAM_FIELDS, FIELD_LABEL, type ColumnMapping, type ExamField, type MappingConflict } from "../../lib/exam/columns";
 import {
@@ -175,6 +175,10 @@ function ImportFlow({ onClose, job, stage, apps, existing }: ExamImportModalProp
     }
   };
 
+  // Closing at the review step throws away the mapping and row fixes.
+  const [confirmClose, setConfirmClose] = useState(false);
+  const requestClose = () => (step === "review" ? setConfirmClose(true) : onClose());
+
   const blocked = preview?.mappingIssues.some((i) => i.level === "error") ?? true;
   const readyCount = preview?.commitRows.length ?? 0;
 
@@ -197,9 +201,10 @@ function ImportFlow({ onClose, job, stage, apps, existing }: ExamImportModalProp
     );
 
   return (
+    <>
     <Modal
       open
-      onClose={step === "reading" || step === "parsing" || commit.isPending ? () => {} : onClose}
+      onClose={step === "reading" || step === "parsing" || commit.isPending ? () => {} : requestClose}
       title={`Import exam results — ${stage.name}`}
       description={`${job.title}${config.examName ? ` · ${config.examName}` : ""}`}
       size="lg"
@@ -309,6 +314,20 @@ function ImportFlow({ onClose, job, stage, apps, existing }: ExamImportModalProp
         )}
       </div>
     </Modal>
+      <ConfirmModal
+        open={confirmClose}
+        onClose={() => setConfirmClose(false)}
+        onConfirm={() => {
+          setConfirmClose(false);
+          onClose();
+        }}
+        title="Discard this import?"
+        description="Nothing has been imported yet. Your column mapping and row fixes will be lost."
+        confirmLabel="Discard import"
+        cancelLabel="Keep reviewing"
+        destructive
+      />
+    </>
   );
 }
 

@@ -132,26 +132,14 @@ export default function RecruiterSignupForm() {
   };
 
   // Submission handler
-  const onFinalSubmit = async (values: Step3Values) => {
+  // Recruiters never self-register (prd.md §3): an admin creates their
+  // account. This wizard only collects details and explains the next step —
+  // it creates nothing.
+  const onFinalSubmit = async () => {
     setSubmitState("submitting");
-    setSubmitMessage("Creating your recruiter account…");
-
-    const timer = window.setTimeout(() => {
-      setSubmitMessage("Setting up company workspace…");
-    }, 2000);
-
-    // Mimic API delay
-    await new Promise((resolve) => window.setTimeout(resolve, 3500));
-    clearTimeout(timer);
-    
-    // Console log complete unified form data
-    console.log("Recruiter Form Submission:", {
-      ...step1Form.getValues(),
-      ...step2Form.getValues(),
-      ...values,
-    });
-
-    navigate("/dashboard");
+    setSubmitMessage("Checking your details…");
+    await new Promise((resolve) => window.setTimeout(resolve, 800));
+    setSubmitState("requested");
   };
 
   return (
@@ -603,6 +591,38 @@ export default function RecruiterSignupForm() {
           <p className="mt-4 text-xs font-bold uppercase tracking-widest text-cyan-400 animate-pulse">
             {submitMessage}
           </p>
+        </div>
+      )}
+
+      {/* Request-access result: recruiter accounts come from an admin */}
+      {submitState === "requested" && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md px-4">
+          <div role="dialog" aria-labelledby="request-access-title" className="w-full max-w-md rounded-2xl border border-white/10 bg-[#0b1329] p-6 text-left">
+            <h2 id="request-access-title" className="text-lg font-bold text-white">
+              Ask your HireLens admin for access
+            </h2>
+            <p className="mt-2 text-sm text-slate-300 leading-relaxed">
+              Recruiter accounts are created by your company's HireLens admin — no
+              account was created here. Share your name and work email with them;
+              they'll send you a temporary password to log in with.
+            </p>
+            <div className="mt-5 flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setSubmitState("idle")}
+                className="rounded-2xl border border-white/10 text-slate-400 hover:text-white hover:bg-slate-900 px-5 py-2.5 text-xs font-bold uppercase tracking-widest transition cursor-pointer"
+              >
+                Back
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate("/login")}
+                className="rounded-2xl bg-blue-700 hover:bg-blue-600 px-5 py-2.5 text-xs font-bold uppercase tracking-widest text-white transition cursor-pointer"
+              >
+                Go to login
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

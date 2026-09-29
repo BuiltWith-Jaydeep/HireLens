@@ -73,8 +73,16 @@ export function useResetRecruiterPassword() {
 export function useSetUserStatus() {
   const invalidate = useInvalidateUsers();
   return useMutation({
-    mutationFn: ({ id, status }: { id: string; status: "active" | "disabled" }) =>
-      setUserStatus(id, status),
+    mutationFn: ({
+      id,
+      status,
+      reassignToId,
+    }: {
+      id: string;
+      status: "active" | "disabled";
+      /** Required when disabling a recruiter who owns active jobs. */
+      reassignToId?: string;
+    }) => setUserStatus(id, status, reassignToId),
     onSuccess: invalidate,
   });
 }

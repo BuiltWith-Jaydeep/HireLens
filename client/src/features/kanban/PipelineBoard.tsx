@@ -1,5 +1,5 @@
 // The Kanban board for ONE job — columns come from that job's own pipeline,
-// then the two system outcomes (Rejected, Withdrawn).
+// then the three system outcomes (Rejected, Withdrawn, Offer declined).
 //
 // Kanban is a VIEW over application state: every card is an application from
 // `apps` (this job only) placed in the column matching its stageId. Nothing
@@ -29,7 +29,7 @@ import {
 } from "@dnd-kit/core";
 import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { Card } from "../../components/ui";
-import { checkMove } from "../../lib/pipeline";
+import { checkMove, isOutcomeKind } from "../../lib/pipeline";
 import { isExamStage } from "../../lib/exam/eligibility";
 import { examStageStats, latestResults, resultKey, viewResult } from "../../lib/exam/scoring";
 import type { ScoreBand } from "../../lib/scoring";
@@ -136,8 +136,8 @@ export function PipelineBoard({
     />
   );
 
-  const pipelineCols = columns.filter((c) => c.kind !== "rejected" && c.kind !== "withdrawn");
-  const outcomeCols = columns.filter((c) => c.kind === "rejected" || c.kind === "withdrawn");
+  const pipelineCols = columns.filter((c) => !isOutcomeKind(c.kind));
+  const outcomeCols = columns.filter((c) => isOutcomeKind(c.kind));
   const mobileCol = columns.find((c) => c.id === mobileStage) ?? columns[0];
 
   const board = (

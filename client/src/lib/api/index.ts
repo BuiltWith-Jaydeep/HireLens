@@ -10,4 +10,5 @@ export * from "./exams";
 export * from "./notifications";
 export * from "./analytics";
 export * from "./users";
+export * from "./auth";
 export * from "./upload";

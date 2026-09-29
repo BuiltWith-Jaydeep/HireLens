@@ -9,10 +9,13 @@ import {
   withdrawApplication,
   applyToJob,
   getApplication,
+  declineOffer,
+  finalizeJobClose,
 } from "./index";
 import { applyMany, createJobs, stageId } from "../../test/fixtures";
 import { FINAL_STAGE_ID } from "../pipeline";
-import { REJECTED_STAGE_ID, WITHDRAWN_STAGE_ID } from "../../types";
+import { DECLINED_STAGE_ID, REJECTED_STAGE_ID, WITHDRAWN_STAGE_ID } from "../../types";
+import { db } from "./store";
 
 /** Walk an application forward to the job's final stage one step at a time. */
 async function advanceToFinal(appId: string, stageNames: string[], job: { pipeline: { id: string; name: string }[] }) {
@@ -123,7 +126,7 @@ describe("apply", () => {
     const mine = (await getMyApplications(app.candidateId)).find((x) => x.id === app.id)!;
     expect(mine.matchScore).toBeUndefined();
     expect(mine.latestScore).toBeUndefined();
-    expect((await getApplication(app.id)).matchScore).toBeUndefined();
+    expect((await getApplication(app.id, app.candidateId)).matchScore).toBeUndefined();
   });
 
   it("refuses duplicates and non-published (closing) jobs", async () => {
@@ -148,7 +151,7 @@ describe("withdraw", () => {
   it("keeps the record as Withdrawn and notifies the job's recruiter", async () => {
     const { a } = await createJobs();
     const [app] = await applyMany(a, 1);
-    const w = await withdrawApplication(app.id);
+    const w = await withdrawApplication(app.id, app.candidateId);
     expect(w.stage.kind).toBe("withdrawn");
     expect((await getApplications(a.id)).find((x) => x.id === app.id)).toBeDefined();
     const recNotes = await getNotifications("u-rec-1");
@@ -160,6 +163,74 @@ describe("withdraw", () => {
     const [app] = await applyMany(a, 1);
     await advanceToFinal(app.id, ["Applied", "Exam", "Selected"], a);
     expect((await getApplications(a.id))[0].stageId).toBe(FINAL_STAGE_ID);
-    await expect(withdrawApplication(app.id)).rejects.toThrow(/can no longer be withdrawn/);
+    await expect(withdrawApplication(app.id, app.candidateId)).rejects.toThrow(/can no longer be withdrawn/);
+  });
+});
+
+describe("ownership", () => {
+  it("a candidate can't read or withdraw someone else's application", async () => {
+    const { a } = await createJobs();
+    const [app] = await applyMany(a, 1); // u-cand-1
+    await expect(getApplication(app.id, "u-cand-2")).rejects.toThrow(/couldn't find/);
+    await expect(withdrawApplication(app.id, "u-cand-2")).rejects.toThrow(/couldn't find/);
+    expect((await getApplication(app.id, "u-cand-1")).id).toBe(app.id);
+  });
+});
+
+describe("offer declined", () => {
+  it("the candidate declines from the final stage — seat freed, recruiter + admins told", async () => {
+    const { a } = await createJobs();
+    const [app] = await applyMany(a, 1);
+    await advanceToFinal(app.id, ["Applied", "Exam", "Selected"], a);
+
+    const d = await declineOffer(app.id, app.candidateId, "  Took another offer  ");
+    expect(d.stage.kind).toBe("declined");
+    expect(d.declineReason).toBe("Took another offer");
+    expect(d.timeline.at(-1)?.label).toBe("You declined the offer");
+    expect((await getNotifications("u-rec-1"))[0].kind).toBe("offer-declined");
+    expect((await getNotifications("u-admin-1"))[0].kind).toBe("offer-declined");
+    // The seat is free again: nobody is confirmed.
+    expect((await getApplications(a.id)).filter((x) => x.stageId === FINAL_STAGE_ID)).toHaveLength(0);
+  });
+
+  it("only from the final stage, only by the owner", async () => {
+    const { a } = await createJobs();
+    const [app] = await applyMany(a, 1);
+    await expect(declineOffer(app.id, app.candidateId)).rejects.toThrow(/can no longer be declined/);
+    await advanceToFinal(app.id, ["Applied", "Exam", "Selected"], a);
+    await expect(declineOffer(app.id, "u-cand-2")).rejects.toThrow(/couldn't find/);
+  });
+
+  it("the recruiter can mark it, and the candidate is notified", async () => {
+    const { a } = await createJobs();
+    const [app] = await applyMany(a, 1);
+    await advanceToFinal(app.id, ["Applied", "Exam", "Selected"], a);
+    const d = await updateApplicationStage(app.id, DECLINED_STAGE_ID, { reason: "Relocation" });
+    expect(d.stage.kind).toBe("declined");
+    expect(d.declineReason).toBe("Relocation");
+    expect((await getNotifications(app.candidateId))[0].message).toMatch(/offer declined/);
+    // Declined is final.
+    await expect(updateApplicationStage(app.id, FINAL_STAGE_ID)).rejects.toThrow(/final/);
+  });
+
+  it("can't be declined once the job is closed", async () => {
+    const { a } = await createJobs();
+    const [app] = await applyMany(a, 1);
+    await advanceToFinal(app.id, ["Applied", "Exam", "Selected"], a);
+    await finalizeJobClose(a.id, "u-admin-1", null);
+    await expect(declineOffer(app.id, app.candidateId)).rejects.toThrow(/can no longer be declined/);
+    await expect(updateApplicationStage(app.id, DECLINED_STAGE_ID)).rejects.toThrow(/closed/);
+  });
+
+  it("dropping below the vacancies resets the capacity notice so a later crossing fires again", async () => {
+    const { a } = await createJobs(); // vacancies 2
+    const [x, y, z] = await applyMany(a, 3);
+    await advanceToFinal(x.id, ["Applied", "Exam", "Selected"], a);
+    await advanceToFinal(y.id, ["Applied", "Exam", "Selected"], a);
+    expect(db.jobs.find((j) => j.id === a.id)!.capacityNotifiedAt).toBeTruthy();
+    await declineOffer(y.id, y.candidateId);
+    expect(db.jobs.find((j) => j.id === a.id)!.capacityNotifiedAt).toBeNull();
+    await advanceToFinal(z.id, ["Applied", "Exam", "Selected"], a);
+    expect(db.jobs.find((j) => j.id === a.id)!.capacityNotifiedAt).toBeTruthy();
   });
 });

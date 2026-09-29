@@ -19,6 +19,7 @@ import { toast } from "../../stores/uiStore";
 import {
   Button,
   Card,
+  ConfirmModal,
   PageHeader,
   Progress,
   Section,
@@ -118,7 +119,11 @@ export default function CandidateProfile() {
     }
   });
 
-  const handleResume = async (file: File | undefined) => {
+  // Replacing a resume overwrites the one on file and its AI score, so it
+  // asks first (the first upload doesn't).
+  const [pendingResume, setPendingResume] = useState<File | null>(null);
+
+  const handleResume = (file: File | undefined) => {
     if (!file) return;
     const check = validateResume(file);
     if (!check.ok) {
@@ -126,6 +131,11 @@ export default function CandidateProfile() {
       return;
     }
     setFileError(null);
+    if (query.data?.resume) setPendingResume(file);
+    else void uploadNewResume(file);
+  };
+
+  const uploadNewResume = async (file: File) => {
     setScoreError(null);
     setUploading(true);
     setProgress(0);
@@ -418,7 +428,11 @@ export default function CandidateProfile() {
                   type="file"
                   accept="application/pdf,.pdf"
                   className="sr-only"
-                  onChange={(e) => handleResume(e.target.files?.[0])}
+                  onChange={(e) => {
+                    handleResume(e.target.files?.[0]);
+                    // Let the same file be picked again after a Cancel.
+                    e.target.value = "";
+                  }}
                 />
                 <p className="text-center text-xs text-[var(--ink-muted)]">
                   PDF only, up to 5 MB · analyzed on every upload
@@ -428,6 +442,20 @@ export default function CandidateProfile() {
           </div>
         )}
       </StateWrapper>
+
+      <ConfirmModal
+        open={pendingResume !== null}
+        onClose={() => setPendingResume(null)}
+        onConfirm={() => {
+          const file = pendingResume;
+          setPendingResume(null);
+          if (file) void uploadNewResume(file);
+        }}
+        title="Replace your resume?"
+        description={`"${query.data?.resume?.fileName ?? "Your current resume"}" and its AI score will be replaced by "${pendingResume?.name ?? ""}". Applications you've already sent keep the resume they were sent with.`}
+        confirmLabel="Replace resume"
+        cancelLabel="Keep current"
+      />
     </div>
   );
 }

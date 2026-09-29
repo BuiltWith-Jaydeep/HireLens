@@ -14,6 +14,7 @@ import { toast } from "../../stores/uiStore";
 import {
   Button,
   CapacityMeter,
+  ConfirmModal,
   DataTable,
   EmptyState,
   JobStatusBadge,
@@ -59,10 +60,16 @@ export default function ManageJobs() {
     }
   };
 
-  const withdrawRequest = async (job: Job) => {
+  // Withdrawing re-opens the job and notifies every admin, so it asks first.
+  const [reopening, setReopening] = useState<Job | null>(null);
+  const withdrawRequest = (job: Job) => setReopening(job);
+  const confirmWithdraw = async () => {
+    const job = reopening;
+    if (!job) return;
     try {
       await cancelClose.mutateAsync(job.id);
       toast.success("Close request withdrawn", `"${job.title}" is open again.`);
+      setReopening(null);
     } catch (err) {
       const { message, action } = humanizeError(err);
       toast.error(message, action);
@@ -216,6 +223,17 @@ export default function ManageJobs() {
           onConfirm={confirmClose}
         />
       )}
+
+      <ConfirmModal
+        open={reopening !== null}
+        onClose={() => setReopening(null)}
+        onConfirm={confirmWithdraw}
+        title="Withdraw the close request?"
+        description={`"${reopening?.title ?? ""}" goes back on the job board and accepts applications again. The admins will be notified.`}
+        confirmLabel="Withdraw request"
+        cancelLabel="Keep closing"
+        loading={cancelClose.isPending}
+      />
     </div>
   );
 }

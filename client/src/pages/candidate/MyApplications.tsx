@@ -3,7 +3,7 @@
 // Filter/sort + a responsive table. NEVER shows scores or recruiter notes —
 // the candidate side simply never fetches evaluations (and the adapter strips
 // the AI match score). Each job has its own stage names, so the filter uses
-// progress (Applied / In progress / Selected / Rejected / Withdrawn) and the
+// progress (Applied / In progress / Selected / Rejected / Withdrawn / Offer declined) and the
 // badge shows that job's real stage.
 
 import { useMemo, useState } from "react";

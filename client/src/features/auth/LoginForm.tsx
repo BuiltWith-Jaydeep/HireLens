@@ -6,8 +6,8 @@ import { z } from "zod";
 import AuthLayout from "./AuthLayout";
 import { Eye, EyeOff, Mail, Lock, Sparkles, User, Briefcase, ShieldCheck } from "lucide-react";
 import { DEMO_USERS, HOME_FOR_ROLE, useSessionStore } from "../../stores/sessionStore";
-import { mockUsers } from "../../lib/api/mockData";
-import { getAccountStatus } from "../../lib/api";
+import { signInWithPassword } from "../../lib/api";
+import { humanizeError } from "../../components/ui/humanizeError";
 import type { Role, User as UserType } from "../../types";
 
 const loginSchema = z.object({
@@ -17,45 +17,6 @@ const loginSchema = z.object({
 });
 
 type LoginFormValues = z.infer<typeof loginSchema>;
-
-function findUserByEmail(email: string): UserType | null {
-  const norm = email.trim().toLowerCase();
-  if (norm === "recruiter@hirelens.com" || norm === "recruiter@example.com" || norm === "amit@hirelens.com") {
-    return DEMO_USERS.recruiter;
-  }
-  if (norm === "admin@hirelens.com" || norm === "admin@example.com" || norm === "neha@hirelens.com") {
-    return DEMO_USERS.admin;
-  }
-  if (
-    norm === "candidate@hirelens.com" ||
-    norm === "candidate@example.com" ||
-    norm === "priya@example.com" ||
-    norm === "user@example.com"
-  ) {
-    return DEMO_USERS.candidate;
-  }
-
-  const found = mockUsers.find((u) => u.email.toLowerCase() === norm);
-  if (found) return found;
-
-  return null;
-}
-
-function mockSignIn(values: LoginFormValues): Promise<UserType> {
-  return new Promise<UserType>((resolve, reject) => {
-    window.setTimeout(() => {
-      const user = findUserByEmail(values.email);
-      // Valid if recognized demo email and reasonable password, or legacy mock credential
-      if (user && values.password.length >= 6) {
-        resolve(user);
-      } else if (values.email === "user@example.com" && values.password === "Password1!") {
-        resolve(DEMO_USERS.candidate);
-      } else {
-        reject(new Error("invalid_credentials"));
-      }
-    }, 450);
-  });
-}
 
 export default function LoginForm() {
   const [showPassword, setShowPassword] = useState(false);
@@ -67,6 +28,9 @@ export default function LoginForm() {
   const signIn = useSessionStore((s) => s.signIn);
 
   const fromPath = (location.state as { from?: string } | undefined)?.from;
+  // Set when a session was ended for the user (e.g. the account no longer
+  // exists after a reload, or it was disabled).
+  const notice = (location.state as { notice?: string } | undefined)?.notice;
 
   const {
     register,
@@ -108,31 +72,24 @@ export default function LoginForm() {
     setSubmitError(null);
     setIsSubmitting(true);
     try {
-      const user = await mockSignIn(values);
-      // UML 3.2.2: a disabled (or deleted) account can't log in. Checked only
-      // after the credentials matched, so status never leaks to a bad guess.
-      const status = await getAccountStatus(user.id);
-      if (status === "disabled" || status === "deleted") {
-        setSubmitError(
-          "This account has been disabled, so you can't log in. Contact your HireLens admin to have it re-enabled."
-        );
-        return;
-      }
+      // Checks the live accounts: password, then disabled/deleted status
+      // (UML 3.2.2), so an admin's changes apply immediately.
+      const user = await signInWithPassword(values.email, values.password);
       handleSuccessfulLogin(user);
-    } catch {
-      setSubmitError(
-        "Invalid credentials. Use one of the demo logins (e.g. amit@hirelens.com / Password1!) or 1-click buttons above."
-      );
+    } catch (err) {
+      const { message, action } = humanizeError(err);
+      setSubmitError(action ? `${message} ${action}` : message);
     } finally {
       setIsSubmitting(false);
     }
   }
 
   function quickLogin(role: Role) {
-    const user = DEMO_USERS[role];
-    setValue("email", user.email, { shouldValidate: true });
-    setValue("password", "Password1!", { shouldValidate: true });
-    handleSuccessfulLogin(user);
+    const values = { email: DEMO_USERS[role].email, password: "Password1!", remember: false };
+    setValue("email", values.email, { shouldValidate: true });
+    setValue("password", values.password, { shouldValidate: true });
+    // Same checks as a typed login — a disabled demo account is refused too.
+    void onSubmit(values);
   }
 
   const canSubmit = isValid && !isSubmitting;
@@ -283,6 +240,12 @@ export default function LoginForm() {
         </div>
 
         {/* Global form errors */}
+        {notice && !submitError ? (
+          <div className="rounded-xl border border-amber-500/20 bg-amber-500/10 px-4 py-3 text-xs text-amber-400 font-mono tracking-wide leading-relaxed text-left">
+            {notice}
+          </div>
+        ) : null}
+
         {submitError ? (
           <div className="rounded-xl border border-rose-500/20 bg-rose-500/10 px-4 py-3 text-xs text-rose-500 font-mono tracking-wide leading-relaxed text-left">
             ⚠ {submitError}
