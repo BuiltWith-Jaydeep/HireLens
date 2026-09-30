@@ -4,11 +4,16 @@
 import type { ReactNode } from "react";
 import type { Role } from "../../types";
 import {
+  AuditIcon,
   BellIcon,
   BriefcaseIcon,
+  BuildingIcon,
   ChartIcon,
   DashboardIcon,
   FileTextIcon,
+  InboxIcon,
+  TagIcon,
+  TemplateIcon,
   UserIcon,
   UsersIcon,
 } from "../ui/icons";
@@ -46,13 +51,25 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: "/admin/jobs", label: "Jobs", icon: <BriefcaseIcon size={size} /> },
     { to: "/admin/recruiters", label: "Recruiters", icon: <UserIcon size={size} /> },
     { to: "/admin/users", label: "User management", icon: <UsersIcon size={size} /> },
-    { to: "/admin/analytics", label: "Org analytics", icon: <ChartIcon size={size} />, secondary: true },
+    { to: "/admin/analytics", label: "Company analytics", icon: <ChartIcon size={size} />, secondary: true },
+    { to: "/admin/company", label: "Company profile", icon: <BuildingIcon size={size} />, secondary: true },
+    { to: "/admin/audit", label: "Audit log", icon: <AuditIcon size={size} />, secondary: true },
     { to: "/admin/notifications", label: "Notifications", icon: <BellIcon size={size} />, badge: "notifications", secondary: true },
+  ],
+  superadmin: [
+    { to: "/super", label: "Overview", icon: <DashboardIcon size={size} />, end: true },
+    { to: "/super/requests", label: "Requests", icon: <InboxIcon size={size} /> },
+    { to: "/super/companies", label: "Companies", icon: <BuildingIcon size={size} /> },
+    { to: "/super/notifications", label: "Notifications", icon: <BellIcon size={size} />, badge: "notifications" },
+    { to: "/super/industries", label: "Industries", icon: <TagIcon size={size} />, secondary: true },
+    { to: "/super/templates", label: "Pipeline templates", icon: <TemplateIcon size={size} />, secondary: true },
+    { to: "/super/audit", label: "Audit log", icon: <AuditIcon size={size} />, secondary: true },
   ],
 };
 
 export const ROLE_TAGLINE: Record<Role, string> = {
   candidate: "Track your applications",
   recruiter: "Run your hiring pipeline",
-  admin: "Organisation oversight",
+  admin: "Your company's hiring",
+  superadmin: "HireLens platform",
 };

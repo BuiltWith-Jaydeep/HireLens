@@ -2,9 +2,28 @@
 // Written BEFORE any page that consumes it (rules.md Part A: "Types first").
 // These interfaces are the draft of the future Prisma schema (architecture.md §6).
 
-export type Role = "candidate" | "recruiter" | "admin";
+/**
+ * candidate  — a job seeker; self-registers; belongs to no company.
+ * recruiter  — hires for ONE company; self-registers (a company admin approves
+ *              the request) or is created by that company's admin.
+ * admin      — the company's admin (its CEO / owner). Exactly one per company;
+ *              registers the company, a HireLens super-admin approves it.
+ * superadmin — the HireLens platform owner. Seeded, never self-registers, and
+ *              logs in only through the hidden passphrase gate. Governs
+ *              companies; never sees any company's candidates or boards.
+ */
+export type Role = "candidate" | "recruiter" | "admin" | "superadmin";
 
-export type UserStatus = "active" | "invited" | "disabled";
+/**
+ * active   — can log in.
+ * invited  — a recruiter created by their company admin who hasn't finished
+ *            first-login setup (email code + own password) yet.
+ * pending  — a self-signup waiting for email verification and/or approval
+ *            (see AccessRequest for which step).
+ * rejected — the signup was not approved; can apply again after the cooldown.
+ * disabled — blocked from logging in.
+ */
+export type UserStatus = "active" | "invited" | "pending" | "rejected" | "disabled";
 
 export interface User {
   id: string;
@@ -17,10 +36,19 @@ export interface User {
    *  disabled = blocked from logging in (their published jobs stay live). */
   status: UserStatus;
   createdAt: string;
-  /** Recruiter basics captured by the admin (UML "company basics"). */
   phone?: string;
+  /** The company a recruiter or admin belongs to (null for candidates and
+   *  the super-admin). Every company-scoped rule keys off this id. */
+  companyId?: string | null;
+  /** Display copy of the company's name, filled in by the API at read time
+   *  from `companyId` — never stored or edited on its own. */
   company?: string;
   designation?: string;
+  /** Recruiter's / admin's LinkedIn URL given at signup (profile or page). */
+  linkedIn?: string;
+  /** When the email address was proven with a one-time code. No login
+   *  (any role) before this is set. */
+  emailVerifiedAt?: string | null;
   /** Soft delete (UML): the row stays for history, hidden from lists. */
   deletedAt?: string | null;
 }
@@ -39,7 +67,7 @@ export interface CandidateProfile {
 }
 
 export interface ResumeFile {
-  /** Storage key — in the backend phase this is the Cloudflare R2 object key. */
+  /** Storage key — in the backend phase this is the Backblaze B2 object key. */
   key: string;
   fileName: string;
   sizeBytes: number;
@@ -63,17 +91,22 @@ export interface ResumeScore {
 export const ROLE_LABEL: Record<Role, string> = {
   candidate: "Candidate",
   recruiter: "Recruiter",
-  admin: "Admin",
+  admin: "Company admin",
+  superadmin: "Super admin",
 };
 
 export const USER_STATUS_LABEL: Record<UserStatus, string> = {
   active: "Active",
   invited: "Invited",
+  pending: "Pending approval",
+  rejected: "Rejected",
   disabled: "Disabled",
 };
 
 export const USER_STATUS_COLOR: Record<UserStatus, string> = {
   active: "var(--success)",
   invited: "var(--warning)",
+  pending: "var(--info)",
+  rejected: "var(--danger)",
   disabled: "var(--ink-muted)",
 };

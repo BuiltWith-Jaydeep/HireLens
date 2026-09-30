@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   APPLIED_STAGE_ID,
   FINAL_STAGE_ID,
-  PIPELINE_TEMPLATES,
   allowedTargets,
   buildPipeline,
   capacity,
   capacityMessage,
   capacityNoticeAction,
   checkMove,
+  defaultTemplate,
   matchTemplate,
   needsConfirm,
   occupiedRemovedStages,
@@ -18,6 +18,7 @@ import {
   validatePipeline,
 } from "./pipeline";
 import { DECLINED_STAGE_ID, REJECTED_STAGE_ID, WITHDRAWN_STAGE_ID, type PipelineStage } from "../types";
+import { GLOBAL_TEMPLATES, fromTemplate } from "../test/fixtures";
 
 const jobA = { pipeline: buildPipeline(["Applied", "Exam", "Selected"]), status: "published" as const };
 const jobB = {
@@ -27,19 +28,24 @@ const jobB = {
 const idOf = (p: PipelineStage[], name: string) => p.find((s) => s.name === name)!.id;
 
 describe("templates & building", () => {
-  it("offers the agreed templates", () => {
-    expect(PIPELINE_TEMPLATES.map((t) => t.name)).toEqual([
+  it("seeds the agreed global templates — for every kind of company, with one default", () => {
+    expect(GLOBAL_TEMPLATES.map((t) => t.name)).toEqual([
       "Standard",
       "Quick exam",
       "Technical",
       "Full corporate",
       "Two exams",
+      "Walk-in / Store staff",
+      "Skilled trade",
+      "Creative / portfolio",
     ]);
+    expect(GLOBAL_TEMPLATES.filter((t) => t.isDefault).map((t) => t.id)).toEqual(["standard"]);
+    expect(defaultTemplate(GLOBAL_TEMPLATES)?.id).toBe("standard");
   });
 
   it("locks the first stage as Applied and the last as the final stage", () => {
-    for (const t of PIPELINE_TEMPLATES) {
-      const p = pipelineFromTemplate(t.id);
+    for (const t of GLOBAL_TEMPLATES) {
+      const p = pipelineFromTemplate(t);
       expect(p[0].id).toBe(APPLIED_STAGE_ID);
       expect(p[p.length - 1].id).toBe(FINAL_STAGE_ID);
       expect(p.map((s) => s.order)).toEqual(p.map((_, i) => i));
@@ -53,9 +59,9 @@ describe("templates & building", () => {
   });
 
   it("recognises an untouched template and reports custom otherwise", () => {
-    expect(matchTemplate(pipelineFromTemplate("technical"))).toBe("technical");
-    const renamed = pipelineFromTemplate("technical").map((s, i) => (i === 1 ? { ...s, name: "Aptitude" } : s));
-    expect(matchTemplate(renamed)).toBeNull();
+    expect(matchTemplate(fromTemplate("technical"), GLOBAL_TEMPLATES)).toBe("technical");
+    const renamed = fromTemplate("technical").map((s, i) => (i === 1 ? { ...s, name: "Aptitude" } : s));
+    expect(matchTemplate(renamed, GLOBAL_TEMPLATES)).toBeNull();
   });
 });
 

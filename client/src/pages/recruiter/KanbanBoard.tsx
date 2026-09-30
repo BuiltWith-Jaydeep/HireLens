@@ -53,8 +53,13 @@ export default function KanbanBoard() {
   const navigate = useNavigate();
   const user = useSessionStore((s) => s.user);
   const job = useJob(jobId);
-  const apps = useApplications(jobId);
-  const results = useExamResults(jobId);
+  // Owners only (UML: each recruiter sees only their own jobs). Decided from
+  // the job alone — another recruiter's applicants are never even requested
+  // (the API refuses them anyway).
+  const notOwner = Boolean(job.data && job.data.postedByRecruiterId !== user?.id);
+  const ownJobId = job.data && !notOwner ? jobId : undefined;
+  const apps = useApplications(ownJobId);
+  const results = useExamResults(ownJobId);
 
   return (
     <div className="flex flex-col gap-6">
@@ -88,8 +93,16 @@ export default function KanbanBoard() {
       />
 
       <ErrorBoundary area="the pipeline board">
+        {notOwner ? (
+          <EmptyState
+            icon={<UsersIcon size={24} />}
+            title="This board belongs to another recruiter"
+            description="You can only manage the pipelines of jobs you own."
+            action={{ label: "Back to my jobs", onClick: () => navigate("/recruiter/jobs") }}
+          />
+        ) : (
         <StateWrapper
-          isLoading={job.isLoading || apps.isLoading || results.isLoading}
+          isLoading={job.isLoading || !ownJobId || apps.isLoading || results.isLoading}
           isError={job.isError || apps.isError || results.isError}
           error={job.error ?? apps.error ?? results.error}
           data={
@@ -116,20 +129,9 @@ export default function KanbanBoard() {
           }
           empty={null}
         >
-          {({ job: j, apps: rows, results: examRows }) =>
-            j.postedByRecruiterId !== user?.id ? (
-              // Owners only (UML: each recruiter sees only their own jobs).
-              <EmptyState
-                icon={<UsersIcon size={24} />}
-                title="This board belongs to another recruiter"
-                description="You can only manage the pipelines of jobs you own."
-                action={{ label: "Back to my jobs", onClick: () => navigate("/recruiter/jobs") }}
-              />
-            ) : (
-              <Board job={j} apps={rows} examResults={examRows} />
-            )
-          }
+          {({ job: j, apps: rows, results: examRows }) => <Board job={j} apps={rows} examResults={examRows} />}
         </StateWrapper>
+        )}
       </ErrorBoundary>
     </div>
   );

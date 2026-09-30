@@ -7,6 +7,7 @@ import {
   getRecruiterAnalytics,
 } from "../lib/api";
 import { qk } from "./queryKeys";
+import { useSessionStore } from "../stores/sessionStore";
 
 export function useRecruiterAnalytics(recruiterId: string | undefined) {
   return useQuery({
@@ -28,9 +29,12 @@ export function useJobPipelineAnalytics(
   });
 }
 
+/** The signed-in admin's company, never another company. */
 export function useOrgAnalytics() {
+  const adminId = useSessionStore((s) => s.user?.id);
   return useQuery({
     queryKey: qk.orgAnalytics(),
-    queryFn: getOrgAnalytics,
+    queryFn: () => getOrgAnalytics(adminId as string),
+    enabled: Boolean(adminId),
   });
 }

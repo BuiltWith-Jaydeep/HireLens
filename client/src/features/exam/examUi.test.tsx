@@ -11,7 +11,8 @@ import KanbanBoard from "../../pages/recruiter/KanbanBoard";
 import { PipelineBuilder } from "../jobs/PipelineBuilder";
 import { renderApp } from "../../test/render";
 import { getApplications, getExamResults } from "../../lib/api";
-import { pipelineFromTemplate, sorted, validatePipeline } from "../../lib/pipeline";
+import { sorted, validatePipeline } from "../../lib/pipeline";
+import { GLOBAL_TEMPLATES, fromTemplate } from "../../test/fixtures";
 import type { PipelineStage } from "../../types";
 
 const board = (jobId: string) =>
@@ -138,7 +139,7 @@ function Harness({ initial, resultCounts }: { initial: PipelineStage[]; resultCo
   const [value, setValue] = useState(initial);
   return (
     <>
-      <PipelineBuilder value={value} onChange={setValue} issues={validatePipeline(value)} resultCounts={resultCounts} />
+      <PipelineBuilder templates={GLOBAL_TEMPLATES} value={value} onChange={setValue} issues={validatePipeline(value)} resultCounts={resultCounts} />
       <output data-testid="types">{sorted(value).map((s) => `${s.name}:${s.type ?? "normal"}`).join(" > ")}</output>
     </>
   );
@@ -146,7 +147,7 @@ function Harness({ initial, resultCounts }: { initial: PipelineStage[]; resultCo
 
 describe("Pipeline Builder exam stages", () => {
   it("the Quick exam template creates an exam stage with editable settings", () => {
-    render(<Harness initial={pipelineFromTemplate("quick-exam")} />);
+    render(<Harness initial={fromTemplate("quick-exam")} />);
     expect(screen.getByTestId("types")).toHaveTextContent("Applied:normal > Exam:exam > Selected:normal");
     const settings = screen.getByRole("group", { name: "Exam settings" });
     expect(within(settings).getByLabelText("Who can receive results")).toHaveValue("in-stage");
@@ -159,7 +160,7 @@ describe("Pipeline Builder exam stages", () => {
   });
 
   it("toggles a normal stage into an exam stage and back", async () => {
-    render(<Harness initial={pipelineFromTemplate("standard")} />);
+    render(<Harness initial={fromTemplate("standard")} />);
     await userEvent.click(screen.getByRole("button", { name: "Exam stage: Screening" }));
     expect(screen.getByTestId("types")).toHaveTextContent("Screening:exam");
     await userEvent.type(screen.getByLabelText("Pass mark % (optional)"), "150");
@@ -169,7 +170,7 @@ describe("Pipeline Builder exam stages", () => {
   });
 
   it("locks an exam stage that already has results", () => {
-    const initial = pipelineFromTemplate("quick-exam");
+    const initial = fromTemplate("quick-exam");
     render(<Harness initial={initial} resultCounts={{ [initial[1].id]: 3 }} />);
     expect(screen.getByRole("button", { name: "Exam stage: Exam" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Remove Exam" })).toBeDisabled();

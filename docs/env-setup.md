@@ -1,0 +1,135 @@
+# HireLens — Environment setup (backend phase)
+
+> How to create every outside account the backend needs, and exactly which value goes
+> into which env variable. Companion to [architecture.md](architecture.md) and [memory.md](memory.md).
+> **Last updated:** 2026-09-29
+
+**Never paste a secret into chat, a commit or a screenshot.** Put values only into
+`server/.env` / `client/.env` (both git-ignored). `*.env.example` files hold names and dummy values only.
+
+---
+
+## 0. Decisions behind this setup (2026-09-29)
+
+| Topic | Choice | Why |
+|---|---|---|
+| Hosting | **Vercel for frontend AND backend** (Hobby), function region **Singapore `sin1`**, Express on the **Node runtime** | One platform and one push; same domain, so the auth cookie is first-party with no proxy; no Render-style 1-minute sleep. Replaces Render. Hobby = non-commercial use only. |
+| Database | **Neon**, one project `hirelens`, region **AWS Singapore**, branches `main` (production) + `dev` (localhost **and** server tests) | Closest Neon region to India (no Mumbai), next to the `sin1` functions. Tests reset the `dev` branch, never `main`. |
+| ORM connection | **Prisma 7 + `@prisma/adapter-pg`** | Prisma 7 requires a driver adapter. App uses the **pooled** URL (many function instances → pooling matters), migrations the **direct** URL (the pooler breaks migration locks). |
+| Runtime | **bun** for installs, scripts, local dev and tests; **Node** in production on Vercel | Vercel's Bun runtime is still Beta. So the server code avoids Bun-only APIs (`Bun.s3`, `Bun.password`). |
+| File storage | **Backblaze B2**, region **EU Central (Amsterdam)**, one private bucket with `dev/` and `prod/` prefixes | 10 GB free with **no card**; S3-compatible; presigned URLs + CORS supported. No Asia region exists — Amsterdam is closest. Replaces Cloudflare R2 (needs a card). |
+| S3 client | **AWS SDK v3** (`@aws-sdk/client-s3` + `@aws-sdk/s3-request-presigner`) | Works on Node (Vercel) and Bun (local). |
+| Vercel limits the design follows | Files never pass through the API (4.5 MB body limit): the signup score preview and exam PDF/OCR first upload to B2, then the server reads them from B2. Rate-limit and lockout counters live in **Postgres** (functions don't share memory). Emails sent after the response use `waitUntil`. | |
+| Email | **Resend**, no domain yet, `EMAIL_MODE=log` in dev | Without a verified domain Resend's test sender only delivers to your own account email. Verify a domain before the live demo. |
+| AI | **Gemini `gemini-3.5-flash-lite`** (model name in `GEMINI_MODEL`) | `gemini-2.0-flash-lite` (old docs) was shut down 2026-06-01. A Google AI Pro subscription does **not** add Gemini API quota — the API free tier is separate. |
+| Session | JWT in an httpOnly cookie, **1 day** | Plus bcrypt, rate limits (IP + email), same error for wrong email/password, account lockout, `tokenVersion` logout-everywhere, strong password rule. |
+| CAPTCHA | **Cloudflare Turnstile** on login, signup, forgot password, recruiter access request | Free; test keys work on localhost with no setup. |
+| API URL | `VITE_API_BASE_URL=/api` everywhere: Vite proxy → `localhost:5000` in dev, same Vercel domain in production | Same-origin in both, so cookies behave the same. |
+| Mocks | Deleted once the backend is up; client tests move to **MSW** | Server rules are tested with `bun test` + Supertest. |
+
+---
+
+## 1. Neon (database) → `DATABASE_URL`, `DIRECT_URL`
+
+1. Sign in at **console.neon.tech**.
+2. **New project** → Name `hirelens` → Postgres version: the default → Region **AWS Asia Pacific (Singapore)** → Create.
+   *The region can't be changed later.*
+3. Left menu **Branches**: the default branch (`main` / `production`) is production. Click **Create branch** → name `dev` → parent: the default branch → Create.
+4. Open the project **Dashboard → Connect**:
+   - Branch: **dev** · Database: `neondb` · Role: `neondb_owner`.
+   - **Connection pooling ON** → copy the string (hostname contains `-pooler`) → paste as `DATABASE_URL` in `server/.env`.
+   - **Connection pooling OFF** → copy again (no `-pooler`) → paste as `DIRECT_URL`.
+5. Do **not** put the `main` branch strings in your local `.env`. They go into Vercel only, at deployment.
+
+## 2. Backblaze B2 (files) → `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`
+
+1. Sign up at **backblaze.com → B2 Cloud Storage → Sign up**. On the sign-up form choose region **EU Central**. *Fixed per account.* No card needed for the first 10 GB.
+2. Verify your email.
+3. **Buckets → Create a Bucket**: name e.g. `hirelens-files-jaydeep` (must be globally unique) → Files in bucket: **Private** → Default encryption: Enable → Object Lock: Disable → Create.
+   Paste the name as `S3_BUCKET`.
+4. On the bucket card, read **Endpoint** (e.g. `s3.eu-central-003.backblazeb2.com`). If the number after `eu-central-` differs from `003`, change **both** `S3_ENDPOINT` and `S3_REGION` to match.
+5. **Application Keys → Add a New Application Key**: name `hirelens-server` → Allow access to bucket: **only your bucket** → Type of access: **Read and Write** → file name prefix and duration: leave empty → Create.
+   - `keyID` → `S3_ACCESS_KEY_ID`
+   - `applicationKey` → `S3_SECRET_ACCESS_KEY` — **shown only once**; copy it immediately.
+   - Never use the *Master Application Key*.
+6. **Lifecycle Settings → "Keep only the last version of the file"** → Update Bucket. The default ("Keep all versions") only *hides* deleted files, so deleted resumes (personal data) would stay stored and keep using the 10 GB.
+7. Bucket CORS (so the browser can upload directly) is set up later, in the uploads phase.
+
+## 3. Resend (email) → `RESEND_API_KEY`
+
+1. Sign up at **resend.com** with the email you want test emails delivered to.
+2. **API Keys → Create API Key**: name `hirelens-dev` → Permission **Sending access** → Create → copy `re_…` → `RESEND_API_KEY`.
+3. Leave `EMAIL_FROM=HireLens <onboarding@resend.dev>` and `EMAIL_MODE=log` for now.
+4. Later (before the demo): buy/verify a domain under **Domains** (DNS records), then change `EMAIL_FROM`.
+
+## 3b. Gmail SMTP (the email actually used now) → `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM`
+
+Resend can't send *as* an `@gmail.com` address (gmail.com's DMARC policy is quarantine), and without a domain it only mails you. Gmail SMTP sends from your Gmail to anyone (500 recipients/day), so `EMAIL_PROVIDER=gmail` until a domain exists.
+
+1. In the sending Google account: **Security → 2-Step Verification → Turn on** (App Passwords don't exist without it).
+2. Open **myaccount.google.com/apppasswords** → App name `HireLens` → **Create** → copy the 16 letters (no spaces) → `SMTP_PASS`.
+3. `SMTP_USER` and the address in `EMAIL_FROM` must be that same Gmail address — Gmail rewrites any other sender.
+
+## 4. Google Gemini (AI) → `GEMINI_API_KEY`
+
+1. Go to **aistudio.google.com** → **Get API key** → **Create API key** (in a new or existing Google Cloud project).
+2. Copy it → `GEMINI_API_KEY`.
+3. Leave billing off, so you stay on the free tier. AI Studio's **Rate limits** page shows your exact quota for `gemini-3.5-flash-lite`.
+4. Read Google's Gemini API terms for the free tier: free-tier prompts may be used to improve Google products. That matters because resumes contain personal data.
+
+## 5. Cloudflare Turnstile (CAPTCHA) → `VITE_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`
+
+The files already hold Cloudflare's **always-pass test keys**, so this step is optional until deployment.
+
+1. Create a free Cloudflare account at **dash.cloudflare.com** (no card needed for Turnstile).
+2. **Application security → Turnstile → Add widget manually** (not "Set up with Spin", which has an AI agent write the integration code): name `HireLens` → Hostnames: `localhost` (add the Vercel domain later) → Widget mode: **Managed** → Create.
+3. **Site Key** → `VITE_TURNSTILE_SITE_KEY` in `client/.env`; **Secret Key** → `TURNSTILE_SECRET_KEY` in `server/.env`. Always swap both together.
+
+## 6. Vercel (deployment)
+
+Nothing to do yet. At deployment the same variable names go into **Vercel → Project → Settings → Environment Variables** with production values: a new `JWT_SECRET`, the Neon **`main`** strings, `STORAGE_PREFIX=prod`, `NODE_ENV=production`, `CLIENT_URL` = the Vercel URL, and the real Turnstile keys (with the Vercel domain added to the widget).
+
+---
+
+## 7. Hidden super-admin gate (passphrase)
+
+The super-admin logs in only through the gesture on `/login` (docs/signup-and-approval-flow.md §11).
+**Never write the passphrase in a file.** Put only its hash in `client/.env`:
+
+```bash
+bun -e 'import {createHash} from "node:crypto"; console.log(createHash("sha256").update("YOUR-PASSPHRASE").digest("hex"))'
+```
+
+Paste the output as `VITE_SUPERADMIN_PASSPHRASE_SHA256=` (set the same in Vercel for the live demo),
+then **restart `bun run dev`** — Vite reads `.env` only at start-up. How to use the gate, step by
+step: [signup-and-approval-flow.md §11.1](signup-and-approval-flow.md).
+Empty = the gate never opens. Because every `VITE_` value ships to the browser, use a long
+passphrase; in phase B8 the check moves to the server with a bcrypt hash in `server/.env`
+(`SUPERADMIN_PASSPHRASE_HASH`) and the client variable is deleted.
+
+## Variable reference
+
+| File | Variable | Source | Secret? |
+|---|---|---|---|
+| server | `PORT`, `NODE_ENV`, `CLIENT_URL` | preset | no |
+| server | `JWT_SECRET` | generated (`bun -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`) | **yes** |
+| server | `JWT_EXPIRES_IN` | preset `1d` | no |
+| server | `DATABASE_URL`, `DIRECT_URL` | Neon §1 | **yes** |
+| server | `S3_ENDPOINT`, `S3_REGION` | B2 §2 step 4 | no |
+| server | `S3_BUCKET` | B2 §2 step 3 | no |
+| server | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | B2 §2 step 5 | **yes** |
+| server | `STORAGE_PREFIX` | `dev` locally, `prod` on Vercel | no |
+| server | `RESEND_API_KEY` | Resend §3 | **yes** |
+| server | `EMAIL_FROM`, `EMAIL_MODE` | preset | no |
+| server | `GEMINI_API_KEY` | Gemini §4 | **yes** |
+| server | `GEMINI_MODEL` | preset `gemini-3.5-flash-lite` | no |
+| server | `TURNSTILE_SECRET_KEY` | Turnstile §5 (test key preset) | **yes** |
+| client | `VITE_API_BASE_URL` | preset `/api` | no (public) |
+| client | `VITE_TURNSTILE_SITE_KEY` | Turnstile §5 (test key preset) | no (public) |
+| client | `VITE_SUPPORT_EMAIL` | the contact shown on /terms and /privacy (placeholder `support@hirelens.app`) | no (public) |
+| client | `VITE_SUPERADMIN_PASSPHRASE_SHA256` | SHA-256 hex of the hidden super-admin passphrase (see §7). **Frontend phase only** — removed in phases.md B8 | public by nature (never the passphrase itself) |
+| server | `SUPERADMIN_PASSPHRASE_HASH` | from B8: bcrypt hash of the passphrase (§7) | **yes** |
+| server | `CRON_SECRET` | from B7: protects the daily expiry sweep route | **yes** |
+| server | `SUPERADMIN_EMAIL`, `SUPERADMIN_NAME` | from B3: the seeded super-admin (your own inbox — receives "new company waiting" emails). Dev falls back to `rhea@hirelens.app` / Rhea Menon; the production seed refuses to run without them | no (but personal — keep out of git) |
+
+**Paste rules:** one `NAME=value` per line, no spaces around `=`, no quotes needed. Replace the whole `PASTE_…` placeholder.

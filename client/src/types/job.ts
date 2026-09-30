@@ -42,6 +42,10 @@ export interface Job {
   /** Bullet lists rendered on the job detail page. */
   responsibilities: string[];
   requirements: string[];
+  /** The company that owns the job. Every job read and write is scoped by it. */
+  companyId: string;
+  /** Display copy of the company's name, set from `companyId` by the API
+   *  (never typed by the recruiter — S12). */
   company: string;
   location: string;
   type: JobType;

@@ -6,9 +6,11 @@
 import { Link, useNavigate } from "react-router-dom";
 import { useOrgAnalytics } from "../../hooks/useAnalytics";
 import { useAllJobs } from "../../hooks/useJobs";
+import { useRecruiterRequests } from "../../hooks/usePlatform";
 import { useSessionStore } from "../../stores/sessionStore";
 import {
   AchievementState,
+  Banner,
   Button,
   Card,
   CapacityMeter,
@@ -45,7 +47,7 @@ export default function AdminDashboard() {
     <div className="flex flex-col gap-8">
       <PageHeader
         title={`Welcome back, ${firstName}`}
-        description="Organisation-wide hiring activity across every recruiter and job."
+        description={`Hiring across ${user?.company ?? "your company"} — every recruiter and job.`}
         action={
           <Button onClick={() => navigate("/admin/recruiters")} leftIcon={<UserPlusIcon size={16} />}>
             Manage recruiters
@@ -53,6 +55,7 @@ export default function AdminDashboard() {
         }
       />
 
+      <RequestsBanner />
       <AttentionSection />
 
       <StateWrapper
@@ -161,6 +164,26 @@ export default function AdminDashboard() {
 }
 
 /** Jobs waiting on the admin, then open jobs at capacity. Own data + states. */
+/** Recruiters waiting for this admin's approval (their own section fails
+ *  silently to nothing — the Recruiters page shows the full state). */
+function RequestsBanner() {
+  const requests = useRecruiterRequests();
+  const count = requests.data?.length ?? 0;
+  if (!count) return null;
+  return (
+    <Banner
+      tone="info"
+      action={
+        <Link to="/admin/recruiters?tab=requests" className="text-sm font-semibold no-underline" style={{ color: "var(--role)" }}>
+          Review {count === 1 ? "it" : "them"}
+        </Link>
+      }
+    >
+      {count} recruiter{count === 1 ? " is" : "s are"} waiting for your approval to join your company.
+    </Banner>
+  );
+}
+
 function AttentionSection() {
   const jobs = useAllJobs();
   const pending = jobs.data?.filter((j) => j.status === "closing") ?? [];

@@ -2,8 +2,9 @@
 //   Job A: Applied → Exam → Selected
 //   Job B: Applied → Technical Interview → Coding Round → HR Interview → Selected
 
-import { applyToJob, createJob } from "../lib/api";
-import { buildPipeline } from "../lib/pipeline";
+import { applyToJob, createJob, getOutbox, type ApiError } from "../lib/api";
+import { buildPipeline, pipelineFromTemplate } from "../lib/pipeline";
+import { mockTemplates } from "../lib/api/mockPlatform";
 import type { Job, JobInput } from "../types";
 
 export function jobInput(
@@ -13,7 +14,7 @@ export function jobInput(
 ): JobInput {
   return {
     title,
-    company: "HireLens",
+    company: "HireLens Labs",
     description: "A role described in more than forty characters, for the tests.",
     responsibilities: [],
     requirements: ["TypeScript", "React"],
@@ -66,3 +67,31 @@ export async function applyMany(job: Job, count: number) {
 }
 
 export const stageId = (job: Job, name: string) => job.pipeline.find((s) => s.name === name)!.id;
+
+/** The 6-digit code in the newest email sent to `to` (the Dev inbox). */
+export async function latestCode(to: string): Promise<string> {
+  const mail = (await getOutbox()).find((m) => m.to === to.toLowerCase() && /\d{6}/.test(m.subject));
+  if (!mail) throw new Error(`no code emailed to ${to}`);
+  return mail.subject.match(/(\d{6})/)![1];
+}
+
+/** The ApiError a call is refused with (fails the test if it succeeds). */
+export async function refusal(p: Promise<unknown>): Promise<ApiError> {
+  try {
+    await p;
+  } catch (err) {
+    return err as ApiError;
+  }
+  throw new Error("expected the call to be refused");
+}
+
+/** The seeded GLOBAL pipeline templates (the rows the app loads from the
+ *  PipelineTemplate table), for component tests that render the builder. */
+export const GLOBAL_TEMPLATES = mockTemplates.filter((t) => t.scope === "global");
+
+/** A pipeline built from the seeded global template with this id. */
+export function fromTemplate(id: string) {
+  const t = GLOBAL_TEMPLATES.find((x) => x.id === id);
+  if (!t) throw new Error(`no seeded template ${id}`);
+  return pipelineFromTemplate(t);
+}

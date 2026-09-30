@@ -19,20 +19,28 @@ import {
   type ProfileInput,
 } from "../lib/api";
 import { invalidateHiring, qk } from "./queryKeys";
+import { useSessionStore } from "../stores/sessionStore";
+
+/** The signed-in user's id — the actor every admin call is made as (the
+ *  backend reads it from the session cookie instead). */
+const useActorId = () => useSessionStore((s) => s.user?.id ?? "");
 
 export function useUsers() {
-  return useQuery({ queryKey: qk.users(), queryFn: getUsers });
+  const adminId = useActorId();
+  return useQuery({ queryKey: qk.users(), queryFn: () => getUsers(adminId), enabled: Boolean(adminId) });
 }
 
 export function useRecruiters() {
-  return useQuery({ queryKey: qk.recruiters(), queryFn: getRecruiters });
+  const adminId = useActorId();
+  return useQuery({ queryKey: qk.recruiters(), queryFn: () => getRecruiters(adminId), enabled: Boolean(adminId) });
 }
 
 export function useRecruiter(id: string | undefined) {
+  const adminId = useActorId();
   return useQuery({
     queryKey: qk.recruiter(id ?? ""),
-    queryFn: () => getRecruiter(id as string),
-    enabled: Boolean(id),
+    queryFn: () => getRecruiter(adminId, id as string),
+    enabled: Boolean(id && adminId),
   });
 }
 
@@ -46,31 +54,38 @@ function useInvalidateUsers() {
   };
 }
 
-/** The ONLY recruiter-creation path in the app (prd.md §3). */
+/** The admin adds a recruiter to their own company (alongside self-signup
+ *  requests, which the admin approves under Access requests). */
 export function useCreateRecruiter() {
+  const adminId = useActorId();
   const invalidate = useInvalidateUsers();
   return useMutation({
-    mutationFn: (input: CreateRecruiterInput) => createRecruiter(input),
+    mutationFn: (input: CreateRecruiterInput) => createRecruiter(adminId, input),
     onSuccess: invalidate,
   });
 }
 
 export function useUpdateRecruiter() {
+  const adminId = useActorId();
   const invalidate = useInvalidateUsers();
   return useMutation({
     mutationFn: ({ id, input }: { id: string; input: CreateRecruiterInput }) =>
-      updateRecruiter(id, input),
+      updateRecruiter(adminId, id, input),
     onSuccess: invalidate,
   });
 }
 
 export function useResetRecruiterPassword() {
+  const adminId = useActorId();
+  const invalidate = useInvalidateUsers();
   return useMutation({
-    mutationFn: (id: string) => resetRecruiterPassword(id),
+    mutationFn: (id: string) => resetRecruiterPassword(adminId, id),
+    onSuccess: invalidate,
   });
 }
 
 export function useSetUserStatus() {
+  const adminId = useActorId();
   const invalidate = useInvalidateUsers();
   return useMutation({
     mutationFn: ({
@@ -82,16 +97,17 @@ export function useSetUserStatus() {
       status: "active" | "disabled";
       /** Required when disabling a recruiter who owns active jobs. */
       reassignToId?: string;
-    }) => setUserStatus(id, status, reassignToId),
+    }) => setUserStatus(adminId, id, status, reassignToId),
     onSuccess: invalidate,
   });
 }
 
 export function useDeleteRecruiter() {
+  const adminId = useActorId();
   const invalidate = useInvalidateUsers();
   return useMutation({
     mutationFn: ({ id, reassignToId }: { id: string; reassignToId?: string }) =>
-      deleteRecruiter(id, reassignToId),
+      deleteRecruiter(adminId, id, reassignToId),
     onSuccess: invalidate,
   });
 }

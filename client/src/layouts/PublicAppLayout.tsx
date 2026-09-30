@@ -92,9 +92,17 @@ export function PublicAppLayout() {
       <footer className="mt-8 border-t border-[var(--glass-border-soft)] py-6">
         <div className="mx-auto flex w-full max-w-[1400px] flex-col items-center justify-between gap-2 px-4 text-sm text-[var(--ink-muted)] sm:flex-row sm:px-6 lg:px-8">
           <p>© {new Date().getFullYear()} HireLens</p>
-          <Link to="/" className="hover:text-[var(--ink)]">
-            Back to home
-          </Link>
+          <nav className="flex items-center gap-4" aria-label="Footer">
+            <Link to="/terms" className="hover:text-[var(--ink)]">
+              Terms
+            </Link>
+            <Link to="/privacy" className="hover:text-[var(--ink)]">
+              Privacy
+            </Link>
+            <Link to="/" className="hover:text-[var(--ink)]">
+              Back to home
+            </Link>
+          </nav>
         </div>
       </footer>
     </div>

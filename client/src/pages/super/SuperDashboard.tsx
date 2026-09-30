@@ -1,0 +1,67 @@
+// Super-admin overview — 👑 (/super). Counts only: the platform owner
+// governs companies and never browses a company's candidates or boards.
+
+import { Link } from "react-router-dom";
+import { Card, EmptyState, PageHeader, Section, SkeletonTiles, StatTile, StateWrapper } from "../../components/ui";
+import { ArrowRightIcon, BriefcaseIcon, BuildingIcon, InboxIcon, UsersIcon } from "../../components/ui/icons";
+import { usePlatformOverview } from "../../hooks/usePlatform";
+import { useSessionStore } from "../../stores/sessionStore";
+
+export default function SuperDashboard() {
+  const user = useSessionStore((s) => s.user);
+  const overview = usePlatformOverview();
+
+  return (
+    <div className="flex flex-col gap-8">
+      <PageHeader
+        title={`Welcome, ${user?.name.split(" ")[0] ?? "there"}`}
+        description="The HireLens platform at a glance. You review companies here; each company runs its own hiring."
+      />
+      <StateWrapper
+        isLoading={overview.isLoading}
+        isError={overview.isError}
+        error={overview.error}
+        data={overview.data}
+        isEmpty={() => false}
+        onRetry={() => overview.refetch()}
+        loading={<SkeletonTiles count={4} />}
+        empty={<EmptyState icon={<BuildingIcon size={24} />} title="Nothing yet" description="Companies will appear once they register." />}
+      >
+        {(o) => {
+          const waiting = o.pendingCompanyRequests + o.pendingChangeRequests;
+          return (
+            <>
+              {waiting > 0 && (
+                <Card className="flex flex-wrap items-center justify-between gap-3">
+                  <p className="flex items-center gap-2 text-sm text-[var(--ink)]">
+                    <InboxIcon size={18} />
+                    <span>
+                      <strong>{o.pendingCompanyRequests}</strong> new compan{o.pendingCompanyRequests === 1 ? "y" : "ies"} and{" "}
+                      <strong>{o.pendingChangeRequests}</strong> detail change{o.pendingChangeRequests === 1 ? "" : "s"} are waiting for you.
+                    </span>
+                  </p>
+                  <Link to="/super/requests" className="inline-flex items-center gap-1.5 text-sm font-semibold no-underline" style={{ color: "var(--role)" }}>
+                    Review requests <ArrowRightIcon size={15} />
+                  </Link>
+                </Card>
+              )}
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <StatTile label="Active companies" value={o.companies.active} icon={<BuildingIcon size={20} />} tone="var(--success)" />
+                <StatTile label="Waiting for review" value={o.companies.pending} icon={<InboxIcon size={20} />} tone="var(--info)" />
+                <StatTile label="Disabled companies" value={o.companies.disabled} icon={<BuildingIcon size={20} />} />
+                <StatTile label="Published jobs" value={o.jobs.published} hint={`${o.jobs.total} jobs in total`} icon={<BriefcaseIcon size={20} />} />
+              </div>
+              <Section title="People on HireLens" description="Active accounts by role (pending and rejected signups aren't counted).">
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <StatTile label="Candidates" value={o.users.candidates} icon={<UsersIcon size={20} />} tone="var(--role-candidate)" />
+                  <StatTile label="Recruiters" value={o.users.recruiters} icon={<UsersIcon size={20} />} tone="var(--role-recruiter)" />
+                  <StatTile label="Company admins" value={o.users.admins} icon={<UsersIcon size={20} />} tone="var(--role-admin)" />
+                </div>
+              </Section>
+            </>
+          );
+        }}
+      </StateWrapper>
+    </div>
+  );
+}

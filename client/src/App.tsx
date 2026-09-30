@@ -4,7 +4,12 @@ import LoginForm from "./features/auth/LoginForm";
 import RoleSelector from "./features/auth/RoleSelector";
 import CandidateSignupForm from "./features/auth/CandidateSignupForm";
 import RecruiterSignupForm from "./features/auth/RecruiterSignupForm";
+import CompanySignupForm from "./features/auth/CompanySignupForm";
 import ForgotPasswordPage from "./pages/ForgotPasswordPage";
+import VerifyEmailPage from "./pages/VerifyEmailPage";
+import SetupAccountPage from "./pages/SetupAccountPage";
+import TermsPage from "./pages/legal/TermsPage";
+import PrivacyPage from "./pages/legal/PrivacyPage";
 import NotFoundPage from "./pages/NotFoundPage";
 
 // --- HireLens app (frontend phase) -----------------------------------------
@@ -12,12 +17,14 @@ import NotFoundPage from "./pages/NotFoundPage";
 // role layouts and use the glass design system scoped to `.hl-app`.
 import { QueryProvider } from "./app/QueryProvider";
 import { Toaster } from "./components/ui";
+import { DevInbox } from "./components/shared/DevInbox";
 import { RoleRoute } from "./routes/RoleRoute";
 import { PublicAppLayout } from "./layouts/PublicAppLayout";
 import {
   AdminLayout,
   CandidateLayout,
   RecruiterLayout,
+  SuperAdminLayout,
 } from "./layouts/RoleLayouts";
 import DashboardRouter from "./pages/DashboardRouter";
 
@@ -46,9 +53,18 @@ import Recruiters from "./pages/admin/Recruiters";
 import RecruiterDetail from "./pages/admin/RecruiterDetail";
 import UserManagement from "./pages/admin/UserManagement";
 import OrgAnalytics from "./pages/admin/OrgAnalytics";
+import CompanyProfile from "./pages/admin/CompanyProfile";
+
+// Super-admin (HireLens platform)
+import SuperDashboard from "./pages/super/SuperDashboard";
+import SuperRequests from "./pages/super/SuperRequests";
+import SuperCompanies from "./pages/super/SuperCompanies";
+import SuperIndustries from "./pages/super/SuperIndustries";
+import SuperTemplates from "./pages/super/SuperTemplates";
 
 // Shared
 import NotificationsPage from "./pages/shared/NotificationsPage";
+import AuditLogPage from "./pages/shared/AuditLogPage";
 
 export default function App() {
   return (
@@ -60,6 +76,9 @@ export default function App() {
         <Route path="/signup" element={<RoleSelector />} />
         <Route path="/signup/candidate" element={<CandidateSignupForm />} />
         <Route path="/signup/recruiter" element={<RecruiterSignupForm />} />
+        <Route path="/signup/company" element={<CompanySignupForm />} />
+        <Route path="/verify-email" element={<VerifyEmailPage />} />
+        <Route path="/setup-account" element={<SetupAccountPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
 
         {/* Post-login entry point used by the existing auth forms. */}
@@ -69,6 +88,8 @@ export default function App() {
         <Route element={<PublicAppLayout />}>
           <Route path="/jobs" element={<PublicJobList />} />
           <Route path="/jobs/:id" element={<JobDetail />} />
+          <Route path="/terms" element={<TermsPage />} />
+          <Route path="/privacy" element={<PrivacyPage />} />
         </Route>
 
         {/* ---------- Candidate ---------- */}
@@ -127,7 +148,26 @@ export default function App() {
           <Route path="/admin/recruiters/:id" element={<RecruiterDetail />} />
           <Route path="/admin/users" element={<UserManagement />} />
           <Route path="/admin/analytics" element={<OrgAnalytics />} />
+          <Route path="/admin/company" element={<CompanyProfile />} />
+          <Route path="/admin/audit" element={<AuditLogPage />} />
           <Route path="/admin/notifications" element={<NotificationsPage />} />
+        </Route>
+
+        {/* ---------- Super-admin (reached only through the hidden gate) ---------- */}
+        <Route
+          element={
+            <RoleRoute role="superadmin">
+              <SuperAdminLayout />
+            </RoleRoute>
+          }
+        >
+          <Route path="/super" element={<SuperDashboard />} />
+          <Route path="/super/requests" element={<SuperRequests />} />
+          <Route path="/super/companies" element={<SuperCompanies />} />
+          <Route path="/super/industries" element={<SuperIndustries />} />
+          <Route path="/super/templates" element={<SuperTemplates />} />
+          <Route path="/super/audit" element={<AuditLogPage />} />
+          <Route path="/super/notifications" element={<NotificationsPage />} />
         </Route>
 
         <Route path="*" element={<NotFoundPage />} />
@@ -135,6 +175,8 @@ export default function App() {
 
       {/* Global toast host (rules.md Rule 6). */}
       <Toaster />
+      {/* Demo mode only: the emails the backend would send (codes, decisions). */}
+      <DevInbox />
     </QueryProvider>
   );
 }

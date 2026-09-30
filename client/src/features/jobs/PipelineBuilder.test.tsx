@@ -3,14 +3,15 @@ import { useState } from "react";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { PipelineBuilder } from "./PipelineBuilder";
-import { pipelineFromTemplate, sorted, validatePipeline } from "../../lib/pipeline";
+import { sorted, validatePipeline } from "../../lib/pipeline";
+import { GLOBAL_TEMPLATES, fromTemplate } from "../../test/fixtures";
 import type { PipelineStage } from "../../types";
 
-function Harness({ initial = pipelineFromTemplate("standard") }: { initial?: PipelineStage[] }) {
+function Harness({ initial = fromTemplate("standard") }: { initial?: PipelineStage[] }) {
   const [value, setValue] = useState(initial);
   return (
     <>
-      <PipelineBuilder value={value} onChange={setValue} issues={validatePipeline(value)} />
+      <PipelineBuilder templates={GLOBAL_TEMPLATES} value={value} onChange={setValue} issues={validatePipeline(value)} />
       <output data-testid="names">{sorted(value).map((s) => s.name).join(" > ")}</output>
     </>
   );
@@ -28,7 +29,7 @@ describe("PipelineBuilder", () => {
   });
 
   it("adds a stage just before the final stage and renames it", async () => {
-    render(<Harness initial={pipelineFromTemplate("quick-exam")} />);
+    render(<Harness initial={fromTemplate("quick-exam")} />);
     await userEvent.click(screen.getByRole("button", { name: "Add a stage" }));
     const input = screen.getByLabelText("Stage 3 name");
     await userEvent.type(input, "Interview");
@@ -72,7 +73,7 @@ describe("PipelineBuilder", () => {
   });
 
   it("previews the board with Rejected and Withdrawn added automatically", () => {
-    render(<Harness initial={pipelineFromTemplate("quick-exam")} />);
+    render(<Harness initial={fromTemplate("quick-exam")} />);
     const preview = screen.getByRole("list", { name: "Pipeline preview" });
     expect(within(preview).getAllByRole("listitem")).toHaveLength(3);
     expect(screen.getByText(/added to every job automatically/)).toBeInTheDocument();

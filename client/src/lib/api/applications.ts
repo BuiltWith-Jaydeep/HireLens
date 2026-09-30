@@ -8,7 +8,8 @@ import { checkMove, isOpenKind, stageInfo, APPLIED_STAGE_ID } from "../pipeline"
 import { scoreJobMatch } from "../scoring";
 import { ApiError, latency, maybeFail, nextId } from "./client";
 import {
-  activeAdmins,
+  companyAdmins,
+  findCompany,
   moveRecord,
   notify,
   syncCapacity,
@@ -18,10 +19,28 @@ import {
 import { db } from "./store";
 
 /** GET /api/jobs/:jobId/applications — recruiter/admin view (Kanban source).
- *  Only this job's applications are ever returned. */
-export async function getApplications(jobId: string): Promise<Application[]> {
+ *  Only this job's applications are ever returned. With a `viewer` (the
+ *  hooks always pass the signed-in user), only the job's owner recruiter or
+ *  its company's admin may read them — anyone else gets a 404. */
+export async function getApplications(
+  jobId: string,
+  viewer?: { id: string } | null
+): Promise<Application[]> {
   await latency();
   maybeFail("load the pipeline", "Retry in a moment.");
+
+  if (viewer) {
+    const job = db.jobs.find((j) => j.id === jobId);
+    const u = db.users.find((x) => x.id === viewer.id);
+    const allowed =
+      job &&
+      u &&
+      ((u.role === "recruiter" && job.postedByRecruiterId === u.id) ||
+        (u.role === "admin" && u.companyId === job.companyId));
+    if (!allowed) {
+      throw new ApiError("We couldn't find that job's pipeline.", 404, "Go back to your jobs.");
+    }
+  }
 
   return db.applications
     .filter((a) => a.jobId === jobId)
@@ -108,7 +127,7 @@ export async function applyToJob(input: ApplyInput): Promise<Application> {
   }
 
   const job = db.jobs.find((j) => j.id === input.jobId);
-  if (!job || job.status !== "published") {
+  if (!job || job.status !== "published" || findCompany(job.companyId)?.status !== "active") {
     throw new ApiError(
       "This job is no longer accepting applications.",
       409,
@@ -251,7 +270,7 @@ export async function updateApplicationStage(
 
   // UML: admins are alerted whenever a candidate is hired (final stage).
   if (info.kind === "final") {
-    for (const admin of activeAdmins()) {
+    for (const admin of companyAdmins(job.companyId)) {
       notify(
         admin.id,
         "candidate-hired",
@@ -332,7 +351,7 @@ function recordDecline(
       { href: `/app/applications/${app.id}`, jobId: job.id }
     );
   }
-  for (const admin of activeAdmins()) {
+  for (const admin of companyAdmins(job.companyId)) {
     notify(
       admin.id,
       "offer-declined",

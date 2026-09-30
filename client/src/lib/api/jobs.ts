@@ -1,5 +1,5 @@
 // Job endpoints. One function per future REST endpoint.
-// TODO(backend): swap each body for fetch(`${import.meta.env.VITE_API_URL}/...`).
+// TODO(backend): swap each body for fetch(`${import.meta.env.VITE_API_BASE_URL}/...`).
 // Signatures stay identical, so no page component changes (architecture.md §3).
 //
 // Closing is a deliberate two-step, manual decision — reaching the vacancies
@@ -9,6 +9,11 @@
 //   2. an admin FINALIZES it                   → status "closed"
 //      (open applicants are rejected; if over capacity the admin decides who
 //      stays). An admin may also close any published job directly.
+//
+// MULTI-COMPANY: every job belongs to one company (job.companyId, taken from
+// the recruiter — never from the form). Admin reads and writes are limited
+// to the admin's own company; the public board shows only ACTIVE companies'
+// published jobs; close-request notices go only to that company's admin.
 
 import type { Job, JobInput, JobStatus, JobType, Role, StageMoves } from "../../types";
 import { REJECTED_STAGE_ID } from "../../types";
@@ -25,12 +30,15 @@ import {
 } from "../pipeline";
 import { ApiError, clone, latency, maybeFail, nextId } from "./client";
 import {
-  activeAdmins,
   capacityOf,
+  companyAdmins,
   examResultCounts,
+  findCompany,
   jobApps,
   moveRecord,
   notify,
+  requireAdmin,
+  requireCompanyMember,
   syncCapacity,
   userName,
 } from "./internal";
@@ -53,7 +61,7 @@ export async function getJobs(filters: JobFilters = {}): Promise<Job[]> {
   const type = filters.type && filters.type !== "all" ? filters.type : null;
 
   const rows = db.jobs
-    .filter((j) => j.status === "published")
+    .filter(isPublic)
     .filter((j) =>
       q
         ? `${j.title} ${j.company} ${j.location} ${j.description}`
@@ -68,9 +76,22 @@ export async function getJobs(filters: JobFilters = {}): Promise<Job[]> {
   return clone(rows);
 }
 
+/** A job anyone may see on the board: published, by an ACTIVE company. */
+function isPublic(j: Job): boolean {
+  return j.status === "published" && findCompany(j.companyId)?.status === "active";
+}
+
+/** Is `viewer` inside the job's company (its admin, or any of its recruiters)? */
+function isMember(job: Job, viewer?: { id: string; role: Role } | null): boolean {
+  if (!viewer) return false;
+  const u = db.users.find((x) => x.id === viewer.id);
+  return Boolean(u && (u.role === "admin" || u.role === "recruiter") && u.companyId === job.companyId);
+}
+
 /** GET /api/jobs/:id — published, closing and closed jobs for anyone; a
- *  DRAFT only for its owner or an admin (anyone else gets the same 404 as a
- *  missing id, so unpublished postings can't be read by URL). */
+ *  DRAFT only for its owner or its company's admin; a job of a disabled
+ *  company only for its own people. Anyone else gets the same 404 as a
+ *  missing id, so hidden postings can't be read by URL. */
 export async function getJob(
   id: string,
   viewer?: { id: string; role: Role } | null
@@ -78,9 +99,11 @@ export async function getJob(
   await latency();
   maybeFail("load this job", "Retry in a moment.");
   const job = findJob(id);
-  if (job.status === "draft" && viewer?.role !== "admin" && viewer?.id !== job.postedByRecruiterId) {
+  const member = isMember(job, viewer);
+  if (job.status === "draft" && !(member && (viewer?.role === "admin" || viewer?.id === job.postedByRecruiterId))) {
     throw notFound();
   }
+  if (findCompany(job.companyId)?.status !== "active" && !member) throw notFound();
   return clone(job);
 }
 
@@ -98,9 +121,7 @@ export async function getRecruiterJobs(recruiterId: string): Promise<Job[]> {
 /** The distinct locations across published jobs — powers the filter dropdown. */
 export async function getJobLocations(): Promise<string[]> {
   await latency(120, 240);
-  const set = new Set(
-    db.jobs.filter((j) => j.status === "published").map((j) => j.location)
-  );
+  const set = new Set(db.jobs.filter(isPublic).map((j) => j.location));
   return [...set].sort();
 }
 
@@ -117,13 +138,18 @@ function assertPipeline(input: Pick<JobInput, "pipeline">) {
   }
 }
 
-/** POST /api/jobs — Save as draft or Publish. */
+/** POST /api/jobs — Save as draft or Publish. The job belongs to the
+ *  recruiter's company; the form's company field is ignored (S12). */
 export async function createJob(
   input: JobInput,
   recruiterId: string
 ): Promise<Job> {
   await latency(420, 760);
   maybeFail("save this job", "Your changes were not lost — try saving again.");
+  const { user, company } = requireCompanyMember(recruiterId);
+  if (user.role !== "recruiter") {
+    throw new ApiError("Only recruiters post jobs.", 403, "Ask one of your recruiters to post it.");
+  }
   assertPipeline(input);
 
   const job: Job = {
@@ -132,7 +158,8 @@ export async function createJob(
     description: input.description,
     responsibilities: input.responsibilities,
     requirements: input.requirements,
-    company: input.company,
+    companyId: company.id,
+    company: company.name,
     location: input.location,
     type: input.type,
     salaryMin: input.salaryMin,
@@ -229,6 +256,8 @@ export async function updateJob(
   const rest: Partial<JobInput> = { ...input };
   delete rest.pipeline;
   delete rest.status;
+  // The company comes from the company record, never from the form (S12).
+  delete rest.company;
   Object.assign(job, rest);
   if (rest.title) job.title = rest.title.trim();
   // Only a draft can change status here (the Publish button). Closing is its
@@ -261,7 +290,7 @@ export async function requestJobClose(
   job.closeRequestedAt = new Date().toISOString();
 
   const cap = capacityOf(job);
-  for (const admin of activeAdmins()) {
+  for (const admin of companyAdmins(job.companyId)) {
     notify(
       admin.id,
       "close-requested",
@@ -290,7 +319,7 @@ export async function cancelJobCloseRequest(
 
   job.status = "published";
   job.closeRequestedAt = null;
-  for (const admin of activeAdmins()) {
+  for (const admin of companyAdmins(job.companyId)) {
     notify(
       admin.id,
       "close-cancelled",
@@ -316,7 +345,9 @@ export async function finalizeJobClose(
   await latency(500, 900);
   maybeFail("close this job", "Nothing was changed — try again.");
 
+  const { company } = requireAdmin(adminId);
   const job = findJob(id);
+  if (job.companyId !== company.id) throw notFound();
   if (job.status === "draft") {
     throw new ApiError("A draft job can't be closed.", 409, "It isn't visible to candidates yet.");
   }
@@ -385,13 +416,15 @@ function overview(job: Job): JobOverview {
   });
 }
 
-/** GET /api/admin/jobs — every job in the org, any status. */
-export async function getAllJobs(filters: AdminJobFilters = {}): Promise<JobOverview[]> {
+/** GET /api/admin/jobs — every job of the admin's company, any status. */
+export async function getAllJobs(adminId: string, filters: AdminJobFilters = {}): Promise<JobOverview[]> {
   await latency();
   maybeFail("load the jobs", "Retry in a moment.");
+  const { company } = requireAdmin(adminId);
 
   const q = filters.q?.trim().toLowerCase() ?? "";
   return db.jobs
+    .filter((j) => j.companyId === company.id)
     .filter((j) => (filters.status && filters.status !== "all" ? j.status === filters.status : true))
     .filter((j) => (filters.ownerId && filters.ownerId !== "all" ? j.postedByRecruiterId === filters.ownerId : true))
     .filter((j) =>
@@ -405,11 +438,14 @@ export async function getAllJobs(filters: AdminJobFilters = {}): Promise<JobOver
     .map(overview);
 }
 
-/** GET /api/admin/jobs/:id */
-export async function getJobOverview(id: string): Promise<JobOverview> {
+/** GET /api/admin/jobs/:id — only a job of the admin's own company. */
+export async function getJobOverview(id: string, adminId: string): Promise<JobOverview> {
   await latency();
   maybeFail("load this job", "Retry in a moment.");
-  return overview(findJob(id));
+  const { company } = requireAdmin(adminId);
+  const job = findJob(id);
+  if (job.companyId !== company.id) throw notFound();
+  return overview(job);
 }
 
 const notFound = () =>

@@ -1,12 +1,13 @@
-// Create / edit a recruiter account (UML 3.2.6, sequence 3.3.4).
-// Create shows a generated temporary password ONCE afterwards; edit changes
-// name, email and company basics. The role is never chosen — the server sets
-// it to Recruiter.
+// Create / edit a recruiter account of the admin's OWN company (UML 3.2.6,
+// sequence 3.3.4). Create shows a generated temporary password ONCE
+// afterwards; edit changes name, email, designation and mobile. The role and
+// the company are never chosen — the server sets them.
 
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useCreateRecruiter, useUpdateRecruiter } from "../../hooks/useUsers";
 import { toast } from "../../stores/uiStore";
+import { useSessionStore } from "../../stores/sessionStore";
 import { Button, Modal, TextField, humanizeError } from "../../components/ui";
 import {
   createRecruiterSchema,
@@ -27,6 +28,7 @@ export function RecruiterFormModal({ recruiter, onClose, onCreated }: RecruiterF
   const create = useCreateRecruiter();
   const update = useUpdateRecruiter();
   const isEdit = Boolean(recruiter);
+  const companyName = useSessionStore((s) => s.user?.company ?? "");
 
   const {
     register,
@@ -39,7 +41,6 @@ export function RecruiterFormModal({ recruiter, onClose, onCreated }: RecruiterF
     defaultValues: {
       name: recruiter?.name ?? "",
       email: recruiter?.email ?? "",
-      company: recruiter?.company ?? "HireLens",
       designation: recruiter?.designation ?? "",
       phone: recruiter?.phone ? formatPhone(recruiter.phone) : "",
     },
@@ -49,7 +50,6 @@ export function RecruiterFormModal({ recruiter, onClose, onCreated }: RecruiterF
     const input = {
       name: values.name,
       email: values.email,
-      company: values.company,
       designation: values.designation,
       phone: normalizePhone(values.phone),
     };
@@ -82,8 +82,8 @@ export function RecruiterFormModal({ recruiter, onClose, onCreated }: RecruiterF
       title={isEdit ? `Edit ${recruiter?.name}` : "Create a recruiter account"}
       description={
         isEdit
-          ? "Update their name, email or company basics."
-          : "They'll be able to post jobs and manage their own pipelines."
+          ? "Update their name, email, designation or mobile. A new email must be verified at their next login."
+          : `They join ${companyName || "your company"} and can post jobs and manage their own pipelines.`
       }
       footer={
         <>
@@ -113,20 +113,12 @@ export function RecruiterFormModal({ recruiter, onClose, onCreated }: RecruiterF
           hint={isEdit ? undefined : "They log in with this email and a temporary password."}
           {...register("email")}
         />
-        <div className="grid gap-4 sm:grid-cols-2">
-          <TextField
-            label="Company"
-            required
-            error={errors.company?.message}
-            {...register("company")}
-          />
-          <TextField
-            label="Designation"
-            placeholder="e.g. Talent Partner"
-            error={errors.designation?.message}
-            {...register("designation")}
-          />
-        </div>
+        <TextField
+          label="Designation"
+          placeholder="e.g. Talent Partner"
+          error={errors.designation?.message}
+          {...register("designation")}
+        />
         <TextField
           label="Mobile"
           inputMode="tel"
@@ -137,8 +129,10 @@ export function RecruiterFormModal({ recruiter, onClose, onCreated }: RecruiterF
         />
         {!isEdit && (
           <p className="text-xs text-[var(--ink-muted)]">
-            The role is set to <strong>Recruiter</strong> automatically — roles are
-            never chosen from a dropdown.
+            The role is set to <strong>Recruiter</strong> and the company to{" "}
+            <strong>{companyName || "your company"}</strong> automatically — neither is
+            ever chosen from a dropdown. On first login they confirm their email with
+            a code and choose their own password.
           </p>
         )}
       </form>

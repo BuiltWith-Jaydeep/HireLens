@@ -32,6 +32,17 @@ export const qk = {
   recruiters: () => ["recruiters"] as const,
   recruiter: (id: string) => ["recruiter", id] as const,
   profile: (userId: string) => ["profile", userId] as const,
+
+  signupOptions: () => ["signup-options"] as const,
+  outbox: () => ["outbox"] as const,
+  recruiterRequests: () => ["recruiter-requests"] as const,
+  myCompany: () => ["my-company"] as const,
+  templates: (userId: string) => ["templates", userId] as const,
+  audit: () => ["audit"] as const,
+  platformOverview: () => ["platform-overview"] as const,
+  companyRequests: () => ["company-requests"] as const,
+  companies: () => ["companies"] as const,
+  industries: () => ["industries"] as const,
 };
 
 /**

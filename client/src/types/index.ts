@@ -6,3 +6,7 @@ export * from "./evaluation";
 export * from "./exam";
 export * from "./notification";
 export * from "./analytics";
+export * from "./company";
+export * from "./access";
+export * from "./platform";
+export * from "./template";

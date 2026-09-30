@@ -4,7 +4,7 @@
 > Part A = engineering do/avoid. Part B = the UI/UX rules (loading, empty, error,
 > forms, etc.) — follow these on **every** page. Companion to [prd.md](prd.md),
 > [architecture.md](architecture.md), [design.md](design.md).
-> **Last updated:** 2026-09-27
+> **Last updated:** 2026-09-30 (multi-company rules — see [signup-and-approval-flow.md](signup-and-approval-flow.md))
 
 ---
 
@@ -17,7 +17,16 @@
 - **Every page handles 4 states** — loading, success, empty, error (Part B, Rule 13).
 - **Validate with Zod**, share the schema so the backend can reuse it later.
 - **Keep `main` demo-safe.** Feature work on branches; merge only when stable.
-- **Candidates self-register only.** Recruiters are created by Admin; Admin is seeded in DB.
+- **Follow the access model exactly** ([signup-and-approval-flow.md](signup-and-approval-flow.md)): candidates self-register; a **company admin** registers the company and a **super-admin approves it**; a **recruiter** signs up matched to an existing company and **that company's admin approves**, or is created by the admin; the super-admin is seeded and enters only through the hidden gate.
+- **Every account proves its email with a code before it can log in** — candidates, recruiters, admins, invited recruiters (at first login), and anyone whose email was changed.
+- **One email = one account**, whatever the role — refuse with a clear, role-aware message.
+- **Tenancy in every company-scoped adapter/route:** resolve the actor first (`requireAdmin`, `requireSuperAdmin`, `requireCompanyMember`), then filter by the actor's company. Another company's id = the same 404 as a missing one. Company notices go to `companyAdmins(companyId)`, never to "all admins".
+- **The actor and their company come from the session** (the JWT cookie in the backend), never from a form field. A job's company is the recruiter's company; the form's Company field is read-only and ignored (S12).
+- **Name, website and LinkedIn of a company change only through a super-admin-approved request.** Everything else on the profile the company admin saves directly.
+- **Flags inform, humans decide.** Matching/impersonation flags (lib/company/matching.ts) are shown to the reviewer; they never approve, reject or block by themselves.
+- **Audit every approval, rejection, account change and company change** (`internal.audit`, same transaction in the backend). Audit rows never hold candidate data.
+- **Data is data:** industries, pipeline templates, platform settings (TTLs, cooldowns, limits) and the matching word-lists live in tables — never as constants in a component.
+- **Disabling or deleting a recruiter** requires reassigning every non-closed job (drafts too) to another **active recruiter of the same company**.
 - **Seed realistic demo data** so no screen looks empty in a viva.
 - **Optimistic UI for the Kanban drag** (update instantly, roll back on failure).
 - **Pipeline rules live in one place** — `lib/pipeline.ts` (pure, unit-tested). The adapters enforce them like the backend will; the UI uses the same functions to explain a move *before* it is attempted. Never hard-code a stage list: every job has its own pipeline.
@@ -26,13 +35,17 @@
 - **Destructive or irreversible hiring actions confirm first:** moving into the final stage, Rejected or Offer declined, going over capacity, removing an occupied stage, switching template on an existing or customised pipeline, requesting or withdrawing a close, finalizing a close, disabling or deleting a recruiter, replacing a resume, importing exam results (preview first, then an explicit Import).
 - **Then give a safety net where it's cheap:** a 10-second **Undo** toast (`toast.undo`, `UNDO_MS`) after final Kanban moves (delayed commit: nothing is saved or sent until the window ends), removing a pipeline stage, list item or exam category, turning an exam stage back to normal, switching template, and "Mark all read". Undo restores into the *current* state (`useLatest`), never a stale snapshot.
 - **Never lose typed work silently:** closing a dialog with unsaved input (evaluation note, apply form, exam import at review) or leaving the job form with changes asks "Discard?" first.
-- **Ownership checks live in the adapter too:** a candidate reads/withdraws/declines only their own applications; draft jobs are readable only by their owner or an admin.
+- **Ownership checks live in the adapter too:** a candidate reads/withdraws/declines only their own applications; draft jobs are readable only by their owner or their company's admin; a job's board (applicants) only by its owner recruiter or its company's admin — pages decide "not yours" from the job and never request someone else's applicants.
 - **Use bun** for every install and script (`bun install`, `bun run dev|build|lint|test|typecheck`, `bunx …`). No npm, no `package-lock.json`.
 - **Test module by module, then the whole system** (Vitest + RTL; `bun run test`). Keep `bun run build`, `bun run typecheck` and `bun run test` green before handing work over.
 
 ### AVOID
-- ❌ **No "choose your role" dropdown at signup** — that's a privilege-escalation bug. (See [prd.md](prd.md) §3.)
-- ❌ **Never trust the frontend for security.** Hiding a button ≠ protection; RBAC is enforced on the backend later. Anyone can call the API with Postman.
+- ❌ **No "choose your role" dropdown at signup** — that's a privilege-escalation bug. The role comes from *which* signup page was used; a recruiter's company comes from matching. (See [prd.md](prd.md) §3.)
+- ❌ **Never let a recruiter create or change a company.** No match = refuse ("ask your company's admin to register it first"). What a recruiter typed about the company is shown to the admin, never saved onto the company.
+- ❌ **Never show another company's data to an admin**, and never give the super-admin candidate data (resumes, scores, notes, boards) — counts only.
+- ❌ **Never put the super-admin passphrase in code, docs or git.** Frontend phase: only its SHA-256 in the git-ignored `client/.env`; backend: a bcrypt hash in `server/.env`. The super-admin is never on the demo buttons or the role switcher, and the normal login refuses it with "Invalid credentials".
+- ❌ **Never reveal whether an email exists** from "send code" / forgot-password answers, and never reveal an account's status before its password matched.
+- ❌ **Never trust the frontend for security.** Hiding a button ≠ protection; RBAC **and company scope** are enforced on the backend. Anyone can call the API with Postman.
 - ❌ **Never store the JWT in `localStorage`** (XSS can steal it). Use an httpOnly cookie (backend phase).
 - ❌ **Never dump raw backend/DB errors on screen** (bad UX + security leak). See Rule 9.
 - ❌ **No silent failures** — a button that does nothing / a screen that doesn't change is the worst error (Rule 9).
@@ -198,20 +211,23 @@ Build a shared `<StateWrapper>` that takes the query's `isLoading / isError / da
 
 # PART C — Deviations from UML
 
-The UML set in `Resources/UML` (use case, activity, sequence and class diagrams, 2026-09-20) is the reference design. The `.drawio` files are **not** edited; the frontend deliberately differs from them here:
+The UML set in `Resources/UML` (use case, activity, sequence and class diagrams, 2026-09-20) is the reference design. The `.drawio` files are **not** edited; the build deliberately differs from them here:
 
-| # | UML says | Built (frontend phase) | Why |
+| # | UML says | Built | Why |
 |---|---|---|---|
-| 1 | Fixed stages Applied → Screening → Interview → Offer → Hired, plus Rejected/Withdrawn | **Per-job pipelines**: templates or custom stages; Applied locked first; final stage locked last (renamable); Rejected / Withdrawn / Offer declined are system columns | Different roles hire differently (exam-only vs. multi-round) |
-| 2 | **Auto-Close Job** `<<extend>>` Move Application Stage `[all vacancies filled]`; hiring blocked once vacancies are filled | **No automatic close.** Reaching vacancies sends one "capacity reached" notice to the owner + all admins; moves over capacity are allowed after a warning confirm | Closing must always be a human decision |
-| 3 | Recruiter's Close Job includes Auto-Reject + Notify; Offers stay pending | **Two-step close**: the recruiter *requests* (status `closing`), an admin *finalizes* (auto-reject open applicants, notify). Over capacity → the admin must keep all or keep exactly `vacancies`. Admins can also close directly | Admin oversight of every close |
+| 1 | Fixed stages Applied → Screening → Interview → Offer → Hired, plus Rejected/Withdrawn | **Per-job pipelines**: templates (rows of a PipelineTemplate table — global incl. non-IT ones like *Walk-in / Store staff*, plus each company's own) or custom stages; Applied locked first; final stage locked last (renamable); Rejected / Withdrawn / Offer declined are system columns | Different roles and industries hire differently |
+| 2 | **Auto-Close Job** `<<extend>>` Move Application Stage `[all vacancies filled]`; hiring blocked once vacancies are filled | **No automatic close.** Reaching vacancies sends one "capacity reached" notice to the owner + the company's admin; moves over capacity are allowed after a warning confirm | Closing must always be a human decision |
+| 3 | Recruiter's Close Job includes Auto-Reject + Notify; Offers stay pending | **Two-step close**: the recruiter *requests* (status `closing`), the company admin *finalizes* (auto-reject open applicants, notify). Over capacity → keep all or keep exactly `vacancies`. Admins can also close directly | Admin oversight of every close |
 | 4 | Job lifecycle: Publish, Unpublish, Reopen, Delete `[no applicants]` | Only Save as draft / Publish / Close. No unpublish, reopen or delete | Fewer states; "closed" is final |
-| 5 | Move rule: one step ±, Reject from anywhere, **Hired**/Rejected/Withdrawn final | Same rule, on each job's own order; "Hired" is the job's final stage, whatever it is named. A final-stage card can only go to **Offer declined** (candidate or recruiter, optional reason, only while the job isn't closed), which frees the seat. Moves into final/Rejected/Offer declined need a confirm, then get a 10-second **Undo** before anything is saved or sent | Follows #1; offers get turned down in real life |
+| 5 | Move rule: one step ±, Reject from anywhere, **Hired**/Rejected/Withdrawn final | Same rule, on each job's own order; a final-stage card can only go to **Offer declined** (frees the seat). Moves into final/Rejected/Offer declined need a confirm, then a 10-second **Undo** before anything is saved or sent | Offers get turned down in real life |
 | 6 | Candidate notified on stage change | Same, plus candidates moved because a stage was removed, and applicants rejected at close (with a reason) | Follows #1 and #3 |
-| 7 | Resume scoring not modelled | **AI scoring added**: a general score (candidate-visible; profile + signup preview) and a per-application match score (recruiter/admin only) with a score filter | New requirement |
-| 8 | Guest diagram: no public recruiter signup | `/signup/recruiter` is now a **request-access** page: it creates no account and tells the person to ask their admin. Candidate signup creates a real (in-memory) candidate account; `/dashboard` has no role picker | Recruiters come only from an admin (prd.md §3) |
-| 9 | Email verification before login; no demo accounts | Not built; the **1-click demo logins are kept** (they go through the same login checks, so a disabled demo account is refused), and so is the in-app demo role switcher | Auth cleanup deferred until the backend is built |
-| 10 | Save Job, Schedule Interview, Email Candidate, Export, Change Password, Delete Account | Not built yet | Out of this phase's scope |
-| 11 | Notifications in-app only | In-app only; emailing the closing stats to admins is future work | To be decided later |
-| 12 | No exams and no result import | **Exam stage type**: any middle stage can be an exam (per-stage max marks, pass %, editable categories, eligibility). "Import results" reads Excel/CSV (SheetJS) with a column-mapping layer, matches rows to THIS job's applicants (ID → email → exact name), previews and needs a confirm; attempts are kept; nothing auto-moves. PDF text extraction / OCR is **simulated** in the frontend phase | New requirement (campus/exam hiring) |
-| 13 | Delete recruiter reassigns active jobs; disable not modelled | Disabling a recruiter who owns published/closing jobs requires reassigning them (drafts stay). Delete reassigns active **and** draft jobs. Invited recruiters can receive jobs | Every live board keeps an owner who can work it |
+| 7 | Resume scoring not modelled | **AI scoring**: a general score (candidate-visible) and a per-application match score (recruiter/admin only) with a score filter | New requirement |
+| 8 | Guest diagram: no public recruiter signup; admin creates recruiters | **Company-aware recruiter signup** *and* admin creation: a signup is matched to an active or pending company (website → name → LinkedIn page; no match = refused), verified by an email code and approved by **that company's admin**, with impersonation flags; an admin-created recruiter verifies their email and sets their own password at first login | Companies bring their own team; the admin stays in control |
+| 9 | Email verification before login; no demo accounts | **Email verification built** (6-digit code, 10 min, 5 tries, resend after 60 s) for every account; demo emails appear in the Dev inbox (mock). 1-click demo logins kept for candidate/recruiter/admin until the backend — never for the super-admin | S1 — stops email squatting |
+| 10 | Save Job, Schedule Interview, Email Candidate, Export, Change Password, Delete Account | Not built yet (Change Password planned in B17) | Out of this phase's scope |
+| 11 | Notifications in-app only | In-app everywhere; signup/approval emails built (mock outbox → real Gmail in B7); event emails in B15 | Approvals need email: the applicant can't log in yet |
+| 12 | No exams and no result import | **Exam stage type** with per-stage config; Excel/CSV import with mapping, matching (ID → email → name), preview and confirm; attempts kept; nothing auto-moves. PDF/OCR simulated until B14 | Campus/exam hiring |
+| 13 | Delete recruiter reassigns active jobs; disable not modelled | Disabling **or** deleting a recruiter is blocked until every non-closed job (published, closing **and draft**) is reassigned to another **active recruiter of the same company** | Nothing is left with someone who can't log in |
+| 14 | One organisation; one seeded admin | **Multi-company platform** for companies of any field: each company has exactly one admin (CEO/owner) who registers it publicly (`/signup/company`, one company per website); every admin read/write is scoped to their company; candidates are global | HireLens serves many companies |
+| 15 | No platform-owner role | **Super-admin** (seeded 4th role): reviews company registrations and name/website/LinkedIn changes, disables/enables companies, manages industries and global templates, reads the full audit log — never a company's candidates. Logs in only through a hidden gesture gate on `/login` | Governance without data access |
+| 16 | No audit trail | **Audit log** of approvals, rejections, account and company changes (company admin: own company; super-admin: all) | S16 accountability |

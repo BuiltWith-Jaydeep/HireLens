@@ -21,6 +21,7 @@
 import type {
   Job,
   PipelineStage,
+  PipelineTemplate,
   StageInfo,
   StageKind,
 } from "../types";
@@ -35,60 +36,16 @@ export const MIN_STAGES = 2;
 export const MAX_STAGES = 10;
 
 // ------------------------------------------------------------- templates ---
+// Templates are DATA (the PipelineTemplate table: global rows managed by the
+// super-admin + each company's own rows). These helpers take the list the API
+// returned; nothing here hard-codes a template.
 
-export interface PipelineTemplate {
-  id: string;
-  name: string;
-  description: string;
-  /** Stage names in order, first = Applied, last = final stage. */
-  stages: string[];
-  /** Names (from `stages`) that are created as exam stages. */
-  examStages?: string[];
+export type { PipelineTemplate } from "../types";
+
+/** The template a new job starts from: the flagged default, else the first. */
+export function defaultTemplate(templates: PipelineTemplate[]): PipelineTemplate | undefined {
+  return templates.find((t) => t.isDefault) ?? templates[0];
 }
-
-export const PIPELINE_TEMPLATES: PipelineTemplate[] = [
-  {
-    id: "standard",
-    name: "Standard",
-    description: "A classic screen-interview-offer flow.",
-    stages: ["Applied", "Screening", "Interview", "Offer", "Hired"],
-  },
-  {
-    id: "quick-exam",
-    name: "Quick exam",
-    description: "One written or online exam decides it.",
-    stages: ["Applied", "Exam", "Selected"],
-    examStages: ["Exam"],
-  },
-  {
-    id: "technical",
-    name: "Technical",
-    description: "Engineering roles with a coding round.",
-    stages: ["Applied", "Technical Interview", "Coding Round", "HR Interview", "Selected"],
-  },
-  {
-    id: "full-corporate",
-    name: "Full corporate",
-    description: "Screening, two interview loops and an offer.",
-    stages: [
-      "Applied",
-      "Resume Screening",
-      "Technical Interview",
-      "Manager Interview",
-      "Offer",
-      "Hired",
-    ],
-  },
-  {
-    id: "two-exams",
-    name: "Two exams",
-    description: "Alternating exam and interview rounds.",
-    stages: ["Applied", "Exam 1", "Interview 1", "Exam 2", "Interview 2", "Selected"],
-    examStages: ["Exam 1", "Exam 2"],
-  },
-];
-
-export const DEFAULT_TEMPLATE_ID = "standard";
 
 let stageSeq = 0;
 /** A fresh id for a stage the recruiter adds. Ids only need to be unique
@@ -118,19 +75,18 @@ export function buildPipeline(names: string[], examStages: string[] = []): Pipel
   });
 }
 
-export function pipelineFromTemplate(templateId: string): PipelineStage[] {
-  const t =
-    PIPELINE_TEMPLATES.find((x) => x.id === templateId) ??
-    PIPELINE_TEMPLATES[0];
-  return buildPipeline(t.stages, t.examStages);
+export function pipelineFromTemplate(
+  template: Pick<PipelineTemplate, "stages" | "examStages">
+): PipelineStage[] {
+  return buildPipeline(template.stages, template.examStages);
 }
 
 /** Which template (if any) a pipeline still matches exactly, by names and
  *  stage types. */
-export function matchTemplate(stages: PipelineStage[]): string | null {
+export function matchTemplate(stages: PipelineStage[], templates: PipelineTemplate[]): string | null {
   const list = sorted(stages);
   const names = list.map((s) => s.name.trim().toLowerCase());
-  const hit = PIPELINE_TEMPLATES.find(
+  const hit = templates.find(
     (t) =>
       t.stages.length === names.length &&
       t.stages.every((n, i) => n.toLowerCase() === names[i]) &&

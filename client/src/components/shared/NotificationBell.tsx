@@ -17,6 +17,7 @@ const LIST_PATH: Record<string, string> = {
   candidate: "/app/notifications",
   recruiter: "/recruiter/notifications",
   admin: "/admin/notifications",
+  superadmin: "/super/notifications",
 };
 
 export function NotificationBell() {

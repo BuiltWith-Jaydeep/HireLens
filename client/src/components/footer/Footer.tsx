@@ -474,9 +474,9 @@ export default function Footer() {
         <div className="flex flex-wrap items-center justify-center md:justify-start gap-x-2.5 gap-y-1.5">
           <span>©{new Date().getFullYear()} HireLens. All rights reserved</span>
           <span className="text-neutral-700">|</span>
-          <a href="#terms" className="hover:text-white transition-colors">Terms of Use</a>
+          <Link to="/terms" className="hover:text-white transition-colors">Terms of Use</Link>
           <span className="text-neutral-700">|</span>
-          <a href="#privacy" className="hover:text-white transition-colors">Privacy Policy</a>
+          <Link to="/privacy" className="hover:text-white transition-colors">Privacy Policy</Link>
           <span className="text-neutral-700">|</span>
           <a href="#cookies" className="hover:text-white transition-colors">Cookie Settings</a>
           <span className="text-neutral-700">|</span>

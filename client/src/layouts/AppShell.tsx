@@ -12,7 +12,7 @@
 
 import { useEffect } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { HOME_FOR_ROLE, useSessionStore } from "../stores/sessionStore";
+import { DEMO_ROLES, HOME_FOR_ROLE, useSessionStore, type DemoRole } from "../stores/sessionStore";
 import { useUiStore } from "../stores/uiStore";
 import { useNotifications } from "../hooks/useNotifications";
 import { NAV, ROLE_TAGLINE, type NavItem } from "../components/shared/navConfig";
@@ -59,7 +59,7 @@ export function AppShell({ role }: AppShellProps) {
     navigate("/");
   };
 
-  const handleRoleChange = (newRole: Role) => {
+  const handleRoleChange = (newRole: DemoRole) => {
     if (newRole === role) return;
     switchRole(newRole);
     navigate(HOME_FOR_ROLE[newRole]);
@@ -154,11 +154,12 @@ export function AppShell({ role }: AppShellProps) {
               </button>
             </div>
 
-            {/* Mobile Drawer Role Switcher */}
+            {/* Mobile Drawer Role Switcher (demo only; never for the super-admin) */}
+            {role !== "superadmin" && (
             <div className="px-3 py-2 border-b border-[var(--glass-border-soft)]">
               <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">Switch Role</p>
               <div className="grid grid-cols-3 gap-1 rounded-xl bg-black/5 p-1">
-                {(["candidate", "recruiter", "admin"] as Role[]).map((r) => (
+                {DEMO_ROLES.map((r) => (
                   <button
                     key={r}
                     type="button"
@@ -178,6 +179,7 @@ export function AppShell({ role }: AppShellProps) {
                 ))}
               </div>
             </div>
+            )}
 
             <nav className="hl-scroll flex-1 overflow-y-auto p-3">
               <ul className="flex flex-col gap-1">
@@ -233,9 +235,11 @@ export function AppShell({ role }: AppShellProps) {
 
           <div className="flex-1" />
 
-          {/* Quick Role Switcher in Top Navigation Bar */}
+          {/* Quick Role Switcher in Top Navigation Bar (demo only; hidden for the
+              super-admin, who can't be reached from here either) */}
+          {role !== "superadmin" && (
           <div className="flex items-center gap-1 rounded-xl border border-[var(--glass-border-soft)] bg-white/50 p-1 backdrop-blur-md">
-            {(["candidate", "recruiter", "admin"] as Role[]).map((r) => (
+            {DEMO_ROLES.map((r) => (
               <button
                 key={r}
                 type="button"
@@ -252,6 +256,7 @@ export function AppShell({ role }: AppShellProps) {
               </button>
             ))}
           </div>
+          )}
 
           <NotificationBell />
 

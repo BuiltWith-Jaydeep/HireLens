@@ -12,14 +12,15 @@ import NotificationsPage from "../pages/shared/NotificationsPage";
 import DashboardRouter from "../pages/DashboardRouter";
 import { renderApp } from "./render";
 import { getApplications, getNotifications } from "../lib/api";
-import { pipelineFromTemplate, sorted, validatePipeline } from "../lib/pipeline";
+import { sorted, validatePipeline } from "../lib/pipeline";
+import { GLOBAL_TEMPLATES, fromTemplate } from "./fixtures";
 import type { PipelineStage, User } from "../types";
 
 function Harness({ initial, occupancy }: { initial: PipelineStage[]; occupancy?: Record<string, number> }) {
   const [value, setValue] = useState(initial);
   return (
     <>
-      <PipelineBuilder value={value} onChange={setValue} issues={validatePipeline(value)} occupancy={occupancy} />
+      <PipelineBuilder templates={GLOBAL_TEMPLATES} value={value} onChange={setValue} issues={validatePipeline(value)} occupancy={occupancy} />
       <output data-testid="stages">{sorted(value).map((s) => `${s.name}#${s.id}`).join(" > ")}</output>
       <Toaster />
     </>
@@ -29,7 +30,7 @@ const stagesText = () => screen.getByTestId("stages").textContent ?? "";
 
 describe("pipeline builder safety nets", () => {
   it("removing a stage can be undone, back in its place", async () => {
-    render(<Harness initial={pipelineFromTemplate("standard")} />);
+    render(<Harness initial={fromTemplate("standard")} />);
     await userEvent.click(screen.getByRole("button", { name: "Remove Interview" }));
     expect(stagesText()).not.toMatch(/Interview/);
     await userEvent.click(await screen.findByRole("button", { name: /Undo/ }));
@@ -43,7 +44,7 @@ describe("pipeline builder safety nets", () => {
   });
 
   it("switching template on an existing job asks first and keeps same-named stages", async () => {
-    const initial = pipelineFromTemplate("standard");
+    const initial = fromTemplate("standard");
     const offer = initial.find((s) => s.name === "Offer")!;
     render(<Harness initial={initial} occupancy={{ [offer.id]: 2 }} />);
 
@@ -72,13 +73,13 @@ describe("job form: unsaved changes", () => {
 
   it("Cancel leaves straight away when nothing changed", async () => {
     form();
-    await userEvent.click(screen.getAllByRole("button", { name: "Cancel" })[0]);
+    await userEvent.click((await screen.findAllByRole("button", { name: "Cancel" }))[0]);
     expect(await screen.findByText("at /recruiter/jobs")).toBeInTheDocument();
   });
 
   it("Cancel asks before discarding typed changes", async () => {
     form();
-    await userEvent.type(screen.getByLabelText(/Job title/), "Platform Engineer");
+    await userEvent.type(await screen.findByLabelText(/Job title/), "Platform Engineer");
     await userEvent.click(screen.getAllByRole("button", { name: "Cancel" })[0]);
     const dialog = await screen.findByRole("dialog", { name: "Discard your changes?" });
     await userEvent.click(within(dialog).getByRole("button", { name: "Keep editing" }));

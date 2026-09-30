@@ -472,6 +472,58 @@ flowchart LR
 
 ---
 
+## 🏢 Multi-company additions (2026-09-30 — not in the `.drawio` set)
+
+The build adds two actors and several use cases on top of the diagrams above (deviations #8, #9, #14–#16). Full rules: [docs/signup-and-approval-flow.md](docs/signup-and-approval-flow.md).
+
+```mermaid
+flowchart LR
+    CEO([Company admin / CEO])
+    SA([Super-admin — HireLens])
+    R([Recruiter])
+    subgraph HireLens
+        U1(["Register Company"])
+        U2(["Verify Email (6-digit code)"])
+        U3(["Review Company Registration"])
+        U4(["Request to Join Company"])
+        U5(["Review Recruiter Request"])
+        U6(["Request Company Details Change"])
+        U7(["Review Company Details Change"])
+        U8(["Disable / Enable Company"])
+        U9(["Manage Industries & Global Templates"])
+        U10(["View Audit Log"])
+        U11(["Unlock Hidden Gate"])
+    end
+    CEO --- U1
+    U1 -. include .-> U2
+    SA --- U3
+    R --- U4
+    U4 -. include .-> U2
+    CEO --- U5
+    CEO --- U6
+    SA --- U7
+    SA --- U8
+    SA --- U9
+    CEO --- U10
+    SA --- U10
+    SA --- U11
+```
+
+| ID | Use case | Actor | Status |
+|---|---|---|---|
+| C-1 | Register Company (3 cards) → email code → wait for review | Company admin | ✅ mock |
+| C-2 | Review Recruiter Request (approve / reject with reason, warnings shown) | Company admin | ✅ mock |
+| C-3 | Edit Company Profile / Request Company Details Change | Company admin | ✅ mock |
+| C-4 | View Company Audit Log | Company admin | ✅ mock |
+| R-12 | Request to Join Company (matched by website → name → LinkedIn) → email code | Recruiter | ✅ mock |
+| R-13 | First login of an invited recruiter (code + own password) | Recruiter | ✅ mock |
+| S-1 | Unlock Hidden Gate (draw a circle around the logo + passphrase) | Super-admin | ✅ mock |
+| S-2 | Review Company Registration / Details Change | Super-admin | ✅ mock |
+| S-3 | Disable / Enable Company | Super-admin | ✅ mock |
+| S-4 | Manage Industries & Global Pipeline Templates | Super-admin | ✅ mock |
+| S-5 | View Platform Overview & Audit Log | Super-admin | ✅ mock |
+| G-8 | Verify Email with a 6-digit code (every signup) | Guest | ✅ mock (was ⏳) |
+
 ## 📑 Use Case Descriptions Table (For Report Section 3.1)
 
 ### Guest
@@ -535,7 +587,7 @@ flowchart LR
 | A-6 | View All Jobs | Every job, any status, with owner and capacity | — | ✅ |
 | A-7 | Close Job | Auto-reject open applications, notify candidates and the recruiter | Job published | 🔁 admin *finalizes* (also for recruiter requests); over capacity → keep all or pick exactly `vacancies` (deviation #3) |
 | A-8 | View Applicant Pipeline / View Evaluations | Read-only board and evaluations | — | ✅ |
-| A-9 | View Dashboard / View Org Analytics | Org-wide numbers | — | ✅ + "needs your attention" list |
+| A-9 | View Dashboard / View Org Analytics | Company-wide numbers (own company only) | — | ✅ + "needs your attention" list |
 | A-10 | Login / Logout / Forgot / Reset / Change Password | Account basics | — | ✅ login/logout · 🟡 forgot · ⏳ reset, change |
 | A-11 | View Notifications | Hires, close requests, capacity reached | — | ✅ · ⏳ filter by kind |
 
@@ -543,19 +595,23 @@ flowchart LR
 
 ## 🧩 Deviations from UML
 
-The UML set in `Resources/UML` (use case, activity, sequence and class diagrams, 2026-09-20) is the reference design. The `.drawio` files are **not** edited; the frontend deliberately differs from them here:
+The UML set in `Resources/UML` (use case, activity, sequence and class diagrams, 2026-09-20) is the reference design. The `.drawio` files are **not** edited; the build deliberately differs from them here:
 
-| # | UML says | Built (frontend phase) | Why |
+| # | UML says | Built | Why |
 |---|---|---|---|
-| 1 | Fixed stages Applied → Screening → Interview → Offer → Hired, plus Rejected/Withdrawn | **Per-job pipelines**: templates or custom stages; Applied locked first; final stage locked last (renamable); Rejected/Withdrawn are system columns | Different roles hire differently (exam-only vs. multi-round) |
-| 2 | **Auto-Close Job** `<<extend>>` Move Application Stage `[all vacancies filled]`; hiring blocked once vacancies are filled | **No automatic close.** Reaching vacancies sends one "capacity reached" notice to the owner + all admins; moves over capacity are allowed after a warning confirm | Closing must always be a human decision |
-| 3 | Recruiter's Close Job includes Auto-Reject + Notify; Offers stay pending | **Two-step close**: the recruiter *requests* (status `closing`), an admin *finalizes* (auto-reject open applicants, notify). Over capacity → the admin must keep all or keep exactly `vacancies`. Admins can also close directly | Admin oversight of every close |
+| 1 | Fixed stages Applied → Screening → Interview → Offer → Hired, plus Rejected/Withdrawn | **Per-job pipelines**: templates (rows of a PipelineTemplate table — global incl. non-IT ones like *Walk-in / Store staff*, plus each company's own) or custom stages; Applied locked first; final stage locked last (renamable); Rejected / Withdrawn / Offer declined are system columns | Different roles and industries hire differently |
+| 2 | **Auto-Close Job** `<<extend>>` Move Application Stage `[all vacancies filled]`; hiring blocked once vacancies are filled | **No automatic close.** Reaching vacancies sends one "capacity reached" notice to the owner + the company's admin; moves over capacity are allowed after a warning confirm | Closing must always be a human decision |
+| 3 | Recruiter's Close Job includes Auto-Reject + Notify; Offers stay pending | **Two-step close**: the recruiter *requests* (status `closing`), the company admin *finalizes* (auto-reject open applicants, notify). Over capacity → keep all or keep exactly `vacancies`. Admins can also close directly | Admin oversight of every close |
 | 4 | Job lifecycle: Publish, Unpublish, Reopen, Delete `[no applicants]` | Only Save as draft / Publish / Close. No unpublish, reopen or delete | Fewer states; "closed" is final |
-| 5 | Move rule: one step ±, Reject from anywhere, **Hired**/Rejected/Withdrawn final | Same rule, on each job's own order; "Hired" is the job's final stage, whatever it is named; moves into final/Rejected need a confirm | Follows #1 |
+| 5 | Move rule: one step ±, Reject from anywhere, **Hired**/Rejected/Withdrawn final | Same rule, on each job's own order; a final-stage card can only go to **Offer declined** (frees the seat). Moves into final/Rejected/Offer declined need a confirm, then a 10-second **Undo** before anything is saved or sent | Offers get turned down in real life |
 | 6 | Candidate notified on stage change | Same, plus candidates moved because a stage was removed, and applicants rejected at close (with a reason) | Follows #1 and #3 |
-| 7 | Resume scoring not modelled | **AI scoring added**: a general score (candidate-visible; profile + signup preview) and a per-application match score (recruiter/admin only) with a score filter | New requirement |
-| 8 | Guest diagram: no public recruiter signup | The pre-existing public `/signup/recruiter` wizard still exists next to admin creation | Auth cleanup deferred until the backend is built |
-| 9 | Email verification before login; no demo accounts | Not built; the **1-click demo logins are kept** | Auth cleanup deferred until the backend is built |
-| 10 | Save Job, Schedule Interview, Email Candidate, Export, Change Password, Delete Account | Not built yet | Out of this phase's scope |
-| 11 | Notifications in-app only | In-app only; emailing the closing stats to admins is future work | To be decided later |
-| 12 | No exams and no result import | **Exam stage type**: any middle stage can be an exam (per-stage max marks, pass %, editable categories, eligibility). "Import results" reads Excel/CSV (SheetJS) with a column-mapping layer, matches rows to THIS job's applicants (ID → email → exact name), previews and needs a confirm; attempts are kept; nothing auto-moves. PDF text extraction / OCR is **simulated** in the frontend phase | New requirement (campus/exam hiring) |
+| 7 | Resume scoring not modelled | **AI scoring**: a general score (candidate-visible) and a per-application match score (recruiter/admin only) with a score filter | New requirement |
+| 8 | Guest diagram: no public recruiter signup; admin creates recruiters | **Company-aware recruiter signup** *and* admin creation: a signup is matched to an active or pending company (website → name → LinkedIn page; no match = refused), verified by an email code and approved by **that company's admin**, with impersonation flags; an admin-created recruiter verifies their email and sets their own password at first login | Companies bring their own team; the admin stays in control |
+| 9 | Email verification before login; no demo accounts | **Email verification built** (6-digit code, 10 min, 5 tries, resend after 60 s) for every account; demo emails appear in the Dev inbox (mock). 1-click demo logins kept for candidate/recruiter/admin until the backend — never for the super-admin | S1 — stops email squatting |
+| 10 | Save Job, Schedule Interview, Email Candidate, Export, Change Password, Delete Account | Not built yet (Change Password planned in B16) | Out of this phase's scope |
+| 11 | Notifications in-app only | In-app everywhere; signup/approval emails built (mock outbox → Gmail in B5); event emails in B15 | Approvals need email: the applicant can't log in yet |
+| 12 | No exams and no result import | **Exam stage type** with per-stage config; Excel/CSV import with mapping, matching (ID → email → name), preview and confirm; attempts kept; nothing auto-moves. PDF/OCR simulated until B13 | Campus/exam hiring |
+| 13 | Delete recruiter reassigns active jobs; disable not modelled | Disabling **or** deleting a recruiter is blocked until every non-closed job (published, closing **and draft**) is reassigned to another **active recruiter of the same company** | Nothing is left with someone who can't log in |
+| 14 | One organisation; one seeded admin | **Multi-company platform** for companies of any field: each company has exactly one admin (CEO/owner) who registers it publicly (`/signup/company`, one company per website); every admin read/write is scoped to their company; candidates are global | HireLens serves many companies |
+| 15 | No platform-owner role | **Super-admin** (seeded 4th role): reviews company registrations and name/website/LinkedIn changes, disables/enables companies, manages industries and global templates, reads the full audit log — never a company's candidates. Logs in only through a hidden gesture gate on `/login` | Governance without data access |
+| 16 | No audit trail | **Audit log** of approvals, rejections, account and company changes (company admin: own company; super-admin: all) | S16 accountability |

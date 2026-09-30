@@ -19,6 +19,9 @@ export type NotificationKind =
   | "candidate-hired"
   /** A deleted recruiter's active jobs were moved to this recruiter. */
   | "job-reassigned"
+  /** Someone is waiting for this user's approval: a recruiter asking to join
+   *  (to the company admin) or a company / company change (to super-admins). */
+  | "access-requested"
   | "account";
 
 export interface AppNotification {
@@ -45,5 +48,6 @@ export const NOTIFICATION_KIND_LABEL: Record<NotificationKind, string> = {
   "close-cancelled": "Close request withdrawn",
   "candidate-hired": "Candidate selected",
   "job-reassigned": "Jobs reassigned",
+  "access-requested": "Access request",
   account: "Account",
 };

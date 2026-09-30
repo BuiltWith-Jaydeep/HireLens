@@ -1,13 +1,19 @@
 // Admin · Recruiters — 🛡️ (UML 3.2.6 Manage Recruiter Accounts).
 //
-// The hiring team at a glance: status, job load and capacity alerts per
-// recruiter. Creating a recruiter happens here (the ONLY recruiter-creation
-// path); edit, reset password, disable/enable and delete live on each
-// recruiter's detail page.
+// Two tabs:
+//   Team             the company's recruiters: status, job load, capacity
+//                    alerts. "Create recruiter" adds one directly (temporary
+//                    password); edit, reset password, disable/enable and
+//                    delete live on each recruiter's detail page.
+//   Access requests  recruiters who signed up and asked to join THIS company
+//                    (email already verified). Approve, or reject with a
+//                    reason; the flags help spot someone posing as a colleague.
 
 import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useRecruiters } from "../../hooks/useUsers";
+import { useApproveRecruiterRequest, useRecruiterRequests, useRejectRecruiterRequest } from "../../hooks/usePlatform";
+import { RequestCard } from "../../features/access/RequestCard";
 import {
   Avatar,
   Badge,
@@ -19,19 +25,123 @@ import {
   SkeletonGrid,
   StateWrapper,
 } from "../../components/ui";
-import { SearchIcon, UserPlusIcon, UsersIcon } from "../../components/ui/icons";
+import { InboxIcon, SearchIcon, UserPlusIcon, UsersIcon } from "../../components/ui/icons";
+import { cn } from "../../lib/utils";
 import { RecruiterFormModal } from "../../features/admin/RecruiterFormModal";
 import { TempPasswordModal } from "../../features/admin/TempPasswordModal";
 import type { RecruiterSummary } from "../../lib/api";
 import { USER_STATUS_COLOR, USER_STATUS_LABEL, type User, type UserStatus } from "../../types";
 
 export default function Recruiters() {
+  const [params, setParams] = useSearchParams();
+  const tab = params.get("tab") === "requests" ? "requests" : "team";
+  const requests = useRecruiterRequests();
+  const [creating, setCreating] = useState(false);
+  const [created, setCreated] = useState<{ user: User; password: string } | null>(null);
+  const pending = requests.data?.length ?? 0;
+
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Recruiters"
+        description="Your hiring team — their accounts, job load and hiring progress, and who is asking to join."
+        action={
+          <Button onClick={() => setCreating(true)} leftIcon={<UserPlusIcon size={16} />}>
+            Create recruiter
+          </Button>
+        }
+      />
+
+      <div role="tablist" aria-label="Recruiter views" className="flex gap-1 self-start rounded-xl border border-[var(--glass-border-soft)] bg-white/50 p-1">
+        {(
+          [
+            ["team", "Team", <UsersIcon key="i" size={15} />],
+            ["requests", `Access requests${pending ? ` (${pending})` : ""}`, <InboxIcon key="i" size={15} />],
+          ] as const
+        ).map(([id, label, icon]) => (
+          <button
+            key={id}
+            role="tab"
+            type="button"
+            aria-selected={tab === id}
+            onClick={() => setParams(id === "team" ? {} : { tab: id }, { replace: true })}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
+              tab === id ? "bg-[var(--role)] text-white shadow-sm" : "text-[var(--ink-2)] hover:bg-white/70"
+            )}
+          >
+            {icon}
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === "team" ? <TeamTab onCreate={() => setCreating(true)} /> : <RequestsTab />}
+
+      {creating && (
+        <RecruiterFormModal
+          onClose={() => setCreating(false)}
+          onCreated={(user, password) => {
+            setCreating(false);
+            setCreated({ user, password });
+          }}
+        />
+      )}
+      {created && (
+        <TempPasswordModal
+          title="Recruiter account created"
+          name={created.user.name}
+          email={created.user.email}
+          password={created.password}
+          onClose={() => setCreated(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+function RequestsTab() {
+  const requests = useRecruiterRequests();
+  const approve = useApproveRecruiterRequest();
+  const reject = useRejectRecruiterRequest();
+  return (
+    <StateWrapper
+      isLoading={requests.isLoading}
+      isError={requests.isError}
+      error={requests.error}
+      data={requests.data}
+      onRetry={() => requests.refetch()}
+      loading={<SkeletonGrid count={2} />}
+      empty={
+        <EmptyState
+          icon={<InboxIcon size={24} />}
+          title="No one is waiting"
+          description="When a recruiter signs up for your company and verifies their email, their request appears here for you to approve or reject."
+        />
+      }
+    >
+      {(list) => (
+        <div className="grid gap-4 xl:grid-cols-2">
+          {list.map((r) => (
+            <RequestCard
+              key={r.id}
+              request={r}
+              busy={approve.isPending || reject.isPending}
+              onApprove={(id) => approve.mutateAsync(id)}
+              onReject={(id, reason) => reject.mutateAsync({ id, reason })}
+            />
+          ))}
+        </div>
+      )}
+    </StateWrapper>
+  );
+}
+
+function TeamTab({ onCreate }: { onCreate: () => void }) {
   const navigate = useNavigate();
   const recruiters = useRecruiters();
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<UserStatus | "all">("all");
-  const [creating, setCreating] = useState(false);
-  const [created, setCreated] = useState<{ user: User; password: string } | null>(null);
 
   const rows = useMemo(() => {
     const needle = q.trim().toLowerCase();
@@ -46,16 +156,6 @@ export default function Recruiters() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
-        title="Recruiters"
-        description="Your hiring team — their accounts, job load and hiring progress."
-        action={
-          <Button onClick={() => setCreating(true)} leftIcon={<UserPlusIcon size={16} />}>
-            Create recruiter
-          </Button>
-        }
-      />
-
       <Card className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative flex-1">
           <SearchIcon
@@ -105,8 +205,8 @@ export default function Recruiters() {
             <EmptyState
               icon={<UsersIcon size={24} />}
               title="No recruiters yet"
-              description="Create your first recruiter account to start building your hiring team."
-              action={{ label: "Create recruiter", onClick: () => setCreating(true) }}
+              description="Create a recruiter account, or share the recruiter signup page with your team and approve their requests."
+              action={{ label: "Create recruiter", onClick: onCreate }}
             />
           )
         }
@@ -119,25 +219,6 @@ export default function Recruiters() {
           </div>
         )}
       </StateWrapper>
-
-      {creating && (
-        <RecruiterFormModal
-          onClose={() => setCreating(false)}
-          onCreated={(user, password) => {
-            setCreating(false);
-            setCreated({ user, password });
-          }}
-        />
-      )}
-      {created && (
-        <TempPasswordModal
-          title="Recruiter account created"
-          name={created.user.name}
-          email={created.user.email}
-          password={created.password}
-          onClose={() => setCreated(null)}
-        />
-      )}
     </div>
   );
 }

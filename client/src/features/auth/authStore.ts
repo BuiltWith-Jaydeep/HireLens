@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
+import type { CompanySize } from "../../types";
 
 export interface CandidateStep1Data {
   firstName: string;
@@ -35,7 +36,8 @@ export interface RecruiterStep1Data {
 
 export interface RecruiterStep2Data {
   companyName: string;
-  companySize: "1-10" | "11-50" | "51-200" | "201-1000" | "1000+";
+  /** One of the non-overlapping bands in types/company.ts. */
+  companySize: CompanySize;
   industry: string;
   designation: string;
   location: string;

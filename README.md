@@ -43,7 +43,8 @@ HireLens replaces that with one visual pipeline. Candidates browse and apply, re
 
 | Part | Status |
 | :--- | :--- |
-| Frontend (`client/`) | ✅ Built for all three roles. Runs on an in-memory mock layer |
+| Frontend (`client/`) | ✅ Built for all four roles on a **multi-company** platform (candidate · recruiter · company admin · HireLens super-admin). Runs on an in-memory mock layer that enforces the backend's rules |
+| Signup & approvals | ✅ Company, recruiter and candidate signups with 6-digit email codes (demo emails in the **Dev inbox**), company approval by HireLens, recruiter approval by their company's admin, audit log — [spec](docs/signup-and-approval-flow.md) |
 | Backend (`server/`) | ⏳ Scaffold only. Not built yet |
 | AI resume scoring | 🧪 Mock heuristic today. Google Gemini is specified for the backend phase |
 | Exam result import | ✅ Excel/CSV parsed in the browser (SheetJS). 🧪 PDF text extraction and OCR are simulated until the backend |
@@ -158,7 +159,10 @@ Any middle stage can be marked as an **exam stage**, with its own max marks, pas
 - **Candidates never see scores.** Evaluation scores, private notes and the AI match score are stripped from every candidate-facing response.
 - **AI informs, it never decides.** A score never moves, rejects or hides a candidate by itself.
 - **Exam results never move candidates.** Imported results are scored and categorised; the recruiter still decides who moves on.
-- **Recruiters are created by admins.** Candidates self-register. Admin accounts are never self-service.
+- **Companies are tenants.** Each company (any field — shops, cafes, clinics, IT…) has exactly one admin, its CEO/owner, who registers it; HireLens approves it. A company never sees another company's data.
+- **Recruiters join their own company only.** A recruiter's signup is matched to an existing company by website → name → LinkedIn and approved by that company's admin (with warnings for look-alike or duplicate people), or the admin creates them. No match, no account.
+- **Every account verifies its email** with a 6-digit code before it can log in. One email, one account.
+- **No role dropdown, anywhere.** The role comes from which signup page was used and is set by the API.
 
 <img src="docs/assets/divider.svg" alt="" width="100%" />
 
@@ -328,11 +332,13 @@ HireLens/
 | :--- | :--- |
 | `HIRELENS_A_TO_Z_SYSTEM_DOCUMENTATION.md` | Full system specification |
 | `docs/prd.md` | Product requirements and page inventory |
+| `docs/signup-and-approval-flow.md` | Companies, the four roles, signups, email codes, approvals, super-admin, impersonation safeguards — every rule and decision |
 | `docs/architecture.md` | Stack, data model, routes, backend and AI scoring spec |
 | `docs/pages-and-dataflow.md` | Every page, with real-life data-flow scenarios |
 | `docs/rules.md` | Engineering and UI/UX rulebook |
 | `docs/design.md` | Glassmorphism design system |
-| `docs/phases.md`, `docs/memory.md` | Build phases and running project log |
+| `docs/phases.md` | **Master plan** — the remaining phases (B0–B20), built domain by domain, each with steps, tests and manual scenarios |
+| `docs/memory.md` | Running project log |
 | `FRONTEND-GUIDE.md` | Map of the frontend code |
 | `HowMuchDone.md` | Developer manual for the whole app |
 

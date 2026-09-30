@@ -117,3 +117,18 @@ code {
   padding: 4px 8px;
   background: var(--code-bg);
 }
+
+/* Hidden super-admin gate (features/auth/LensGate.tsx): the lens "focuses". */
+@keyframes hl-lens-focus {
+  0% { transform: rotate(-90deg) scale(1); }
+  45% { transform: rotate(-90deg) scale(1.12); }
+  100% { transform: rotate(-90deg) scale(1); }
+}
+@keyframes hl-lens-spin {
+  to { transform: rotate(270deg); }
+}
+.hl-lens-focus { animation: hl-lens-focus 650ms ease-out; transform-box: fill-box; transform-origin: center; }
+.hl-lens-spin { animation: hl-lens-spin 900ms linear infinite; transform-box: fill-box; transform-origin: center; stroke-dasharray: 60 229; }
+@media (prefers-reduced-motion: reduce) {
+  .hl-lens-focus, .hl-lens-spin { animation: none; }
+}
