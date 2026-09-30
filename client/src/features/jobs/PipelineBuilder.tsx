@@ -46,7 +46,6 @@ import {
 } from "../../components/ui/icons";
 import {
   MAX_STAGES,
-  PIPELINE_TEMPLATES,
   STAGE_NAME_MAX,
   asExamStage,
   asNormalStage,
@@ -60,12 +59,17 @@ import {
 } from "../../lib/pipeline";
 import { validateExamConfig } from "../../lib/exam/scoring";
 import { cn } from "../../lib/utils";
-import type { ExamConfig, PipelineStage } from "../../types";
+import type { ExamConfig, PipelineStage, PipelineTemplate } from "../../types";
 import { ExamStageConfig } from "../exam/ExamStageConfig";
 import { stageColor } from "../../types";
 
 interface PipelineBuilderProps {
   value: PipelineStage[];
+  /** The templates this user may start from (global + their company's),
+   *  loaded from the PipelineTemplate table. */
+  templates: PipelineTemplate[];
+  /** Offered when the stages are custom: save them as a company template. */
+  onSaveTemplate?: () => void;
   onChange: (next: PipelineStage[]) => void;
   issues: PipelineIssue[];
   /** Edit mode: how many applications currently sit in each stage id. */
@@ -76,6 +80,8 @@ interface PipelineBuilderProps {
 
 export function PipelineBuilder({
   value,
+  templates,
+  onSaveTemplate,
   onChange,
   issues,
   occupancy,
@@ -83,7 +89,8 @@ export function PipelineBuilder({
 }: PipelineBuilderProps) {
   const stages = sorted(value);
   const middle = stages.slice(1, -1);
-  const activeTemplate = matchTemplate(stages);
+  const activeTemplate = matchTemplate(stages, templates);
+  const templateById = (id: string | null) => templates.find((t) => t.id === id);
   const full = stages.length >= MAX_STAGES;
 
   const sensors = useSensors(
@@ -104,7 +111,9 @@ export function PipelineBuilder({
    *  exam settings), so the candidates in it stay where they are. */
   const applyTemplate = (templateId: string) => {
     const previous = stages;
-    let next = pipelineFromTemplate(templateId);
+    const template = templateById(templateId);
+    if (!template) return;
+    let next = pipelineFromTemplate(template);
     if (editing) {
       const pool = new Map(middle.map((s) => [s.name.trim().toLowerCase(), s]));
       next = next.map((s, i) => {
@@ -118,7 +127,7 @@ export function PipelineBuilder({
       next[next.length - 1] = { ...next[next.length - 1], name: stages[stages.length - 1].name };
     }
     onChange(next);
-    const name = PIPELINE_TEMPLATES.find((t) => t.id === templateId)?.name ?? "the template";
+    const name = template.name;
     toast.undo(`Switched to ${name}`, "Your previous stages were replaced.", () => onChange(previous));
   };
 
@@ -199,7 +208,7 @@ export function PipelineBuilder({
           Start from a template
         </p>
         <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-          {PIPELINE_TEMPLATES.map((t) => {
+          {templates.map((t) => {
             const selected = activeTemplate === t.id;
             return (
               <button
@@ -230,15 +239,27 @@ export function PipelineBuilder({
                 <span className="text-xs text-[var(--ink-muted)]">
                   {t.stages.length} stages · {t.description}
                 </span>
+                {t.scope === "company" && (
+                  <span className="text-[11px] font-medium" style={{ color: "var(--role)" }}>
+                    Your company's template
+                  </span>
+                )}
               </button>
             );
           })}
         </div>
-        <p className="mt-2 text-xs text-[var(--ink-muted)]">
-          {activeTemplate
-            ? "Picked a template — customise it below as much as you like."
-            : "Custom pipeline — you've tailored the stages for this job."}
-        </p>
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs text-[var(--ink-muted)]">
+            {activeTemplate
+              ? "Picked a template — customise it below as much as you like."
+              : "Custom pipeline — you've tailored the stages for this job."}
+          </p>
+          {onSaveTemplate && !activeTemplate && issues.length === 0 && (
+            <Button type="button" size="sm" variant="ghost" onClick={onSaveTemplate}>
+              Save as a company template
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* ---- Stage list ---- */}
@@ -354,7 +375,7 @@ export function PipelineBuilder({
           if (pendingTemplate) applyTemplate(pendingTemplate);
           setPendingTemplate(null);
         }}
-        title={`Switch to the ${PIPELINE_TEMPLATES.find((t) => t.id === pendingTemplate)?.name ?? ""} template?`}
+        title={`Switch to the ${templateById(pendingTemplate)?.name ?? ""} template?`}
         description={
           editing
             ? "This replaces your current stages. Stages with the same name keep their candidates; when you save, you'll choose where candidates in any removed stage should go."

@@ -15,7 +15,7 @@ const newForm = () =>
   });
 
 async function fillRequired() {
-  await userEvent.type(screen.getByLabelText(/Job title/), "Platform Engineer");
+  await userEvent.type(await screen.findByLabelText(/Job title/), "Platform Engineer");
   await userEvent.type(screen.getByLabelText(/^Location/), "Pune, India");
   await userEvent.type(
     screen.getByLabelText(/^Description/),
@@ -26,7 +26,8 @@ async function fillRequired() {
 describe("Post a job — with its own pipeline", () => {
   it("publishes a job with a template pipeline and vacancies", async () => {
     newForm();
-    const publish = screen.getAllByRole("button", { name: /Publish job/ })[0];
+    // The form appears once the pipeline templates have loaded.
+    const publish = (await screen.findAllByRole("button", { name: /Publish job/ }))[0];
     expect(publish).toBeDisabled();
 
     await fillRequired();
@@ -52,7 +53,7 @@ describe("Post a job — with its own pipeline", () => {
 
   it("saves a draft with only a title", async () => {
     newForm();
-    await userEvent.type(screen.getByLabelText(/Job title/), "Future role");
+    await userEvent.type(await screen.findByLabelText(/Job title/), "Future role");
     await userEvent.click(screen.getAllByRole("button", { name: /Save as draft/ })[0]);
     expect(await screen.findByText("at /recruiter/jobs")).toBeInTheDocument();
     const job = (await getRecruiterJobs("u-rec-1")).find((j) => j.title === "Future role")!;

@@ -1,14 +1,23 @@
-// WHOLE-SYSTEM scenario across all three roles, driven through the same
-// adapter functions the pages call (the future REST endpoints). It proves the
-// modules work together: recruiter management → per-job pipelines → Kanban →
-// capacity notification (no auto-close) → manual two-step close → candidate
-// outcome → analytics.
+// WHOLE-SYSTEM scenario across every role, driven through the same adapter
+// functions the pages call (the future REST endpoints). It proves the modules
+// work together: company onboarding (CEO signup → email code → super-admin
+// approval) → recruiter self-signup matched to the company → admin approval →
+// per-job pipelines → Kanban → capacity notification (no auto-close) → manual
+// two-step close → candidate outcome → company-scoped analytics.
 
 import { describe, expect, it } from "vitest";
 import {
+  approveCompanyRequest,
+  approveRecruiterRequest,
   createJob,
-  createRecruiter,
   finalizeJobClose,
+  getAllJobs,
+  getCompanyRequests,
+  getRecruiterRequests,
+  registerCompany,
+  requestRecruiterAccess,
+  signInWithPassword,
+  verifyEmail,
   getApplications,
   getJob,
   getJobPipelineAnalytics,
@@ -17,27 +26,74 @@ import {
   getNotifications,
   getOrgAnalytics,
   requestJobClose,
-  setUserStatus,
   updateApplicationStage,
   updateJob,
 } from "../lib/api";
 import { FINAL_STAGE_ID, normalizeOrder, sorted } from "../lib/pipeline";
-import { applyMany, jobInput, stageId, STAGES_A, STAGES_B } from "./fixtures";
+import { applyMany, jobInput, latestCode, stageId, STAGES_A, STAGES_B } from "./fixtures";
 
 describe("HireLens end to end (frontend phase)", () => {
   it("runs the full hiring lifecycle with per-job pipelines and manual closing", async () => {
-    // 1. Admin creates a recruiter (the only way recruiters are created).
-    const { user: raj } = await createRecruiter({
-      name: "Raj Patel",
-      email: "raj@hirelens.com",
-      company: "HireLens",
+    // 1. A textile company's owner registers it; HireLens reviews and approves.
+    await registerCompany({
+      fullName: "Kiran Joshi",
+      email: "kiran@loomcraft.in",
+      mobile: "9812312312",
+      password: "Loom#2026",
+      designation: "Owner",
+      company: {
+        name: "Loomcraft Textiles Pvt Ltd",
+        website: "https://www.loomcraft.in",
+        linkedInUrl: "https://www.linkedin.com/company/loomcraft",
+        industryId: "textiles-crafts",
+        size: "11-50",
+        hqCity: "Surat",
+        about: "Loomcraft weaves and prints cotton fabric for boutique labels across India, from our Surat mill.",
+      },
     });
-    await setUserStatus(raj.id, "active"); // first login would do this
+    const verified = await verifyEmail("kiran@loomcraft.in", await latestCode("kiran@loomcraft.in"));
+    expect(verified).toMatchObject({ outcome: "awaiting-approval", reviewer: "hirelens" });
+    const [coReq] = (await getCompanyRequests("u-super-1")).filter((r) => r.applicant.email === "kiran@loomcraft.in");
+    await approveCompanyRequest("u-super-1", coReq.id);
+    const kiran = await signInWithPassword("kiran@loomcraft.in", "Loom#2026");
+    expect(kiran).toMatchObject({ role: "admin", company: "Loomcraft Textiles Pvt Ltd" });
 
-    // 2. Raj posts two jobs, each with its own pipeline.
+    // 2. Raj signs up as a recruiter; the website matches Loomcraft, he
+    //    verifies his email and Kiran (not any other admin) approves him.
+    await requestRecruiterAccess({
+      fullName: "Raj Patel",
+      email: "raj@loomcraft.in",
+      mobile: "9876501234",
+      password: "Raj#2026x",
+      designation: "HR",
+      company: {
+        name: "Loomcraft",
+        website: "careers.loomcraft.in",
+        linkedInUrl: "https://www.linkedin.com/in/raj-patel",
+        industryId: "textiles-crafts",
+        size: "11-50",
+        hqCity: "Surat",
+        about: "",
+      },
+    });
+    expect(await verifyEmail("raj@loomcraft.in", await latestCode("raj@loomcraft.in"))).toMatchObject({
+      outcome: "awaiting-approval",
+      reviewer: "company-admin",
+      companyName: "Loomcraft Textiles Pvt Ltd",
+    });
+    expect(await getRecruiterRequests("u-admin-1")).not.toContainEqual(expect.objectContaining({ applicant: expect.objectContaining({ email: "raj@loomcraft.in" }) }));
+    const [recReq] = await getRecruiterRequests(kiran.id);
+    expect(recReq.matchedBy).toBe("website");
+    await approveRecruiterRequest(kiran.id, recReq.id);
+    const raj = await signInWithPassword("raj@loomcraft.in", "Raj#2026x");
+    expect(raj).toMatchObject({ role: "recruiter", company: "Loomcraft Textiles Pvt Ltd" });
+
+    // 3. Raj posts two jobs, each with its own pipeline, under his company.
     const jobA = await createJob(jobInput("Job A", STAGES_A, { vacancies: 2 }), raj.id);
     const jobB = await createJob(jobInput("Job B", STAGES_B, { vacancies: 5 }), raj.id);
     expect((await getJobs()).filter((j) => j.postedByRecruiterId === raj.id)).toHaveLength(2);
+    expect(jobA).toMatchObject({ companyId: kiran.companyId, company: "Loomcraft Textiles Pvt Ltd" });
+    expect(await getAllJobs("u-admin-1")).not.toContainEqual(expect.objectContaining({ id: jobA.id }));
 
     // 3. Candidates apply; each gets a one-time AI match score; Raj is told.
     const appsA = await applyMany(jobA, 4);
@@ -59,7 +115,9 @@ describe("HireLens end to end (frontend phase)", () => {
     const capNotes = (uid: string) =>
       getNotifications(uid).then((ns) => ns.filter((n) => n.kind === "capacity-reached" && n.jobId === jobA.id));
     expect(await capNotes(raj.id)).toHaveLength(1);
-    expect(await capNotes("u-admin-1")).toHaveLength(1);
+    expect(await capNotes(kiran.id)).toHaveLength(1);
+    // Another company's admin never hears about Loomcraft's jobs.
+    expect(await capNotes("u-admin-1")).toHaveLength(0);
 
     // 6. Raj edits Job B's pipeline (rename + remove an empty stage); Job A is unaffected.
     const [applied, tech, , hr, final] = sorted(jobB.pipeline);
@@ -70,11 +128,12 @@ describe("HireLens end to end (frontend phase)", () => {
     // 7. Raj requests the close (manual). The job leaves the board; admins are asked.
     await requestJobClose(jobA.id, raj.id);
     expect((await getJobs()).some((j) => j.id === jobA.id)).toBe(false);
-    expect((await getNotifications("u-admin-1"))[0].kind).toBe("close-requested");
+    expect((await getNotifications(kiran.id))[0].kind).toBe("close-requested");
 
     // 8. Admin finalizes: over capacity (3/2) → must keep exactly 2.
     const [keep1, keep2, extra, open] = appsA;
-    await finalizeJobClose(jobA.id, "u-admin-1", { mode: "select", keepIds: [keep1.id, keep2.id] });
+    await expect(finalizeJobClose(jobA.id, "u-admin-1", { mode: "keep-all" })).rejects.toThrow(/couldn't find/);
+    await finalizeJobClose(jobA.id, kiran.id, { mode: "select", keepIds: [keep1.id, keep2.id] });
     const finalBoard = await getApplications(jobA.id);
     expect((await getJob(jobA.id)).status).toBe("closed");
     expect(finalBoard.filter((a) => a.stage.kind === "final").map((a) => a.id).sort()).toEqual([keep1.id, keep2.id].sort());
@@ -92,7 +151,9 @@ describe("HireLens end to end (frontend phase)", () => {
     const jobStats = await getJobPipelineAnalytics(jobA.id, raj.id);
     expect(jobStats.confirmed).toBe(2);
     expect(jobStats.stages.map((s) => s.name)).toEqual(["Applied", "Exam", "Selected", "Rejected", "Withdrawn", "Offer declined"]);
-    const org = await getOrgAnalytics();
+    const org = await getOrgAnalytics(kiran.id);
     expect(org.bucketCounts.reduce((n, b) => n + b.count, 0)).toBe(org.totalApplications);
+    expect(org.totalJobs).toBe(2);
+    expect(org.totalRecruiters).toBe(1);
   });
 });

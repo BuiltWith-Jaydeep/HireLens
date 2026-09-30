@@ -107,8 +107,9 @@ function Detail({ r }: { r: RecruiterSummary }) {
   const [password, setPassword] = useState<string | null>(null);
 
   const disabled = r.status === "disabled";
-  // Disabling needs a new owner for their live jobs (drafts stay with them).
-  const activeJobs = r.jobCounts.published + r.jobCounts.closing;
+  // Disabling needs a new owner for every job that isn't closed — published,
+  // closing AND drafts — so nothing is left with someone who can't log in.
+  const activeJobs = r.jobCounts.published + r.jobCounts.closing + r.jobCounts.draft;
   const needsReassign = !disabled && activeJobs > 0;
 
   const onReset = async () => {
@@ -135,7 +136,7 @@ function Detail({ r }: { r: RecruiterSummary }) {
         disabled
           ? `${r.name} can log in again.`
           : needsReassign && receiver
-            ? `${r.name} can't log in. Their ${activeJobs} active job${activeJobs === 1 ? " was" : "s were"} moved to ${receiver.name}, who has been notified.`
+            ? `${r.name} can't log in. Their ${activeJobs} job${activeJobs === 1 ? " was" : "s were"} moved to ${receiver.name}, who has been notified.`
             : `${r.name} can't log in.`
       );
       setDialog(null);
@@ -262,7 +263,7 @@ function Detail({ r }: { r: RecruiterSummary }) {
           disabled
             ? "They'll be able to log in and manage their jobs again."
             : needsReassign
-              ? `They won't be able to log in. They own ${activeJobs} active job${activeJobs === 1 ? "" : "s"}, which must move to another recruiter so their candidates keep moving. Their drafts stay with them.`
+              ? `They won't be able to log in. They own ${activeJobs} open or draft job${activeJobs === 1 ? "" : "s"}, which must first move to another active recruiter of your company so nothing is left without an owner.`
               : "They won't be able to log in until you enable the account again."
         }
         confirmLabel={disabled ? "Enable account" : needsReassign ? "Reassign & disable" : "Disable account"}
@@ -276,7 +277,7 @@ function Detail({ r }: { r: RecruiterSummary }) {
             others={all.data ?? []}
             value={target}
             onChange={setTarget}
-            what="active jobs"
+            what="open and draft jobs"
           />
         )}
       </ConfirmModal>

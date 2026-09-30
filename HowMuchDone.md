@@ -13,17 +13,20 @@ This document is the developer manual for the whole project: what is built, wher
 | Area | Status |
 | :--- | :--- |
 | Landing page, intro gate, 404 | ✅ Built |
-| Login, candidate signup, recruiter signup wizard, forgot password | ✅ Built (mock auth; demo logins kept until real auth) |
+| Login, **three signups** (candidate · recruiter · company admin), **email codes**, invited-recruiter setup, forgot password | ✅ Built (mock auth; demo logins kept until real auth; emails shown in the Dev inbox) |
+| **Multi-company platform**: companies as tenants, company approval by the HireLens super-admin, recruiter approval by their company admin, impersonation flags, company profile with locked key fields, audit log, hidden super-admin gate | ✅ Built on mock data — [docs/signup-and-approval-flow.md](docs/signup-and-approval-flow.md) |
+| Super-admin portal (overview, requests, companies, industries, pipeline templates, audit log) | ✅ Built on mock data |
+| Terms of Use + Privacy Policy (India, DPDP Act 2023) | ✅ Built |
 | Public job board + job detail | ✅ Built |
 | Candidate portal (dashboard, applications, detail + withdraw, profile + AI resume score, notifications) | ✅ Built on mock data |
 | Recruiter portal (dashboard, jobs, one-page job form with pipeline builder, per-job Kanban, analytics, notifications) | ✅ Built on mock data |
-| Admin portal (dashboard, jobs, job detail + finalize close, recruiters, recruiter detail, users, analytics, notifications) | ✅ Built on mock data |
+| Company admin portal (dashboard, jobs, job detail + finalize close, recruiters + **access requests**, recruiter detail, users, company analytics, **company profile**, **audit log**, notifications) | ✅ Built on mock data — scoped to the admin's company |
 | Per-job pipelines, vacancies + capacity notice, two-step manual close | ✅ Built (rules in `lib/pipeline.ts`) |
 | AI resume scoring | ✅ Mock heuristic · ⏳ Gemini in the backend |
 | Exam stages + exam result import (Excel/CSV, preview, matching, categories, attempts) | ✅ Built on mock data · PDF text / OCR **simulated** · ⏳ real OCR + persistence in the backend |
 | Tests | ✅ Vitest + React Testing Library: module tests + whole-system test |
-| Backend (Express, Prisma, auth, R2, Resend, Gemini) | ⏳ Planned — `server/` is a scaffold |
-| Demo-login removal, recruiter-signup cleanup, email verification | ⏳ Deferred until the backend exists |
+| Backend (Express, Prisma/Neon, auth, Backblaze B2, Gmail SMTP, Gemini) | ⏳ Planned — `server/` is a scaffold; plan in [docs/phases.md](docs/phases.md) |
+| Demo-login removal, password reset, admin transfer | ⏳ Deferred until the backend exists |
 
 All app data is **in memory** and resets on reload — imported exam results included. (In the real backend build, imported results must survive a refresh.)
 
@@ -166,10 +169,11 @@ All rules live in [lib/pipeline.ts](client/src/lib/pipeline.ts) (pure, unit-test
 2.  **Admin → Finalize close:** every applicant in an open stage is rejected with "This position has been closed." and notified. If confirmed > vacancies the admin **must choose**: keep all, or pick **exactly** `vacancies` to keep (with a score filter and sort); the rest are rejected with "The position has been filled." The owner is notified; the job is **closed** and read-only. Admins can also close a published job directly. There is no reopen.
 3.  *Future:* email the closing stats to the admins (decided later).
 
-### 5. Recruiter management (admin)
-*   **Create** (name, email, company, designation, phone) → status *invited* + a **temporary password shown once**.
-*   **Edit**, **Reset password** (new temporary password shown once), **Disable / Enable** (a disabled recruiter can't log in; their jobs stay live).
-*   **Delete** (soft): if they own published or closing jobs, the admin must reassign them to another active recruiter, who is notified. Drafts and closed jobs stay as history.
+### 5. Companies, signups and recruiter management
+*   Full rules: [docs/signup-and-approval-flow.md](docs/signup-and-approval-flow.md).
+*   **Company admin (CEO)** registers the company at `/signup/company` → email code → a **HireLens super-admin approves** it. One admin per company, one company per website.
+*   **Recruiters** sign up at `/signup/recruiter` → matched to an active or pending company (website → name → LinkedIn; no match = refused) → email code → **their company's admin approves** under Recruiters › Access requests, seeing warnings such as "same name and mobile as an existing colleague". Or the admin **creates** them (name, email, designation, mobile — the company is always the admin's own) → *invited* + a **temporary password shown once**; first login = email code + own password.
+*   **Edit**, **Reset password** (back to invited), **Disable / Enable**, **Delete** (soft): disabling or deleting is blocked until every non-closed job (published, closing **and draft**) is reassigned to another **active** recruiter of the same company, who is notified. Closed jobs stay as history. Everything is written to the audit log.
 
 ### 6. Exam stages and exam results
 *   Any **middle** stage can be an **exam stage** (a job may have none, one or several). Each keeps its own settings: exam name, **maximum marks** (used when the file has no Total), **pass mark %**, **who can receive results** (only candidates in this stage · in it or past it · any application of the job) and **editable categories** (default Excellent 90 · Good 75 · Average 60 · Low 0).
@@ -188,7 +192,7 @@ All rules live in [lib/pipeline.ts](client/src/lib/pipeline.ts) (pure, unit-test
 
 ---
 
-## 👥 The Three Portals
+## 👥 The Four Portals
 
 ### Candidate (coral)
 *   **Dashboard** — tiles (active / in progress / selected) and recent applications.
@@ -206,13 +210,19 @@ All rules live in [lib/pipeline.ts](client/src/lib/pipeline.ts) (pure, unit-test
 *   **Analytics** — progress buckets across all their jobs, time per bucket, applicants per job, trend, and "One job's pipeline".
 *   **Notifications** — new applicants, withdrawals, capacity reached, job closed, jobs reassigned.
 
-### Admin (teal)
-*   **Dashboard** — **Needs your attention** (jobs awaiting their close, capacity reached), org tiles, charts, per-recruiter cards.
+### Company admin (teal) — one per company, sees only that company
+*   **Dashboard** — recruiters waiting for approval, **Needs your attention** (jobs awaiting their close, capacity reached), company tiles, charts, per-recruiter cards.
+*   **Company profile** — logo, industry, size, city, founded, about; name/website/LinkedIn only via a HireLens-approved change request.
+*   **Audit log** — the company's approvals, account and profile changes.
 *   **Jobs / Job detail** — every job with owner, applicants and capacity; the read-only pipeline, evaluations and exam results (no import); **Finalize close**.
-*   **Recruiters / Recruiter detail** — all recruiter actions above.
-*   **User management** — everyone; search and role/status filters; disable/enable; create recruiter.
-*   **Org analytics** — org-wide charts and a recruiter breakdown table.
-*   **Notifications** — close requests and withdrawals, capacity reached, candidates selected, reassignments.
+*   **Recruiters / Recruiter detail** — Team and **Access requests** tabs; all recruiter actions above.
+*   **User management** — the company's team plus candidates who applied to its jobs (read-only); disable/enable recruiters.
+*   **Company analytics** — the company's charts and a recruiter breakdown table.
+*   **Notifications** — access requests, close requests and withdrawals, capacity reached, candidates selected, reassignments.
+
+### Super-admin (amber) — the HireLens platform owner
+*   Reached only through a **hidden gate**: draw a circle around the lens logo on the login page, then enter the passphrase (only its hash is stored, in `client/.env`).
+*   **Overview** (counts only), **Requests** (new companies + name/website/LinkedIn changes, with warnings), **Companies** (disable with a reason / enable), **Industries**, **Pipeline templates** (global), **Audit log**, **Notifications**. Never sees a company's candidates.
 
 ---
 
@@ -276,7 +286,7 @@ The landing page and the auth screens use a **dark** theme; the app portals use 
 ## 🔐 Authentication & Forms
 
 #### A. Role Selector ([RoleSelector.tsx](client/src/features/auth/RoleSelector.tsx))
-Two cards: **Candidate** → `/signup/candidate`, **Recruiter** → `/signup/recruiter`.
+Three cards: **Candidate** → `/signup/candidate`, **I recruit for a company** → `/signup/recruiter`, **I run a company** → `/signup/company`.
 
 #### B. Shared Auth Layout ([AuthLayout.tsx](client/src/features/auth/AuthLayout.tsx))
 Two panes: a glass form card on the left and a dark brand banner on the right.
@@ -285,18 +295,25 @@ Two panes: a glass form card on the left and a dark brand banner on the right.
 *   **Step 1 — Credentials:** first name, surname, father's name, email, mobile; the password checklist (8+ characters, a number, a symbol) ticks from red to green live.
 *   **Step 2 — Professional profile:** location, job title, experience level (Fresher / 1-2 Year / 3-5 Year / 5+ Year), skill tags (type + Enter; removable).
 *   **Step 3 — Attachments:** profile image with preview; resume drag-and-drop (≤ 5 MB) with View (new tab) / Download links **and an inline AI resume score preview** (score + tips; not stored); LinkedIn/portfolio, work preference, terms.
-*   **Submit:** success overlay, then `/dashboard`.
+*   **Submit:** creates the account, then `/verify-email` (6-digit code) → signed in. Names like *D'Souza* are accepted.
 
 #### D. Recruiter Signup Wizard ([RecruiterSignupForm.tsx](client/src/features/auth/RecruiterSignupForm.tsx))
-*   Step 1: name, work email, mobile, password with checklist. Step 2: company logo, name, size (`1-20`, `11-50`, `51-200`, `201-1000`, `1000+`), designation, industry, HQ location. Step 3: LinkedIn/website, company description, terms.
-*   The UML says only admins create recruiters; this public wizard is kept until the backend auth cleanup.
+*   Step 1: name, work email, mobile, password with checklist. Step 2: company name, size (`1-10`, `11-50`, `51-200`, `201-500`, `501-1000`, `1000+`), designation, industry (from the Industry table + Other), location. Step 3: company website and LinkedIn (both required), about (optional), terms.
+*   Submit → matched to a company (website → name → LinkedIn) → email code → the company admin approves. No match → "ask your company's admin to register it first" with a link to company signup.
+
+#### D2. Company Signup Wizard ([CompanySignupForm.tsx](client/src/features/auth/CompanySignupForm.tsx))
+*   Same 3-card design (shared [SignupKit.tsx](client/src/features/auth/signup/SignupKit.tsx)). You (name, work email, mobile, password, designation) · Company (logo, name, industry, size, HQ city, founded) · Web presence (website, LinkedIn, about 50–1,000 chars, terms) → email code → HireLens review.
+
+#### D3. Verify email / Set up account ([VerifyEmailPage.tsx](client/src/pages/VerifyEmailPage.tsx), [SetupAccountPage.tsx](client/src/pages/SetupAccountPage.tsx))
+*   Six code boxes (paste works), 60 s resend countdown, attempts left; the **Dev inbox** (bottom-left, demo only) shows the emails.
 
 #### E. Login ([LoginForm.tsx](client/src/features/auth/LoginForm.tsx))
 *   Live validation indicators, show/hide password.
-*   **1-click demo logins** (Candidate Priya · Recruiter Amit · Admin Neha) — kept on purpose until real auth exists.
+*   **1-click demo logins** (Candidate Priya · Recruiter Amit · Admin Neha) — kept on purpose until real auth exists. No super-admin button (hidden gate only).
+*   Pending, rejected, unverified, invited and company-disabled accounts get a message or are routed to the code / setup screen.
 *   Email login accepts the seeded accounts (e.g. `amit@hirelens.com`, `neha@hirelens.com`, `priya@example.com`) with any password of 6+ characters; `user@example.com` / `Password1!` still works as a candidate.
 *   A **disabled or deleted** account is refused with a clear message (checked after the credentials match).
-*   Known mock limits: recruiters created in the admin UI can't log in yet, and passwords aren't really checked.
+*   Accounts created in the session (signups, admin-created recruiters) must use their exact password; seeded demo accounts accept any 6+ characters.
 
 #### F. Password Recovery ([ForgotPasswordPage.tsx](client/src/pages/ForgotPasswordPage.tsx))
 *   Zod-validated email; on submit a toast says *"An email with reset instructions has been sent."* (auto-closes after 5 s). No email is actually sent yet.
@@ -372,22 +389,26 @@ Tests go module by module (pipeline rules, scoring, adapters, pipeline builder, 
 
 ## 🧩 Deviations from UML
 
-The UML set in `Resources/UML` (use case, activity, sequence and class diagrams, 2026-09-20) is the reference design. The `.drawio` files are **not** edited; the frontend deliberately differs from them here:
+The UML set in `Resources/UML` (use case, activity, sequence and class diagrams, 2026-09-20) is the reference design. The `.drawio` files are **not** edited; the build deliberately differs from them here:
 
-| # | UML says | Built (frontend phase) | Why |
+| # | UML says | Built | Why |
 |---|---|---|---|
-| 1 | Fixed stages Applied → Screening → Interview → Offer → Hired, plus Rejected/Withdrawn | **Per-job pipelines**: templates or custom stages; Applied locked first; final stage locked last (renamable); Rejected/Withdrawn are system columns | Different roles hire differently (exam-only vs. multi-round) |
-| 2 | **Auto-Close Job** `<<extend>>` Move Application Stage `[all vacancies filled]`; hiring blocked once vacancies are filled | **No automatic close.** Reaching vacancies sends one "capacity reached" notice to the owner + all admins; moves over capacity are allowed after a warning confirm | Closing must always be a human decision |
-| 3 | Recruiter's Close Job includes Auto-Reject + Notify; Offers stay pending | **Two-step close**: the recruiter *requests* (status `closing`), an admin *finalizes* (auto-reject open applicants, notify). Over capacity → the admin must keep all or keep exactly `vacancies`. Admins can also close directly | Admin oversight of every close |
+| 1 | Fixed stages Applied → Screening → Interview → Offer → Hired, plus Rejected/Withdrawn | **Per-job pipelines**: templates (rows of a PipelineTemplate table — global incl. non-IT ones like *Walk-in / Store staff*, plus each company's own) or custom stages; Applied locked first; final stage locked last (renamable); Rejected / Withdrawn / Offer declined are system columns | Different roles and industries hire differently |
+| 2 | **Auto-Close Job** `<<extend>>` Move Application Stage `[all vacancies filled]`; hiring blocked once vacancies are filled | **No automatic close.** Reaching vacancies sends one "capacity reached" notice to the owner + the company's admin; moves over capacity are allowed after a warning confirm | Closing must always be a human decision |
+| 3 | Recruiter's Close Job includes Auto-Reject + Notify; Offers stay pending | **Two-step close**: the recruiter *requests* (status `closing`), the company admin *finalizes* (auto-reject open applicants, notify). Over capacity → keep all or keep exactly `vacancies`. Admins can also close directly | Admin oversight of every close |
 | 4 | Job lifecycle: Publish, Unpublish, Reopen, Delete `[no applicants]` | Only Save as draft / Publish / Close. No unpublish, reopen or delete | Fewer states; "closed" is final |
-| 5 | Move rule: one step ±, Reject from anywhere, **Hired**/Rejected/Withdrawn final | Same rule, on each job's own order; "Hired" is the job's final stage, whatever it is named; moves into final/Rejected need a confirm | Follows #1 |
+| 5 | Move rule: one step ±, Reject from anywhere, **Hired**/Rejected/Withdrawn final | Same rule, on each job's own order; a final-stage card can only go to **Offer declined** (frees the seat). Moves into final/Rejected/Offer declined need a confirm, then a 10-second **Undo** before anything is saved or sent | Offers get turned down in real life |
 | 6 | Candidate notified on stage change | Same, plus candidates moved because a stage was removed, and applicants rejected at close (with a reason) | Follows #1 and #3 |
-| 7 | Resume scoring not modelled | **AI scoring added**: a general score (candidate-visible; profile + signup preview) and a per-application match score (recruiter/admin only) with a score filter | New requirement |
-| 8 | Guest diagram: no public recruiter signup | The pre-existing public `/signup/recruiter` wizard still exists next to admin creation | Auth cleanup deferred until the backend is built |
-| 9 | Email verification before login; no demo accounts | Not built; the **1-click demo logins are kept** | Auth cleanup deferred until the backend is built |
-| 10 | Save Job, Schedule Interview, Email Candidate, Export, Change Password, Delete Account | Not built yet | Out of this phase's scope |
-| 11 | Notifications in-app only | In-app only; emailing the closing stats to admins is future work | To be decided later |
-| 12 | No exams and no result import | **Exam stage type**: any middle stage can be an exam (per-stage max marks, pass %, editable categories, eligibility). "Import results" reads Excel/CSV (SheetJS) with a column-mapping layer, matches rows to THIS job's applicants (ID → email → exact name), previews and needs a confirm; attempts are kept; nothing auto-moves. PDF text extraction / OCR is **simulated** in the frontend phase | New requirement (campus/exam hiring) |
+| 7 | Resume scoring not modelled | **AI scoring**: a general score (candidate-visible) and a per-application match score (recruiter/admin only) with a score filter | New requirement |
+| 8 | Guest diagram: no public recruiter signup; admin creates recruiters | **Company-aware recruiter signup** *and* admin creation: a signup is matched to an active or pending company (website → name → LinkedIn page; no match = refused), verified by an email code and approved by **that company's admin**, with impersonation flags; an admin-created recruiter verifies their email and sets their own password at first login | Companies bring their own team; the admin stays in control |
+| 9 | Email verification before login; no demo accounts | **Email verification built** (6-digit code, 10 min, 5 tries, resend after 60 s) for every account; demo emails appear in the Dev inbox (mock). 1-click demo logins kept for candidate/recruiter/admin until the backend — never for the super-admin | S1 — stops email squatting |
+| 10 | Save Job, Schedule Interview, Email Candidate, Export, Change Password, Delete Account | Not built yet (Change Password planned in B17) | Out of this phase's scope |
+| 11 | Notifications in-app only | In-app everywhere; signup/approval emails built (mock outbox → real Gmail in B7); event emails in B15 | Approvals need email: the applicant can't log in yet |
+| 12 | No exams and no result import | **Exam stage type** with per-stage config; Excel/CSV import with mapping, matching (ID → email → name), preview and confirm; attempts kept; nothing auto-moves. PDF/OCR simulated until B14 | Campus/exam hiring |
+| 13 | Delete recruiter reassigns active jobs; disable not modelled | Disabling **or** deleting a recruiter is blocked until every non-closed job (published, closing **and draft**) is reassigned to another **active recruiter of the same company** | Nothing is left with someone who can't log in |
+| 14 | One organisation; one seeded admin | **Multi-company platform** for companies of any field: each company has exactly one admin (CEO/owner) who registers it publicly (`/signup/company`, one company per website); every admin read/write is scoped to their company; candidates are global | HireLens serves many companies |
+| 15 | No platform-owner role | **Super-admin** (seeded 4th role): reviews company registrations and name/website/LinkedIn changes, disables/enables companies, manages industries and global templates, reads the full audit log — never a company's candidates. Logs in only through a hidden gesture gate on `/login` | Governance without data access |
+| 16 | No audit trail | **Audit log** of approvals, rejections, account and company changes (company admin: own company; super-admin: all) | S16 accountability |
 
 ---
 *HireLens developer manual — originally written 2026-07-14, rewritten 2026-09-27.*

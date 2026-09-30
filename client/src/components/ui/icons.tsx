@@ -59,4 +59,12 @@ export {
   ClipboardCheck as ExamIcon,
   FileSpreadsheet as SpreadsheetIcon,
   ScanText as ScanIcon,
+  ScrollText as AuditIcon,
+  Layers as TemplateIcon,
+  Tags as TagIcon,
+  Globe as GlobeIcon,
+  MailCheck as MailCheckIcon,
+  Hourglass as HourglassIcon,
+  Flag as FlagIcon,
+  Crown as CrownIcon,
 } from "lucide-react";

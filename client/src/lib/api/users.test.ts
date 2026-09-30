@@ -16,92 +16,123 @@ import {
   updateResume,
 } from "./index";
 
-const input = { name: "Raj Patel", email: "raj@hirelens.com", company: "HireLens", designation: "Recruiter", phone: "9876543210" };
+const input = { name: "Raj Patel", email: "raj@hirelens.com", designation: "Recruiter", phone: "9876543210" };
+const NEHA = "u-admin-1"; // HireLens Labs (co-1)
+const RITU = "u-admin-2"; // Threadline Apparel (co-2)
 
-describe("admin → recruiter management (UML 3.2.6)", () => {
-  it("creates an invited recruiter with a one-time temporary password", async () => {
-    const { user, temporaryPassword } = await createRecruiter(input);
-    expect(user).toMatchObject({ role: "recruiter", status: "invited", company: "HireLens" });
+describe("company admin → recruiter management (UML 3.2.6, company-scoped)", () => {
+  it("creates an invited recruiter of the admin's own company with a one-time temporary password", async () => {
+    const { user, temporaryPassword } = await createRecruiter(NEHA, input);
+    expect(user).toMatchObject({ role: "recruiter", status: "invited", companyId: "co-1", company: "HireLens Labs" });
     expect(temporaryPassword.length).toBeGreaterThanOrEqual(10);
-    expect((await getRecruiters()).some((r) => r.id === user.id)).toBe(true);
+    expect((await getRecruiters(NEHA)).some((r) => r.id === user.id)).toBe(true);
+    expect((await getRecruiters(RITU)).some((r) => r.id === user.id)).toBe(false);
   });
 
-  it("refuses a duplicate email on create and edit", async () => {
-    await expect(createRecruiter({ ...input, email: "AMIT@hirelens.com" })).rejects.toThrow(/already registered/);
-    await expect(updateRecruiter("u-rec-2", { ...input, email: "amit@hirelens.com" })).rejects.toThrow(
-      /already registered/
-    );
+  it("refuses a duplicate email on create and edit, whatever the other account's role", async () => {
+    await expect(createRecruiter(NEHA, { ...input, email: "AMIT@hirelens.com" })).rejects.toThrow(/already registered/);
+    await expect(createRecruiter(NEHA, { ...input, email: "priya@example.com" })).rejects.toThrow(/candidate account/);
+    await expect(updateRecruiter(NEHA, "u-rec-2", { ...input, email: "amit@hirelens.com" })).rejects.toThrow(/already registered/);
   });
 
   it("edits details", async () => {
-    const u = await updateRecruiter("u-rec-2", { ...input, email: "sara.iyer@hirelens.com", name: "Sara I." });
+    const u = await updateRecruiter(NEHA, "u-rec-2", { ...input, email: "sara.iyer@hirelens.com", name: "Sara I." });
     expect(u).toMatchObject({ name: "Sara I.", email: "sara.iyer@hirelens.com" });
   });
 
   it("resets the password to a new temporary one", async () => {
-    const a = await resetRecruiterPassword("u-rec-1");
-    const b = await resetRecruiterPassword("u-rec-1");
+    const a = await resetRecruiterPassword(NEHA, "u-rec-1");
+    const b = await resetRecruiterPassword(NEHA, "u-rec-1");
     expect(a.temporaryPassword).not.toBe(b.temporaryPassword);
   });
 
-  it("disabling a recruiter with active jobs requires reassigning them; drafts stay", async () => {
+  it("disabling requires reassigning EVERY non-closed job (drafts too) to an ACTIVE recruiter of the company", async () => {
     // Amit owns published jobs and one draft.
-    await expect(setUserStatus("u-rec-1", "disabled")).rejects.toThrow(/Reassign them/);
+    await expect(setUserStatus(NEHA, "u-rec-1", "disabled")).rejects.toThrow(/Reassign them/);
     expect(await getAccountStatus("u-rec-1")).toBe("active");
-    await expect(setUserStatus("u-rec-1", "disabled", "u-rec-4")).rejects.toThrow(/active or invited/);
+    await expect(setUserStatus(NEHA, "u-rec-1", "disabled", "u-rec-4")).rejects.toThrow(/active recruiter of your company/); // Farhan: disabled
+    await expect(setUserStatus(NEHA, "u-rec-1", "disabled", "u-rec-3")).rejects.toThrow(/active recruiter of your company/); // Rajesh: invited
+    await expect(setUserStatus(NEHA, "u-rec-1", "disabled", "u-rec-5")).rejects.toThrow(/active recruiter of your company/); // Sanjay: other company
 
-    await setUserStatus("u-rec-1", "disabled", "u-rec-2");
+    await setUserStatus(NEHA, "u-rec-1", "disabled", "u-rec-2");
     expect(await getAccountStatus("u-rec-1")).toBe("disabled");
-    expect(await getAllJobs({ ownerId: "u-rec-1", status: "published" })).toHaveLength(0);
-    expect((await getAllJobs({ ownerId: "u-rec-1", status: "draft" })).length).toBe(1);
+    expect(await getAllJobs(NEHA, { ownerId: "u-rec-1", status: "published" })).toHaveLength(0);
+    expect(await getAllJobs(NEHA, { ownerId: "u-rec-1", status: "draft" })).toHaveLength(0);
+    expect((await getAllJobs(NEHA, { ownerId: "u-rec-2", status: "draft" })).length).toBe(1);
     expect((await getNotifications("u-rec-2"))[0].kind).toBe("job-reassigned");
 
-    await setUserStatus("u-rec-1", "active");
+    await setUserStatus(NEHA, "u-rec-1", "active");
     expect(await getAccountStatus("u-rec-1")).toBe("active");
   });
 
-  it("disables a recruiter with no active jobs directly", async () => {
-    await setUserStatus("u-rec-3", "disabled");
+  it("disables a recruiter with no open jobs directly", async () => {
+    await setUserStatus(NEHA, "u-rec-3", "disabled");
     expect(await getAccountStatus("u-rec-3")).toBe("disabled");
   });
 
-  it("can't disable an admin", async () => {
-    await expect(setUserStatus("u-admin-1", "disabled")).rejects.toThrow(/Admin/);
+  it("can't disable an admin or a candidate", async () => {
+    await expect(setUserStatus(NEHA, "u-admin-1", "disabled")).rejects.toThrow(/Admin/);
+    await expect(setUserStatus(NEHA, "u-cand-1", "disabled")).rejects.toThrow(/belong to the candidate/);
   });
 
-  it("delete is blocked by active jobs until they're reassigned to an active or invited recruiter", async () => {
+  it("delete is blocked by open jobs until they're reassigned to an active recruiter", async () => {
     // Sara owns published job-3 and closing job-4.
-    await expect(deleteRecruiter("u-rec-2")).rejects.toThrow(/2 jobs/);
-    await expect(deleteRecruiter("u-rec-2", "u-rec-4")).rejects.toThrow(/active or invited/); // Farhan is disabled
+    await expect(deleteRecruiter(NEHA, "u-rec-2")).rejects.toThrow(/2 jobs/);
+    await expect(deleteRecruiter(NEHA, "u-rec-2", "u-rec-4")).rejects.toThrow(/active recruiter/); // Farhan is disabled
 
-    await deleteRecruiter("u-rec-2", "u-rec-1");
-    expect((await getUsers()).some((u) => u.id === "u-rec-2")).toBe(false);
+    await deleteRecruiter(NEHA, "u-rec-2", "u-rec-1");
+    expect((await getUsers(NEHA)).some((u) => u.id === "u-rec-2")).toBe(false);
     expect(await getAccountStatus("u-rec-2")).toBe("deleted");
-    const moved = await getAllJobs({ ownerId: "u-rec-1" });
+    const moved = await getAllJobs(NEHA, { ownerId: "u-rec-1" });
     expect(moved.map((j) => j.id)).toEqual(expect.arrayContaining(["job-3", "job-4"]));
     // History stays with the deleted recruiter.
-    expect((await getAllJobs({ ownerId: "u-rec-2" })).map((j) => j.id)).toEqual(["job-7"]);
+    expect((await getAllJobs(NEHA, { ownerId: "u-rec-2" })).map((j) => j.id)).toEqual(["job-7"]);
     expect((await getNotifications("u-rec-1"))[0].kind).toBe("job-reassigned");
   });
 
-  it("delete also moves drafts, and an invited recruiter can receive them", async () => {
-    // Amit owns a draft as well as published jobs.
-    await deleteRecruiter("u-rec-1", "u-rec-3");
-    const moved = await getAllJobs({ ownerId: "u-rec-3" });
+  it("delete moves drafts too; an invited recruiter can't receive them", async () => {
+    await expect(deleteRecruiter(NEHA, "u-rec-1", "u-rec-3")).rejects.toThrow(/active recruiter/);
+    await deleteRecruiter(NEHA, "u-rec-1", "u-rec-2");
+    const moved = await getAllJobs(NEHA, { ownerId: "u-rec-2" });
     expect(moved.some((j) => j.status === "draft")).toBe(true);
     expect(moved.some((j) => j.status === "published")).toBe(true);
   });
 
-  it("deletes a recruiter with no active jobs directly", async () => {
-    await deleteRecruiter("u-rec-3");
-    await expect(getRecruiter("u-rec-3")).rejects.toThrow(/couldn't find/);
+  it("deletes a recruiter with no open jobs directly", async () => {
+    await deleteRecruiter(NEHA, "u-rec-3");
+    await expect(getRecruiter(NEHA, "u-rec-3")).rejects.toThrow(/couldn't find/);
   });
 
   it("summarises each recruiter's job load and capacity alerts", async () => {
-    const amit = await getRecruiter("u-rec-1");
+    const amit = await getRecruiter(NEHA, "u-rec-1");
     // job-1, job-2, job-5 and the exam demo job-8.
     expect(amit.jobCounts).toMatchObject({ published: 4, draft: 1 });
     expect(amit.atCapacity).toBe(1); // job-5 at 3/3
+  });
+});
+
+describe("an admin sees and touches only their own company", () => {
+  it("another company's recruiter is invisible and untouchable", async () => {
+    await expect(getRecruiter(RITU, "u-rec-1")).rejects.toThrow(/couldn't find/);
+    await expect(setUserStatus(RITU, "u-rec-1", "disabled", "u-rec-5")).rejects.toThrow(/couldn't find/);
+    await expect(deleteRecruiter(RITU, "u-rec-1", "u-rec-5")).rejects.toThrow(/couldn't find/);
+    await expect(resetRecruiterPassword(RITU, "u-rec-1")).rejects.toThrow(/couldn't find/);
+  });
+
+  it("User management lists the company's team plus only the candidates who applied to its jobs", async () => {
+    const ids = (await getUsers(RITU)).map((u) => u.id).sort();
+    // Ritu + Sanjay, and applicants to job-9/job-10 (u-cand-9, 13, 4).
+    expect(ids).toEqual(["u-admin-2", "u-cand-13", "u-cand-4", "u-cand-9", "u-rec-5"].sort());
+  });
+
+  it("admin jobs are the company's jobs only", async () => {
+    expect((await getAllJobs(RITU)).map((j) => j.id).sort()).toEqual(["job-10", "job-9"]);
+    expect((await getAllJobs(NEHA)).every((j) => j.companyId === "co-1")).toBe(true);
+  });
+
+  it("a recruiter or candidate can't call admin endpoints", async () => {
+    await expect(getUsers("u-rec-1")).rejects.toThrow(/access/);
+    await expect(getRecruiters("u-cand-1")).rejects.toThrow(/access/);
   });
 });
 

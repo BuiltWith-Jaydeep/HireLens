@@ -35,7 +35,7 @@ describe("normal login still works (demo login intentionally kept for now)", () 
   });
 
   it("lets a re-enabled account in again", async () => {
-    await setUserStatus("u-rec-4", "active");
+    await setUserStatus("u-admin-1", "u-rec-4", "active");
     login();
     await submit("farhan@hirelens.com");
     expect(await screen.findByText("at /recruiter")).toBeInTheDocument();

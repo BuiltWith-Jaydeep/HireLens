@@ -1,0 +1,640 @@
+# HireLens — Signup, Companies & Approval Flow (multi-company)
+
+> **The reference for how people and companies get onto HireLens.** Read this before touching
+> auth, signup, companies, recruiters, admins, the super-admin or RBAC. It records every rule
+> and every decision the owner made (§20), so a new chat never has to guess.
+> Companion to [prd.md](prd.md), [architecture.md](architecture.md), [rules.md](rules.md),
+> [pages-and-dataflow.md](pages-and-dataflow.md), [phases.md](phases.md).
+> **Status:** built in the frontend + mock API (every rule is enforced by the mock adapters exactly
+> as the backend must enforce it; tests in §22). Backend work for it is Phases B5–B8 in [phases.md](phases.md) (S2 in B17).
+> **Last updated:** 2026-09-30
+
+---
+
+## 0. The whole thing in 12 lines
+
+1. HireLens is a **multi-company** hiring platform for companies of **any field** (a clothing
+   startup, a cafe chain, a clinic, an IT firm…). Candidates are global; everything else belongs
+   to exactly one company.
+2. **Four roles:** candidate · recruiter · company admin (the CEO/owner) · **super-admin** (the
+   HireLens platform owner).
+3. **One admin per company, one company per website.**
+4. A **company is created only by its admin** signing up at `/signup/company`. A **HireLens
+   super-admin approves** it before anyone at that company can log in.
+5. A **recruiter** either signs up at `/signup/recruiter` — matched to an **active or pending** company by
+   **website → name → LinkedIn** (no match = refused, nothing created) — and is **approved by that
+   company's admin**, or is **created by the admin** with a temporary password (both paths exist).
+   A company still **pending** HireLens review can be joined too; that request waits until the
+   company is approved (decision B10).
+6. **Every account proves its email with a 6-digit code before it can log in** (S1).
+7. Nothing a recruiter types can change a company: the company's **admin owns the profile**, and
+   **name / website / LinkedIn changes need the super-admin** (S12).
+8. The reviewer sees **flags** — "same name and mobile as an existing colleague", "Gmail address",
+   "found by name only, website differs", "shared host"… (S14). Flags inform; humans decide.
+9. Every approval, rejection and account/company change is written to an **audit log** (S16).
+10. Unverified signups expire after **24 h**; unreviewed requests after **5 days**; a rejected
+    person/website may retry after **24 h** — all values live in the `PlatformSetting` table.
+11. The super-admin never uses the normal login: a **hidden gesture** (draw a circle around the
+    lens logo on `/login`) reveals a passphrase field. The passphrase is never stored — only its hash.
+12. **Tenancy is enforced in the API, never in the UI:** an admin's every read/write is limited to
+    their company; the super-admin governs companies but never reads their candidates.
+
+---
+
+## 1. Roles — who creates whom
+
+| Role | Belongs to | How the account comes to exist | Who approves | Home |
+|---|---|---|---|---|
+| **Candidate** | no company | Self-signup `/signup/candidate` | nobody (email code only) | `/app` |
+| **Company admin** (CEO / owner / founder) | exactly 1 company | Self-signup `/signup/company` — this **creates the company** | **HireLens super-admin** | `/admin` |
+| **Recruiter** | exactly 1 company | (a) self-signup `/signup/recruiter` → matched company · (b) created by the company admin (temporary password) | (a) **that company's admin** · (b) the admin created it | `/recruiter` |
+| **Super-admin** | the platform | **Seeded** in the database. Never self-registers. | — | `/super` |
+
+- There is **no role dropdown anywhere**. The role comes from *which* signup page was used and is
+  set by the API; the company comes from matching (recruiter) or is created (admin).
+- **One email = one account**, whatever the role. A candidate's email can't become a recruiter's.
+- The company admin **oversees**; they don't post jobs or move candidates (owner's choice). A CEO
+  who wants to recruit creates a recruiter account for themselves with a different email.
+
+---
+
+## 2. Companies (tenancy)
+
+### 2.1 Company lifecycle
+
+```
+            /signup/company          email code          super-admin
+  (nothing) ───────────────▶ pending ───────────▶ pending ──────────▶ active ◀──────┐
+                          (request: unverified)  (request: pending)     │ approve   │ enable
+                                    │                    │              ▼           │
+                     24 h, no code  │     5 days, nobody │          disabled ───────┘
+                                    ▼                    ▼          (super-admin, reason required)
+                                 rejected ◀──── reject (reason) ─────
+                     (website + email free again after the 24 h cooldown)
+```
+
+### 2.2 One admin per website
+
+The **website's domain key** (§4.2) is unique among `pending`, `active` and `disabled` companies. A
+second company signup for the same domain is refused:
+
+> "*Acme (acme.com) is already on HireLens — each company has exactly one admin. If you work
+> there, ask its admin to add you, or sign up as a recruiter instead.*"
+
+A **rejected** company frees its website after the cooldown.
+
+### 2.3 Who sees what (RBAC — enforced by the API)
+
+| Data | Candidate | Recruiter | Company admin | Super-admin |
+|---|---|---|---|---|
+| Public job board | ✅ active companies' published jobs | ✅ | ✅ | ✅ |
+| Own applications | ✅ own only, no scores/notes | — | — | — |
+| A job's board / applicants | — | **own jobs only** | **own company's jobs** (read-only board) | ❌ never |
+| Evaluations, AI match score, exam results | ❌ | own jobs | own company | ❌ |
+| Recruiters list, access requests | — | — | **own company** | ❌ (companies only) |
+| User management | — | — | own team + candidates who applied to own jobs (read-only) | — |
+| Company profile | — | read (name on jobs) | **edit** (key fields via request) | review changes |
+| Audit log | — | — | **own company rows** | **all rows** |
+| Companies, industries, global templates | — | — | — | ✅ |
+| Platform counts | — | — | — | ✅ counts only |
+
+A company that is **disabled**: its jobs leave the board, applying is refused, its admin and
+recruiters are logged out (`company-disabled`) and refused at login, its open recruiter requests
+expire. Candidates keep their application records.
+
+---
+
+## 3. Flow A — Company admin (CEO) signup `/signup/company`
+
+Same 3-card design as the other wizards (dark gradient, dot stepper, sliding glass cards).
+
+| Card | Fields | Rules |
+|---|---|---|
+| **1 · You** | Full name · Work email · Mobile · Password · Designation | Name: letters of any language + `' ’ - .` (D'Souza ✓). Mobile: Indian 10-digit (6–9 first). Password: 8+, a number, a symbol (live checklist). Designation ∈ Founder / Co-founder / CEO / Owner / Managing Director / Director |
+| **2 · Company** | Logo (optional) · Company name · Industry · Company size · Head-office city · Year founded (optional) | Logo PNG/JPG/WebP ≤ 1 MB. Industry from the **Industry table** + "Other (type it)". Size ∈ `1-10 · 11-50 · 51-200 · 201-500 · 501-1000 · 1000+` (non-overlapping). Founded 1800…this year |
+| **3 · Web presence** | Website (required) · LinkedIn (required) · About (required) · Terms | Website: any form (`acme.com` is fine). LinkedIn: company page **or** personal profile (both accepted for now). About: 50–1,000 characters. Terms + Privacy links open `/terms`, `/privacy` |
+
+**Server steps** (`registerCompany` → `POST /api/auth/company-signup`):
+
+1. Sweep expiries (§13). Validate everything again (never trust the form).
+2. **Website free?** Domain key held by a pending/active/disabled company → 409 (one admin per
+   website). Held by a rejected company inside the cooldown → 429 "can be registered again after…".
+3. **Email free?** (§8.3 `claimEmail`) — one email, one account.
+4. Create **User** (role `admin`, status `pending`, `emailVerifiedAt = null`), **Company** (status
+   `pending`), **AccessRequest** (`company-registration`, status `unverified`, expires in 24 h,
+   **flags computed now**), a **VerificationCode**, an **audit** row; email the code.
+5. → `/verify-email`. After the code: request → `pending` (expires in 5 days); **every super-admin**
+   gets an in-app notification + email; the applicant gets "we received it".
+6. Super-admin **approves** → company `active`, admin `active`, email "approved", audit.
+   **Rejects** (reason 5–300 chars, required) → company + user `rejected`, email with the reason,
+   audit. They may apply again after 24 h.
+
+**Flags on a company registration** (for the super-admin): same normalised name as another company
+(`similar-company-name`), LinkedIn page already used by another company, shared website host, free
+email provider, email domain ≠ website domain, personal LinkedIn profile.
+
+---
+
+## 4. Flow B — Recruiter self-signup `/signup/recruiter`
+
+| Card | Fields |
+|---|---|
+| **1 · Recruiter credentials** | Full name · Work email · Mobile · Password |
+| **2 · Company & role** | Company name · Company size · Your designation (HR / Recruiter / Hiring Manager / Founder / Talent Acquisition) · Industry (+ Other) · Company location |
+| **3 · Web presence** | Company website (**required**) · LinkedIn (**required**; company page best, own profile accepted) · About (optional) · Terms |
+
+What the recruiter types about the company is used **only to find it** and is shown to the admin.
+It **never changes the company** — the admin's profile is the truth (decision B11).
+
+### 4.1 Matching — the order (decision: website wins)
+
+**Active and pending** companies are searched (decision B10 — colleagues of a brand-new company can
+sign up while it's still under review; their requests wait for it). Disabled and rejected
+companies can't be joined.
+
+| Step | Compare | Match → | Notes |
+|---|---|---|---|
+| 1 | **Website domain key** | `matchedBy = website` | Wins even if the name typed is another company's (flagged `name-differs`) |
+| 2 | **Normalised company name** | `matchedBy = name` (only if **exactly one** company has it) | Always flagged `matched-by-name` + `website-differs` — the classic impersonation shape |
+| 3 | **LinkedIn company page** | `matchedBy = linkedin` | A personal `/in/` profile never matches a company |
+| — | 2+ companies share the name and nothing else matches | **refused** `company-ambiguous` | "Check the website address — it must be your company's own website." |
+| — | Nothing matches | **refused** `company-not-found`, **nothing is created** | "Your company's admin (its CEO or owner) has to register the company first…" + link to `/signup/company` |
+
+### 4.2 Normalisation rules (`lib/company/normalize.ts`, data from lookup tables)
+
+**Website → domain key** (decision B3, clarified): *same domain = same company*.
+
+| Typed | Key |
+|---|---|
+| `https://www.acme.com/careers`, `acme.com`, `http://acme.com/`, `careers.acme.com`, `HTTPS://WWW.ACME.COM` | `acme.com` (all the same company) |
+| `acme.co.in`, `careers.acme.co.in` | `acme.co.in` (different company from `acme.com`) |
+| `acme.io` | `acme.io` (different again) |
+| `https://sites.google.com/view/acme/home` | `sites.google.com/view/acme` — **shared host**, flagged |
+| `acme.wixsite.com/shop` | `acme.wixsite.com/shop` — shared host, flagged |
+
+Two-part suffixes (`co.in`, `org.in`, `co.uk`…) come from the `SecondLevelSuffix` lookup; shared hosts
+(`sites.google.com`, `wixsite.com`, `github.io`, `linktr.ee`, `myshopify.com`, `linkedin.com`…) from the
+`SharedHost` lookup (decision B7: flag them, don't block).
+
+**Company name → key** (decision B4: all spellings equal): lower-case, accents removed, `&` = `and`,
+punctuation removed, **stop-words dropped** (`pvt, private, ltd, limited, llp, inc, corp, co,
+company, the, technologies, tech, solutions, services, india, group, enterprises, industries…` —
+the `CompanyNameStopword` lookup). So `Acme Pvt Ltd` = `ACME Private Limited` = `Acme` =
+`Acme Technologies`, but `Acme Foods` ≠ `Acme`. Subsidiaries/brands stay separate companies (B8).
+
+**LinkedIn → key:** `linkedin.com/company/<slug>` (also `/school/`, `/showcase/`) → `company/<slug>`;
+`linkedin.com/in/<slug>` → `in/<slug>` (a person). Anything else is not a LinkedIn link.
+
+**People (S14):** name → lower-case letters only, single spaces; phone → last 10 digits.
+
+### 4.3 Flags on a recruiter request (evidence for the company admin)
+
+| Code | Severity | When |
+|---|---|---|
+| `matched-by-name` | ⚠ | Found by name only |
+| `matched-by-linkedin` | ⚠ | Found by LinkedIn page only |
+| `website-differs` | ⚠ | Not matched by website and the typed website isn't the company's |
+| `shared-host` | ⚠ | Typed website is on a shared host |
+| `duplicate-name` / `duplicate-phone` / `duplicate-linkedin` | ⚠ | **S14** — same person-name / mobile / LinkedIn profile as someone already at the company (or already requesting) |
+| `name-differs` | ℹ | Matched by website but typed another name |
+| `linkedin-differs` | ℹ | Typed company page isn't the company's page |
+| `free-email` | ℹ | Gmail/Yahoo/Outlook… (the `FreeEmailDomain` lookup). **S2 is not enforced yet** — this is a flag only |
+| `email-domain-differs` | ℹ | Email domain ≠ company domain |
+| `personal-linkedin` | ℹ | LinkedIn link is a personal profile |
+
+### 4.4 Server steps (`requestRecruiterAccess` → `POST /api/auth/recruiter-requests`)
+
+1. Sweep expiries; validate; `claimEmail`; password rule.
+2. Match (§4.1). Refuse on none/ambiguous (nothing saved).
+3. Create **User** (role `recruiter`, status `pending`, `companyId` = matched), **AccessRequest**
+   (`recruiter-join`, `unverified`, 24 h, `matchedBy`, `submitted` = what they typed, **flags**),
+   code, audit; email the code.
+4. After the code: request `pending` (5 days); **only that company's admin** gets an in-app
+   notification (→ Recruiters › Access requests) + email. If the company is still **pending**
+   review, nobody is notified yet: when the super-admin approves the company, its new admin gets
+   "N recruiters are waiting…". If the company is rejected or its registration expires, the waiting
+   join requests are closed and the applicants emailed.
+5. Admin **approves** (confirm dialog repeats the warnings) → user `active`, welcome notification,
+   email, audit. **Rejects** (reason required) → user `rejected`, email with reason, audit.
+   Another company's admin gets **404** for the same request id.
+
+---
+
+## 5. Flow C — Recruiter created by the admin (kept alongside, decision A5)
+
+Admin → Recruiters → **Create recruiter** (name, email, designation, mobile — **no company field**:
+it is always the admin's own). → status `invited`, a temporary password shown **once**, an email
+("ask your admin for the temporary password"; the password is never emailed), audit.
+
+**First login** (decision: yes, they verify too): temporary password → the API refuses with
+`setup-account` + a 30-minute setup ticket and emails a code → `/setup-account`: code + **own
+password** (not the temporary one) → `active`, `emailVerifiedAt` set, audit, signed in.
+**Reset password** puts them back to `invited` (setup again). Matching doesn't apply to this path.
+
+---
+
+## 6. Flow D — Candidate signup `/signup/candidate` (unchanged wizard)
+
+Wizard as before (name fix: `D'Souza` now accepted). Submit → account (`active`,
+`emailVerifiedAt = null`) + profile + scored resume → **code** → `/verify-email` → **signed in**.
+Login before the code → routed to `/verify-email`. Unverified for 24 h → removed, email freed.
+
+---
+
+## 7. Email verification (S1) — built
+
+| Rule | Value (PlatformSetting) |
+|---|---|
+| Code | 6 digits, one active code per user+purpose (a new one replaces the old) |
+| Valid for | `otpTtlMinutes` = **10** |
+| Wrong tries | `otpMaxAttempts` = **5** ("That code isn't right… 4 tries left") |
+| Resend | after `otpResendSeconds` = **60** (button counts down) |
+| Purposes | `verify-email` (signups, re-verification after an email change) · `account-setup` (invited first login) |
+| Probing | `POST /verify-email/send` answers the same whether or not the email exists |
+| Backend | store only a **hash** of the code; rate-limit per IP + email in Postgres; Turnstile on send |
+| Frontend phase | no email leaves the browser — the **Dev inbox** (bottom-left, mock mode only) shows every email the backend would send, codes copyable. **Deleted in phases.md B7** (owner decision: real emails only, also locally) |
+
+The page (`/verify-email`) auto-submits when 6 digits are typed or pasted; "Wrong email?" lets the
+person retype it; the result is either **signed in** (candidates, re-verification) or an
+**"email verified — your request is with X"** panel (company → HireLens, recruiter → company admin).
+
+---
+
+## 8. Login rules (`signInWithPassword`)
+
+### 8.1 Order of checks
+
+1. Sweep expiries. Find the non-deleted user by email (demo aliases still work).
+2. **Super-admin → "Invalid credentials"** (same as a wrong password — the hidden gate is its only door).
+3. Wrong password → "Invalid credentials" (same message as unknown email).
+4. **Only now** (so status never leaks to a bad guess) — the account's state:
+
+| State | Response (`ApiError.code`) | What the UI does |
+|---|---|---|
+| pending + request unverified | `verify-email` (code sent) | → `/verify-email` |
+| pending + request pending | `pending-approval` — "Your company registration for X is waiting for HireLens review." / "Your request to join X is waiting for its admin's approval." | message |
+| rejected | `request-rejected` — reason + "You can apply again after <date>" | message |
+| disabled | "This account has been disabled…" | message |
+| recruiter/admin of a **disabled company** | `company-disabled` | message |
+| invited | `setup-account` + ticket (code sent) | → `/setup-account` |
+| active but `emailVerifiedAt = null` (e.g. email changed) | `verify-email` | → `/verify-email` |
+| active + verified | the user (with display `company` name) | → role home |
+
+### 8.2 Sessions end when things change
+
+`RoleRoute` re-checks the account (`getAccountStatus`) and signs out with a plain reason for:
+`missing` (demo reset), `deleted`, `disabled`, `invited` (password reset), `pending`, `rejected`,
+`company-disabled`. Backend: the same checks in `requireAuth` + a `tokenVersion` bump.
+
+### 8.3 One email, one account (`claimEmail`, decision A6)
+
+| Existing account with that email | New signup |
+|---|---|
+| none | allowed |
+| **unverified** signup (pending+unverified, or candidate without `emailVerifiedAt`) | allowed — the old one is closed (its owner never proved the address) |
+| rejected, inside the 24 h cooldown | 429 "You can apply again after …" |
+| rejected, cooldown over | allowed (old row soft-deleted) |
+| pending (verified) | 409 "This email already has a request waiting for approval." |
+| a candidate | 409 "This email already has a candidate account on HireLens." |
+| anything else | 409 "An account with this email already exists." |
+
+---
+
+## 9. Company profile & change requests (S12) — `/admin/company`
+
+| Field | Who changes it | How |
+|---|---|---|
+| Logo, industry, size, HQ city, founded year, about | company admin | **Save profile** — immediate, audited |
+| **Name, website, LinkedIn** | company admin **asks**, super-admin **decides** | **Request a change** → `company-change` request (one open at a time, 5-day expiry, flags) → super-admin approves (applied at once; jobs/applications show the new name) or rejects (reason, email). The old values stay live meanwhile. A website held by another company is refused up front **and** re-checked at approval. |
+| Recruiters' company | nobody | always the recruiter's own company; the job form's Company field is **read-only** and ignored by the API |
+
+---
+
+## 10. Disabling & deleting
+
+**A recruiter (company admin, decision C13 + follow-up):** disable/delete is **blocked** until every
+**non-closed** job they own — **published, closing and draft** — is reassigned to another **ACTIVE
+recruiter of the same company** (not invited, not pending, not disabled, never another company).
+The receiver is notified; closed jobs stay as history; audit rows written. A candidate's account
+can't be disabled by a company (reject the application instead). An admin can't be disabled here.
+
+**A company (super-admin):** reason required (emailed to the admin); effects in §2.3. Enable brings
+it back. Pending/rejected companies can't be disabled (review them instead).
+
+---
+
+## 11. Super-admin & the hidden gate
+
+- Seeded user `u-super-1` (Rhea Menon). Never on the demo switcher, never through the email form.
+- **The gate** (`features/auth/LensGate.tsx`): on `/login`, **trace a full circle around the
+  HireLens lens logo** with the pointer (hover, no click; within 3.5 s; inside a ring 24–120 px from
+  the logo's centre; one direction). A glowing cyan→amber trail follows the stroke; closing the loop
+  makes the lens "focus" and a tiny passphrase field fades in under the logo.
+  - Right passphrase → the ring turns gold → `/super`.
+  - Wrong passphrase, Escape, clicking away or 20 s idle → the field **dissolves silently** — no
+    error, as if nothing happened.
+  - After **3 wrong tries** the gate stays shut for **5 minutes**, silently, even for the right
+    passphrase (`superadminMaxAttempts`, `superadminLockMinutes`).
+
+### 11.1 Step by step — reaching `/super` (frontend phase)
+
+There is no link or button to `/super`; `RoleRoute` bounces anyone who isn't a signed-in
+super-admin. The only way in:
+
+1. **One-time setup:** put the SHA-256 of your passphrase in `client/.env` as
+   `VITE_SUPERADMIN_PASSPHRASE_SHA256` ([env-setup.md §7](env-setup.md)). The passphrase itself is
+   never written in any file — you keep it in your head / password manager.
+2. **Start (or restart) the dev server:** `cd client && bun run dev`. Vite reads `.env` only at
+   start-up, so restart after any change to it.
+3. Open `http://localhost:5173/#/login`.
+4. **Hover — don't click — a full circle around the lens logo** at the top of the card:
+   - keep the pointer **24–120 px from the logo's centre** (not hugging the logo, not far away);
+   - one smooth loop, one direction (clockwise or anticlockwise), finished within **~3.5 s**;
+   - a cyan trail follows the pointer and a ring fills with your progress.
+5. The loop closes → the lens pulses ("focus") → a small `• • •` field fades in under the logo.
+6. Type the passphrase and press **Enter**.
+7. Right → the ring turns gold → you land on **`/super`** (Overview). Seed data to try: **Requests**
+   holds two pending companies (Mohan's, Lata's).
+
+**Troubleshooting**
+
+| What you see | Why / what to do |
+|---|---|
+| No trail, no field | Circle too small, too big, too slow, or reversed half-way — draw a bigger, steady loop in one go |
+| Field vanished after typing | Wrong passphrase (silent by design) — draw the circle again |
+| Field vanished while thinking | Escape, a click elsewhere, or 20 s idle closes it |
+| Right passphrase keeps failing | 3 wrong tries → locked 5 min (silent). The mock keeps the lock in memory, so a page reload clears it; the backend (B8) keeps it in Postgres |
+| Never works at all | `VITE_SUPERADMIN_PASSPHRASE_SHA256` missing/empty in `client/.env` (empty = the gate never opens), or the dev server wasn't restarted after editing `.env` |
+| Works locally, not on Vercel | Add the same variable in Vercel → Project → Settings → Environment Variables, then redeploy |
+
+The super-admin **cannot** use the email/password form (refused as "Invalid credentials") and is
+never on the demo buttons or the role switcher. Sign out as usual from the account menu.
+- **Passphrase storage:** never in code, docs or git. `client/.env` (git-ignored) holds only
+  `VITE_SUPERADMIN_PASSPHRASE_SHA256` — the SHA-256 of the passphrase. ⚠ Anything in a `VITE_`
+  variable ships to every browser, so in the frontend phase the hash is public (brute-forceable
+  for a weak passphrase). **Backend phase:** the check moves to `POST /api/auth/superadmin`, compared
+  against a **bcrypt** hash in `server/.env` (`SUPERADMIN_PASSPHRASE_HASH`), rate-limited in Postgres,
+  Turnstile-protected, and the client variable is deleted. Production (Vercel) needs its own value.
+- **Powers** (decision: govern, not snoop): review company registrations and key-field changes,
+  disable/enable companies, manage industries and global pipeline templates, read the full audit
+  log and platform counts. **Never** a company's candidates, resumes, scores, notes or boards.
+
+---
+
+## 12. Impersonation — "someone signs up as me"
+
+The core problem: company name, website and LinkedIn page are **public**. Matching on them proves
+nothing about the *person*. What protects each case now, and what is planned:
+
+| # | Threat | Protected now by | Later options (not built — owner's call) |
+|---|---|---|---|
+| T1 | Stranger uses their own Gmail + your company's public details | Company admin must approve; flags `free-email`, `matched-by-name`, `website-differs`; audit | **S2** email domain must match website (owner: "not now, S1 alone for testing") |
+| T2 | Stranger uses **your** name / mobile / LinkedIn with their own email | **S14** `duplicate-name/phone/linkedin` flags; admin approval | S4 colleague vouching, S13 notify existing recruiters |
+| T3 | Stranger signs up with **your** email to squat it | **S1** — they can't enter the code; unverified signups expire in 24 h and can be restarted by the real owner | — |
+| T4 | Look-alike domain (`acme-careers.com`) | `website-differs` / `matched-by-name` flags | S2, edit-distance flag |
+| T5 | Ex-employee keeps access | Admin disables (reassign first) | S11 periodic re-verification |
+| T6 | Approved recruiter switches company / posts as another company | **S12**: company fields locked, job company from the company record | — |
+| T7 | Bots flood requests | expiries + resend cooldown | Turnstile + rate limits (backend) |
+| T8 | Fake CEO registers a real company first | **Super-admin review** with flags (`similar-company-name`, shared host, free email…) + manual checks (call the number on the website) | S6 DNS/website proof for new companies |
+
+Seed demo of T1+T2: request `req-4` — "Amit Verma", `amit.verma.hiring@gmail.com`, same mobile as
+the real Amit, website `hirelens-careers.com` → matched by name, 5 warnings. `req-3` (Nikhil,
+`@hirelens.com`, matched by website) has none.
+
+---
+
+## 13. Timers & settings (`PlatformSetting` table — not constants)
+
+| Key | Value | Meaning |
+|---|---|---|
+| `otpTtlMinutes` | 10 | code lifetime |
+| `otpResendSeconds` | 60 | resend cooldown |
+| `otpMaxAttempts` | 5 | wrong tries per code |
+| `unverifiedTtlHours` | 24 | unverified signup → closed, email freed |
+| `pendingTtlDays` | 5 | unreviewed request → expired, applicant emailed (decision C5: "5 days or so, you decide") |
+| `rejectCooldownHours` | 24 | same email / website may retry after (decision C4: 1 day) |
+| `superadminMaxAttempts` | 3 | hidden gate wrong tries |
+| `superadminLockMinutes` | 5 | hidden gate quiet period |
+
+**Expiry sweep** (`sweepExpired`): runs on every relevant read (login, signup, request lists) and, in
+the backend, also as a daily Vercel cron — so a late cron never lets an expired request through.
+
+---
+
+## 14. Lookup tables (seeded, extendable without a code change)
+
+| Table | Used for | Managed by |
+|---|---|---|
+| `Industry` (20 rows: IT & Software, Retail & Fashion, Food & Beverage, Hospitality & Travel, Healthcare & Clinics, Education & Training, Manufacturing, Construction & Real Estate, Logistics & Delivery, Banking & Finance, E-commerce, Media & Entertainment, Marketing & Advertising, Agriculture & Food Production, Beauty & Wellness, Automotive, Textiles & Handicrafts, Legal/Accounting/Consulting, NGO & Social Impact, Government & Public Sector) + "Other (type it)" | signup + company profile dropdowns | super-admin `/super/industries` (add, rename, hide) |
+| `SharedHost` | website key + `shared-host` flag | seed (super-admin UI later) |
+| `SecondLevelSuffix` | `co.in` etc. | seed |
+| `CompanyNameStopword` | name matching | seed |
+| `FreeEmailDomain` | `free-email` flag (and S2 later) | seed |
+| `PipelineTemplate` | job-form templates: 8 **global** (Standard ★default, Quick exam, Technical, Full corporate, Two exams, **Walk-in / Store staff**, **Skilled trade**, **Creative / portfolio**) + each company's own | super-admin (global) · company admin + recruiters (company; creator or admin edits) |
+| Enums | `CompanySize`, `AdminDesignation`, `RecruiterDesignation`, statuses | schema |
+
+---
+
+## 15. Data model (backend target — the mock `db` has the same tables)
+
+```
+User            + companyId?  (null for candidates & super-admin)
+                + role: candidate | recruiter | admin | superadmin
+                + status: active | invited | pending | rejected | disabled
+                + emailVerifiedAt?  + linkedIn?  + designation?  (+ tokenVersion, passwordHash — backend)
+Company         { id, name, nameKey, website, domainKey (unique among pending/active/disabled),
+                  sharedHost, linkedInUrl, linkedInKey?, industryId, industryOther?, size, hqCity,
+                  foundedYear?, about, logoKey?, status: pending|active|rejected|disabled,
+                  adminUserId (unique), rejectionReason?, approvedAt?, disabledAt?, createdAt, updatedAt }
+AccessRequest   { id, kind: company-registration|recruiter-join|company-change,
+                  status: unverified|pending|approved|rejected|expired, userId, companyId,
+                  matchedBy?: website|name|linkedin, submitted (JSON: what they typed),
+                  changes (JSON: {field:{from,to}}), flags (JSON: [{code,message,severity}]),
+                  verifiedAt?, reviewerId?, reviewedAt?, rejectionReason?, expiresAt, createdAt }
+VerificationCode{ id, userId, email, purpose: verify-email|account-setup, codeHash, expiresAt,
+                  attempts, sentAt, usedAt? }
+SetupTicket     { id(token hash), userId, expiresAt }            ← invited first login
+AuditLog        { id, actorId?, actorName, actorRole, companyId?, action, targetType, targetId,
+                  summary, createdAt }                           ← append-only, no candidate data
+EmailLog        { id, to, kind, subject, text, status, error?, createdAt }   ← the Dev inbox today
+Industry        { id, name (unique), active, order, createdAt }
+PipelineTemplate{ id, name, description, stages[], examStages[], scope: global|company,
+                  companyId?, createdById?, isDefault, createdAt }  (name unique within scope)
+PlatformSetting { key, value }                                   ← §13
+SharedHost / SecondLevelSuffix / CompanyNameStopword / FreeEmailDomain { value }
+SuperadminGate  { failures, lockedUntil? }                       ← one row
+Job             + companyId  (company display name derived from it)
+Notification    kind + "access-requested"
+```
+
+---
+
+## 16. API (mock adapter → REST route)
+
+| Adapter (`client/src/lib/api`) | Route | Who |
+|---|---|---|
+| `registerCandidate` | `POST /api/auth/signup` | public |
+| `registerCompany` | `POST /api/auth/company-signup` | public (Turnstile) |
+| `requestRecruiterAccess` | `POST /api/auth/recruiter-requests` | public (Turnstile) |
+| `sendVerificationCode` · `verifyEmail` | `POST /api/auth/verify-email/send` · `POST /api/auth/verify-email` | public |
+| `signInWithPassword` | `POST /api/auth/login` | public |
+| `resendSetupCode` · `completeAccountSetup` | `POST /api/auth/setup/resend` · `POST /api/auth/setup` | setup ticket |
+| `unlockSuperAdmin` | `POST /api/auth/superadmin` | public, rate-limited |
+| `getSignupOptions` | `GET /api/lookups/signup` | public |
+| `getRecruiterRequests` · `approveRecruiterRequest` · `rejectRecruiterRequest` | `GET /api/admin/recruiter-requests` · `POST …/:id/approve` · `POST …/:id/reject` | company admin |
+| `getMyCompany` · `updateCompanyProfile` · `requestCompanyChange` | `GET/PATCH /api/admin/company` · `POST /api/admin/company/change-requests` | company admin |
+| `createRecruiter` … `deleteRecruiter`, `getUsers`, `getAllJobs`, `getJobOverview`, `getOrgAnalytics`, `finalizeJobClose` | `/api/admin/*` | company admin — **scoped to their company** |
+| `getPlatformOverview` · `getCompanyRequests` · `approveCompanyRequest` · `rejectCompanyRequest` · `getCompanies` · `setCompanyStatus` · `getAllIndustries` · `addIndustry` · `updateIndustry` | `/api/super/*` | super-admin |
+| `getPipelineTemplates` · `createPipelineTemplate` · `updatePipelineTemplate` · `deletePipelineTemplate` | `/api/templates` | recruiter, admin, super-admin |
+| `getAuditLog` | `GET /api/audit` | admin (own company) · super-admin (all) |
+| `getOutbox` | — (mock only) | Dev inbox |
+
+**Actor rule:** in the mock, admin/super endpoints take the acting user's id as their first argument
+(hooks pass the signed-in user). The backend reads the actor **from the JWT cookie** and ignores any id
+in the request — the signatures stay, the parameter just becomes unused.
+
+---
+
+## 17. Notifications & emails
+
+| Event | In-app | Email |
+|---|---|---|
+| Code needed (signup, re-verify, first login) | — | code to the person |
+| Company registration verified | every super-admin (`access-requested`) | super-admins + "received" to applicant |
+| Recruiter request verified | **that company's admin** (`access-requested`) — for a pending company, only once it's approved | admin + "sent" to applicant |
+| Pending company rejected / expired | — | each waiting recruiter ("your request was closed") |
+| Request approved | applicant (`account`) | applicant |
+| Request rejected | — | applicant, with the reason |
+| Request expired | — | applicant (if it was pending) |
+| Recruiter created by admin | — | recruiter ("ask your admin for the temporary password") |
+| Company change requested | super-admins | super-admins |
+| Company change decided | admin (`account`) | admin |
+| Company disabled / enabled | — | admin (with reason) |
+| Close requested, capacity reached, hire, offer declined | **only the job's company admin** (was: every admin) | — (event emails in the backend phase) |
+
+---
+
+## 18. Audit actions (S16)
+
+`company.registered/approved/rejected/disabled/enabled/profile-updated/change-requested/change-approved/change-rejected`,
+`recruiter.requested/approved/rejected/created/updated/password-reset/deleted`,
+`user.disabled/enabled/email-verified/setup-completed`, `jobs.reassigned`, `request.expired`,
+`industry.added/updated`, `template.created/updated/deleted`, `superadmin.login`.
+Pages: `/admin/audit` (own company), `/super/audit` (all). Searchable. Never contains candidate data.
+
+---
+
+## 19. Edge cases (and what happens)
+
+| # | Situation | Handling |
+|---|---|---|
+| 1 | Recruiter's company isn't on HireLens | Refused, nothing saved, link to company signup |
+| 2 | Recruiter's company is still pending review | Matched (B10); the request waits; the admin is told on company approval; closed + emailed if the company is rejected/expires |
+| 3 | Recruiter's company is disabled | Not matchable → same as #1 |
+| 4 | Website matches company X, name says Y | Website wins; flagged `name-differs` |
+| 5 | Name matches X, website is different | Matched by name; flagged `matched-by-name` + `website-differs` |
+| 6 | Name matches 2 companies, no other clue | Refused `company-ambiguous` (owner: acceptable) |
+| 7 | Website on Google Sites / Wix / GitHub Pages… | Keyed with its own path; flagged `shared-host` (not blocked) |
+| 8 | `acme.com` vs `acme.co.in` | Different companies |
+| 9 | Second CEO signup for the same website | Refused — one admin per website |
+| 10 | Two people from the same **new** company sign up together | The first company signup holds the website (a second company signup is refused); the colleague signs up as a **recruiter**, matches the pending company and waits for it (B10) |
+| 11 | Recruiter types different size/industry/about than the company | Ignored for the company (admin's version wins); shown to the admin |
+| 12 | Email already used by any account | Refused with a role-aware message (§8.3) |
+| 13 | Someone started a signup with **my** email and never verified | I can sign up again right away (their row is closed); after 24 h it's gone anyway |
+| 14 | Code typed wrong 5 times | "Too many wrong tries" → send a new code |
+| 15 | Code expired | "This code has expired" → send a new code |
+| 16 | Resend spam | 60 s cooldown per user/purpose |
+| 17 | Nobody reviews a request for 5 days | Expired, applicant emailed, email/website free |
+| 18 | Rejected person retries at once | Refused until 24 h after the rejection |
+| 19 | Pending user tries to log in | Told whose approval they're waiting for |
+| 20 | Two admins/reviewers act at once | First wins; the second gets "already decided" (C7: there's one admin per company anyway) |
+| 21 | Admin approves a request of another company (id guessing) | 404 |
+| 22 | Admin disables a recruiter who owns drafts | Must reassign drafts too, to an **active** same-company recruiter |
+| 23 | Only invited recruiters left to receive jobs | Blocked with "an invited recruiter must log in and finish setup first" |
+| 24 | Admin changes a recruiter's email | New email must be verified at their next login |
+| 25 | Admin resets a recruiter's password | Back to `invited`; their session ends; setup again at next login |
+| 26 | Company changes its website to another company's | Refused at request **and** at approval |
+| 27 | Company disabled while its people are logged in | Next check signs them out (`company-disabled`) |
+| 28 | Candidate applied to a company that gets disabled | Keeps the application record; the job disappears from the board |
+| 29 | A job form sends `company: "Google"` | Ignored — the job's company comes from the recruiter's company |
+| 30 | Recruiter opens another recruiter's board by URL | "This board belongs to another recruiter"; the applicants are never requested (the API refuses them) |
+| 31 | Company admin opens another company's job by URL | 404 |
+| 32 | Super-admin tries the normal login | "Invalid credentials" |
+| 33 | Wrong passphrase at the hidden gate | Field dissolves silently; 3 wrong → 5 min quiet |
+| 34 | No passphrase hash configured | The gate never opens |
+| 35 | The CEO leaves / loses access | **Not built** — planned: super-admin transfers the admin role to a verified recruiter (phases.md B11) |
+
+---
+
+## 20. Decisions log (asked and answered, 2026-09-30)
+
+| Topic | Decision |
+|---|---|
+| Platform | Multi-company, companies of any field; proper RBAC; one admin (CEO) per company/website |
+| Company admin | Self-signup (same 3-card design); fields as §3; approved by a **HireLens super-admin** (new 4th role) |
+| Super-admin | Governs, doesn't snoop (§11); logs in only via a creative hidden gate; passphrase kept out of files (hash in `.env`) |
+| Recruiter signup | Matched to an existing company (website → name → LinkedIn; website wins); **no match → refuse, ask the CEO to register first**; approval by that company's admin |
+| New company + colleague at the same time (B10) | The colleague's request matches the **pending** company and waits for its approval |
+| Admin-created recruiters | Kept alongside; they verify email + set own password at first login |
+| Website/LinkedIn | Both required; LinkedIn company page **or** personal profile accepted for now |
+| Same-website rule | Same domain (any scheme/www/sub-domain/path) = same company; different TLD = different |
+| Name rule | Case, punctuation and legal suffixes ignored |
+| Shared hosts | Flag, don't block |
+| Subsidiaries/brands | Separate companies |
+| Match visibility | Only the reviewer sees the match (not the applicant) |
+| Company profile | Admin's version wins; **name/website/LinkedIn change only with super-admin approval** |
+| Pending login | Refused with a message |
+| Notifications | In-app + email to the reviewer; decisions emailed to the applicant |
+| Reject | Reason required; 24 h cooldown |
+| Expiry | Unreviewed requests after 5 days (unverified signups after 24 h) |
+| Admin edits a request | No (approve or reject only) |
+| Pending recruiters | Can't receive reassigned jobs |
+| Recruiter jobs | A recruiter sees only jobs assigned to them |
+| Company field on jobs | Locked to the recruiter's company (S12) |
+| "Verified" badge | Not needed |
+| Disable recruiter | Blocked until all non-closed jobs (incl. drafts) are reassigned to an **active** same-company recruiter |
+| One email, one account | Enforced with a clear message |
+| Demo logins | Kept until the backend (never for the super-admin) |
+| Security picks | **S1 built** (email code), **S12 built**, **S14 built**, **S16 built**; **S2 not now** (flag only) → **planned for phases.md B17** (decided 2026-09-30, with a super-admin exemption for companies without their own email domain); D4 not an issue |
+| Candidates | Email verification too; otherwise unchanged |
+| Industry | DB list + Other |
+| Templates | DB table; global (super-admin) + company (admin & recruiters); non-IT templates added |
+| Admin recruits? | No — oversees only |
+| Admin transfer | Plan later (phases.md) |
+| Legal pages | Indian law + DPDP Act 2023; contact from `VITE_SUPPORT_EMAIL` (placeholder `support@hirelens.app`) |
+
+---
+
+## 21. Where it lives in the code
+
+| Concern | Files |
+|---|---|
+| Types | `client/src/types/{user,company,access,platform,template}.ts` |
+| Matching & flags (pure) | `client/src/lib/company/{normalize,matching}.ts` |
+| Name rule | `client/src/lib/validation/names.ts` |
+| Hidden-gate gesture (pure) | `client/src/lib/gesture/loop.ts`; SHA-256: `client/src/lib/crypto/sha256.ts`; env: `client/src/lib/config.ts` |
+| Adapters | `client/src/lib/api/{auth,access,companies,superadmin,templates,audit,users,jobs,applications,analytics}.ts`; helpers `internal.ts` (tenancy, codes, audit, email, expiry), `views.ts` |
+| Seed | `client/src/lib/api/mockPlatform.ts` (companies, requests, lookups, settings, templates, audit), `mockData.ts` (people, jobs) |
+| Hooks | `client/src/hooks/usePlatform.ts` (+ actor ids in `useUsers`, `useJobs`, `useAnalytics`, `useApplications`) |
+| Signup UI | `features/auth/{RoleSelector,CompanySignupForm,RecruiterSignupForm,CandidateSignupForm,OtpInput,LensGate,LoginForm}.tsx`, `features/auth/signup/{SignupKit.tsx,signupHelpers.ts}`, `pages/{VerifyEmailPage,SetupAccountPage}.tsx` |
+| Company admin UI | `pages/admin/{Recruiters (Access requests tab),CompanyProfile,UserManagement,RecruiterDetail}.tsx`, `features/access/{RequestCard,RejectRequestModal}.tsx`, `pages/shared/AuditLogPage.tsx` |
+| Super-admin UI | `pages/super/{SuperDashboard,SuperRequests,SuperCompanies,SuperIndustries,SuperTemplates}.tsx` |
+| Dev inbox | `components/shared/DevInbox.tsx` |
+| Legal | `pages/legal/{TermsPage,PrivacyPage}.tsx`, `features/legal/LegalDocument.tsx` |
+
+## 22. Tests covering it
+
+`lib/company/company.test.ts` (normalisation, matching order, flags, names) · `lib/gesture/gesture.test.ts`
+· `lib/api/platform.test.ts` (company + recruiter flows, one admin per website, cooldown, expiry with
+fake clocks, change requests, company disable, hidden gate + lockout, tenancy, templates, audit) ·
+`lib/api/auth.test.ts` (login states, invited setup, email codes, one email one account) ·
+`lib/api/users.test.ts` (company-scoped admin, reassignment rules) · `features/auth/authFlows.test.tsx`
+(gate UI, login→code, verify page, wizards, Access requests tab) · `test/system.test.ts` (end to end:
+CEO signup → super-admin → recruiter signup → admin approval → hiring → close) · `test/pages.smoke.test.tsx`.
+
+## 23. Not built yet
+
+Real email/DB (backend), **S2** domain rule (flag only today — B17), admin transfer (B17), Turnstile
+(B18), password reset/change (B17), super-admin UI for the matching lookups and settings (B17) —
+all scheduled in [phases.md](phases.md). **Not planned** (owner, 2026-09-30): S4/S13 colleague
+vouching/notices, S6 DNS proof, S9 job reports, S11 re-verification.

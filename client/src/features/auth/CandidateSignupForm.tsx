@@ -7,21 +7,23 @@ import { Eye, EyeOff, Mail, Lock, Phone, User, FileText } from "lucide-react";
 import { SignupResumeScore } from "../ai/SignupResumeScore";
 import { registerCandidate } from "../../lib/api";
 import { humanizeError } from "../../components/ui/humanizeError";
-import { useSessionStore } from "../../stores/sessionStore";
+import { PERSON_NAME_MESSAGE, isPersonName } from "../../lib/validation/names";
 
 // Form schemas
 const step1Schema = z.object({
+  // Real names: letters in any language plus apostrophes, hyphens and dots
+  // (D'Souza, Anne-Marie, José) — lib/validation/names.ts.
   firstName: z.string()
     .min(1, "First name is required.")
-    .regex(/^[a-zA-Z\s]+$/, "Only letters and spaces are allowed."),
+    .refine(isPersonName, PERSON_NAME_MESSAGE),
   fatherName: z.string()
     .optional()
-    .refine((val) => !val || /^[a-zA-Z\s]+$/.test(val), {
-      message: "Only letters and spaces are allowed."
+    .refine((val) => !val || isPersonName(val), {
+      message: PERSON_NAME_MESSAGE
     }),
   surname: z.string()
     .min(1, "Surname is required.")
-    .regex(/^[a-zA-Z\s]+$/, "Only letters and spaces are allowed."),
+    .refine(isPersonName, PERSON_NAME_MESSAGE),
   email: z.string().min(1, "Email address is required.").email("Enter a valid email address."),
   mobile: z.string()
     .regex(/^[6-9]\d{9}$/, "Must be a 10-digit number starting with 6, 7, 8, or 9."),
@@ -82,7 +84,6 @@ export default function CandidateSignupForm() {
   const [submitState, setSubmitState] = useState("idle");
   const [submitMessage, setSubmitMessage] = useState("Creating your account…");
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const signIn = useSessionStore((s) => s.signIn);
   const [logoError, setLogoError] = useState(false);
 
   // Set page tab title
@@ -200,8 +201,9 @@ export default function CandidateSignupForm() {
     const step1 = step1Form.getValues();
     const step2 = step2Form.getValues();
     try {
-      // Creates a real (in-memory) candidate account and signs in as it.
-      const user = await registerCandidate({
+      // Creates the (in-memory) candidate account, unverified, and emails a
+      // 6-digit code; the account is usable once the code is entered.
+      const result = await registerCandidate({
         firstName: step1.firstName,
         surname: step1.surname,
         email: step1.email,
@@ -214,8 +216,9 @@ export default function CandidateSignupForm() {
         portfolio: values.portfolio,
         resume: values.resume ? { fileName: values.resume.name, sizeBytes: values.resume.size } : null,
       });
-      signIn(user);
-      navigate("/app", { replace: true });
+      navigate("/verify-email", {
+        state: { email: result.email, reason: "signup-candidate", resendIn: result.resendIn },
+      });
     } catch (err) {
       const { message, action } = humanizeError(err);
       setSubmitError(action ? `${message} ${action}` : message);

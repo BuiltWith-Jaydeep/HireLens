@@ -47,6 +47,9 @@ export const mockUsers: User[] = [
     email: "neha@hirelens.com",
     role: "admin",
     status: "active",
+    companyId: "co-1",
+    designation: "CEO",
+    phone: "9800011122",
     createdAt: daysAgo(220),
   },
   {
@@ -56,7 +59,7 @@ export const mockUsers: User[] = [
     role: "recruiter",
     status: "active",
     phone: "9812345670",
-    company: "HireLens",
+    companyId: "co-1",
     designation: "Senior Talent Partner",
     createdAt: daysAgo(150),
   },
@@ -67,7 +70,7 @@ export const mockUsers: User[] = [
     role: "recruiter",
     status: "active",
     phone: "9823456781",
-    company: "HireLens",
+    companyId: "co-1",
     designation: "Engineering Recruiter",
     createdAt: daysAgo(96),
   },
@@ -77,7 +80,7 @@ export const mockUsers: User[] = [
     email: "rajesh@hirelens.com",
     role: "recruiter",
     status: "invited",
-    company: "HireLens",
+    companyId: "co-1",
     designation: "Recruiter",
     createdAt: daysAgo(4),
   },
@@ -88,9 +91,120 @@ export const mockUsers: User[] = [
     role: "recruiter",
     status: "disabled",
     phone: "9834567892",
-    company: "HireLens",
+    companyId: "co-1",
     designation: "Campus Recruiter",
     createdAt: daysAgo(70),
+  },
+  // --- Threadline Apparel (clothing startup) and Brew & Bloom Cafe ---------
+  {
+    id: "u-admin-2",
+    name: "Ritu Malhotra",
+    email: "ritu@threadline.in",
+    role: "admin",
+    status: "active",
+    companyId: "co-2",
+    designation: "Founder",
+    phone: "9811122233",
+    createdAt: daysAgo(120),
+  },
+  {
+    id: "u-rec-5",
+    name: "Sanjay Kulkarni",
+    email: "sanjay@threadline.in",
+    role: "recruiter",
+    status: "active",
+    companyId: "co-2",
+    designation: "HR",
+    phone: "9811122244",
+    createdAt: daysAgo(90),
+  },
+  {
+    id: "u-admin-3",
+    name: "Farida Sheikh",
+    email: "farida@brewandbloom.in",
+    role: "admin",
+    status: "active",
+    companyId: "co-3",
+    designation: "Owner",
+    phone: "9822233344",
+    createdAt: daysAgo(100),
+  },
+  {
+    id: "u-rec-6",
+    name: "Joseph D'Souza",
+    email: "joseph@brewandbloom.in",
+    role: "recruiter",
+    status: "active",
+    companyId: "co-3",
+    designation: "Hiring Manager",
+    phone: "9822233355",
+    createdAt: daysAgo(60),
+  },
+  // --- Waiting for a HireLens super-admin: two company registrations -------
+  {
+    id: "u-admin-4",
+    name: "Mohan Das",
+    email: "mohan@greenleaf.co.in",
+    role: "admin",
+    status: "pending",
+    companyId: "co-4",
+    designation: "Founder",
+    phone: "9833344455",
+    linkedIn: "https://www.linkedin.com/company/greenleaf-organics",
+    emailVerifiedAt: daysAgo(1),
+    createdAt: daysAgo(1),
+  },
+  {
+    id: "u-admin-5",
+    name: "Lata Iyer",
+    email: "sunrisetutors@gmail.com",
+    role: "admin",
+    status: "pending",
+    companyId: "co-5",
+    designation: "Owner",
+    phone: "9844455566",
+    linkedIn: "https://www.linkedin.com/in/lata-iyer",
+    emailVerifiedAt: daysAgo(2),
+    createdAt: daysAgo(2),
+  },
+  // --- Waiting for HireLens Labs' admin: two recruiter requests ------------
+  {
+    id: "u-rec-7",
+    name: "Nikhil Rao",
+    email: "nikhil@hirelens.com",
+    role: "recruiter",
+    status: "pending",
+    companyId: "co-1",
+    designation: "Talent Acquisition",
+    phone: "9855566677",
+    linkedIn: "https://www.linkedin.com/in/nikhil-rao",
+    emailVerifiedAt: daysAgo(1),
+    createdAt: daysAgo(1),
+  },
+  // The impersonation demo: someone using Amit's name and mobile with a Gmail
+  // address and a look-alike website. Matched by company name only — flagged.
+  {
+    id: "u-rec-8",
+    name: "Amit Verma",
+    email: "amit.verma.hiring@gmail.com",
+    role: "recruiter",
+    status: "pending",
+    companyId: "co-1",
+    designation: "Recruiter",
+    phone: "9812345670",
+    linkedIn: "https://www.linkedin.com/in/amit-verma-hr",
+    emailVerifiedAt: daysAgo(0.5),
+    createdAt: daysAgo(0.5),
+  },
+  // --- The HireLens platform owner (hidden login only) ----------------------
+  {
+    id: "u-super-1",
+    name: "Rhea Menon",
+    email: "rhea@hirelens.app",
+    role: "superadmin",
+    status: "active",
+    companyId: null,
+    createdAt: daysAgo(365),
   },
   ...(
     [
@@ -123,6 +237,12 @@ export const mockUsers: User[] = [
     })
   ),
 ];
+
+// Seeded accounts have proven their email, except invited recruiters (who do
+// it at first login) and the pending signups above (set explicitly).
+for (const u of mockUsers) {
+  if (u.emailVerifiedAt === undefined) u.emailVerifiedAt = u.status === "invited" ? null : u.createdAt;
+}
 
 // ------------------------------------------------------------- pipelines -----
 
@@ -171,7 +291,8 @@ export const mockJobs: Job[] = [
   {
     id: "job-1",
     title: "Frontend Intern",
-    company: "HireLens",
+    companyId: "co-1",
+    company: "HireLens Labs",
     description:
       "Join our product team to build the interfaces thousands of recruiters use every day. You will work directly with the design and engineering leads on real, shipping features — not throwaway side projects. This is a hands-on internship with a clear path to a full-time offer.",
     responsibilities: [
@@ -199,7 +320,8 @@ export const mockJobs: Job[] = [
   {
     id: "job-2",
     title: "Senior React Engineer",
-    company: "HireLens",
+    companyId: "co-1",
+    company: "HireLens Labs",
     description:
       "We are looking for an experienced frontend engineer to own our candidate-facing product surface. You will set the technical direction for our React codebase, mentor two junior engineers, and have real influence over what we build next.",
     responsibilities: [
@@ -233,7 +355,8 @@ export const mockJobs: Job[] = [
   {
     id: "job-3",
     title: "Product Designer",
-    company: "HireLens",
+    companyId: "co-1",
+    company: "HireLens Labs",
     description:
       "Shape how hiring feels. You will own end-to-end design for major surfaces of HireLens — from first sketch through to shipped pixels — working alongside a small, senior team that takes craft seriously.",
     responsibilities: [
@@ -265,7 +388,8 @@ export const mockJobs: Job[] = [
   {
     id: "job-4",
     title: "Backend Engineer (Node.js)",
-    company: "HireLens",
+    companyId: "co-1",
+    company: "HireLens Labs",
     description:
       "Build the APIs and data model behind our hiring pipeline. Postgres, Prisma, and Express, with real ownership of schema decisions and a strong emphasis on correctness and clear error handling.",
     responsibilities: [
@@ -301,7 +425,8 @@ export const mockJobs: Job[] = [
   {
     id: "job-5",
     title: "QA Engineer",
-    company: "HireLens",
+    companyId: "co-1",
+    company: "HireLens Labs",
     description:
       "Own quality across the HireLens product. You will build our automated test suite from the ground up and act as the last line of defence before every release.",
     responsibilities: [
@@ -328,7 +453,8 @@ export const mockJobs: Job[] = [
   {
     id: "job-6",
     title: "Technical Writer",
-    company: "HireLens",
+    companyId: "co-1",
+    company: "HireLens Labs",
     description:
       "Make our product understandable. You will write the documentation, in-app guidance, and release notes that help recruiters get value from HireLens on day one.",
     responsibilities: [
@@ -353,7 +479,8 @@ export const mockJobs: Job[] = [
   {
     id: "job-7",
     title: "Data Analyst",
-    company: "HireLens",
+    companyId: "co-1",
+    company: "HireLens Labs",
     description:
       "Turn our hiring data into decisions. You will build the dashboards that tell our customers which parts of their pipeline are working — and which are quietly losing candidates.",
     responsibilities: [
@@ -379,7 +506,8 @@ export const mockJobs: Job[] = [
   {
     id: "job-8",
     title: "Graduate Engineer Trainee",
-    company: "HireLens",
+    companyId: "co-1",
+    company: "HireLens Labs",
     description:
       "A campus-hiring programme for fresh engineering graduates. Candidates take an online aptitude test, a technical interview, then a coding test before the final selection.",
     responsibilities: [
@@ -416,6 +544,89 @@ export const mockJobs: Job[] = [
     status: "published",
     postedByRecruiterId: "u-rec-1",
     createdAt: daysAgo(10),
+  },
+  // ---- Threadline Apparel (co-2): a clothing startup ----------------------
+  {
+    id: "job-9",
+    title: "Store Sales Associate",
+    companyId: "co-2",
+    company: "Threadline Apparel",
+    description:
+      "Help customers find the right fit at our flagship store. You will style outfits, keep the floor merchandised to our visual guidelines and handle billing on busy weekends. No retail experience needed — we train you on the floor.",
+    responsibilities: [
+      "Greet customers and help them choose sizes and styles",
+      "Keep racks, fitting rooms and displays neat through the day",
+      "Handle billing, exchanges and returns at the counter",
+    ],
+    requirements: [
+      "Friendly and comfortable talking to customers in Hindi and English",
+      "Available on weekends and festival seasons",
+      "Interest in fashion and styling",
+    ],
+    location: "Pune, India",
+    type: "full-time",
+    salaryMin: 216000,
+    salaryMax: 264000,
+    vacancies: 3,
+    pipeline: pipe(["applied", "Applied"], ["interview", "Interview"], ["trial", "Trial day"], ["final", "Selected"]),
+    status: "published",
+    postedByRecruiterId: "u-rec-5",
+    createdAt: daysAgo(9),
+  },
+  {
+    id: "job-10",
+    title: "Fashion Designer",
+    companyId: "co-2",
+    company: "Threadline Apparel",
+    description:
+      "Design our next seasonal collections from mood board to sample. You will work with our pattern makers and the karigars in our Pune workshop, and see your designs on the shop floor within weeks.",
+    responsibilities: [
+      "Create seasonal mood boards, sketches and tech packs",
+      "Choose fabrics and trims with the sourcing team",
+      "Review samples and fit with the pattern maker",
+    ],
+    requirements: [
+      "A portfolio of garments you designed (college projects count)",
+      "Degree or diploma in fashion design",
+      "Working knowledge of Illustrator or CLO 3D",
+    ],
+    location: "Pune, India",
+    type: "full-time",
+    salaryMin: 420000,
+    salaryMax: 600000,
+    vacancies: 1,
+    pipeline: pipe(["applied", "Applied"], ["portfolio", "Portfolio review"], ["interview", "Interview"], ["final", "Selected"]),
+    status: "published",
+    postedByRecruiterId: "u-rec-5",
+    createdAt: daysAgo(6),
+  },
+  // ---- Brew & Bloom Cafe (co-3): a cafe chain -----------------------------
+  {
+    id: "job-11",
+    title: "Barista",
+    companyId: "co-3",
+    company: "Brew & Bloom Cafe",
+    description:
+      "Make great coffee for our regulars at our Bandra outlet. You will pull espresso, steam milk, keep the bar spotless and make every guest feel at home. We run a two-week barista training for every new hire.",
+    responsibilities: [
+      "Prepare espresso drinks, cold brews and teas to our recipes",
+      "Keep the bar clean and follow food-safety routines",
+      "Take orders and handle payments during peak hours",
+    ],
+    requirements: [
+      "Friendly, patient and quick on your feet",
+      "Able to work morning or evening shifts",
+      "Prior cafe experience is a plus, not a must",
+    ],
+    location: "Mumbai, India",
+    type: "part-time",
+    salaryMin: 180000,
+    salaryMax: 240000,
+    vacancies: 2,
+    pipeline: pipe(["applied", "Applied"], ["interview", "Interview"], ["trial", "Trial shift"], ["final", "Hired"]),
+    status: "published",
+    postedByRecruiterId: "u-rec-6",
+    createdAt: daysAgo(4),
   },
 ];
 
@@ -521,6 +732,11 @@ const applicationSeeds: Seed[] = [
   { id: "app-48", jobId: "job-8", candidateId: "u-cand-13", stage: "applied", days: 3, match: 49 },
   { id: "app-49", jobId: "job-8", candidateId: "u-cand-12", stage: REJECTED_STAGE_ID, from: "exam-1", days: 9, match: 44, reason: "Not selected for this role." },
   { id: "app-50", jobId: "job-8", candidateId: "u-cand-6", stage: WITHDRAWN_STAGE_ID, from: "exam-1", days: 8, match: 63 },
+  // Other companies' boards.
+  { id: "app-60", jobId: "job-9", candidateId: "u-cand-9", stage: "interview", days: 5, score: 7, match: 72 },
+  { id: "app-61", jobId: "job-9", candidateId: "u-cand-13", stage: "applied", days: 2, match: 55 },
+  { id: "app-62", jobId: "job-10", candidateId: "u-cand-4", stage: "portfolio", days: 5, match: 66 },
+  { id: "app-63", jobId: "job-11", candidateId: "u-cand-12", stage: "trial", days: 4, score: 8, match: 70 },
   // Priya (the demo candidate) also has an older application on a closed job.
   { id: "app-19", jobId: "job-7", candidateId: "u-cand-1", stage: REJECTED_STAGE_ID, from: "screening", days: 45, score: 5, match: 52, reason: "This position has been closed." },
 ];

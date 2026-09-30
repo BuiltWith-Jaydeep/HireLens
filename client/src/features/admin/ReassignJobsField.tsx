@@ -19,8 +19,9 @@ export function ReassignJobsField({ recruiter, others, value, onChange, what }: 
   if (!receivers.length) {
     return (
       <p className="glass-subtle p-3 text-sm text-[var(--ink)]">
-        No other recruiter can receive the jobs. Create or enable another
-        recruiter first.
+        No other active recruiter at your company can receive the jobs. Approve,
+        create or enable another recruiter first (an invited recruiter must log
+        in and finish setup before they can take jobs over).
       </p>
     );
   }
@@ -33,8 +34,7 @@ export function ReassignJobsField({ recruiter, others, value, onChange, what }: 
         </option>
         {receivers.map((r) => (
           <option key={r.id} value={r.id}>
-            {r.name}
-            {r.status === "invited" ? " (invited)" : ""} — {r.jobCounts.published} open job
+            {r.name} — {r.jobCounts.published} open job
             {r.jobCounts.published === 1 ? "" : "s"}
           </option>
         ))}

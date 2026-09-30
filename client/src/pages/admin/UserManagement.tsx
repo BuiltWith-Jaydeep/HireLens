@@ -1,11 +1,12 @@
 // User Management — 🛡️ Admin (pages-and-dataflow.md §15, Scenario E).
 //
-// Everyone with access to HireLens: search, filter by role/status, disable or
-// re-enable an account (UML: Disable User [active] / Enable User [disabled]).
-// Recruiter rows open the recruiter's own management page. Creating a
-// recruiter is the ONE place recruiter accounts come from; candidates
-// self-register and admins are provisioned at setup — there is deliberately
-// no "create admin" affordance, and admin accounts can't be disabled here.
+// The admin's COMPANY: its admin and recruiters, plus the candidates who
+// applied to its jobs — nobody from any other company. Search, filter by
+// role/status, disable or re-enable a recruiter (UML: Disable User / Enable
+// User). Candidates' accounts belong to them, so they're read-only here;
+// the admin's own account can't be disabled here either. Recruiter rows open
+// the recruiter's management page. Pending recruiter signups are approved
+// under Recruiters → Access requests.
 
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -44,6 +45,7 @@ const ROLE_COLOR: Record<Role, string> = {
   candidate: "var(--role-candidate)",
   recruiter: "var(--role-recruiter)",
   admin: "var(--role-admin)",
+  superadmin: "var(--role-superadmin)",
 };
 
 export default function UserManagement() {
@@ -63,7 +65,7 @@ export default function UserManagement() {
   const togglingRecruiter =
     toggling?.role === "recruiter" ? recruiters.data?.find((r) => r.id === toggling.id) : undefined;
   const activeJobs = togglingRecruiter
-    ? togglingRecruiter.jobCounts.published + togglingRecruiter.jobCounts.closing
+    ? togglingRecruiter.jobCounts.published + togglingRecruiter.jobCounts.closing + togglingRecruiter.jobCounts.draft
     : 0;
   const needsReassign = toggling?.status !== "disabled" && activeJobs > 0;
   const closeToggle = () => {
@@ -148,7 +150,13 @@ export default function UserManagement() {
       align: "right",
       cell: (u) =>
         u.role === "admin" ? (
-          <span className="text-xs text-[var(--ink-muted)]">Managed at setup</span>
+          <span className="text-xs text-[var(--ink-muted)]">Company admin</span>
+        ) : u.role === "candidate" ? (
+          <span className="text-xs text-[var(--ink-muted)]">Applied to your jobs</span>
+        ) : u.status === "pending" ? (
+          <Button size="sm" variant="secondary" onClick={() => navigate("/admin/recruiters?tab=requests")}>
+            Review request
+          </Button>
         ) : (
           <div className="flex flex-wrap justify-end gap-2" onClick={(e) => e.stopPropagation()}>
             {u.role === "recruiter" && (
@@ -170,7 +178,7 @@ export default function UserManagement() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="User management"
-        description="Everyone with access to HireLens. Recruiter accounts are created here."
+        description="Your company's team and the candidates who applied to your jobs."
         action={
           <Button onClick={() => setCreating(true)} leftIcon={<UserPlusIcon size={16} />}>
             Create recruiter
@@ -184,9 +192,10 @@ export default function UserManagement() {
           <UsersIcon size={18} />
         </span>
         <p>
-          Candidates create their own accounts by signing up. Recruiter accounts can
-          only be created here by an admin, and admin accounts are provisioned
-          directly during setup. A disabled account can't log in.
+          You see only your company. Recruiters join by signing up (you approve
+          them under Recruiters → Access requests) or when you create their account.
+          Candidates own their accounts, so you can't disable them — reject their
+          application on the job's board instead. A disabled recruiter can't log in.
         </p>
       </Card>
 
@@ -215,7 +224,7 @@ export default function UserManagement() {
           <option value="all">All roles</option>
           <option value="candidate">Candidates</option>
           <option value="recruiter">Recruiters</option>
-          <option value="admin">Admins</option>
+          <option value="admin">Company admin</option>
         </select>
         <select
           value={statusFilter}
@@ -226,6 +235,7 @@ export default function UserManagement() {
           <option value="all">All statuses</option>
           <option value="active">Active</option>
           <option value="invited">Invited</option>
+          <option value="pending">Pending approval</option>
           <option value="disabled">Disabled</option>
         </select>
       </Card>
@@ -304,7 +314,7 @@ export default function UserManagement() {
           toggling?.status === "disabled"
             ? "They'll be able to log in again."
             : needsReassign
-              ? `They won't be able to log in. They own ${activeJobs} active job${activeJobs === 1 ? "" : "s"}, which must move to another recruiter so their candidates keep moving. Their drafts stay with them.`
+              ? `They won't be able to log in. They own ${activeJobs} open or draft job${activeJobs === 1 ? "" : "s"}, which must first move to another active recruiter of your company so nothing is left without an owner.`
               : "They won't be able to log in until you enable the account again."
         }
         confirmLabel={toggling?.status === "disabled" ? "Enable" : needsReassign ? "Reassign & disable" : "Disable"}
@@ -323,7 +333,7 @@ export default function UserManagement() {
             others={recruiters.data ?? []}
             value={target}
             onChange={setTarget}
-            what="active jobs"
+            what="open and draft jobs"
           />
         )}
       </ConfirmModal>

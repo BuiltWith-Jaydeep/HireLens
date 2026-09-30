@@ -8,6 +8,8 @@ interface AuthLayoutProps {
   children: ReactNode;
   brandText?: string;
   documentTitle?: string;
+  /** Wraps the brand logo (the login page puts its hidden gate here). */
+  logoGate?: (logo: ReactNode) => ReactNode;
 }
 
 interface Particle {
@@ -20,7 +22,7 @@ interface Particle {
   baseAlpha: number;
 }
 
-export default function AuthLayout({ title, description, children, brandText, documentTitle }: AuthLayoutProps) {
+export default function AuthLayout({ title, description, children, brandText, documentTitle, logoGate }: AuthLayoutProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const mousePosRef = useRef({ x: -9999, y: -9999 });
@@ -248,22 +250,24 @@ export default function AuthLayout({ title, description, children, brandText, do
             className="px-8 pt-10 pb-6 text-center border-b border-white/5 bg-neutral-950/20"
           >
             <div className="flex flex-col items-center gap-4 text-center">
-              <Link to="/" className="inline-flex items-center gap-2.5 transition hover:opacity-80">
-                <img 
-                  src="/photoes/noBgColor.png" 
-                  alt="HireLens" 
-                  className="h-10 w-auto object-contain animate-float-logo" 
-                  onError={(e) => {
-                    e.currentTarget.style.display = "none";
-                    setLogoError(true);
-                  }}
-                />
-                {logoError && (
-                  <span className="text-sm font-bold tracking-[0.25em] text-white">
-                    {brandText || "HIRELENS"}
-                  </span>
-                )}
-              </Link>
+              {(logoGate ?? ((logo: ReactNode) => logo))(
+                <Link to="/" className="inline-flex items-center gap-2.5 transition hover:opacity-80">
+                  <img
+                    src="/photoes/noBgColor.png"
+                    alt="HireLens"
+                    className="h-10 w-auto object-contain animate-float-logo"
+                    onError={(e) => {
+                      e.currentTarget.style.display = "none";
+                      setLogoError(true);
+                    }}
+                  />
+                  {logoError && (
+                    <span className="text-sm font-bold tracking-[0.25em] text-white">
+                      {brandText || "HIRELENS"}
+                    </span>
+                  )}
+                </Link>
+              )}
               <div className="space-y-1 mt-1">
                 <h1 
                   className="text-2xl font-black tracking-tight text-white"

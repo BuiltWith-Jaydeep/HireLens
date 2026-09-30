@@ -170,7 +170,7 @@ describe("closing is manual and two-step", () => {
   });
 
   it("the admin job list puts pending closes first with capacity", async () => {
-    const rows = await getAllJobs();
+    const rows = await getAllJobs("u-admin-1");
     expect(rows[0].status).toBe("closing");
     expect(rows[0].capacity).toMatchObject({ confirmed: 3, vacancies: 2, exceeded: true });
     expect(rows[0].ownerName).toBe("Sara Iyer");

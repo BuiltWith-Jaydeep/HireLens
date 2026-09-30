@@ -21,6 +21,7 @@ import type {
 import { BUCKET_LABEL, BUCKET_ORDER, bucketOf } from "../../types";
 import { OUTCOME_STAGE_IDS, capacity, sorted, stageInfo } from "../pipeline";
 import { ApiError, clone, latency, maybeFail } from "./client";
+import { requireAdmin } from "./internal";
 import { db } from "./store";
 
 function kindOf(app: ApplicationRecord) {
@@ -155,20 +156,32 @@ export async function getJobPipelineAnalytics(
   });
 }
 
-/** GET /api/analytics/org — admin only, across every recruiter and job. */
-export async function getOrgAnalytics(): Promise<OrgAnalytics> {
+/** GET /api/analytics/org — a company admin's view of THEIR company: every
+ *  recruiter and job of that company, nothing from any other company. */
+export async function getOrgAnalytics(adminId: string): Promise<OrgAnalytics> {
   await latency(420, 780);
   maybeFail("load organisation analytics", "Retry in a moment.");
+  const { company } = requireAdmin(adminId);
 
-  const recruiters = db.users.filter((u) => u.role === "recruiter" && !u.deletedAt);
+  const recruiters = db.users.filter(
+    (u) =>
+      u.role === "recruiter" &&
+      u.companyId === company.id &&
+      !u.deletedAt &&
+      u.status !== "pending" &&
+      u.status !== "rejected"
+  );
+  const companyJobs = db.jobs.filter((j) => j.companyId === company.id);
+  const companyJobIds = new Set(companyJobs.map((j) => j.id));
+  const companyApps = db.applications.filter((a) => companyJobIds.has(a.jobId));
 
   return clone({
-    totalJobs: db.jobs.length,
-    totalApplications: db.applications.length,
-    totalHires: db.applications.filter((a) => kindOf(a) === "final").length,
+    totalJobs: companyJobs.length,
+    totalApplications: companyApps.length,
+    totalHires: companyApps.filter((a) => kindOf(a) === "final").length,
     totalRecruiters: recruiters.length,
-    bucketCounts: countByBucket(db.applications),
-    trend: trend(db.applications, 21),
+    bucketCounts: countByBucket(companyApps),
+    trend: trend(companyApps, 21),
     recruiterBreakdown: recruiters.map((r) => {
       const jobs = db.jobs.filter((j) => j.postedByRecruiterId === r.id);
       const jobIds = new Set(jobs.map((j) => j.id));

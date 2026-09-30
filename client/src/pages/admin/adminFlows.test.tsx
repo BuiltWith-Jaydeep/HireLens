@@ -60,14 +60,20 @@ describe("admin: recruiter management", () => {
     expect(within(pw).getByText(/only time it's shown/)).toBeInTheDocument();
     await userEvent.click(within(pw).getByRole("button", { name: /done/ }));
     expect(await screen.findByText("Raj Patel")).toBeInTheDocument();
-    expect((await getRecruiters()).find((r) => r.email === "raj@hirelens.com")?.status).toBe("invited");
+    expect((await getRecruiters("u-admin-1")).find((r) => r.email === "raj@hirelens.com")).toMatchObject({
+      status: "invited",
+      companyId: "co-1",
+    });
   });
 
-  it("disables (reassigning active jobs) and re-enables a recruiter with confirmation", async () => {
+  it("disables (reassigning open AND draft jobs) and re-enables a recruiter with confirmation", async () => {
     renderApp(<RecruiterDetail />, { as: "admin", route: "/admin/recruiters/u-rec-1", path: "/admin/recruiters/:id" });
     await userEvent.click(await screen.findByRole("button", { name: "Disable account" }));
     const confirm = await screen.findByRole("dialog", { name: "Disable Amit Verma?" });
-    expect(within(confirm).getByText(/must move to another recruiter/)).toBeInTheDocument();
+    expect(within(confirm).getByText(/must first move to another active recruiter of your company/)).toBeInTheDocument();
+    // Only active recruiters of the same company are offered (not invited Rajesh, not disabled Farhan).
+    const offered = within(within(confirm).getByRole("combobox")).getAllByRole("option").map((o) => o.getAttribute("value"));
+    expect(offered).toEqual(["", "u-rec-2"]);
     const go = within(confirm).getByRole("button", { name: "Reassign & disable" });
     expect(go).toBeDisabled();
     await userEvent.selectOptions(within(confirm).getByRole("combobox"), "u-rec-2");

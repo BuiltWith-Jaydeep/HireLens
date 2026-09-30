@@ -15,11 +15,14 @@ import {
 import { stageInfo } from "../lib/pipeline";
 import type { Application, Job } from "../types";
 import { invalidateHiring, qk } from "./queryKeys";
+import { useSessionStore } from "../stores/sessionStore";
 
+/** A job's board — readable by its owner recruiter or its company's admin. */
 export function useApplications(jobId: string | undefined) {
+  const viewerId = useSessionStore((s) => s.user?.id);
   return useQuery({
     queryKey: qk.applications(jobId ?? ""),
-    queryFn: () => getApplications(jobId as string),
+    queryFn: () => getApplications(jobId as string, viewerId ? { id: viewerId } : null),
     enabled: Boolean(jobId),
   });
 }

@@ -1,202 +1,880 @@
-# HireLens — Build Phases
+# HireLens — Master Plan (phases to 100%)
 
-> The sequential plan from scratch to a fully functional, mock-data-ready
-> frontend, then the backend slot-in. Each phase has: what you're building, the
-> order of work, a "done when" checkpoint. Frontend phases come first (current
-> priority). Companion to [architecture.md](architecture.md) and [rules.md](rules.md).
-> **Last updated:** 2026-09-27 (bun only; Phase 7b added)
-
-> **The one rule that matters most:** finish **Phase 3 (types + mock data + mock
-> API + routing)** properly before building a single real page. It feels like
-> boring setup with nothing to show — but every phase after it goes faster and
-> cleaner. Skipping ahead is how projects end up needing a rewrite halfway.
-
-> **Effort sizes** are relative (S / M / L), not day counts — pace to your own
-> availability. After each phase, update [memory.md](memory.md).
+> **How to use this file in a new chat:** say *"Do Phase Bn from docs/phases.md"*. The chat then
+> follows **§2 The phase workflow** exactly: read → ask → build → test → switch the client → docs →
+> stop for review. Ask the owner before any decision a phase marks **❓ ask** and before anything the
+> docs don't already decide — never assume. Never commit without the owner's review. **bun** only.
+> **Companions:** [prd.md](prd.md) (what) · [signup-and-approval-flow.md](signup-and-approval-flow.md)
+> (auth, companies, approvals — the most detailed spec) · [architecture.md](architecture.md) (how) ·
+> [rules.md](rules.md) (do/avoid + UX rules) · [env-setup.md](env-setup.md) (every outside service,
+> already created and tested) · [pages-and-dataflow.md](pages-and-dataflow.md) · [design.md](design.md).
+> **Last updated:** 2026-09-30 (re-planned: domain-by-domain switch, uploads early, clean production)
 
 ---
 
-## Phase 0 — Prerequisites (one-time, likely already done) · S
-**Building:** a ready laptop.
-- Node 24 LTS via **nvm-windows**; package manager **bun** (no npm). Git. VS Code.
-- Accounts created (no projects inside them yet): GitHub, Neon, Cloudflare, Vercel, Render, Resend.
-- **Done when:** `node -v` shows v24.x, `bun --version` works, `git --version` works.
+## 0. Where the project stands (2026-09-30)
+
+| Area | State |
+|---|---|
+| Frontend (`client/`) | **Complete on a mock API** that already behaves like the backend must: per-job pipelines, Kanban, exams + import, AI scoring (mock), two-step closing, **multi-company tenancy, company/recruiter/candidate signups with email codes, approvals, super-admin, audit log, pipeline templates in "DB", hidden super-admin gate, Terms/Privacy**. 305 tests (Vitest + RTL) green; typecheck, lint (0 errors), build green. |
+| Mock "database" | `client/src/lib/api/store.ts` — every key is a future table; seeds in `mockData.ts` + `mockPlatform.ts`. Resets on reload. |
+| Backend (`server/`) | Scaffold only (`package.json` with Express 5 deps, `tsconfig.json`, `.env`, `.env.example`, `bun.lock`). **No source yet.** |
+| Outside services | All created and tested (Neon `production` + `dev`, Backblaze B2, Gmail SMTP, Resend key, Gemini `gemini-3.5-flash-lite`, Turnstile, Vercel project `hire-lens`) — [env-setup.md](env-setup.md). |
+| Hosting decision | **Vercel for frontend AND backend** (Express as Vercel Functions, `sin1`), Neon Postgres (Singapore), Backblaze B2 (files), Gmail SMTP (email) — architecture.md §1. |
+| Who builds | **Claude, one phase per chat**; the owner reviews and commits after each phase. |
+
+### Frontend phases already done (history — don't redo)
+
+| Phase | What | Status |
+|---|---|---|
+| F1–F3 | Scaffold, Tailwind/shadcn/glass tokens, types + mock data + mock API + routing | ✅ |
+| F4–F7 | Public pages, candidate, recruiter, admin flows | ✅ |
+| F7b | Per-job pipelines, manual two-step closing, recruiter management, AI scoring (mock) | ✅ 2026-09-27 |
+| F7c | Exam stages + result import (Excel/CSV, simulated PDF/OCR) | ✅ 2026-09-28 |
+| F7d | Edge-case audit: offer declined, 10 s undo, discard guards, real mock auth | ✅ 2026-09-29 |
+| **F8** | **Multi-company platform** (companies, 4 roles, signups + email codes, approvals, S12/S14/S16, super-admin + hidden gate, templates/industries as data, legal pages, bug fixes) | ✅ 2026-09-30 |
+
+### Owner decisions behind this plan (2026-09-30)
+
+| Topic | Decision |
+|---|---|
+| Build order | **Domain by domain.** Each server phase also switches that domain's client adapters to HTTP, so the app works end to end after every phase. The in-app mock disappears only in B16. |
+| Client tests | **The mock becomes test-only.** Its logic moves to `client/src/test/fake-server/`; MSW routes call it. The app bundle ships zero mock code; the 305 tests keep working; business rules are *also* tested on the server (Supertest). |
+| Local email | **Real emails only.** Once signups are on the server (B7) the Dev inbox is deleted; codes arrive in a real inbox (Gmail SMTP). Server *tests* never send (`EMAIL_MODE=log`) and read `EmailLog`. |
+| File uploads | **Early** (B6), right after auth, so logos and resumes are real B2 files from the first real signup. No temporary columns. |
+| Production data | **Clean platform:** production gets only the base seed (super-admin, industries, global templates, settings, lookups). The demo world is for Neon `dev` only. |
+| Super-admin identity | Seeded from `SUPERADMIN_EMAIL` + `SUPERADMIN_NAME` (server env). Local dev falls back to `rhea@hirelens.app` / Rhea Menon; production refuses to seed without them. |
+| Demo logins | **Removed everywhere** in B18 (buttons + role switcher). Dev demo accounts keep known passwords in a private note. |
+| Security extensions | **S2** (recruiter email domain must match the company website, super-admin override) is built in B17, plus password reset/change and admin transfer. S4, S6, S9, S11, S13 stay "not planned". |
+| Untracked tool files | `.claude/`, `.mcp.json`, `skills-lock.json` → `.gitignore` (B0). |
 
 ---
 
-## Phase 1 — Scaffold the frontend · S
-**Building:** the empty React app that runs.
-1. `mkdir hirelens && cd hirelens && git init`
-2. `bun create vite client --template react-ts` → `cd client && bun install`
-3. Fix React version: `bun add react@19 react-dom@19` + `bun add -d @types/react@19 @types/react-dom@19`
-- **Done when:** `bun run dev` shows the Vite starter at `http://localhost:5173`.
+## 1. Ground rules for every remaining phase
+
+1. **The mock adapters are the spec.** For each endpoint, read the mock function in
+   `client/src/lib/api/*.ts` line by line — it already performs every check the server must do,
+   with the exact error messages the UI expects. Port the rule, keep the message.
+2. **Pages don't change.** Only adapter internals change (mock → `fetch`). If a page must change,
+   the adapter signature was wrong — fix the signature once, everywhere. **Planned exceptions only:**
+   Dev inbox removal (B7), Turnstile widget on public forms (B18), demo-login removal (B18),
+   `/forgot-password` + change-password wiring (B17), super-admin lookups/settings pages (B17).
+3. **The server is the only source of truth for security.** Frontend role gating is UX. Every route:
+   `requireAuth` → `requireRole` → **company scope** (the actor's `companyId` from the cookie,
+   never from the body) → ownership → Zod validation.
+4. **Tenancy on every query:** anything company-owned (`Job`, `Application` via job, `User` of a
+   company, `AccessRequest`, `AuditLog`, `PipelineTemplate(company)`, `Notification`) is filtered by
+   the actor's company. Another company's id answers the **same 404** as a missing id. Write a
+   "wrong company" test for every route.
+5. **Candidates never receive private fields** (match score/feedback, evaluations, exam results,
+   notes) — a test per candidate endpoint.
+6. **Multi-step changes run in one transaction** (finalize close, reassign + disable/delete, stage
+   removal + moves, exam import, approve request, company change, signup + claim of an upload).
+7. **Nothing hard-coded that is data:** settings, lookups, industries, templates live in tables
+   (signup-and-approval-flow.md §13–§14).
+8. **Secrets stay on the server.** Once the backend exists the only client variables are
+   `VITE_API_BASE_URL`, `VITE_TURNSTILE_SITE_KEY`, `VITE_SUPPORT_EMAIL`
+   (`VITE_SUPERADMIN_PASSPHRASE_SHA256` is **deleted** in B8).
+9. **Green bar before handing a phase back:** client `bun run test`, `bun run typecheck`,
+   `bun run lint`, `bun run build`; server `bun test`, `bun run typecheck`.
+10. **Error body shape** (server → client), everywhere: `{ "error": { "message", "action"?, "code"?, "data"? } }`
+    — the client turns it into the existing `ApiError(message, action, code, data)`.
+
+### Testing strategy (all phases)
+
+| Layer | Tool | Where | What |
+|---|---|---|---|
+| Pure rules | Vitest (client) / `bun test` (server) | `shared/` | pipeline, matching, names, exam, scoring bands |
+| Server routes | `bun test` + Supertest | `server/test/` against Neon **`dev`** branch, reset + demo-seeded per file, `EMAIL_MODE=log` | status codes, error shape, RBAC matrix (wrong role / wrong company / not owner), transactions, privacy, emails written to `EmailLog` |
+| Client UI | Vitest + RTL + **MSW → fake server** (from B4) | `client/src/**` | the 305 tests keep passing; switched domains go through MSW, unswitched ones still call the in-app mock |
+| Manual | browser | local (client `bun run dev` + server `bun run dev`) and Vercel Preview | the scenario table in each phase |
 
 ---
 
-## Phase 2 — Tailwind, shadcn, and all dependencies · S/M
-**Building:** the styling system + every library installed.
-1. `bun add tailwindcss @tailwindcss/vite`; wire `vite.config.ts` (react + tailwindcss plugins); set `src/index.css` to `@import "tailwindcss";`
-2. `bunx shadcn@latest init` (accept defaults).
-3. Install the rest:
-   ```bash
-   bun add react-router-dom zustand @tanstack/react-query
-   bun add react-hook-form zod @hookform/resolvers
-   bun add @dnd-kit/core @dnd-kit/sortable @dnd-kit/utilities
-   bun add recharts
-   bun add -d vitest @testing-library/react @testing-library/user-event @testing-library/jest-dom jsdom
-   ```
-4. Apply the **glassmorphism base tokens** from [design.md](design.md) to `index.css` (single theme, no dark/light toggle).
-- **Done when:** a `text-3xl font-bold` test element is styled; a shadcn `<Button>` renders (then remove the test); no red install errors.
+## 2. The phase workflow (every phase, every chat)
+
+1. **Read:** this phase; its **Read first** list; the last 2–3 entries of [memory.md](memory.md);
+   `git status` + `git log -5` (the previous phase must be committed — if not, stop and ask).
+2. **Ask:** every **❓ ask** in the phase, plus anything the docs don't decide — AskUserQuestion
+   with options and a recommendation. Don't start building on a guess.
+3. **Build the server part** (routes, services, Prisma queries) by porting the mock function's
+   rules and messages one to one.
+4. **Server tests** — the phase's **Automated tests** list — green.
+5. **Switch the client** (domain phases, see §3): adapter body → `http.*`; the old mock body moves to
+   `client/src/test/fake-server/`; add its MSW handler. Pages and hooks untouched.
+6. **Client green bar** (§1 rule 9).
+7. **Manual scenarios** — run the phase's table with both dev servers; note anything odd.
+8. **Docs:** update the files listed in **Docs to update**; add a memory.md entry (what, decisions,
+   gotchas, next); tick the phase in the Master checklist.
+9. **Stop:** summarise for the owner (what changed, test counts, anything skipped) and wait for
+   review. **Do not commit** unless the owner says so.
 
 ---
 
-## Phase 3 — Foundation: types, mock data, mock API, routing · L 🔴 (do NOT skip)
-**Building:** the invisible skeleton everything sits on.
-1. **Types** (`src/types/*`): `user.ts` (User + Role), `job.ts`, `application.ts` (Application + Stage), `evaluation.ts`, `notification.ts`. (See [architecture.md](architecture.md) §6.)
-2. **Mock data** (`src/lib/api/mockData.ts`): realistic arrays — several jobs, candidates, applications spread across all pipeline stages, notifications. (This is also the demo seed data — make it look real.)
-3. **Mock API adapter** (`src/lib/api/*.ts`): one async function per future endpoint, returning mock data with a simulated `setTimeout` latency, and able to simulate errors. (See [architecture.md](architecture.md) §3.)
-4. **Zustand stores** (`src/stores/`): `authStore` (current mock user + role, login/logout, role-switch for testing), `uiStore` (modals/filters).
-5. **TanStack Query** provider in `main.tsx`; first hooks in `src/hooks/` (e.g. `useJobs()`).
-6. **Routing** (`src/routes/`): route tree, `ProtectedRoute` / `RoleRoute`, the 4 layout shells (Public / Candidate / Recruiter / Admin) — empty placeholders for now.
-7. **Shared state components:** `<StateWrapper>` (loading/empty/error/success), `<EmptyState>`, toast provider, Error Boundary.
-- **Done when:** you can navigate to each role's route and see the correct (empty) layout shell; switching the mock role in `authStore` redirects correctly; `useJobs()` returns mock jobs through `<StateWrapper>`.
+## 3. Domain switch map (which client code moves in which phase)
+
+| Phase | Client adapters (`client/src/lib/api/`) switched to HTTP | Server routes |
+|---|---|---|
+| B5 | `auth.ts`: `signInWithPassword`, sign-out, session restore · `users.ts`: `getAccountStatus` | `/api/auth/{login,logout,me}`, `/api/me/account-status` |
+| B6 | `upload.ts` (presigned PUT with real progress) · `users.ts`: `getProfile`, `updateProfile`, `updateResume` (+ interim scoring) | `/api/uploads/*`, `/api/files/*`, `/api/me/profile`, `/api/me/resume` |
+| B7 | `auth.ts`: `registerCandidate`, `registerCompany`, `requestRecruiterAccess`, `sendVerificationCode`, `verifyEmail`, `completeAccountSetup`, `resendSetupCode`, `getSignupOptions`; **`getOutbox` + Dev inbox deleted** | `/api/auth/{signup,company-signup,recruiter-requests,verify-email/send,verify-email,setup,setup/resend}`, `/api/lookups/signup`, `/api/internal/sweep` |
+| B8 | `access.ts`, `companies.ts`, `superadmin.ts`, `templates.ts`, `audit.ts`, `notifications.ts`, `auth.ts`: `unlockSuperAdmin` | `/api/admin/{recruiter-requests,company}`, `/api/super/*`, `/api/templates`, `/api/audit`, `/api/notifications`, `/api/auth/superadmin` |
+| B9 | `users.ts`: team functions (`getUsers`, `getRecruiters`, `getRecruiter`, `createRecruiter`, `updateRecruiter`, `resetRecruiterPassword`, `setUserStatus`, `deleteRecruiter`) | `/api/admin/users`, `/api/admin/recruiters/*` |
+| B10 | `jobs.ts` | `/api/jobs/*`, `/api/admin/jobs/*` |
+| B11 | `applications.ts`, `evaluations.ts` | `/api/applications/*`, `/api/jobs/:id/applications`, `/api/evaluations/*` |
+| B12 | `analytics.ts` | `/api/analytics/*` |
+| B13 | `users.ts`: `scoreResume`, `rescoreResume` (Gemini replaces the interim heuristic) | `/api/resumes/*` |
+| B14 | `exams.ts` (+ `lib/exam/mockOcr.ts` replaced by a server call) | `/api/jobs/:id/exam-*` |
+| B16 | — (nothing left on the in-app mock; it moves wholly to `test/fake-server/`) | — |
+
+**Transition bridge (B4 → B16, dev app only).** While some domains still run on the in-app mock,
+`lib/api/transition.ts` copies the signed-in user and their company from `/api/auth/me` into the
+mock `db`, so a still-mocked domain recognises a user who exists only in Postgres (e.g. a recruiter
+approved for real who then creates a job on the mocked jobs domain). Deleted in B16.
+
+**Known transition gaps (expected, don't "fix" them):** data written by a still-mocked domain lives
+only in memory and resets on reload; notices produced by a still-mocked domain don't reach the real
+notifications list (B8+); a user created for real appears in a still-mocked list only after they
+sign in once. Each gap closes when its domain switches. Test a domain's rules in its own phase.
 
 ---
 
-## Phase 4 — Shared auth & public pages · M
-**Building:** the front door.
-- **Landing** page (hero + CTAs).
-- **Public Job Listings** + **Job Detail** (browsable, no login) — first real use of `useJobs()` with all 4 states.
-- **Login** (RHF + Zod, inline live validation, error state) wired to the mock `authStore`.
-- **Candidate Signup** (candidate-only; role auto-assigned — no role dropdown).
-- **404** page.
-- **Done when:** you can browse jobs logged-out, log in as a mock user, and get routed to the right dashboard; login shows inline validation and a human error on bad credentials.
+## Phase B0 — Review & commit the multi-company frontend · S
+
+**Goal:** a clean, reviewed baseline before any server code.
+**Read first:** `git status`, `git diff --stat`; [signup-and-approval-flow.md](signup-and-approval-flow.md).
+
+**Build**
+1. Add `.claude/`, `.mcp.json`, `skills-lock.json` to the root `.gitignore` (owner decision).
+2. Owner reviews the working tree (new files under `client/src/{types,lib/company,lib/gesture,lib/crypto,features/access,features/legal,pages/super,pages/legal}`, updated adapters, docs).
+3. Run it (`cd client && bun run dev` — restart after any `client/.env` change) and walk the manual
+   script below.
+4. Green bar (§1 rule 9, client only).
+5. Owner approves → commit on `jaydeep` (conventional message, e.g.
+   `feat: multi-company platform — company/recruiter signups, email codes, approvals, super-admin`),
+   push, open a PR to `main`.
+
+**Manual test script**
+- Signup page shows three cards (Candidate / I recruit / I run a company).
+- Company signup (`/signup/company`) → Dev inbox shows the code → verify → "your company is in the review queue".
+- **Reach `/super`** (full steps: [signup-and-approval-flow.md §11.1](signup-and-approval-flow.md)):
+  on `/login` hover a full circle around the lens logo (24–120 px from its centre, one smooth loop,
+  < ~3.5 s) → `• • •` field → your passphrase (the one whose SHA-256 is in `client/.env`; never
+  written in any file) → Enter → gold ring → `/super` → Requests → approve the new company.
+- **Gate scenarios** (each should behave exactly so):
+  | Do | Expect |
+  |---|---|
+  | Tiny circle hugging the logo / huge circle / very slow loop | nothing happens |
+  | Wrong passphrase | field dissolves silently, no error, login card unchanged |
+  | Escape, click elsewhere, or wait 20 s with the field open | field dissolves silently |
+  | 3 wrong passphrases, then the right one | still dissolves (locked 5 min); reload clears the mock lock |
+  | `rhea@hirelens.app` (the seeded super-admin) + any password in the normal form | "Invalid credentials" |
+  | Demo buttons / role switcher | no super-admin anywhere |
+  | Open `#/super` directly while signed out or as Neha | bounced, `/super` never renders |
+  | Empty `VITE_SUPERADMIN_PASSPHRASE_SHA256` | the gate never opens |
+- Log in as that admin → Recruiters → Access requests (empty) → recruiter signup with the company's website → verify → admin approves → recruiter logs in.
+- Neha (demo admin) → Recruiters → Access requests shows Nikhil (clean) and fake "Amit Verma" (5 warnings).
+- `/terms`, `/privacy` open from both signup wizards and footers; names like *Joseph D'Souza* are accepted; size bands don't overlap.
+
+**Done when:** PR merged; `main` demo-safe; memory.md entry.
+**Docs to update:** memory.md; this checklist.
 
 ---
 
-## Phase 5 — Candidate flow (finish it FULLY before moving on) · L
-**Building:** the entire candidate experience.
-- Candidate Dashboard (their applications + stages).
-- Apply flow (resume upload with a **progress bar** — mock the upload; Rule 12).
-- My Applications + Application Detail (stage timeline; **no scores/notes shown**).
-- Profile / Resume management.
-- Notifications (in-app list + unread badge; **"all caught up" achievement empty state** — Rule 5).
-- Apply all 4 states + empty-state guidance (Rules 3/4/5) on every page.
-- **Done when:** a candidate can browse → apply → see their application move → read a notification, all on mock data, with every state handled.
+## Phase B1 — Server skeleton · M
+
+**Goal:** an Express 5 + TypeScript app that starts locally with bun, runs on Vercel's Node runtime,
+answers `/api/health`, returns errors in the agreed shape, and has a test harness.
+**Depends on:** B0. **Read first:** architecture.md §1–§2, env-setup.md §0 and §6, `server/package.json`,
+`server/.env.example`, `client/src/lib/api/client.ts` (`ApiError`).
+
+**Build**
+1. `server/package.json`: `"type": "module"`; scripts `dev` (`bun --watch src/local.ts`), `test`
+   (`bun test`), `typecheck` (`tsc --noEmit`), `db:*` (B3). Dependencies via **bun** only; make
+   sure no `package-lock.json` exists. Drop `dotenv` if nothing needs it (bun loads `.env`).
+2. `tsconfig.json`: `rootDir: src`, `strict`, `module`/`moduleResolution` `NodeNext` (or `Bundler`),
+   `types: ["node"]`. No Bun-only APIs in `src/` (production runs on Node).
+3. `src/config.ts`: read env **once**, validate with Zod, crash at start-up with a readable message
+   naming the missing variable. No other file reads `process.env`.
+4. `src/app.ts` (factory, no `listen`) → `src/local.ts` (listens on `PORT`, default 5000) and
+   `api/index.ts` (Vercel function exporting the app). Middleware order: `helmet` → JSON 1 MB →
+   `cookie-parser` → request id + one-line logger → `/api` routes → JSON 404 → error handler.
+5. `HttpError(status, message, action?, code?, data?)` mirrors the client's `ApiError` (incl. the
+   login codes `verify-email`, `setup-account`, `pending-approval`, `request-rejected`,
+   `company-disabled`, `company-not-found`, `company-ambiguous`, `cooldown`). Zod errors → 400 with
+   the first readable issue; Prisma unique violation → 409; anything else → 500 "Something went
+   wrong on our side — please try again." (details only in the log).
+6. `validate({ body, query, params })` middleware.
+7. `GET /api/health` → `{ ok: true, time }` (DB ping added in B3).
+8. Client `vite.config.ts`: dev proxy `/api → http://localhost:5000` (not used until B4).
+
+**Automated tests** (`server/test/health.test.ts`, `errors.test.ts`)
+- `/api/health` → 200 JSON.
+- Unknown route → 404 `{ error: { message } }`.
+- A route throwing `HttpError(409, …, code)` → exact body; a thrown plain `Error` → 500 generic
+  message, no stack in the body.
+- Zod failure → 400 with a readable message.
+- `config.ts` with `JWT_SECRET` removed → start-up error naming it.
+
+**Manual scenarios**
+| Scenario | Steps | Expected |
+|---|---|---|
+| Local start | `cd server && bun run dev`, open `http://localhost:5000/api/health` | `{ "ok": true, … }` |
+| Missing env | rename `server/.env`, start | readable crash naming the variable |
+| Vercel Preview | push the branch | the client preview still works (Root Directory is still `client`; the API goes live in B19) |
+
+**Done when:** all above green. **Docs to update:** architecture.md §4 (server folder tree), memory.md.
 
 ---
 
-## Phase 6 — Recruiter flow · L (the visually impressive one)
-**Building:** the recruiter experience incl. the Kanban board.
-- Recruiter Dashboard (their postings + active applications).
-- Manage Jobs + Job Form (create/edit/close; RHF + Zod; char count on description; forgiving formatting — Rule 7).
-- **Kanban Board** (`@dnd-kit/core`): columns = stages, cards = applicants, **drag = optimistic UI** stage change (Rule 12) with rollback on mock failure.
-- Candidate Evaluation panel (modal/sheet from a card: resume view + score + note).
-- Recruiter Analytics (Recharts: applications per stage, time-in-stage).
-- **Done when:** a recruiter can post a job, see applicants as cards, drag one across stages (UI updates instantly), score a candidate, and view their analytics — all on mock data.
+## Phase B2 — Shared code (`shared/`) · M
+
+**Goal:** one copy of every rule, imported by client and server.
+**Depends on:** B1. **Read first:** the files listed under Move.
+
+**Move:** `client/src/types/*`, `lib/validation/*` (Zod, incl. `names.ts`), `lib/pipeline.ts`,
+`lib/company/*`, `lib/exam/*` except `extract.ts`/`mockOcr.ts`, `lib/scoring.ts` (the deterministic
+heuristic is the interim server scorer in B6 until Gemini in B13), `lib/crypto/sha256.ts` only if
+still needed.
+
+**Build**
+1. `shared/package.json` + `tsconfig.json`; no React, no DOM, no Node-only APIs.
+2. Alias `@shared` in the client (Vite, TS, Vitest) and the server (tsconfig paths).
+   ❓ ask if the alias doesn't resolve in the Vercel function build (fallback: relative imports or
+   bundling the function).
+3. Move files; leave temporary re-exports at the old client paths; update imports; delete the
+   re-exports once nothing uses them.
+4. Move their tests (`pipeline.test.ts`, `exam.test.ts`, `company.test.ts`, `scoring.test.ts`);
+   `gesture` stays in the client (DOM-side UI logic).
+
+**Automated tests:** the moved tests run from `shared/` (client Vitest picks them up); a server test
+imports `matchCompany`, `checkMove` and the job Zod schema from `@shared`.
+**Manual scenarios:** client `bun run dev` — signups, job form, Kanban still behave identically.
+**Done when:** client 305 tests green; server typecheck green with `@shared` imports.
+**Docs to update:** architecture.md §4 (folder tree), rules.md (where shared code lives), memory.md.
 
 ---
 
-## Phase 7 — Admin flow · M
-**Building:** the oversight experience.
-- Admin Dashboard (org-wide analytics).
-- User Management — **create mock Recruiter accounts** (the one place recruiter creation happens).
-- Org Analytics (Recharts across the org).
-- **Done when:** an admin can create a recruiter (mock) and view org-wide charts.
+## Phase B3 — Database: Prisma schema, migrations, seeds · L
+
+**Goal:** every mock table as a real table; a **base** seed (all environments) and a **demo** seed
+(dev + tests only) that recreate the mock world with the same ids.
+**Depends on:** B2. **Read first:** architecture.md §6, signup-and-approval-flow.md §13–§15,
+`client/src/lib/api/store.ts`, `mockData.ts`, `mockPlatform.ts`, env-setup.md §1 (Neon).
+
+**Build**
+1. Prisma 7 + `@prisma/adapter-pg`; `prisma.config.ts`; the app uses the pooled `DATABASE_URL`,
+   migrations the direct `DIRECT_URL` (Neon `dev` locally).
+2. Tables: `User`, `Company`, `AccessRequest`, `VerificationCode`, `SetupTicket`, `AuditLog`,
+   `EmailLog`, `Industry`, `PipelineTemplate`, `PlatformSetting`, `SharedHost`, `SecondLevelSuffix`,
+   `CompanyNameStopword`, `FreeEmailDomain`, `SuperadminGate`, `RateLimit`, `Upload` (B6 claims),
+   `Job`, `PipelineStage` (+ exam JSON), `Application`, `StageEvent`, `Evaluation`, `ExamImport`,
+   `ExamResult`, `Notification`, `Resume`. Enums for roles, statuses, kinds.
+3. Constraints: `User.email` unique among non-deleted (partial unique index); `Company.domainKey`
+   unique among `pending|active|disabled` (partial index); `Company.adminUserId` unique; one
+   application per (job, candidate); `PipelineTemplate` name unique per scope; one exam result per
+   (application, stage, attempt). Indexes on every FK, `Notification(userId, read, createdAt)`,
+   `AccessRequest(companyId, kind, status)`, `AuditLog(companyId, createdAt)`.
+4. `prisma/seed/base.ts` — **every environment**: industries, 8 global templates, `PlatformSetting`
+   values, lookups (shared hosts, suffixes, stop-words, free email domains), the super-admin from
+   `SUPERADMIN_EMAIL` + `SUPERADMIN_NAME` (dev fallback `rhea@hirelens.app` / Rhea Menon; production
+   refuses to run without them), **no password** (gate only).
+5. `prisma/seed/demo.ts` — **dev + tests only**: companies `co-1…co-5`, users, jobs `job-1…job-11`,
+   stage ids, applications, requests `req-1…req-4`, company template, notifications, audit rows —
+   the same ids as the mock. One known password per demo account (bcrypt), written to a **private
+   note outside the repo**. Refuses to run when `DATABASE_URL` points at the production branch.
+6. Scripts: `db:migrate`, `db:seed` (base + demo), `db:seed:base`, `db:reset:dev`, `db:studio`.
+   Both seeds idempotent (upserts).
+7. `/api/health` adds a DB ping. Test helper: reset + seed the `dev` branch before each server test file.
+
+**Automated tests**
+- Migrate an empty database from zero.
+- Seed twice → identical row counts.
+- Partial unique indexes: a second live company for one domain → rejected; a second live account for
+  one email → rejected; the same email after a soft delete → allowed.
+- Base seed without `SUPERADMIN_EMAIL` in production mode → refuses; demo seed against a production
+  URL → refuses.
+
+**Manual scenarios**
+| Scenario | Steps | Expected |
+|---|---|---|
+| Studio check | `bun run db:studio` | same companies, users, jobs, requests as the mock |
+| Base only | `db:reset:dev` then `db:seed:base` | only super-admin, industries, templates, settings, lookups |
+
+**Done when:** Prisma Studio shows the demo world; seeds idempotent.
+**Docs to update:** architecture.md §6 ("as built"), env-setup.md (`SUPERADMIN_EMAIL`,
+`SUPERADMIN_NAME`), memory.md.
 
 ---
 
-## Phase 7b — Per-job pipelines, manual closing, recruiter management, AI scoring · L ✅ (2026-09-27)
-**Building:** the UML-driven hiring rules, adapted (see [prd.md](prd.md) §12 Deviations from UML).
-- Per-job pipelines: templates (Standard / Quick exam / Technical / Full corporate; "Two exams" added in 7c) + custom stages; pipeline builder in the one-page Job Form; safe stage removal (move candidates first).
-- Dynamic Kanban: columns = the job's stages + Rejected/Withdrawn; move rules; confirms; score filter + sort.
-- Vacancies + capacity notice (owner + admins, once per crossing) — **no auto-close**.
-- Two-step manual close: recruiter request (`closing`) → admin finalize (auto-reject + notify; keep-all or pick exactly N when over capacity).
-- Admin: Jobs, Job detail (read-only pipeline + finalize), Recruiters (create with temp password / edit / reset / disable / enable / delete with reassignment), Recruiter detail, Notifications.
-- AI resume scoring (mock): general score on profile + signup preview; per-application match score for recruiter/admin.
-- Tests: Vitest + RTL module tests + whole-system test.
-- **Not done here (deferred until the backend):** demo-login removal and the public recruiter signup cleanup.
+## Phase B4 — Client HTTP layer + MSW fake server + transition bridge · M
+
+**Goal:** the plumbing that lets later phases switch one domain at a time without breaking the app
+or the 305 tests. No domain switches yet.
+**Depends on:** B1 (B3 for manual checks). **Read first:** §3 above; `client/src/lib/api/client.ts`,
+`index.ts`, `store.ts`; `client/src/test/{setup.ts,render.tsx,fixtures.ts}`; architecture.md §3.
+
+**Build**
+1. `lib/api/http.ts`: base `VITE_API_BASE_URL` (default `/api`), `credentials: "include"`, JSON;
+   non-2xx → `ApiError` from the §1 rule 10 body (keep `code`/`data`); network failure → "Can't reach
+   the server — check your connection and try again."; 401 on an authenticated call → clear the
+   session and go to `/login`.
+2. `bun add -d msw` in `client`; `client/src/test/msw/server.ts` (`setupServer`, `onUnhandledRequest:
+   "error"`), started in `src/test/setup.ts`; test base URL `http://localhost/api`.
+3. `client/src/test/fake-server/`: `session.ts` (the acting user for MSW handlers — set by the login
+   handler and by `renderApp`/fixtures that already set the session) and an empty handler list per
+   domain. Handlers call the **existing mock functions** with the fake session's user as the actor.
+4. `lib/api/transition.ts` (dev app only): after login / session restore, upsert the signed-in user
+   and their company into the mock `db` (see §3). No-op under tests.
+5. One throw-away proof: route `GET /api/health` through `http.ts` in a test with an MSW handler.
+
+**Automated tests:** `http.test.ts` — success JSON; error body → `ApiError` with `code`/`data`;
+network error message; 401 clears the session. The 305 existing tests unchanged and green.
+**Manual scenarios:** client dev server with the server running and stopped — the app still works
+entirely on the mock (nothing switched yet).
+**Done when:** harness ready, all green. **Docs to update:** architecture.md §3 and §10 (MSW + fake
+server), memory.md.
 
 ---
 
-## Phase 7c — Exam stages + exam result import · M ✅ (2026-09-28)
-**Building:** exams as a configurable stage type inside each job's pipeline (frontend + mock only).
-- Stage type Normal / Exam on any middle stage; per-stage exam name, max marks, pass %, eligibility, editable categories. "Quick exam" uses an exam stage; new "Two exams" template.
-- Import Results per exam column: SheetJS (lazy) for .xlsx/.xls/.csv; header-row detection; column-mapping layer with manual remap; matching ID → email → exact name inside the job; Needs review / Unmatched / Invalid / Excluded with per-row fixes; preview + confirm; attempts kept; no auto-move.
-- PDFs: **simulated** text-layer extraction and OCR through the same text → table flow (real engines in the backend phase).
-- Board: exam tag, column summary, result on cards; candidate panel "Exam results"; admin read-only.
-- Seed: job-5's Exam is an exam stage; demo job-8 with two exam stages and a same-name pair.
-- Tests: 68 new (189 total). Generated test files with expected outcomes in `Resources/Testing Docs/OCR test/`.
-- **Done when:** every scenario in that folder's README behaves as listed. ✅
+## Phase B5 — Auth core, sessions and RBAC (+ switch login) · L
+
+**Goal:** real login with every account state from signup-and-approval-flow.md §8; the client's
+login, sign-out and session restore run on the server.
+**Depends on:** B3, B4. **Read first:** `client/src/lib/api/auth.ts` (`signInWithPassword`,
+`refuseForStatus`, `claimEmail`), `users.ts` (`getAccountStatus`), `internal.ts` (`requireAdmin`,
+`requireSuperAdmin`, `requireCompanyMember`), `stores/sessionStore.ts`, `routes/RoleRoute`.
+
+**Build**
+1. bcryptjs (cost 12); password rule = `passwordProblem` from `@shared`.
+2. JWT `{ sub, role, companyId, tv }` in an httpOnly, `SameSite=Lax`, `Secure` (production) cookie,
+   1 day. `User.tokenVersion` bump on disable, delete, password reset, company disable → logged out
+   everywhere.
+3. Middleware: `requireAuth` (loads the user; refuses deleted / disabled / pending / rejected /
+   invited / company-disabled / stale `tv`), `requireRole(...)`, `requireCompanyAdmin`,
+   `requireSuperAdmin`. The **actor comes only from the cookie**.
+4. `POST /api/auth/login` — exact order and codes of §8.1 (same error for unknown email and wrong
+   password; super-admin refused as "Invalid credentials"; status revealed only after the password
+   matched). `POST /api/auth/logout`, `GET /api/auth/me`, `GET /api/me/account-status`.
+5. Rate limits (counters in `RateLimit`, per IP + email): login 5 per 15 min, then locked 15 min.
+6. **Switch the client** (§3 row B5): adapters → `http`; `sessionStore` restores the session with
+   `GET /api/auth/me` on app start (RoleRoute shows a small loader meanwhile); mock bodies → fake
+   server + MSW handlers. The demo buttons now log in with the demo passwords from the private note
+   (they stay until B18).
+
+**Automated tests (Supertest)**
+- Each login state → its status + `code` (active, unverified → `verify-email`, invited →
+  `setup-account`, pending → `pending-approval`, rejected → `request-rejected`, disabled, company
+  disabled, deleted).
+- Unknown email and wrong password → identical body.
+- Super-admin via the form → "Invalid credentials".
+- Cookie flags (httpOnly, SameSite, Secure in production mode); `/me` without cookie → 401.
+- `tv` bump → the old cookie is refused.
+- `requireRole` wrong role → 403; wrong company → 404.
+- Sixth failed login in 15 min → locked with the lockout message.
+
+**Manual scenarios**
+| Scenario | Steps | Expected |
+|---|---|---|
+| Login + refresh | log in as Amit (demo password), press F5 | still signed in (cookie + `/me`) |
+| Sign out | sign out, press Back | `/login`, protected pages bounce |
+| Pending admin | log in as Mohan (pending) | "your company is in the review queue" message |
+| Disabled mid-session | in Studio set a recruiter `disabled` + bump `tokenVersion`, click anything | signed out with the disabled notice |
+| Lockout | 6 wrong passwords | lockout message; right password refused until it ends |
+
+**Done when:** every seeded state behaves as §8 against Postgres; tests green.
+**Docs to update:** signup-and-approval-flow.md §16 (routes built), architecture.md §9.1b, memory.md.
 
 ---
 
-## Phase 8 — Polish pass (states + design consistency) · M
-**Building:** production-feel quality.
-- Sweep every page: confirm loading/success/empty/error are all present and follow [rules.md](rules.md).
-- Confirm glassmorphism is consistent (blur, transparency, borders) and role accents applied ([design.md](design.md)).
-- Add the labor-illusion touches where they genuinely help (Rule 11) — e.g. "Scoring candidate…", "Generating analytics…".
-- Skeleton screens on the big sections; graceful degradation on multi-section pages (Rule 1).
-- Responsive check.
-- **Done when:** no page has a raw/blank/silent state; the app feels cohesive.
+## Phase B6 — Files on Backblaze B2: logos, resumes, candidate profile · M
+
+**Goal:** real file uploads straight from the browser to B2 (presigned), usable by the public signups
+in B7 and by signed-in users; the candidate profile and resume on the server.
+**Depends on:** B5. **Read first:** architecture.md §1 (storage) and §9.1, env-setup.md §2 (B2),
+`client/src/lib/api/upload.ts`, `users.ts` (`getProfile`, `updateProfile`, `updateResume`),
+`types/company.ts` (`logoKey`), `types/user.ts` (resume key).
+
+**Build**
+1. `src/lib/storage.ts` (AWS SDK v3, B2 S3 endpoint): presigned PUT, presigned GET (short TTL),
+   HEAD, copy, delete. Keys `STORAGE_PREFIX/{resumes|logos|tmp}/<owner|random>/<random>`.
+2. `POST /api/uploads/presign { kind: "resume" | "logo", contentType, size }`:
+   - signed-in → a final-prefix key; not signed in (signup) → a `tmp/` key, rate-limited per IP;
+   - type/size checked server-side (resume PDF ≤ 5 MB; logo PNG/JPG/WebP ≤ 1 MB);
+   - an `Upload` row (key, kind, size, owner or null, expiresAt).
+3. `POST /api/uploads/confirm { key }` → HEAD the object: exists, size and type match.
+4. **Claim rule:** a signup (B7) or profile save receives the `tmp/` key, and in the same transaction
+   copies it to its final key, deletes the tmp object and stores the final key. Unclaimed tmp
+   uploads are deleted by the daily sweep (B7) — **owner step:** add a B2 lifecycle rule for the
+   `tmp/` prefix (delete after 1 day) as a safety net.
+5. `GET /api/files/:key` → access check (candidate: own resume; recruiter: resumes of applicants to
+   their own jobs; company admin: applicants of their company's jobs; anyone: an **active**
+   company's logo) → 302 to a presigned GET.
+6. `GET/PATCH /api/me/profile`, `PUT /api/me/resume { key }` (keeps the old key until the new one is
+   stored, then deletes it). **Interim scoring:** the deterministic heuristic from `@shared/scoring`
+   (same numbers as the mock) until B13.
+7. B2 bucket CORS for `http://localhost:5173` (+ Vercel domains in B19).
+8. **Switch the client** (§3 row B6): `upload.ts` uploads with XHR to the presigned URL and reports
+   real progress (the callback shape already fits); logos/resumes render through `/api/files/:key`.
+
+**Automated tests**
+- Oversize / wrong type → 400 with the UI's message; unauthenticated presign rate limit.
+- Confirm with no object → 400; claim moves tmp → final and deletes tmp.
+- `/api/files`: another candidate's resume → 403; a recruiter of another company → 403; own
+  applicant's resume → 302; a disabled company's logo → 404.
+- Profile update validation; replacing a resume deletes the old object.
+
+**Manual scenarios**
+| Scenario | Steps | Expected |
+|---|---|---|
+| Resume replace | candidate profile → upload a 1 MB PDF | progress bar moves; new file opens; old key gone from B2 |
+| Too big | upload a 6 MB PDF | refused before upload with the size message |
+| Private file | copy a resume URL, open it signed in as another candidate | refused |
+| Tmp cleanup | presign as guest, don't sign up, run the sweep (B7) | tmp object deleted |
+
+**Done when:** uploads and downloads work locally against B2 `dev/` prefix; tests green.
+**Docs to update:** architecture.md §9 (uploads as built), env-setup.md §2 (tmp lifecycle rule,
+CORS), pages-and-dataflow.md §7, memory.md.
 
 ---
 
-## Phase 9 — Frontend completeness check (handoff-ready) · S
-**Building:** confidence that the frontend phase is done.
-- [ ] Every Must + Should page from the [prd.md](prd.md) inventory exists.
-- [ ] Mock API layer fully wired; all types defined; no `any`.
-- [ ] All three role flows work end-to-end on mock data.
-- [ ] 4-states rule applied everywhere.
-- [ ] Routing + role protection correct.
-- [ ] Glassmorphism applied consistently.
-- [ ] Seed/demo data makes every screen look real.
-- [ ] `main` is demo-safe.
-- **Done when:** all boxes checked — ready to add the backend behind the adapter.
+## Phase B7 — Email + verification codes + all three signups (+ switch) · L
+
+**Goal:** S1 for real; candidate, company and recruiter signups and invited-recruiter setup exactly
+as the mock; real emails; the Dev inbox deleted.
+**Depends on:** B6. **Read first:** signup-and-approval-flow.md §3–§8 and §13; `auth.ts` (every
+signup function, `verifyEmail`, `completeAccountSetup`, `getSignupOptions`); `internal.ts`
+(`issueCode`, `consumeCode`, `resendWait`, `sweepExpired`, `sendEmail`); `types/platform.ts`
+(`EmailKind`); env-setup.md §3 (Gmail).
+
+**Build**
+1. `src/lib/email.ts`: `EMAIL_PROVIDER=gmail|resend`, `EMAIL_MODE=send|log` (tests always `log`);
+   Nodemailer over Gmail SMTP; every message written to `EmailLog`; sent **after** the transaction
+   commits (`waitUntil` on Vercel); a failed send never fails the request. Simple branded HTML per
+   `EmailKind`; links use the hash router (`/#/verify-email?email=…`).
+2. Codes: 6 digits via `crypto.randomInt`, **stored hashed**; TTL, attempts and resend wait from
+   `PlatformSetting`. `POST /api/auth/verify-email/send` (never reveals whether the email exists) and
+   `POST /api/auth/verify-email` (returns `companyPending` like the mock).
+3. `POST /api/auth/signup` (candidate) · `POST /api/auth/company-signup` ·
+   `POST /api/auth/recruiter-requests` — matching from `@shared/company` with lookups **read from the
+   DB**; `claimEmail` rules; flags computed at creation; audit rows; logo/resume claim (B6); one
+   transaction each. `GET /api/lookups/signup` (industries, sizes, designations).
+4. Invited setup: `SetupTicket` (hashed, 30 min); `POST /api/auth/setup/resend`, `POST /api/auth/setup`.
+5. Expiry: `sweepExpired` as a service called on the relevant reads **and** a daily Vercel Cron
+   (`vercel.json` → `POST /api/internal/sweep`, header `Authorization: Bearer ${CRON_SECRET}`),
+   incl. the cascade that closes join requests of a rejected/expired pending company, and unclaimed
+   tmp uploads.
+6. **Switch the client** (§3 row B7). **Delete** `components/shared/DevInbox.tsx`, its `<DevInbox />`
+   in `App.tsx`, `getOutbox`, the Dev-inbox hints in `VerifyEmailPage`/`SetupAccountPage` (`IS_MOCK_API`), and the Dev-inbox helpers in tests (`latestCode` reads from the fake
+   server's outbox instead).
+
+**Automated tests** — port every scenario of `client/src/lib/api/platform.test.ts` and `auth.test.ts`
+to Supertest: one admin per website; recruiter match by website → name → LinkedIn, no match →
+refused; pending company joinable (and cascade on reject/expiry); rejection cooldown (fake clock);
+24 h unverified / 5-day pending expiry; code attempts/expiry/resend wait; one email = one account
+(role-aware messages); flags present; `EmailLog` row per email; send failure doesn't fail signup.
+
+**Manual scenarios** (use your own inbox; Gmail `you+tag@gmail.com` aliases give many addresses)
+| Scenario | Steps | Expected |
+|---|---|---|
+| Candidate signup | `/signup/candidate` with `you+c1@gmail.com` | real email with a code → verified → signed in |
+| Company signup | `/signup/company` with `you+ceo1@gmail.com` + a new website | code email → "in the review queue"; super-admin gets a "new company" email at `SUPERADMIN_EMAIL` |
+| Recruiter, no match | recruiter signup with an unknown website/name | refused, link to company signup, nothing created |
+| Recruiter, pending company | recruiter signup matching the company above | allowed; request waits for the company approval |
+| Wrong code ×5 | enter wrong codes | attempts count down, then a new code is needed |
+| Resend | resend immediately | countdown; after 60 s a new email |
+| Invited recruiter | Neha creates a recruiter with your alias → log in with the temp password | code + new password screen → signed in |
+
+**Done when:** real emails arrive locally; all ported tests pass; Dev inbox gone from the app.
+**Docs to update:** signup-and-approval-flow.md (Dev inbox → real email, §16 routes), README +
+FRONTEND-GUIDE (Dev inbox mentions), env-setup.md (`EMAIL_MODE`, `CRON_SECRET`), memory.md.
 
 ---
 
-## Phase 10 — Backend slot-in (LATER, with professor) · L
-**Building:** the real backend behind the unchanged frontend.
-1. Fill `server/`: Express + TypeScript + Prisma; write the Prisma schema from the `types/*` drafts.
-2. Reuse the **same Zod schemas** on the server for request validation.
-3. Auth: bcryptjs + JWT in an **httpOnly cookie**; RBAC middleware on every protected route; `helmet`, `cors` (exact Vercel domain), `express-rate-limit` on login.
-4. Swap each `lib/api/*` function body from mock → real `fetch(VITE_API_URL...)`. **No page changes.**
-5. R2 presigned uploads for resumes; Resend for stage-change emails.
-6. AI resume scoring via Gemini (`gemini-2.0-flash-lite`, `GEMINI_API_KEY`, retry once on 429) — spec in [architecture.md](architecture.md) §9.1. Add the `Resume` / `Application` score fields and the `PipelineStage` table to Prisma.
-7. Replace the mock login with real auth; **then** remove the 1-click demo logins and decide the fate of the public recruiter signup.
-- **Done when:** the same frontend runs against real data with no component rewrites.
+## Phase B8 — Approvals, company profile, super-admin, templates, audit, notifications, server gate (+ switch) · L
+
+**Goal:** every company-admin and super-admin platform screen on the server; the hidden gate
+checked server-side with a bcrypt hash.
+**Depends on:** B7. **Read first:** `access.ts`, `companies.ts`, `superadmin.ts`, `templates.ts`,
+`audit.ts`, `views.ts`, `notifications.ts`, `auth.ts` (`unlockSuperAdmin`);
+signup-and-approval-flow.md §9–§12 and §16–§18.
+
+**Build**
+1. Company admin: `GET /api/admin/recruiter-requests`, `POST …/:id/approve`, `POST …/:id/reject`
+   (reason required); `GET/PATCH /api/admin/company`; `POST /api/admin/company/change-requests`.
+2. Super-admin: `/api/super/overview|requests|companies|industries` (+ approve / reject / status).
+   Company disable bumps `tokenVersion` of its admin and recruiters; reason emailed.
+3. Templates: `/api/templates` CRUD with the scope/permission rules (global = super-admin; company =
+   its admin + recruiters).
+4. Audit: `GET /api/audit?q=` (company rows for an admin, all rows for the super-admin), written in
+   the same transaction as the change; never candidate data.
+5. Notifications: `GET /api/notifications`, mark read / unread / all read (own only).
+6. **Hidden gate on the server:** `POST /api/auth/superadmin` compares the passphrase with a
+   **bcrypt** hash in `SUPERADMIN_PASSPHRASE_HASH` (generate with a one-off `bun -e` command, never
+   commit, never write the passphrase to a file); `SuperadminGate` counter (3 tries → 5 min); rate
+   limit per IP; same silent failure for wrong / locked. Then **delete
+   `VITE_SUPERADMIN_PASSPHRASE_SHA256`** from `client/.env`, `.env.example`, Vercel and
+   `lib/config.ts` (`superadminPassphraseHash`); `lib/crypto/sha256.ts` too if unused. LensGate UI
+   unchanged.
+7. **Switch the client** (§3 row B8).
+
+**Automated tests**
+- RBAC matrix per route: candidate / recruiter / other company's admin / super-admin.
+- Approve twice → 409; reject without reason → 400; approved recruiter can log in; rejected one sees
+  the reason and the cooldown.
+- Change request: website already used by another company → refused at request **and** at approval.
+- Disabled company: members refused at login and on the next request; its jobs hidden from the board.
+- Audit scoping (admin sees only own company); super-admin responses contain no candidate fields.
+- Gate: right passphrase → super-admin cookie; wrong → 401 generic; 3 wrong → right one refused for
+  5 min (fake clock).
+
+**Manual scenarios**
+| Scenario | Steps | Expected |
+|---|---|---|
+| Company approval | company signup (B7) → gate → `/super/requests` → approve | CEO gets an email; can log in; audit row |
+| Recruiter approval | recruiter signup to that company → CEO → Recruiters › Access requests → approve | recruiter email; recruiter logs in |
+| Reject with reason | reject a request with a reason | applicant sees the reason at login; retry blocked for 24 h |
+| Name change | CEO → Company profile → request a new name → super-admin approves | new name shown everywhere |
+| Disable company | super-admin disables co-2 with a reason | Ritu and Sanjay signed out; co-2 jobs gone from the board |
+| Gate | draw the circle, right / wrong / 3× wrong passphrase | same behaviour as B0, but lock survives a reload |
+
+**Done when:** all company-admin and super-admin screens run on the server; the client env no longer
+has the passphrase hash. **Docs to update:** signup-and-approval-flow.md §11 (server gate as built),
+env-setup.md §7, rules.md (passphrase rule), README/FRONTEND-GUIDE (gate note), memory.md.
 
 ---
 
-## Phase 11 — Deployment · M
-**Building:** the live app.
-Order matters: **GitHub → Neon (run first Prisma migration) → Cloudflare R2 (bucket + tokens) → Render (backend + env vars) → Vercel (frontend, `VITE_API_URL`) → fix CORS to the exact Vercel domain.**
-- Cold-start note: Render free tier sleeps after 15 min idle (30–60s wake). Before a demo, hit the API URL 2–3 min early to warm it. Don't build keep-alive pingers; just plan around it and mention it in viva if asked.
-- **Done when:** the deployed app works end-to-end from the Vercel URL.
+## Phase B9 — Company admin: team management (+ switch) · M
+
+**Goal:** the admin's team screens on the server, company-scoped, with safe disable/delete.
+**Depends on:** B8. **Read first:** `users.ts` (team functions, `canReceiveJobs`,
+`reassignReceivers`, `assertEmailFree`), `users.test.ts`, `features/admin/ReassignJobsField.tsx`.
+
+**Build**
+1. `GET /api/admin/users` (the company's team + candidates who applied to its jobs, candidates
+   read-only), `GET /api/admin/recruiters(/:id)` with summaries.
+2. `POST /api/admin/recruiters` → `{ user, temporaryPassword }` (hash stored; shown once; status
+   `invited`; company = the admin's own, body ignored); `PATCH …/:id`; `POST …/:id/reset-password`
+   (→ invited, `tv` bump).
+3. `PATCH /api/admin/users/:id/status` and `DELETE /api/admin/recruiters/:id?reassignTo=…`: every
+   non-closed job (published, closing, draft) reassigned to an **active recruiter of the same
+   company** in one transaction; receiver notified; audit; `tv` bump for the disabled/deleted user.
+4. **Switch the client** (§3 row B9).
+
+**Automated tests:** every rule in `users.test.ts` ported; cross-company attempts → 404; reassign to
+a disabled/invited/other-company recruiter → 400; disable without reassignment while owning jobs →
+400; temporary password never returned twice.
+**Manual scenarios**
+| Scenario | Steps | Expected |
+|---|---|---|
+| Create recruiter | Neha → Create recruiter with your alias | temp password shown once; login → code + own password |
+| Disable with jobs | disable Amit | blocked until his jobs are reassigned to an active colleague; then signed out |
+| Other company | as Ritu open Neha's recruiter URL | not found |
+
+**Done when:** tests green; team screens on the server. **Docs to update:** architecture.md §9.2, memory.md.
 
 ---
 
-### Sequencing principle
-Build **one role's full vertical slice before the next** (Candidate → Recruiter → Admin). Don't build three half-finished dashboards in parallel — you'll lose track of what's genuinely reusable vs. what merely looks similar.
+## Phase B10 — Jobs, pipelines & templates in use (+ switch) · L
+
+**Goal:** jobs and per-job pipelines on the server with every visibility and close rule.
+**Depends on:** B9. **Read first:** `jobs.ts`, `jobs.test.ts`, `lib/pipeline.ts` (shared),
+architecture.md §9.2, prd.md (closing rules).
+
+**Build**
+1. Public list (**active companies only**, published jobs), job detail visibility (drafts: owner or
+   company admin; disabled company: members only).
+2. Create (company from the recruiter; the form's company ignored — S12); update with pipeline edits
+   and `stageMoves` in one transaction (moved candidates notified); exam-stage guards.
+3. Close request / withdraw (notify the **company's** admin); admin finalize (company-scoped;
+   `keep-all` or `select` when confirmed > vacancies; auto-reject + notify the rest); admin list and
+   overview (company-scoped).
+4. **Switch the client** (§3 row B10).
+
+**Automated tests:** pipeline validation (Applied first, final last, names), stage removal moves +
+notices, exam guard, close request → finalize over capacity (both modes), another company's admin →
+404, public board hides disabled companies and drafts.
+**Manual scenarios**
+| Scenario | Steps | Expected |
+|---|---|---|
+| New job from template | Amit → New job → "Store staff" template → publish | visible on the public board |
+| Remove a stage with people | edit pipeline, remove a stage, choose target | cards moved, candidates notified |
+| Close over capacity | request close; Neha finalizes with "select" | kept ones stay, others rejected + notified |
+
+**Done when:** tests green. **Docs to update:** architecture.md §9.2 ("as built"), memory.md.
+
+---
+
+## Phase B11 — Applications, moves, evaluations (+ switch) · L
+
+**Goal:** applying, the Kanban and evaluations on the server with every move rule and privacy rule.
+**Depends on:** B10. **Read first:** `applications.ts`, `applications.test.ts`, `evaluations.ts`,
+`pages/recruiter/KanbanBoard.tsx` (optimistic moves, undo), `lib/pipeline.ts` (`checkMove`).
+
+**Build**
+1. Apply (active company, published job, one per candidate/job, match score via the interim
+   heuristic until B13); candidate list/detail with private fields stripped.
+2. Board read (owner recruiter or company admin only); move (`checkMove` from `@shared`) in a
+   transaction with stage event + candidate notice + capacity notice once per crossing + hire notice
+   to the **company's** admin; optimistic-concurrency check → 409 "moved by someone else — refresh".
+3. Decline offer; withdraw; evaluations (owner writes; owner + company admin read).
+4. **Switch the client** (§3 row B11). The 10-second undo stays client-side (nothing is sent until it
+   ends).
+
+**Automated tests:** move matrix (±1, reject from anywhere, final only → offer declined, system
+columns); concurrent move → 409; privacy of every candidate endpoint; capacity notice up/down/up once
+per crossing; notices only to the right company; evaluations visibility.
+**Manual scenarios**
+| Scenario | Steps | Expected |
+|---|---|---|
+| Apply | Priya applies to a job | appears in Applied on the owner's board; no match score in her view |
+| Two tabs | move the same card in two tabs | second move → "moved by someone else — refresh" |
+| Capacity | fill vacancies | one "capacity reached" notice, no auto-close |
+
+**Done when:** tests green. **Docs to update:** architecture.md §9.2, memory.md.
+
+---
+
+## Phase B12 — Analytics (company-scoped) (+ switch) · M
+
+**Goal:** analytics from SQL with the same numbers as the mock on the demo seed.
+**Depends on:** B11. **Read first:** `analytics.ts`, `pages/admin/OrgAnalytics.tsx`, recruiter analytics page.
+
+**Build:** recruiter analytics, one job's pipeline analytics, **company** analytics for the admin
+(GROUP BY in SQL, company-scoped), platform counts for the super-admin (no candidate data).
+**Switch the client** (§3 row B12).
+**Automated tests:** numbers equal the mock's on the demo seed (fixtures computed once from the
+fake server); other company's data never counted; super-admin overview has counts only.
+**Manual scenarios:** compare each analytics page before/after the switch on a fresh demo seed — same
+numbers.
+**Done when:** tests green. **Docs to update:** memory.md.
+
+---
+
+## Phase B13 — AI resume scoring (Gemini) · M
+
+**Goal:** replace the interim heuristic with Gemini, as architecture.md §9.1.
+**Depends on:** B6, B11. **Read first:** architecture.md §9.1, `users.ts` (`scoreResume`,
+`rescoreResume`), `lib/scoring.ts`.
+
+**Build:** `pdf-parse` → Gemini `GEMINI_MODEL`, strict JSON, Zod, clamp 0–100, 2–3 bullets; retry once
+on 429; never blocks upload/apply (score stays empty and can be re-run); the prompt treats the resume
+as data (no instructions followed). Signup preview reads the tmp file from B2. Match score at apply.
+**Switch the client** (§3 row B13). The heuristic stays only in the fake server.
+**Automated tests** (AI module mocked): valid JSON → stored; invalid JSON → retry/empty score; 429 →
+one retry then "Scoring is busy — try again"; scanned PDF → 422 message; match score never returned
+to the candidate.
+**Manual scenarios:** upload a real resume → score + bullets; upload a scanned PDF → "couldn't read
+any text"; re-run a missing score.
+**Done when:** tests green; a real score locally. **Docs to update:** architecture.md §9.1 ("as built"), memory.md.
+
+---
+
+## Phase B14 — Exam results + real PDF text / OCR (+ switch) · L
+
+**Goal:** persisted exam imports and real PDF reading, as architecture.md §9.3.
+**Depends on:** B11 (B13 for Gemini). **Read first:** architecture.md §9.3, `exams.ts`,
+`exams.test.ts`, `lib/exam/*`, `Resources/Testing Docs/OCR test/README`.
+
+**Build:** `ExamImport`/`ExamResult` rows (all-or-nothing, attempts kept); server re-validation with
+the shared code; `POST /api/exam-text { key }` → text via `pdf-parse`, scanned pages via Gemini vision
+(file from B2) with the OCR banner flag; `mockOcr.ts` replaced by that call.
+**Switch the client** (§3 row B14).
+**Automated tests:** every rule in `exams.test.ts` ported; the confirmed rows re-checked (wrong job,
+ineligible stage, duplicates, marks out of range) → whole import refused; results never in candidate
+responses.
+**Manual scenarios:** run all 40 files in `Resources/Testing Docs/OCR test/` and compare each with the
+README's expected preview; refresh after import → results still there.
+**Done when:** tests green; the 40 files behave as documented. **Docs to update:** architecture.md
+§9.3 ("as built"), memory.md.
+
+---
+
+## Phase B15 — Event emails · M
+
+**Goal:** one notification service that also emails.
+**Depends on:** B11. **Read first:** architecture.md §2 (one event, two side effects), `EmailKind`.
+
+**Build:** stage changes to candidates (no scores), close requested / capacity to the company admin,
+job closed + closing stats to the company admin (the `TODO(backend)` in `finalizeJobClose`); request
+decisions already done in B7/B8. Respect `EMAIL_MODE`; `EmailLog` evidence.
+**Automated tests:** each event → one notification + one `EmailLog` row; email body never contains
+scores or evaluations; a failed send leaves the notification in place.
+**Manual scenarios:** move your own test candidate through stages → one email per move; request a
+close → admin email.
+**Done when:** tests green. **Docs to update:** prd.md (notifications), memory.md.
+
+---
+
+## Phase B16 — Retire the in-app mock · M
+
+**Goal:** the app bundle contains no mock code; the mock lives only as the test fake server.
+**Depends on:** B8–B14 (every row of §3 switched). **Read first:** §3; `lib/api/index.ts`.
+
+**Build**
+1. Move `store.ts`, `mockData.ts`, `mockPlatform.ts`, `internal.ts`, `views.ts` and any remaining mock
+   helpers into `client/src/test/fake-server/`; fix imports (tests only).
+2. Delete `lib/api/transition.ts`, `IS_MOCK_API`, `setLatencyEnabled`, `__hirelensFailureRate`, demo
+   aliases that only the mock used.
+3. The adapter-level rule tests (`lib/api/*.test.ts`) move with the fake server and keep guarding it.
+
+**Automated tests:** client 305+ green on MSW; a build check that fails if `dist/` contains a seed
+string (e.g. `Threadline Apparel`).
+**Manual scenarios:** full walk with both servers: every role's main flow works, nothing resets on reload.
+**Done when:** the bundle check passes. **Docs to update:** architecture.md §3 and §10, README,
+FRONTEND-GUIDE, HowMuchDone, memory.md.
+
+---
+
+## Phase B17 — Account self-service & S2 · M
+
+**Goal:** password reset/change, admin transfer, S2, and super-admin screens for lookups/settings.
+**Depends on:** B16. **Read first:** signup-and-approval-flow.md §12 (S2) and §20;
+`pages/ForgotPasswordPage.tsx` (existing), each role's settings page.
+
+**❓ ask first:** the exact S2 override UX (a per-company "allow any email domain" switch set by the
+super-admin? who can request it?) and the admin-transfer flow details (old admin becomes recruiter
+or disabled; which confirmations).
+
+**Build**
+1. Forgot / reset password: hashed single-use token, 30 min, `tv` bump, email; the existing
+   `/forgot-password` page wired; never reveals whether the email exists.
+2. Change password in each role's settings (current password required, `tv` bump except this session).
+3. **Admin transfer:** super-admin moves a company's admin role to one of its verified active
+   recruiters; email codes to both; audit row.
+4. **S2:** a recruiter request's email domain must match the company website's domain (same
+   normalisation as matching); the super-admin can exempt a company (e.g. Gmail-only shops); refused
+   with a clear message otherwise.
+5. Super-admin pages for lookups (shared hosts, stop-words, free email domains) and `PlatformSetting`
+   values, with validation and audit.
+
+**Automated tests:** reset token single-use + expiry; old sessions logged out; transfer keeps exactly
+one admin per company; S2 match / mismatch / exempt; settings validation (e.g. TTL > 0).
+**Manual scenarios:** forgot password with your alias → email → new password works, old doesn't;
+recruiter signup with a Gmail address to a company with its own domain → refused; exempt it → allowed.
+**Done when:** tests green. **Docs to update:** signup-and-approval-flow.md §12 + decisions log (S2
+built), rules.md, prd.md, memory.md.
+
+---
+
+## Phase B18 — Demo cleanup & hardening · M
+
+**Goal:** production-safe: no demo shortcuts, every public write protected.
+**Depends on:** B17. **Read first:** rules.md, `features/auth/LoginForm.tsx` (demo buttons), the
+demo role switcher in `layouts/AppShell.tsx`, env-setup.md §5 (Turnstile).
+
+**Build**
+1. **Remove** the 1-click demo logins and the demo role switcher everywhere (owner decision).
+2. Turnstile widget on login, all signups, code send, forgot password and the gate; server verifies
+   the token (skipped only when `NODE_ENV=test`).
+3. Rate limits on every public write (signups, code send, gate, login, forgot, guest presign).
+4. Route-by-route checklist: auth, role, company scope, ownership, Zod, private fields.
+5. `helmet`, body limits, no stack traces; dependency audit; run the `/security-review` skill on the
+   branch and fix what it finds.
+6. Real-latency pass: every page's loading / empty / error state against the real API.
+
+**Automated tests:** missing/invalid Turnstile token → 400; each rate limit trips; a request without
+a cookie to every protected route → 401 (generated from the route table).
+**Manual scenarios:** login page has no demo buttons or switcher; a bot-like rapid signup loop is
+throttled; slow network (DevTools "Slow 4G") shows proper loading states.
+**Done when:** checklist complete; security review clean. **Docs to update:** README, FRONTEND-GUIDE,
+HowMuchDone (demo logins gone), rules.md, memory.md.
+
+---
+
+## Phase B19 — Deployment (clean production) · M
+
+**Goal:** the live site on Vercel with a clean production database.
+**Depends on:** B18. **Read first:** architecture.md §9 step 7, env-setup.md §6.
+
+**Build**
+1. Neon `production`: `prisma migrate deploy`, then **`db:seed:base` only** (super-admin from
+   `SUPERADMIN_EMAIL`/`SUPERADMIN_NAME`, industries, templates, settings, lookups — no demo data).
+2. Vercel: change Root Directory so `api/` is included; env vars per env-setup.md §6 **plus**
+   `SUPERADMIN_PASSPHRASE_HASH`, `SUPERADMIN_EMAIL`, `SUPERADMIN_NAME`, `CRON_SECRET`,
+   `VITE_SUPPORT_EMAIL`; `VITE_SUPERADMIN_PASSPHRASE_SHA256` must not exist. Function region `sin1`;
+   the cron for the sweep.
+3. B2 CORS for the Vercel domains; Turnstile hostnames; Gmail sender name.
+4. Email links point at the production URL with the hash router.
+
+**Manual scenarios (live URL, Chrome + Edge + a phone)**
+| Scenario | Expected |
+|---|---|
+| Gate → `/super` | works with the production passphrase; overview shows 0 companies |
+| Register a company with your alias | code email → super-admin email → approve → CEO logs in |
+| Recruiter signup to it → approve | recruiter logs in, creates a job from a template |
+| Candidate signup + resume + apply | score shown; card on the board; stage email arrives |
+| Exam import, close request, finalize | as in B10/B11/B14 |
+
+**Done when:** the full scenario passes live. **Docs to update:** env-setup.md §6, README (live URL
+section), memory.md.
+
+---
+
+## Phase B20 — Docs, UML deviations, viva prep · S
+
+**Goal:** documents describe what was built.
+**Build:** README / HowMuchDone / FRONTEND-GUIDE / A-to-Z "as built"; architecture §9 → "as built";
+deviations table final; `.drawio` untouched (list differences); memory.md; one-page viva notes
+(adapter pattern, domain-by-domain switch, UX-only frontend guard, httpOnly cookie, presigned
+uploads, tenancy in queries, no auto-close, AI never decides, exam import never moves a card, email
+codes, approvals + flags, hidden gate and why the passphrase is only a server-side hash).
+**Done when:** the owner signs off the docs.
+
+---
+
+## Master checklist
+
+**Baseline**
+- [ ] B0 multi-company frontend reviewed, committed, merged (+ tool files git-ignored)
+
+**Foundation (B1–B4)**
+- [ ] B1 server skeleton + error shape + tests
+- [ ] B2 `shared/` used by both sides
+- [ ] B3 Prisma schema + partial unique indexes + base/demo seeds (same ids)
+- [ ] B4 client `http.ts` + MSW fake server + transition bridge
+
+**Domain by domain (B5–B15)** — each also switches its client adapters
+- [ ] B5 login, sessions, `tokenVersion`, RBAC + company scope
+- [ ] B6 B2 uploads (logos, resumes) + candidate profile
+- [ ] B7 real emails + hashed codes + 3 signups + setup + expiry cron; Dev inbox deleted
+- [ ] B8 approvals, company profile/changes, super-admin, templates, audit, notifications, server-side gate
+- [ ] B9 team management
+- [ ] B10 jobs & pipelines
+- [ ] B11 applications, moves, evaluations
+- [ ] B12 analytics
+- [ ] B13 Gemini scoring
+- [ ] B14 exams + OCR
+- [ ] B15 event emails
+
+**Finish (B16–B20)**
+- [ ] B16 in-app mock retired (test-only fake server)
+- [ ] B17 password reset/change, admin transfer, S2, lookups/settings UI
+- [ ] B18 demo logins removed, Turnstile, rate limits, security review
+- [ ] B19 deployed on Vercel, clean production, smoke-tested live
+- [ ] B20 docs + viva notes
 
 ---
 
 ## Deviations from UML
 
-The UML set in `Resources/UML` (use case, activity, sequence and class diagrams, 2026-09-20) is the reference design. The `.drawio` files are **not** edited; the frontend deliberately differs from them here:
+The UML set in `Resources/UML` (use case, activity, sequence and class diagrams, 2026-09-20) is the reference design. The `.drawio` files are **not** edited; the build deliberately differs from them here:
 
-| # | UML says | Built (frontend phase) | Why |
+| # | UML says | Built | Why |
 |---|---|---|---|
-| 1 | Fixed stages Applied → Screening → Interview → Offer → Hired, plus Rejected/Withdrawn | **Per-job pipelines**: templates or custom stages; Applied locked first; final stage locked last (renamable); Rejected/Withdrawn are system columns | Different roles hire differently (exam-only vs. multi-round) |
-| 2 | **Auto-Close Job** `<<extend>>` Move Application Stage `[all vacancies filled]`; hiring blocked once vacancies are filled | **No automatic close.** Reaching vacancies sends one "capacity reached" notice to the owner + all admins; moves over capacity are allowed after a warning confirm | Closing must always be a human decision |
-| 3 | Recruiter's Close Job includes Auto-Reject + Notify; Offers stay pending | **Two-step close**: the recruiter *requests* (status `closing`), an admin *finalizes* (auto-reject open applicants, notify). Over capacity → the admin must keep all or keep exactly `vacancies`. Admins can also close directly | Admin oversight of every close |
+| 1 | Fixed stages Applied → Screening → Interview → Offer → Hired, plus Rejected/Withdrawn | **Per-job pipelines**: templates (rows of a PipelineTemplate table — global incl. non-IT ones like *Walk-in / Store staff*, plus each company's own) or custom stages; Applied locked first; final stage locked last (renamable); Rejected / Withdrawn / Offer declined are system columns | Different roles and industries hire differently |
+| 2 | **Auto-Close Job** `<<extend>>` Move Application Stage `[all vacancies filled]`; hiring blocked once vacancies are filled | **No automatic close.** Reaching vacancies sends one "capacity reached" notice to the owner + the company's admin; moves over capacity are allowed after a warning confirm | Closing must always be a human decision |
+| 3 | Recruiter's Close Job includes Auto-Reject + Notify; Offers stay pending | **Two-step close**: the recruiter *requests* (status `closing`), the company admin *finalizes* (auto-reject open applicants, notify). Over capacity → keep all or keep exactly `vacancies`. Admins can also close directly | Admin oversight of every close |
 | 4 | Job lifecycle: Publish, Unpublish, Reopen, Delete `[no applicants]` | Only Save as draft / Publish / Close. No unpublish, reopen or delete | Fewer states; "closed" is final |
-| 5 | Move rule: one step ±, Reject from anywhere, **Hired**/Rejected/Withdrawn final | Same rule, on each job's own order; "Hired" is the job's final stage, whatever it is named; moves into final/Rejected need a confirm | Follows #1 |
+| 5 | Move rule: one step ±, Reject from anywhere, **Hired**/Rejected/Withdrawn final | Same rule, on each job's own order; a final-stage card can only go to **Offer declined** (frees the seat). Moves into final/Rejected/Offer declined need a confirm, then a 10-second **Undo** before anything is saved or sent | Offers get turned down in real life |
 | 6 | Candidate notified on stage change | Same, plus candidates moved because a stage was removed, and applicants rejected at close (with a reason) | Follows #1 and #3 |
-| 7 | Resume scoring not modelled | **AI scoring added**: a general score (candidate-visible; profile + signup preview) and a per-application match score (recruiter/admin only) with a score filter | New requirement |
-| 8 | Guest diagram: no public recruiter signup | The pre-existing public `/signup/recruiter` wizard still exists next to admin creation | Auth cleanup deferred until the backend is built |
-| 9 | Email verification before login; no demo accounts | Not built; the **1-click demo logins are kept** | Auth cleanup deferred until the backend is built |
-| 10 | Save Job, Schedule Interview, Email Candidate, Export, Change Password, Delete Account | Not built yet | Out of this phase's scope |
-| 11 | Notifications in-app only | In-app only; emailing the closing stats to admins is future work | To be decided later |
-| 12 | No exams and no result import | **Exam stage type**: any middle stage can be an exam (per-stage max marks, pass %, editable categories, eligibility). "Import results" reads Excel/CSV (SheetJS) with a column-mapping layer, matches rows to THIS job's applicants (ID → email → exact name), previews and needs a confirm; attempts are kept; nothing auto-moves. PDF text extraction / OCR is **simulated** in the frontend phase | New requirement (campus/exam hiring) |
+| 7 | Resume scoring not modelled | **AI scoring**: a general score (candidate-visible) and a per-application match score (recruiter/admin only) with a score filter | New requirement |
+| 8 | Guest diagram: no public recruiter signup; admin creates recruiters | **Company-aware recruiter signup** *and* admin creation: a signup is matched to an active or pending company (website → name → LinkedIn page; no match = refused), verified by an email code and approved by **that company's admin**, with impersonation flags; an admin-created recruiter verifies their email and sets their own password at first login | Companies bring their own team; the admin stays in control |
+| 9 | Email verification before login; no demo accounts | **Email verification built** (6-digit code, 10 min, 5 tries, resend after 60 s) for every account; demo emails appear in the Dev inbox (mock). 1-click demo logins kept for candidate/recruiter/admin until the backend — never for the super-admin | S1 — stops email squatting |
+| 10 | Save Job, Schedule Interview, Email Candidate, Export, Change Password, Delete Account | Not built yet (Change Password planned in B17) | Out of this phase's scope |
+| 11 | Notifications in-app only | In-app everywhere; signup/approval emails built (mock outbox → real Gmail in B7); event emails in B15 | Approvals need email: the applicant can't log in yet |
+| 12 | No exams and no result import | **Exam stage type** with per-stage config; Excel/CSV import with mapping, matching (ID → email → name), preview and confirm; attempts kept; nothing auto-moves. PDF/OCR simulated until B14 | Campus/exam hiring |
+| 13 | Delete recruiter reassigns active jobs; disable not modelled | Disabling **or** deleting a recruiter is blocked until every non-closed job (published, closing **and draft**) is reassigned to another **active recruiter of the same company** | Nothing is left with someone who can't log in |
+| 14 | One organisation; one seeded admin | **Multi-company platform** for companies of any field: each company has exactly one admin (CEO/owner) who registers it publicly (`/signup/company`, one company per website); every admin read/write is scoped to their company; candidates are global | HireLens serves many companies |
+| 15 | No platform-owner role | **Super-admin** (seeded 4th role): reviews company registrations and name/website/LinkedIn changes, disables/enables companies, manages industries and global templates, reads the full audit log — never a company's candidates. Logs in only through a hidden gesture gate on `/login` | Governance without data access |
+| 16 | No audit trail | **Audit log** of approvals, rejections, account and company changes (company admin: own company; super-admin: all) | S16 accountability |

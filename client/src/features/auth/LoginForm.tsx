@@ -5,10 +5,11 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { z } from "zod";
 import AuthLayout from "./AuthLayout";
 import { Eye, EyeOff, Mail, Lock, Sparkles, User, Briefcase, ShieldCheck } from "lucide-react";
-import { DEMO_USERS, HOME_FOR_ROLE, useSessionStore } from "../../stores/sessionStore";
-import { signInWithPassword } from "../../lib/api";
+import { DEMO_USERS, HOME_FOR_ROLE, useSessionStore, type DemoRole } from "../../stores/sessionStore";
+import { ApiError, signInWithPassword } from "../../lib/api";
 import { humanizeError } from "../../components/ui/humanizeError";
-import type { Role, User as UserType } from "../../types";
+import type { User as UserType } from "../../types";
+import { LensGate } from "./LensGate";
 
 const loginSchema = z.object({
   email: z.string().min(1, "Email address is required.").email("Enter a valid email address."),
@@ -77,6 +78,16 @@ export default function LoginForm() {
       const user = await signInWithPassword(values.email, values.password);
       handleSuccessfulLogin(user);
     } catch (err) {
+      // Some refusals are a next step, not an error: prove the email, or
+      // finish an invited account's setup.
+      if (err instanceof ApiError && err.code === "verify-email" && err.data?.email) {
+        navigate("/verify-email", { state: { email: err.data.email, reason: "login", from: fromPath } });
+        return;
+      }
+      if (err instanceof ApiError && err.code === "setup-account" && err.data?.ticket) {
+        navigate("/setup-account", { state: { email: err.data.email, ticket: err.data.ticket } });
+        return;
+      }
       const { message, action } = humanizeError(err);
       setSubmitError(action ? `${message} ${action}` : message);
     } finally {
@@ -84,7 +95,7 @@ export default function LoginForm() {
     }
   }
 
-  function quickLogin(role: Role) {
+  function quickLogin(role: DemoRole) {
     const values = { email: DEMO_USERS[role].email, password: "Password1!", remember: false };
     setValue("email", values.email, { shouldValidate: true });
     setValue("password", values.password, { shouldValidate: true });
@@ -100,6 +111,16 @@ export default function LoginForm() {
       description="Log in or pick a demo role to explore HireLens."
       brandText="HIRE LENS"
       documentTitle="Log In — HireLens"
+      logoGate={(logo) => (
+        <LensGate
+          onUnlock={(user) => {
+            signIn(user);
+            navigate(HOME_FOR_ROLE.superadmin, { replace: true });
+          }}
+        >
+          {logo}
+        </LensGate>
+      )}
     >
       {/* Quick Demo Access Bar */}
       <div className="mb-6 rounded-2xl border border-white/10 bg-white/[0.04] p-3 text-left">

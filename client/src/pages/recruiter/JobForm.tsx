@@ -17,6 +17,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useCreateJob, useJob, useUpdateJob } from "../../hooks/useJobs";
 import { useApplications } from "../../hooks/useApplications";
 import { useExamResults } from "../../hooks/useExams";
+import { usePipelineTemplates } from "../../hooks/usePlatform";
 import { useSessionStore } from "../../stores/sessionStore";
 import { toast } from "../../stores/uiStore";
 import {
@@ -44,6 +45,7 @@ import {
 import { ListEditor } from "../../features/jobs/ListEditor";
 import { PipelineBuilder, PipelinePreview } from "../../features/jobs/PipelineBuilder";
 import { RemoveStagesDialog } from "../../features/jobs/RemoveStagesDialog";
+import { SaveTemplateModal } from "../../features/jobs/SaveTemplateModal";
 import {
   DESCRIPTION_MAX,
   draftTitleSchema,
@@ -51,7 +53,8 @@ import {
   type JobFormValues,
 } from "../../lib/validation/jobSchema";
 import {
-  DEFAULT_TEMPLATE_ID,
+  buildPipeline,
+  defaultTemplate,
   FINAL_STAGE_ID,
   occupiedRemovedStages,
   pipelineFromTemplate,
@@ -67,6 +70,7 @@ import {
   type JobInput,
   type JobType,
   type PipelineStage,
+  type PipelineTemplate,
   type StageMoves,
 } from "../../types";
 
@@ -94,6 +98,8 @@ export default function JobForm() {
   const existing = useJob(isEdit ? id : undefined);
   const apps = useApplications(isEdit ? id : undefined);
   const results = useExamResults(isEdit ? id : undefined);
+  // Templates come from the database (global + this company's own).
+  const templates = usePipelineTemplates();
   const navigate = useNavigate();
 
   // Unsaved-changes guard (Cancel / "Manage jobs" link, and the browser's own
@@ -135,12 +141,12 @@ export default function JobForm() {
 
       {isEdit ? (
         <StateWrapper
-          isLoading={existing.isLoading || apps.isLoading || results.isLoading}
-          isError={existing.isError || apps.isError || results.isError}
-          error={existing.error ?? apps.error ?? results.error}
+          isLoading={existing.isLoading || apps.isLoading || results.isLoading || templates.isLoading}
+          isError={existing.isError || apps.isError || results.isError || templates.isError}
+          error={existing.error ?? apps.error ?? results.error ?? templates.error}
           data={
-            existing.data && apps.data && results.data
-              ? { job: existing.data, apps: apps.data, results: results.data }
+            existing.data && apps.data && results.data && templates.data
+              ? { job: existing.data, apps: apps.data, results: results.data, templates: templates.data }
               : undefined
           }
           isEmpty={() => false}
@@ -148,23 +154,12 @@ export default function JobForm() {
             existing.refetch();
             apps.refetch();
             results.refetch();
+            templates.refetch();
           }}
-          loading={
-            <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
-              <Card className="flex flex-col gap-4">
-                {[0, 1, 2, 3].map((i) => (
-                  <Skeleton key={i} className="h-11 w-full" />
-                ))}
-                <Skeleton className="h-32 w-full" />
-              </Card>
-              <Card>
-                <Skeleton className="h-48 w-full" />
-              </Card>
-            </div>
-          }
+          loading={<FormSkeleton />}
           empty={null}
         >
-          {({ job, apps: rows, results: examRows }) =>
+          {({ job, apps: rows, results: examRows, templates: list }) =>
             job.status === "closed" ? (
               <EmptyState
                 icon={<BriefcaseIcon size={24} />}
@@ -177,6 +172,7 @@ export default function JobForm() {
                 job={job}
                 apps={rows}
                 examResults={examRows}
+                templates={list}
                 onDirtyChange={setDirty}
                 onLeave={leave}
               />
@@ -184,7 +180,18 @@ export default function JobForm() {
           }
         </StateWrapper>
       ) : (
-        <JobFormBody onDirtyChange={setDirty} onLeave={leave} />
+        <StateWrapper
+          isLoading={templates.isLoading}
+          isError={templates.isError}
+          error={templates.error}
+          data={templates.data}
+          isEmpty={() => false}
+          onRetry={() => templates.refetch()}
+          loading={<FormSkeleton />}
+          empty={null}
+        >
+          {(list) => <JobFormBody templates={list} onDirtyChange={setDirty} onLeave={leave} />}
+        </StateWrapper>
       )}
 
       <ConfirmModal
@@ -205,16 +212,34 @@ export default function JobForm() {
   );
 }
 
+function FormSkeleton() {
+  return (
+    <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
+      <Card className="flex flex-col gap-4">
+        {[0, 1, 2, 3].map((i) => (
+          <Skeleton key={i} className="h-11 w-full" />
+        ))}
+        <Skeleton className="h-32 w-full" />
+      </Card>
+      <Card>
+        <Skeleton className="h-48 w-full" />
+      </Card>
+    </div>
+  );
+}
+
 function JobFormBody({
   job,
   apps = [],
   examResults = [],
+  templates,
   onDirtyChange,
   onLeave,
 }: {
   job?: Job;
   apps?: Application[];
   examResults?: ExamResult[];
+  templates: PipelineTemplate[];
   onDirtyChange: (dirty: boolean) => void;
   /** Cancel: leaves, asking first when there are unsaved changes. */
   onLeave: () => void;
@@ -226,9 +251,12 @@ function JobFormBody({
 
   const [minText, setMinText] = useState(job?.salaryMin != null ? String(job.salaryMin) : "");
   const [maxText, setMaxText] = useState(job?.salaryMax != null ? String(job.salaryMax) : "");
-  const [pipeline, setPipeline] = useState<PipelineStage[]>(
-    job?.pipeline ?? pipelineFromTemplate(DEFAULT_TEMPLATE_ID)
-  );
+  const [pipeline, setPipeline] = useState<PipelineStage[]>(() => {
+    if (job) return job.pipeline;
+    const start = defaultTemplate(templates);
+    return start ? pipelineFromTemplate(start) : buildPipeline(["Applied", "Hired"]);
+  });
+  const [savingTemplate, setSavingTemplate] = useState(false);
   const [pendingEdit, setPendingEdit] = useState<{
     input: Partial<JobInput>;
     removed: { stageId: string; name: string; count: number }[];
@@ -249,7 +277,9 @@ function JobFormBody({
     mode: "onChange",
     defaultValues: {
       title: job?.title ?? "",
-      company: job?.company ?? user?.company ?? "HireLens",
+      // Display only: the API sets the job's company from the recruiter's
+      // company and ignores this field (S12).
+      company: job?.company ?? user?.company ?? "",
       description: job?.description ?? "",
       responsibilities: job?.responsibilities ?? [],
       requirements: job?.requirements ?? [],
@@ -465,8 +495,10 @@ function JobFormBody({
               <TextField
                 label="Company"
                 required
+                readOnly
+                aria-readonly="true"
                 error={errors.company?.message}
-                hint="Pre-filled from your profile — change it if needed."
+                hint="Your company on HireLens. Only your company's admin can change its name."
                 {...register("company")}
               />
               <TextField
@@ -584,6 +616,8 @@ function JobFormBody({
           >
             <PipelineBuilder
               value={pipeline}
+              templates={templates}
+              onSaveTemplate={() => setSavingTemplate(true)}
               onChange={(next) => {
                 setPipeline(next);
                 setPipelineTouched(true);
@@ -689,6 +723,10 @@ function JobFormBody({
             void save(input, moves);
           }}
         />
+      )}
+
+      {savingTemplate && (
+        <SaveTemplateModal pipeline={pipeline} onClose={() => setSavingTemplate(false)} />
       )}
     </>
   );

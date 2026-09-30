@@ -20,18 +20,25 @@ interface SessionState {
   signIn: (user: User) => void;
   signOut: () => void;
   /** Demo helper: switch role instantly so all three flows can be reviewed. */
-  switchRole: (role: Role) => void;
+  switchRole: (role: DemoRole) => void;
   setHydrated: () => void;
 }
 
-/** Demo identities — one per role, so a reviewer can see every flow. */
-export const DEMO_USERS: Record<Role, User> = {
+/** The roles a reviewer can jump between with the demo switcher. The
+ *  super-admin is deliberately NOT here: it opens only through the hidden
+ *  passphrase gate on the login page. */
+export type DemoRole = Exclude<Role, "superadmin">;
+export const DEMO_ROLES: DemoRole[] = ["candidate", "recruiter", "admin"];
+
+/** Demo identities — one per demo role, so a reviewer can see every flow. */
+export const DEMO_USERS: Record<DemoRole, User> = {
   candidate: {
     id: "u-cand-1",
     name: "Priya Sharma",
     email: "priya@example.com",
     role: "candidate",
     status: "active",
+    companyId: null,
     createdAt: "2026-05-02T09:00:00.000Z",
   },
   recruiter: {
@@ -40,6 +47,8 @@ export const DEMO_USERS: Record<Role, User> = {
     email: "amit@hirelens.com",
     role: "recruiter",
     status: "active",
+    companyId: "co-1",
+    company: "HireLens Labs",
     createdAt: "2026-03-11T09:00:00.000Z",
   },
   admin: {
@@ -48,6 +57,8 @@ export const DEMO_USERS: Record<Role, User> = {
     email: "neha@hirelens.com",
     role: "admin",
     status: "active",
+    companyId: "co-1",
+    company: "HireLens Labs",
     createdAt: "2026-01-05T09:00:00.000Z",
   },
 };
@@ -76,4 +87,5 @@ export const HOME_FOR_ROLE: Record<Role, string> = {
   candidate: "/app",
   recruiter: "/recruiter",
   admin: "/admin",
+  superadmin: "/super",
 };

@@ -47,6 +47,8 @@
   --role-recruiter-soft: rgba(139, 92, 246, 0.14);
   --role-admin: #2da8b8;
   --role-admin-soft: rgba(45, 168, 184, 0.14);
+  --role-superadmin: #d97706;
+  --role-superadmin-soft: rgba(217, 119, 6, 0.14);
 
   /* Default role accent = brand accent (public pages). */
   --role: var(--accent);
@@ -98,6 +100,10 @@
 .hl-app.role-admin {
   --role: var(--role-admin);
   --role-soft: var(--role-admin-soft);
+}
+.hl-app.role-superadmin {
+  --role: var(--role-superadmin);
+  --role-soft: var(--role-superadmin-soft);
 }
 
 /* index.css styles bare h1/h2/code globally for the landing page. Neutralize

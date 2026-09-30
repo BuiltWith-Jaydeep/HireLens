@@ -14,3 +14,7 @@ export function RecruiterLayout() {
 export function AdminLayout() {
   return <AppShell role="admin" />;
 }
+
+export function SuperAdminLayout() {
+  return <AppShell role="superadmin" />;
+}

@@ -57,20 +57,23 @@ export function useRecruiterJobs(recruiterId: string | undefined) {
   });
 }
 
-/** Admin oversight: every job in the org. */
+/** Admin oversight: every job of the signed-in admin's company. */
 export function useAllJobs(filters: AdminJobFilters = {}) {
+  const adminId = useSessionStore((s) => s.user?.id);
   return useQuery({
-    queryKey: qk.adminJobs(filters),
-    queryFn: () => getAllJobs(filters),
+    queryKey: [...qk.adminJobs(filters), adminId ?? ""],
+    queryFn: () => getAllJobs(adminId as string, filters),
+    enabled: Boolean(adminId),
     placeholderData: (prev) => prev,
   });
 }
 
 export function useJobOverview(id: string | undefined) {
+  const adminId = useSessionStore((s) => s.user?.id);
   return useQuery({
     queryKey: qk.jobOverview(id ?? ""),
-    queryFn: () => getJobOverview(id as string),
-    enabled: Boolean(id),
+    queryFn: () => getJobOverview(id as string, adminId as string),
+    enabled: Boolean(id && adminId),
   });
 }
 
