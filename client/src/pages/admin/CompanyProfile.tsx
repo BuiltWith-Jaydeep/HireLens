@@ -34,7 +34,7 @@ import {
   OTHER_INDUSTRY_ID,
   type CompanyProfileInput,
   type CompanyView,
-} from "../../types";
+} from "@shared/types";
 
 const MAX_LOGO_BYTES = 1024 * 1024;
 

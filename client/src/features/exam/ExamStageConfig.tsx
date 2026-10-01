@@ -12,9 +12,9 @@ import {
   MAX_CATEGORIES,
   newCategoryId,
   validateExamConfig,
-} from "../../lib/exam/scoring";
-import type { ExamConfig, ExamEligibility } from "../../types";
-import { EXAM_ELIGIBILITY_LABEL } from "../../types";
+} from "@shared/exam/scoring";
+import type { ExamConfig, ExamEligibility } from "@shared/types";
+import { EXAM_ELIGIBILITY_LABEL } from "@shared/types";
 
 interface ExamStageConfigProps {
   stageName: string;

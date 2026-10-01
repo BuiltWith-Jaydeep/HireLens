@@ -6,8 +6,8 @@
 //            they built; visible only inside that company. The creator or the
 //            company's admin may edit or delete one.
 
-import type { PipelineTemplate, PipelineTemplateInput } from "../../types";
-import { buildPipeline, validatePipeline } from "../pipeline";
+import type { PipelineTemplate, PipelineTemplateInput } from "@shared/types";
+import { buildPipeline, validatePipeline } from "@shared/pipeline";
 import { ApiError, clone, latency, maybeFail, nextId } from "./client";
 import { audit } from "./internal";
 import { db } from "./store";

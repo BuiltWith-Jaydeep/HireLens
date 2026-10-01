@@ -8,10 +8,10 @@
 //     super-admin approves. The old values stay live until then.
 // Every save is written to the audit log.
 
-import type { AccessRequest, CompanyChange, CompanyKeyFieldsInput, CompanyProfileInput, CompanyView } from "../../types";
-import { COMPANY_SIZES, OTHER_INDUSTRY_ID } from "../../types";
-import { companyRequestFlags } from "../company/matching";
-import { linkedInKey, normalizeWebsite, parseWebUrl, websiteKey } from "../company/normalize";
+import type { AccessRequest, CompanyChange, CompanyKeyFieldsInput, CompanyProfileInput, CompanyView } from "@shared/types";
+import { COMPANY_SIZES, OTHER_INDUSTRY_ID } from "@shared/types";
+import { companyRequestFlags } from "@shared/company/matching";
+import { linkedInKey, normalizeWebsite, parseWebUrl, websiteKey } from "@shared/company/normalize";
 import { ApiError, latency, maybeFail, nextId } from "./client";
 import { audit, isoIn, ms, notify, requireAdmin, sendEmail, superAdmins, sweepExpired } from "./internal";
 import { db } from "./store";

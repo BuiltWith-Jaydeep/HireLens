@@ -15,7 +15,7 @@ import type {
   MatchingLookups,
   RequestFlag,
   User,
-} from "../../types";
+} from "../types/index.js";
 import {
   companyNameKey,
   emailDomain,
@@ -24,7 +24,7 @@ import {
   phoneKey,
   registrableDomain,
   websiteKey,
-} from "./normalize";
+} from "./normalize.js";
 
 /** The fields matching needs from a Company row. */
 export interface MatchableCompany {
@@ -60,7 +60,7 @@ export function matchCompany<C extends MatchableCompany>(
 
   const nameKey = companyNameKey(input.name, lookups.nameStopwords);
   const byName = companies.filter((c) => c.nameKey === nameKey);
-  if (byName.length === 1) return { status: "matched", company: byName[0], by: "name" };
+  if (byName.length === 1) return { status: "matched", company: byName[0]!, by: "name" };
 
   const li = linkedInKey(input.linkedInUrl);
   if (li?.kind === "company") {

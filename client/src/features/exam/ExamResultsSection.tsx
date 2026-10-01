@@ -4,11 +4,11 @@
 
 import { Badge } from "../../components/ui";
 import { ExamIcon } from "../../components/ui/icons";
-import { examStages } from "../../lib/exam/eligibility";
-import { formatMarks, viewResult } from "../../lib/exam/scoring";
+import { examStages } from "@shared/exam/eligibility";
+import { formatMarks, viewResult } from "@shared/exam/scoring";
 import { formatDateTime } from "../../lib/utils/format";
-import type { ExamResult, Job } from "../../types";
-import { EXAM_SOURCE_LABEL } from "../../types";
+import type { ExamResult, Job } from "@shared/types";
+import { EXAM_SOURCE_LABEL } from "@shared/types";
 import { PassBadge } from "./ExamBits";
 
 export function ExamResultsSection({

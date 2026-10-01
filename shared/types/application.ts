@@ -8,7 +8,7 @@
 // position) is derived from the job at read time into `stage`, so renaming or
 // reordering a job's stages can never leave applications out of sync.
 
-import type { ResumeFile } from "./user";
+import type { ResumeFile } from "./user.js";
 
 /** System outcomes that sit outside every job's configurable pipeline. */
 export const REJECTED_STAGE_ID = "rejected";
@@ -150,6 +150,6 @@ export function stageColor(stage: Pick<StageInfo, "kind" | "position">): string 
     case "declined":
       return "var(--stage-declined)";
     default:
-      return MIDDLE_STAGE_COLORS[(Math.max(1, stage.position) - 1) % MIDDLE_STAGE_COLORS.length];
+      return MIDDLE_STAGE_COLORS[(Math.max(1, stage.position) - 1) % MIDDLE_STAGE_COLORS.length]!;
   }
 }

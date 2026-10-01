@@ -23,7 +23,7 @@ import { updateApplicationStage } from "../../lib/api";
 import { useCancelJobClose, useJob, useRequestJobClose } from "../../hooks/useJobs";
 import { useExamResults } from "../../hooks/useExams";
 import { ExamImportModal } from "../../features/exam/ExamImportModal";
-import { isExamStage } from "../../lib/exam/eligibility";
+import { isExamStage } from "@shared/exam/eligibility";
 import { useSessionStore } from "../../stores/sessionStore";
 import { UNDO_MS, toast } from "../../stores/uiStore";
 import { PipelineBoard } from "../../features/kanban/PipelineBoard";
@@ -45,8 +45,8 @@ import {
   humanizeError,
 } from "../../components/ui";
 import { ArrowLeftIcon, PencilIcon, UsersIcon } from "../../components/ui/icons";
-import { capacity, checkMove, needsConfirm, stageInfo } from "../../lib/pipeline";
-import type { Application, ExamResult, Job, StageInfo } from "../../types";
+import { capacity, checkMove, needsConfirm, stageInfo } from "@shared/pipeline";
+import type { Application, ExamResult, Job, StageInfo } from "@shared/types";
 
 export default function KanbanBoard() {
   const { id: jobId } = useParams<{ id: string }>();

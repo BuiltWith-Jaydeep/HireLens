@@ -9,7 +9,12 @@ export default mergeConfig(
     test: {
       environment: "jsdom",
       setupFiles: ["./src/test/setup.ts"],
-      include: ["src/**/*.test.{ts,tsx}"],
+      include: [
+        "src/**/*.test.{ts,tsx}",
+        // shared/ has its own node_modules — list its folders so package tests aren't picked up.
+        "../shared/*.test.ts",
+        "../shared/{company,exam,types,validation}/**/*.test.ts",
+      ],
       css: false,
     },
   })

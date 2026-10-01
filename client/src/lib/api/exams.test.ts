@@ -16,9 +16,9 @@ import {
   updateJob,
 } from "./index";
 import { finalizeJobClose } from "./jobs";
-import { buildPipeline } from "../pipeline";
+import { buildPipeline } from "@shared/pipeline";
 import { jobInput } from "../../test/fixtures";
-import type { ExamImportInput, ExamImportRowInput } from "../../types";
+import type { ExamImportInput, ExamImportRowInput } from "@shared/types";
 
 const row = (applicationId: string, obtained: number, total = 50, sourceRow = 2): ExamImportRowInput => ({
   applicationId,

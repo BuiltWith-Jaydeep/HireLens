@@ -8,7 +8,7 @@ import { Eye, EyeOff, Mail, Lock, Sparkles, User, Briefcase, ShieldCheck } from 
 import { DEMO_USERS, HOME_FOR_ROLE, useSessionStore, type DemoRole } from "../../stores/sessionStore";
 import { ApiError, signInWithPassword } from "../../lib/api";
 import { humanizeError } from "../../components/ui/humanizeError";
-import type { User as UserType } from "../../types";
+import type { User as UserType } from "@shared/types";
 import { LensGate } from "./LensGate";
 
 const loginSchema = z.object({

@@ -15,6 +15,11 @@
     "moduleDetection": "force",
     "noEmit": true,
     "jsx": "react-jsx",
+    "paths": {
+      "@shared/*": ["../shared/*"],
+      // shared/ tests are run by the client's Vitest
+      "vitest": ["./node_modules/vitest"]
+    },
 
     /* Linting */
     "noUnusedLocals": true,
@@ -22,5 +27,5 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src"]
+  "include": ["src", "../shared/**/*.test.ts"]
 }

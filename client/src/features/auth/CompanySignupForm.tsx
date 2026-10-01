@@ -18,14 +18,14 @@ import { Building2, Eye, EyeOff, Globe, Lock, Mail, Phone } from "lucide-react";
 import { ABOUT_MAX, ABOUT_MIN, registerCompany } from "../../lib/api";
 import { humanizeError } from "../../components/ui/humanizeError";
 import { useSignupOptions } from "../../hooks/usePlatform";
-import { linkedInKey, parseWebUrl } from "../../lib/company/normalize";
-import { PERSON_NAME_MESSAGE, isPersonName } from "../../lib/validation/names";
+import { linkedInKey, parseWebUrl } from "@shared/company/normalize";
+import { PERSON_NAME_MESSAGE, isPersonName } from "@shared/validation/names";
 import {
   ADMIN_DESIGNATIONS,
   COMPANY_SIZES,
   COMPANY_SIZE_LABEL,
   OTHER_INDUSTRY_ID,
-} from "../../types";
+} from "@shared/types";
 import {
   BackButton,
   FieldError,

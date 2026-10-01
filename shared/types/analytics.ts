@@ -6,7 +6,7 @@
 // (Applied / In progress / Selected / Rejected / Withdrawn / Offer declined). A single job's
 // real stages are shown by the per-job view (JobPipelineAnalytics).
 
-import type { ProgressBucket, StageKind } from "./application";
+import type { ProgressBucket, StageKind } from "./application.js";
 
 /** How many applications sit in one progress bucket. */
 export interface BucketCount {

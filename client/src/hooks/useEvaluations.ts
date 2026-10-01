@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { addEvaluation, getEvaluations } from "../lib/api";
-import type { EvaluationInput } from "../types";
+import type { EvaluationInput } from "@shared/types";
 import { qk } from "./queryKeys";
 
 export function useEvaluations(applicationId: string | undefined) {

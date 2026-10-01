@@ -3,9 +3,9 @@
 
 import type { ReactNode } from "react";
 import { cn } from "../../lib/utils";
-import { scoreColor } from "../../lib/scoring";
-import type { JobStatus, StageInfo } from "../../types";
-import { JOB_STATUS_LABEL, stageColor } from "../../types";
+import { scoreColor } from "@shared/scoring";
+import type { JobStatus, StageInfo } from "@shared/types";
+import { JOB_STATUS_LABEL, stageColor } from "@shared/types";
 
 interface BadgeProps {
   children: ReactNode;

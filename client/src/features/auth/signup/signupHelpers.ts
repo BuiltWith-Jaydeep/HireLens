@@ -1,8 +1,8 @@
 // Non-component helpers of the signup wizards (kept out of SignupKit.tsx so
 // fast refresh keeps working there).
 
-import type { Industry } from "../../../types";
-import { OTHER_INDUSTRY_ID } from "../../../types";
+import type { Industry } from "@shared/types";
+import { OTHER_INDUSTRY_ID } from "@shared/types";
 
 /** The password rules every wizard shows live (rules.md Rule 7.5); the API
  *  enforces the same rules (lib/api/auth.ts passwordProblem). */

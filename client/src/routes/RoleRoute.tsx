@@ -10,7 +10,7 @@ import type { ReactNode } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { getAccountStatus, type AccountStatus } from "../lib/api";
 import { HOME_FOR_ROLE, useSessionStore } from "../stores/sessionStore";
-import type { Role } from "../types";
+import type { Role } from "@shared/types";
 
 /** Why a session was ended, in plain words (backend: the same reasons come
  *  back as a 401 from requireAuth). */

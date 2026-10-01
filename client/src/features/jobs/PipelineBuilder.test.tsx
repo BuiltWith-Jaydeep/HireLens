@@ -3,9 +3,9 @@ import { useState } from "react";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { PipelineBuilder } from "./PipelineBuilder";
-import { sorted, validatePipeline } from "../../lib/pipeline";
+import { sorted, validatePipeline } from "@shared/pipeline";
 import { GLOBAL_TEMPLATES, fromTemplate } from "../../test/fixtures";
-import type { PipelineStage } from "../../types";
+import type { PipelineStage } from "@shared/types";
 
 function Harness({ initial = fromTemplate("standard") }: { initial?: PipelineStage[] }) {
   const [value, setValue] = useState(initial);

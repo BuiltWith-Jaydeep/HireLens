@@ -15,7 +15,7 @@ import { sha256Hex } from "../../lib/crypto/sha256";
 import { latestCode } from "../../test/fixtures";
 import { getAccountStatus, registerCandidate } from "../../lib/api";
 import { useSessionStore } from "../../stores/sessionStore";
-import { COMPANY_SIZE_LABEL, COMPANY_SIZES } from "../../types";
+import { COMPANY_SIZE_LABEL, COMPANY_SIZES } from "@shared/types";
 
 afterEach(() => vi.unstubAllEnvs());
 

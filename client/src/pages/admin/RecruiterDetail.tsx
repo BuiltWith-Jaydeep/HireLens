@@ -50,7 +50,7 @@ import { DeleteRecruiterModal } from "../../features/admin/DeleteRecruiterModal"
 import { ReassignJobsField } from "../../features/admin/ReassignJobsField";
 import { formatDate, formatPhone, timeAgo } from "../../lib/utils/format";
 import type { RecruiterSummary } from "../../lib/api";
-import { USER_STATUS_COLOR, USER_STATUS_LABEL } from "../../types";
+import { USER_STATUS_COLOR, USER_STATUS_LABEL } from "@shared/types";
 
 type Dialog = "edit" | "reset" | "status" | "delete" | null;
 

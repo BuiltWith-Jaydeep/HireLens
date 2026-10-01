@@ -16,13 +16,13 @@ import type {
   NotificationKind,
   User,
   VerificationCode,
-} from "../../types";
+} from "@shared/types";
 import {
   capacity,
   capacityMessage,
   capacityNoticeAction,
   stageInfo,
-} from "../pipeline";
+} from "@shared/pipeline";
 import { ApiError, clone, nextId } from "./client";
 import { db } from "./store";
 

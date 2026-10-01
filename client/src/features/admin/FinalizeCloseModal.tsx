@@ -21,10 +21,10 @@ import {
   humanizeError,
 } from "../../components/ui";
 import { SearchIcon, WarningIcon } from "../../components/ui/icons";
-import { FINAL_STAGE_ID, planFinalClose, type CloseChoice } from "../../lib/pipeline";
+import { FINAL_STAGE_ID, planFinalClose, type CloseChoice } from "@shared/pipeline";
 import { cn } from "../../lib/utils";
 import type { JobOverview } from "../../lib/api";
-import type { Application } from "../../types";
+import type { Application } from "@shared/types";
 
 type KeepSort = "match" | "evaluation" | "name";
 

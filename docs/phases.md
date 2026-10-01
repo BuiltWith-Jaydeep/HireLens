@@ -830,7 +830,7 @@ codes, approvals + flags, hidden gate and why the passphrase is only a server-si
 
 **Foundation (B1–B4)**
 - [x] B1 server skeleton + error shape + tests
-- [ ] B2 `shared/` used by both sides
+- [x] B2 `shared/` used by both sides
 - [ ] B3 Prisma schema + partial unique indexes + base/demo seeds (same ids)
 - [ ] B4 client `http.ts` + MSW fake server + transition bridge
 

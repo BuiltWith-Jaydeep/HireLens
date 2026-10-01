@@ -36,8 +36,8 @@ import {
   InfoIcon,
 } from "../../components/ui/icons";
 import { formatDateTime, formatFileSize } from "../../lib/utils/format";
-import { isOutcomeKind, sorted } from "../../lib/pipeline";
-import { stageColor, type Application, type Job } from "../../types";
+import { isOutcomeKind, sorted } from "@shared/pipeline";
+import { stageColor, type Application, type Job } from "@shared/types";
 import { cn } from "../../lib/utils";
 
 export default function ApplicationDetail() {

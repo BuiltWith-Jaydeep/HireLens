@@ -12,8 +12,8 @@
 // applications fit, the ID and email disagree, or the same candidate appears
 // in more than one row of the file.
 
-import type { EligibilityCheck } from "./eligibility";
-import { nameKey, type ParsedRow } from "./normalize";
+import type { EligibilityCheck } from "./eligibility.js";
+import { nameKey, type ParsedRow } from "./normalize.js";
 
 export interface MatchCandidate {
   applicationId: string;
@@ -90,7 +90,7 @@ export function matchRows(rows: ParsedRow[], candidates: MatchCandidate[]): RowM
       };
     }
 
-    const hit = hits[0];
+    const hit = hits[0]!;
     // A strong identifier that disagrees with a weaker one is a red flag.
     if (by === "id" && emailHits.length && !emailHits.includes(hit)) {
       return {

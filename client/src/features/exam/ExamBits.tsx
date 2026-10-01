@@ -4,8 +4,8 @@
 
 import { Badge, Button } from "../../components/ui";
 import { ExamIcon, UploadIcon } from "../../components/ui/icons";
-import { formatMarks, type ExamResultView, type ExamStageStats } from "../../lib/exam/scoring";
-import type { PassFail } from "../../types";
+import { formatMarks, type ExamResultView, type ExamStageStats } from "@shared/exam/scoring";
+import type { PassFail } from "@shared/types";
 
 export function PassBadge({ pass }: { pass: PassFail }) {
   if (!pass) return null;

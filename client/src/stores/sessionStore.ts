@@ -11,7 +11,7 @@
 
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
-import type { Role, User } from "../types";
+import type { Role, User } from "@shared/types";
 
 interface SessionState {
   user: User | null;

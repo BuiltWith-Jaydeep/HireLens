@@ -5,13 +5,13 @@
 
 import { useDroppable } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import type { Application, StageInfo } from "../../types";
-import { stageColor } from "../../types";
-import { isOutcomeKind } from "../../lib/pipeline";
+import type { Application, StageInfo } from "@shared/types";
+import { stageColor } from "@shared/types";
+import { isOutcomeKind } from "@shared/pipeline";
 import { CandidateCard } from "./CandidateCard";
 import { cn } from "../../lib/utils";
 import { ExamIcon, LockIcon } from "../../components/ui/icons";
-import type { ExamResultView, ExamStageStats } from "../../lib/exam/scoring";
+import type { ExamResultView, ExamStageStats } from "@shared/exam/scoring";
 import { ExamColumnSummary } from "../exam/ExamBits";
 
 interface StageColumnProps {

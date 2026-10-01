@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
-import type { CompanySize } from "../../types";
+import type { CompanySize } from "@shared/types";
 
 export interface CandidateStep1Data {
   firstName: string;

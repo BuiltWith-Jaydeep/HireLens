@@ -9,7 +9,7 @@ import { AuditIcon, SearchIcon } from "../../components/ui/icons";
 import { useAuditLog } from "../../hooks/usePlatform";
 import { formatDateTime, timeAgo } from "../../lib/utils/format";
 import { useSessionStore } from "../../stores/sessionStore";
-import { ROLE_LABEL, type AuditEntry } from "../../types";
+import { ROLE_LABEL, type AuditEntry } from "@shared/types";
 
 const ROLE_TONE: Record<AuditEntry["actorRole"], string> = {
   candidate: "var(--role-candidate)",

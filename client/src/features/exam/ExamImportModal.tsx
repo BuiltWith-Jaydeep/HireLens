@@ -14,7 +14,7 @@ import { useSessionStore } from "../../stores/sessionStore";
 import { toast } from "../../stores/uiStore";
 import { Badge, Banner, Button, ConfirmModal, Modal, Progress, humanizeError } from "../../components/ui";
 import { ExamIcon, ScanIcon, SpreadsheetIcon, UploadIcon, WarningIcon } from "../../components/ui/icons";
-import { EXAM_FIELDS, FIELD_LABEL, type ColumnMapping, type ExamField, type MappingConflict } from "../../lib/exam/columns";
+import { EXAM_FIELDS, FIELD_LABEL, type ColumnMapping, type ExamField, type MappingConflict } from "@shared/exam/columns";
 import {
   ACCEPTED_EXAM_ACCEPT,
   ExamFileError,
@@ -30,11 +30,11 @@ import {
   type PreviewRow,
   type PreviewStatus,
   type RowDecision,
-} from "../../lib/exam/preview";
-import { formatMarks } from "../../lib/exam/scoring";
+} from "@shared/exam/preview";
+import { formatMarks } from "@shared/exam/scoring";
 import { cn } from "../../lib/utils";
-import type { Application, ExamConfig, ExamResult, Job, PipelineStage } from "../../types";
-import { EXAM_ELIGIBILITY_LABEL, EXAM_SOURCE_LABEL } from "../../types";
+import type { Application, ExamConfig, ExamResult, Job, PipelineStage } from "@shared/types";
+import { EXAM_ELIGIBILITY_LABEL, EXAM_SOURCE_LABEL } from "@shared/types";
 import { PassBadge } from "./ExamBits";
 
 interface ExamImportModalProps {

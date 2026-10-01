@@ -5,7 +5,7 @@
 // global stage list: the Kanban board renders exactly the stages of the job it
 // shows. See lib/pipeline.ts for the rules that operate on it.
 
-import type { ExamConfig, StageType } from "./exam";
+import type { ExamConfig, StageType } from "./exam.js";
 
 export type JobType = "full-time" | "part-time" | "internship" | "contract";
 

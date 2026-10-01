@@ -8,8 +8,8 @@
 //   • manage the Industry list;
 //   • platform counts and the full audit log (audit.ts).
 
-import type { AccessRequestView, CompanyStatus, CompanyView, Industry } from "../../types";
-import { companyNameKey, linkedInKey, websiteKey } from "../company/normalize";
+import type { AccessRequestView, CompanyStatus, CompanyView, Industry } from "@shared/types";
+import { companyNameKey, linkedInKey, websiteKey } from "@shared/company/normalize";
 import { ApiError, clone, latency, maybeFail, nextId } from "./client";
 import { audit, findCompany, notify, requireSuperAdmin, sendEmail, sweepExpired } from "./internal";
 import { db } from "./store";

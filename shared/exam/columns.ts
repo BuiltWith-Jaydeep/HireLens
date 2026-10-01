@@ -115,7 +115,7 @@ export function detectMapping(headers: string[]): DetectedMapping {
   const mapping = emptyMapping();
   const conflicts: MappingConflict[] = [];
   for (const [field, cols] of hits) {
-    if (cols.length === 1) mapping[field] = cols[0];
+    if (cols.length === 1) mapping[field] = cols[0]!;
     else conflicts.push({ field, columns: cols });
   }
   return { mapping, conflicts, ignored };

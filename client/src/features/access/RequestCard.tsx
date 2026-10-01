@@ -19,7 +19,7 @@ import {
 } from "../../components/ui/icons";
 import { toast } from "../../stores/uiStore";
 import { formatDateTime, timeAgo } from "../../lib/utils/format";
-import { ACCESS_KIND_LABEL, COMPANY_SIZE_LABEL, MATCHED_BY_LABEL, type AccessRequestView, type CompanySize } from "../../types";
+import { ACCESS_KIND_LABEL, COMPANY_SIZE_LABEL, MATCHED_BY_LABEL, type AccessRequestView, type CompanySize } from "@shared/types";
 import { RejectRequestModal } from "./RejectRequestModal";
 
 interface RequestCardProps {

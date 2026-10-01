@@ -8,10 +8,10 @@ import { Badge, Button, Card, ConfirmModal, EmptyState, Modal, PageHeader, Skele
 import { PencilIcon, PlusIcon, TemplateIcon, TrashIcon } from "../../components/ui/icons";
 import { PipelinePreview } from "../../features/jobs/PipelineBuilder";
 import { useCreateTemplate, useDeleteTemplate, usePipelineTemplates, useUpdateTemplate } from "../../hooks/usePlatform";
-import { MAX_STAGES, MIN_STAGES, pipelineFromTemplate } from "../../lib/pipeline";
+import { MAX_STAGES, MIN_STAGES, pipelineFromTemplate } from "@shared/pipeline";
 import { TEMPLATE_DESCRIPTION_MAX, TEMPLATE_NAME_MAX } from "../../lib/api";
 import { toast } from "../../stores/uiStore";
-import type { PipelineTemplate } from "../../types";
+import type { PipelineTemplate } from "@shared/types";
 
 export default function SuperTemplates() {
   const templates = usePipelineTemplates();

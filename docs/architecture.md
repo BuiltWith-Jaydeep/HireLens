@@ -112,9 +112,18 @@ Monorepo from day one (backend folder empty for now), so the backend slots in wi
 
 ```
 PROJECT/
+├── shared/                         ← rules used by BOTH client and server (phases.md B2), imported as `@shared/…`
+│   │                                 own package.json (zod) + `bun install`; no React, no DOM, no Node-only APIs;
+│   │                                 relative imports end in `.js` (the server compiles these files with NodeNext)
+│   ├── types/                      ← the type files listed under client/src/types below (moved here)
+│   ├── validation/                 ← Zod schemas (formSchemas, jobSchema) + names.ts
+│   ├── pipeline.ts, scoring.ts     ← per-job pipeline rules; deterministic resume scoring (+ scoring.test.ts)
+│   ├── company/                    ← normalize.ts, matching.ts
+│   ├── exam/                       ← columns, normalize, matching, eligibility, scoring, preview
+│   └── globals.d.ts                ← the few globals that exist in both browser and Node (URL)
 ├── client/                         ← React app (built)
 │   ├── src/
-│   │   ├── types/                  ← THE KEY FOLDER — defined first
+│   │   ├── types/                  ← MOVED to shared/types (B2) — the list below describes those files
 │   │   │   ├── user.ts             User, Role, UserStatus, CandidateProfile, ResumeFile (+ AI general score)
 │   │   │   ├── job.ts              Job, JobStatus (draft|published|closing|closed), PipelineStage, JobInput
 │   │   │   ├── application.ts      Application (stageId + derived StageInfo), StageEvent, progress buckets
@@ -127,13 +136,13 @@ PROJECT/
 │   │   │   ├── template.ts         PipelineTemplate (global | company)
 │   │   │   └── analytics.ts
 │   │   ├── lib/
-│   │   │   ├── pipeline.ts         ← pure per-job pipeline rules (move rules, capacity, close plan; templates come from the API)
-│   │   │   ├── company/            ← pure company matching: normalize.ts (website/name/LinkedIn keys), matching.ts (match + flags)
+│   │   │   ├── pipeline.ts         ← (now shared/pipeline.ts) pure per-job pipeline rules (move rules, capacity, close plan; templates come from the API)
+│   │   │   ├── company/            ← (now shared/company/; its test stays here) pure company matching: normalize.ts (website/name/LinkedIn keys), matching.ts (match + flags)
 │   │   │   ├── gesture/loop.ts     ← pure "did the pointer draw a circle?" (hidden super-admin gate)
 │   │   │   ├── crypto/sha256.ts    ← pure SHA-256 (the gate compares hashes; frontend phase only)
 │   │   │   ├── config.ts           ← public env values (support email, gate hash) read through functions
-│   │   │   ├── scoring.ts          ← mock AI scoring (general + job match), score bands
-│   │   │   ├── exam/               ← exam import, one concern per file (pure except extract.ts)
+│   │   │   ├── scoring.ts          ← (now shared/scoring.ts) mock AI scoring (general + job match), score bands
+│   │   │   ├── exam/               ← exam import, one concern per file — only extract.ts, mockOcr.ts and the tests stay here; the rest is shared/exam/
 │   │   │   │   ├── extract.ts      file inspection + SheetJS reading; PDFs/image-only → mockOcr
 │   │   │   │   ├── mockOcr.ts      SIMULATED PDF text / OCR (frontend stand-in) + text → table
 │   │   │   │   ├── columns.ts      header normalization + column mapping + mapping validation
@@ -152,7 +161,7 @@ PROJECT/
 │   │   │   │   ├── store.ts        in-memory "database": one key per table (resets on reload)
 │   │   │   │   ├── mockData.ts     ← seed: people, jobs, applications…
 │   │   │   │   └── mockPlatform.ts ← seed: companies, access requests, lookups, settings, templates, audit
-│   │   │   ├── validation/         ← Zod schemas (reusable on the backend later)
+│   │   │   ├── validation/         ← (now shared/validation/) Zod schemas
 │   │   │   └── utils/              ← formatters
 │   │   ├── hooks/                  ← TanStack Query hooks: useJobs(), useApplications()...
 │   │   ├── stores/                 ← Zustand: sessionStore (mock auth), uiStore

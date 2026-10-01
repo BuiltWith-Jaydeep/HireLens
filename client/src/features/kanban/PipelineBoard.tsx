@@ -29,11 +29,11 @@ import {
 } from "@dnd-kit/core";
 import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { Card } from "../../components/ui";
-import { checkMove, isOutcomeKind } from "../../lib/pipeline";
-import { isExamStage } from "../../lib/exam/eligibility";
-import { examStageStats, latestResults, resultKey, viewResult } from "../../lib/exam/scoring";
-import type { ScoreBand } from "../../lib/scoring";
-import type { Application, ExamResult, Job, StageInfo } from "../../types";
+import { checkMove, isOutcomeKind } from "@shared/pipeline";
+import { isExamStage } from "@shared/exam/eligibility";
+import { examStageStats, latestResults, resultKey, viewResult } from "@shared/exam/scoring";
+import type { ScoreBand } from "@shared/scoring";
+import type { Application, ExamResult, Job, StageInfo } from "@shared/types";
 import { CandidateCard } from "./CandidateCard";
 import { ScoreFilterBar } from "./ScoreFilterBar";
 import { boardColumns, filterAndSort, type CardSort } from "./boardModel";

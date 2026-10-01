@@ -12,9 +12,9 @@ import NotificationsPage from "../pages/shared/NotificationsPage";
 import DashboardRouter from "../pages/DashboardRouter";
 import { renderApp } from "./render";
 import { getApplications, getNotifications } from "../lib/api";
-import { sorted, validatePipeline } from "../lib/pipeline";
+import { sorted, validatePipeline } from "@shared/pipeline";
 import { GLOBAL_TEMPLATES, fromTemplate } from "./fixtures";
-import type { PipelineStage, User } from "../types";
+import type { PipelineStage, User } from "@shared/types";
 
 function Harness({ initial, occupancy }: { initial: PipelineStage[]; occupancy?: Record<string, number> }) {
   const [value, setValue] = useState(initial);

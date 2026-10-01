@@ -19,7 +19,7 @@ import { NAV, ROLE_TAGLINE, type NavItem } from "../components/shared/navConfig"
 import { NotificationBell } from "../components/shared/NotificationBell";
 import { Avatar, Button, ErrorBoundary } from "../components/ui";
 import { LogOutIcon, MenuIcon, XIcon } from "../components/ui/icons";
-import { ROLE_LABEL, type Role } from "../types";
+import { ROLE_LABEL, type Role } from "@shared/types";
 import { cn } from "../lib/utils";
 
 interface AppShellProps {

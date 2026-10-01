@@ -8,9 +8,9 @@
 import { useEffect, useState } from "react";
 import { Button } from "../../components/ui";
 import { SparklesIcon, WarningIcon } from "../../components/ui/icons";
-import { scoreColor, scoreVerdict } from "../../lib/scoring";
+import { scoreColor, scoreVerdict } from "@shared/scoring";
 import { timeAgo } from "../../lib/utils/format";
-import type { ResumeFile } from "../../types";
+import type { ResumeFile } from "@shared/types";
 
 const ANALYZE_STEPS = [
   "Reading your resume…",

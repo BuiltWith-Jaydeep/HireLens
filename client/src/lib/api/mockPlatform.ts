@@ -25,9 +25,9 @@ import type {
   MatchingLookups,
   PipelineTemplate,
   PlatformSettings,
-} from "../../types";
-import { companyNameKey, linkedInKey, normalizeWebsite, websiteKey } from "../company/normalize";
-import { companyRequestFlags, recruiterRequestFlags } from "../company/matching";
+} from "@shared/types";
+import { companyNameKey, linkedInKey, normalizeWebsite, websiteKey } from "@shared/company/normalize";
+import { companyRequestFlags, recruiterRequestFlags } from "@shared/company/matching";
 import { daysAgo, mockUsers } from "./mockData";
 
 const DAY = 86400000;

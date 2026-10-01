@@ -1,4 +1,5 @@
 {
+  "installCommand": "bun install && cd ../shared && bun install",
   "rewrites": [
     {
       "source": "/(.*)",

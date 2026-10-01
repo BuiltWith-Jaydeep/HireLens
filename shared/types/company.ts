@@ -3,7 +3,7 @@
 // belongs to exactly one company, and every company-scoped read or write is
 // filtered by its id (docs/signup-and-approval-flow.md).
 
-import type { CompanyChange } from "./access";
+import type { CompanyChange } from "./access.js";
 //
 // A company is created ONLY by its admin (CEO) signing up; a HireLens
 // super-admin approves it. There is exactly one admin per company.

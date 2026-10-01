@@ -50,7 +50,7 @@ import type {
   PlatformSettings,
   User,
   VerificationCode,
-} from "../../types";
+} from "@shared/types";
 
 interface Db {
   users: User[];

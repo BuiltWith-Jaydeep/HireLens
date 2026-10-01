@@ -14,13 +14,21 @@ import type {
   Job,
   PassFail,
   PipelineStage,
-} from "../../types";
-import { detectMapping, findHeaderRow, validateMapping, type ColumnMapping, type DetectedMapping, type MappingIssue } from "./columns";
-import { checkEligibility } from "./eligibility";
-import type { ExtractedSheet } from "./extract";
-import { matchRows, type MatchCandidate, type RowMatch } from "./matching";
-import { isFooterOrEmpty, parseRows, type ParsedRow } from "./normalize";
-import { categorize, passFail, resolveScore, type ResolvedScore } from "./scoring";
+} from "../types/index.js";
+import { detectMapping, findHeaderRow, validateMapping, type ColumnMapping, type DetectedMapping, type MappingIssue } from "./columns.js";
+import { checkEligibility } from "./eligibility.js";
+import { matchRows, type MatchCandidate, type RowMatch } from "./matching.js";
+import { isFooterOrEmpty, parseRows, type ParsedRow } from "./normalize.js";
+import { categorize, passFail, resolveScore, type ResolvedScore } from "./scoring.js";
+
+/** One sheet as read from the file (the client's extract.ts or the server's PDF text). */
+export interface ExtractedSheet {
+  name: string;
+  rows: string[][];
+  /** The row number each row has in the file (1-based), so the preview can
+   *  say "row 14" and mean the row the recruiter sees in Excel. */
+  rowNumbers: number[];
+}
 
 export interface SheetTable {
   headers: string[];
@@ -38,7 +46,7 @@ export function tableFromSheet(sheet: ExtractedSheet): SheetTable {
   sheet.rows.slice(h + 1).forEach((r, i) => {
     if (isFooterOrEmpty(r)) return;
     rows.push(r);
-    rowNumbers.push(sheet.rowNumbers[h + 1 + i]);
+    rowNumbers.push(sheet.rowNumbers[h + 1 + i]!);
   });
   return { headers, rows, rowNumbers, headerRowNumber: sheet.rowNumbers[h] ?? 1 };
 }
@@ -122,7 +130,7 @@ export function buildPreview(
   }
 
   let rows: PreviewRow[] = parsed.map((p, i) => {
-    const match = matches[i];
+    const match = matches[i]!;
     const score = resolveScore(p, config);
     const decision = decisions[p.index];
     const warnings = [...p.warnings, ...(score.warning ? [score.warning] : [])];

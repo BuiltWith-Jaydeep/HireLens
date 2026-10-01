@@ -1,8 +1,8 @@
 // Response shapes shared by access.ts, companies.ts and superadmin.ts.
 // "Server side" like internal.ts — NOT exported from lib/api/index.ts.
 
-import type { AccessRequest, AccessRequestView, Company, CompanyView } from "../../types";
-import { OTHER_INDUSTRY_ID } from "../../types";
+import type { AccessRequest, AccessRequestView, Company, CompanyView } from "@shared/types";
+import { OTHER_INDUSTRY_ID } from "@shared/types";
 import { clone } from "./client";
 import { findCompany } from "./internal";
 import { db } from "./store";

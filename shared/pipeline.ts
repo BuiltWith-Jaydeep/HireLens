@@ -24,9 +24,9 @@ import type {
   PipelineTemplate,
   StageInfo,
   StageKind,
-} from "../types";
-import { DECLINED_STAGE_ID, REJECTED_STAGE_ID, WITHDRAWN_STAGE_ID } from "../types";
-import { defaultExamConfig, validateExamConfig } from "./exam/scoring";
+} from "./types/index.js";
+import { DECLINED_STAGE_ID, REJECTED_STAGE_ID, WITHDRAWN_STAGE_ID } from "./types/index.js";
+import { defaultExamConfig, validateExamConfig } from "./exam/scoring.js";
 
 export const APPLIED_STAGE_ID = "applied";
 export const FINAL_STAGE_ID = "final";
@@ -40,7 +40,7 @@ export const MAX_STAGES = 10;
 // super-admin + each company's own rows). These helpers take the list the API
 // returned; nothing here hard-codes a template.
 
-export type { PipelineTemplate } from "../types";
+export type { PipelineTemplate } from "./types/index.js";
 
 /** The template a new job starts from: the flagged default, else the first. */
 export function defaultTemplate(templates: PipelineTemplate[]): PipelineTemplate | undefined {
@@ -146,10 +146,10 @@ export function validatePipeline(stages: PipelineStage[]): PipelineIssue[] {
       message: `Keep the pipeline to ${MAX_STAGES} stages or fewer.`,
     });
   }
-  if (list.length && list[0].id !== APPLIED_STAGE_ID) {
+  if (list.length && list[0]!.id !== APPLIED_STAGE_ID) {
     issues.push({ stageId: null, message: "The first stage must be Applied." });
   }
-  if (list.length > 1 && list[list.length - 1].id !== FINAL_STAGE_ID) {
+  if (list.length > 1 && list[list.length - 1]!.id !== FINAL_STAGE_ID) {
     issues.push({
       stageId: null,
       message: "The final hiring stage must stay last.",
@@ -219,7 +219,7 @@ export function stageInfo(
   if (OUTCOME_STAGE_IDS.includes(stageId)) {
     return {
       id: stageId,
-      name: OUTCOME_NAME[stageId],
+      name: OUTCOME_NAME[stageId]!,
       kind: stageId as StageKind,
       position: -1,
       total: list.length,
@@ -233,7 +233,7 @@ export function stageInfo(
   }
   const kind: StageKind =
     idx === 0 ? "applied" : idx === list.length - 1 ? "final" : "active";
-  return { id: stageId, name: list[idx].name, kind, position: idx, total: list.length };
+  return { id: stageId, name: list[idx]!.name, kind, position: idx, total: list.length };
 }
 
 export function isOpenKind(kind: StageKind): boolean {

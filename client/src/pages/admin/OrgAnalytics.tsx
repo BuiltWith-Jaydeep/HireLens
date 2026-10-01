@@ -26,7 +26,7 @@ import {
   TrendChart,
 } from "../../features/analytics/Charts";
 import { bucketBars } from "../../features/analytics/chartData";
-import type { OrgAnalytics as OrgAnalyticsData } from "../../types";
+import type { OrgAnalytics as OrgAnalyticsData } from "@shared/types";
 
 type RecruiterRow = OrgAnalyticsData["recruiterBreakdown"][number];
 

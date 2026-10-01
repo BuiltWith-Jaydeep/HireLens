@@ -68,7 +68,9 @@ export const notFoundHandler: RequestHandler = (_req, _res, next) => {
 };
 
 // Express recognises an error handler by its four parameters.
-export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
+export const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
+  // A response already under way can't be replaced — let Express close it.
+  if (res.headersSent) return next(err);
   const known = toHttpError(err);
   if (!known) {
     // Details only in the log — never in the response (rules.md Rule 9.1).

@@ -1,6 +1,7 @@
 {
   "compilerOptions": {
-    "rootDir": ".",
+    "rootDir": "..",
+    "paths": { "@shared/*": ["../shared/*"] },
     "noEmit": true,
 
     "module": "nodenext",

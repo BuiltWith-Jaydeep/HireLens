@@ -16,8 +16,8 @@ import {
   planFinalClose,
   stageInfo,
   validatePipeline,
-} from "./pipeline";
-import { DECLINED_STAGE_ID, REJECTED_STAGE_ID, WITHDRAWN_STAGE_ID, type PipelineStage } from "../types";
+} from "@shared/pipeline";
+import { DECLINED_STAGE_ID, REJECTED_STAGE_ID, WITHDRAWN_STAGE_ID, type PipelineStage } from "@shared/types";
 import { GLOBAL_TEMPLATES, fromTemplate } from "../test/fixtures";
 
 const jobA = { pipeline: buildPipeline(["Applied", "Exam", "Selected"]), status: "published" as const };

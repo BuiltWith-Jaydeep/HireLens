@@ -8,7 +8,7 @@ import { Badge, Button, Card, EmptyState, Modal, PageHeader, SkeletonRows, State
 import { PlusIcon, TagIcon } from "../../components/ui/icons";
 import { useAddIndustry, useAllIndustries, useUpdateIndustry } from "../../hooks/usePlatform";
 import { toast } from "../../stores/uiStore";
-import type { Industry } from "../../types";
+import type { Industry } from "@shared/types";
 
 export default function SuperIndustries() {
   const industries = useAllIndustries();

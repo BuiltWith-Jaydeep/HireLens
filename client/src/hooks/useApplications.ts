@@ -12,8 +12,8 @@ import {
   withdrawApplication,
   type ApplyInput,
 } from "../lib/api";
-import { stageInfo } from "../lib/pipeline";
-import type { Application, Job } from "../types";
+import { stageInfo } from "@shared/pipeline";
+import type { Application, Job } from "@shared/types";
 import { invalidateHiring, qk } from "./queryKeys";
 import { useSessionStore } from "../stores/sessionStore";
 

@@ -8,7 +8,7 @@ import {
   markNotificationRead,
   markNotificationsUnread,
 } from "../lib/api";
-import type { AppNotification } from "../types";
+import type { AppNotification } from "@shared/types";
 import { qk } from "./queryKeys";
 
 export function useNotifications(userId: string | undefined) {

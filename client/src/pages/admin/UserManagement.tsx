@@ -39,7 +39,7 @@ import {
   type Role,
   type User,
   type UserStatus,
-} from "../../types";
+} from "@shared/types";
 
 const ROLE_COLOR: Record<Role, string> = {
   candidate: "var(--role-candidate)",

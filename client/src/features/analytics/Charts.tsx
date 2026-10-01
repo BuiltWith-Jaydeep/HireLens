@@ -16,7 +16,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import type { TrendPoint } from "../../types";
+import type { TrendPoint } from "@shared/types";
 import type { ColoredBar } from "./chartData";
 
 const AXIS = {

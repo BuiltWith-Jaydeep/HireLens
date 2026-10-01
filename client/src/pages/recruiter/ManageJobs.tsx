@@ -26,10 +26,10 @@ import {
 } from "../../components/ui";
 import { BriefcaseIcon, PlusIcon } from "../../components/ui/icons";
 import { CloseRequestModal } from "../../features/jobs/CloseRequestModal";
-import { capacity } from "../../lib/pipeline";
+import { capacity } from "@shared/pipeline";
 import { formatSalaryRange, timeAgo } from "../../lib/utils/format";
-import type { Job } from "../../types";
-import { JOB_TYPE_LABEL } from "../../types";
+import type { Job } from "@shared/types";
+import { JOB_TYPE_LABEL } from "@shared/types";
 
 export default function ManageJobs() {
   const user = useSessionStore((s) => s.user);

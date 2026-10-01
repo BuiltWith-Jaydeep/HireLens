@@ -2,10 +2,10 @@
 // The Kanban board is just getApplications(jobId) grouped by stage; every
 // application's stage belongs to its own job's pipeline.
 
-import type { Application, ApplicationRecord, Job } from "../../types";
-import { DECLINED_STAGE_ID, WITHDRAWN_STAGE_ID } from "../../types";
-import { checkMove, isOpenKind, stageInfo, APPLIED_STAGE_ID } from "../pipeline";
-import { scoreJobMatch } from "../scoring";
+import type { Application, ApplicationRecord, Job } from "@shared/types";
+import { DECLINED_STAGE_ID, WITHDRAWN_STAGE_ID } from "@shared/types";
+import { checkMove, isOpenKind, stageInfo, APPLIED_STAGE_ID } from "@shared/pipeline";
+import { scoreJobMatch } from "@shared/scoring";
 import { ApiError, latency, maybeFail, nextId } from "./client";
 import {
   companyAdmins,

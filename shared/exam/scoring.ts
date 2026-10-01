@@ -11,7 +11,7 @@ import type {
   ExamConfig,
   ExamResult,
   PassFail,
-} from "../../types";
+} from "../types/index.js";
 
 export const EXAM_NAME_MAX = 60;
 export const CATEGORY_NAME_MAX = 24;
@@ -101,7 +101,7 @@ export interface ResolvedScore {
   /** Blocking: the row can't be imported as it is. */
   error?: string;
   /** Non-blocking notes shown next to the row. */
-  warning?: string;
+  warning?: string | undefined;
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100;

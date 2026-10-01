@@ -28,8 +28,8 @@ import {
   UsersIcon,
 } from "../../components/ui/icons";
 import { timeAgo } from "../../lib/utils/format";
-import { capacity } from "../../lib/pipeline";
-import type { Application, Job } from "../../types";
+import { capacity } from "@shared/pipeline";
+import type { Application, Job } from "@shared/types";
 
 export default function RecruiterDashboard() {
   const user = useSessionStore((s) => s.user);

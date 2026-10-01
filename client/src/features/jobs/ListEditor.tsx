@@ -6,7 +6,7 @@ import { Button } from "../../components/ui";
 import { useLatest } from "../../hooks/useLatest";
 import { toast } from "../../stores/uiStore";
 import { PlusIcon, XIcon } from "../../components/ui/icons";
-import { LIST_ITEM_MAX, LIST_MAX } from "../../lib/validation/jobSchema";
+import { LIST_ITEM_MAX, LIST_MAX } from "@shared/validation/jobSchema";
 
 interface ListEditorProps {
   label: string;

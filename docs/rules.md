@@ -16,6 +16,7 @@
 - **Finish one role fully before starting the next** (Candidate → Recruiter → Admin). No three half-finished dashboards.
 - **Every page handles 4 states** — loading, success, empty, error (Part B, Rule 13).
 - **Validate with Zod**, share the schema so the backend can reuse it later.
+- **Rules used by both sides live in `shared/`** (types, Zod schemas, `pipeline.ts`, `scoring.ts`, `company/`, `exam/`) and are imported as `@shared/…` — never copied. Inside `shared/`: no React, no DOM, no Node-only APIs, relative imports end in `.js`, and the code must pass the server's strict type checks. Older mentions of `lib/pipeline.ts`, `lib/company/…`, `lib/exam/…` or `types/*.ts` in the docs mean the same files under `shared/`.
 - **Keep `main` demo-safe.** Feature work on branches; merge only when stable.
 - **Follow the access model exactly** ([signup-and-approval-flow.md](signup-and-approval-flow.md)): candidates self-register; a **company admin** registers the company and a **super-admin approves it**; a **recruiter** signs up matched to an existing company and **that company's admin approves**, or is created by the admin; the super-admin is seeded and enters only through the hidden gate.
 - **Every account proves its email with a code before it can log in** — candidates, recruiters, admins, invited recruiters (at first login), and anyone whose email was changed.
