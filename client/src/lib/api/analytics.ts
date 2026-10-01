@@ -17,9 +17,9 @@ import type {
   ProgressBucket,
   RecruiterAnalytics,
   TrendPoint,
-} from "../../types";
-import { BUCKET_LABEL, BUCKET_ORDER, bucketOf } from "../../types";
-import { OUTCOME_STAGE_IDS, capacity, sorted, stageInfo } from "../pipeline";
+} from "@shared/types";
+import { BUCKET_LABEL, BUCKET_ORDER, bucketOf } from "@shared/types";
+import { OUTCOME_STAGE_IDS, capacity, sorted, stageInfo } from "@shared/pipeline";
 import { ApiError, clone, latency, maybeFail } from "./client";
 import { requireAdmin } from "./internal";
 import { db } from "./store";

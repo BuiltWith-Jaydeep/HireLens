@@ -8,8 +8,8 @@ import { useState } from "react";
 import { Button, Modal, TextAreaField } from "../../components/ui";
 import { WarningIcon } from "../../components/ui/icons";
 import { DECLINE_REASON_MAX } from "../../lib/api";
-import type { CapacityState } from "../../lib/pipeline";
-import type { Application, StageInfo } from "../../types";
+import type { CapacityState } from "@shared/pipeline";
+import type { Application, StageInfo } from "@shared/types";
 
 interface MoveConfirmModalProps {
   app: Application;

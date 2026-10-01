@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import JobForm from "./JobForm";
 import { renderApp } from "../../test/render";
 import { getApplications, getJob, getRecruiterJobs, updateApplicationStage } from "../../lib/api";
-import { sorted } from "../../lib/pipeline";
+import { sorted } from "@shared/pipeline";
 
 const newForm = () =>
   renderApp(<JobForm />, {

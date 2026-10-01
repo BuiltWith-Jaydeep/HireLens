@@ -7,7 +7,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { DEMO_USERS, useSessionStore, type DemoRole } from "../stores/sessionStore";
 import { Toaster } from "../components/ui";
-import type { User } from "../types";
+import type { User } from "@shared/types";
 
 interface Options {
   /** Sign in as this role's demo user (or a specific user). */

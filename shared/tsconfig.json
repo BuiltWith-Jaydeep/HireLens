@@ -1,0 +1,22 @@
+{
+  // Deliberately no DOM lib and no Node types: this code must run in the browser AND on the server.
+  "compilerOptions": {
+    "noEmit": true,
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "target": "esnext",
+    "lib": ["esnext"],
+    "types": [],
+    "strict": true,
+    // Same strictness as the server, which compiles these files too.
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "moduleDetection": "force",
+    "skipLibCheck": true
+  },
+  "include": ["."],
+  // Tests are run and type-checked by the client (Vitest lives there).
+  "exclude": ["node_modules", "**/*.test.ts"]
+}

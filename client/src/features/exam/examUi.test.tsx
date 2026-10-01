@@ -11,9 +11,9 @@ import KanbanBoard from "../../pages/recruiter/KanbanBoard";
 import { PipelineBuilder } from "../jobs/PipelineBuilder";
 import { renderApp } from "../../test/render";
 import { getApplications, getExamResults } from "../../lib/api";
-import { sorted, validatePipeline } from "../../lib/pipeline";
+import { sorted, validatePipeline } from "@shared/pipeline";
 import { GLOBAL_TEMPLATES, fromTemplate } from "../../test/fixtures";
-import type { PipelineStage } from "../../types";
+import type { PipelineStage } from "@shared/types";
 
 const board = (jobId: string) =>
   renderApp(<KanbanBoard />, { as: "recruiter", route: `/recruiter/jobs/${jobId}/board`, path: "/recruiter/jobs/:id/board" });

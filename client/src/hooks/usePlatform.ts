@@ -28,7 +28,7 @@ import {
   updateIndustry,
   updatePipelineTemplate,
 } from "../lib/api";
-import type { CompanyKeyFieldsInput, CompanyProfileInput, PipelineTemplateInput } from "../types";
+import type { CompanyKeyFieldsInput, CompanyProfileInput, PipelineTemplateInput } from "@shared/types";
 import { useSessionStore } from "../stores/sessionStore";
 import { invalidateHiring, qk } from "./queryKeys";
 

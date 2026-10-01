@@ -29,7 +29,7 @@ import { PipelineBoard } from "../../features/kanban/PipelineBoard";
 import { EvaluationPanel } from "../../features/kanban/EvaluationPanel";
 import { FinalizeCloseModal } from "../../features/admin/FinalizeCloseModal";
 import { formatDate, formatSalaryRange, timeAgo } from "../../lib/utils/format";
-import { JOB_TYPE_LABEL } from "../../types";
+import { JOB_TYPE_LABEL } from "@shared/types";
 
 export default function AdminJobDetail() {
   const { id } = useParams<{ id: string }>();

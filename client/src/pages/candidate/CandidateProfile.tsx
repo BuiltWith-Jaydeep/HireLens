@@ -32,7 +32,7 @@ import { FileTextIcon, UploadIcon, XIcon } from "../../components/ui/icons";
 import {
   profileSchema,
   type ProfileFormValues,
-} from "../../lib/validation/formSchemas";
+} from "@shared/validation/formSchemas";
 import { ApiError, uploadResume, validateResume } from "../../lib/api";
 import { ResumeScoreCard } from "../../features/ai/ResumeScoreCard";
 import { formatFileSize, formatPhone, normalizePhone, timeAgo } from "../../lib/utils/format";

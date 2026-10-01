@@ -30,7 +30,7 @@ import { cn } from "../../lib/utils";
 import { RecruiterFormModal } from "../../features/admin/RecruiterFormModal";
 import { TempPasswordModal } from "../../features/admin/TempPasswordModal";
 import type { RecruiterSummary } from "../../lib/api";
-import { USER_STATUS_COLOR, USER_STATUS_LABEL, type User, type UserStatus } from "../../types";
+import { USER_STATUS_COLOR, USER_STATUS_LABEL, type User, type UserStatus } from "@shared/types";
 
 export default function Recruiters() {
   const [params, setParams] = useSearchParams();

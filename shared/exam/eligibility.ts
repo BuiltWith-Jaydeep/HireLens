@@ -2,9 +2,9 @@
 // Shared by the import preview (to explain) and the adapter (to enforce), so
 // the two can never disagree. Configured per exam stage (ExamEligibility).
 
-import type { ExamConfig, Job, PipelineStage } from "../../types";
-import { EXAM_ELIGIBILITY_LABEL } from "../../types";
-import { stageInfo } from "../pipeline";
+import type { ExamConfig, Job, PipelineStage } from "../types/index.js";
+import { EXAM_ELIGIBILITY_LABEL } from "../types/index.js";
+import { stageInfo } from "../pipeline.js";
 
 export type EligibilityCheck = { ok: true } | { ok: false; reason: string };
 

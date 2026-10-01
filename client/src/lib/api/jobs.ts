@@ -15,8 +15,8 @@
 // to the admin's own company; the public board shows only ACTIVE companies'
 // published jobs; close-request notices go only to that company's admin.
 
-import type { Job, JobInput, JobStatus, JobType, Role, StageMoves } from "../../types";
-import { REJECTED_STAGE_ID } from "../../types";
+import type { Job, JobInput, JobStatus, JobType, Role, StageMoves } from "@shared/types";
+import { REJECTED_STAGE_ID } from "@shared/types";
 import {
   capacity,
   isOpenKind,
@@ -27,7 +27,7 @@ import {
   validatePipeline,
   type CapacityState,
   type CloseChoice,
-} from "../pipeline";
+} from "@shared/pipeline";
 import { ApiError, clone, latency, maybeFail, nextId } from "./client";
 import {
   capacityOf,

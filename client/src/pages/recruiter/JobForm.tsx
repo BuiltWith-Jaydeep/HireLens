@@ -51,7 +51,7 @@ import {
   draftTitleSchema,
   jobSchema,
   type JobFormValues,
-} from "../../lib/validation/jobSchema";
+} from "@shared/validation/jobSchema";
 import {
   buildPipeline,
   defaultTemplate,
@@ -59,7 +59,7 @@ import {
   occupiedRemovedStages,
   pipelineFromTemplate,
   validatePipeline,
-} from "../../lib/pipeline";
+} from "@shared/pipeline";
 import { compactINR, parseSalary } from "../../lib/utils/format";
 import { cn } from "../../lib/utils";
 import {
@@ -72,7 +72,7 @@ import {
   type PipelineStage,
   type PipelineTemplate,
   type StageMoves,
-} from "../../types";
+} from "@shared/types";
 
 const TYPE_OPTIONS = (Object.keys(JOB_TYPE_LABEL) as JobType[]).map((t) => ({
   value: t,

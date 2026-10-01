@@ -29,7 +29,7 @@ import {
   updateApplicationStage,
   updateJob,
 } from "../lib/api";
-import { FINAL_STAGE_ID, normalizeOrder, sorted } from "../lib/pipeline";
+import { FINAL_STAGE_ID, normalizeOrder, sorted } from "@shared/pipeline";
 import { applyMany, jobInput, latestCode, stageId, STAGES_A, STAGES_B } from "./fixtures";
 
 describe("HireLens end to end (frontend phase)", () => {

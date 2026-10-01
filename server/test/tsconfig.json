@@ -1,0 +1,9 @@
+{
+  // Tests run under bun, so they (and only they) get Bun's types.
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "paths": { "@shared/*": ["../../shared/*"] },
+    "types": ["node", "bun"]
+  },
+  "include": ["."]
+}

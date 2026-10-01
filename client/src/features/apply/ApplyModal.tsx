@@ -16,8 +16,8 @@ import { Button, ConfirmModal, Modal, Progress, TextAreaField } from "../../comp
 import { CheckIcon, FileTextIcon, UploadIcon, XIcon } from "../../components/ui/icons";
 import { formatFileSize } from "../../lib/utils/format";
 import { uploadResume, validateResume } from "../../lib/api";
-import { COVER_NOTE_MAX } from "../../lib/validation/formSchemas";
-import type { Job } from "../../types";
+import { COVER_NOTE_MAX } from "@shared/validation/formSchemas";
+import type { Job } from "@shared/types";
 import { cn } from "../../lib/utils";
 
 interface ApplyModalProps {

@@ -15,7 +15,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { unlockSuperAdmin } from "../../lib/api";
 import { createLoopTracker } from "../../lib/gesture/loop";
-import type { User } from "../../types";
+import type { User } from "@shared/types";
 
 type Phase = "idle" | "focus" | "ask" | "checking" | "dissolve" | "granted";
 

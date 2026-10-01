@@ -26,7 +26,7 @@ import {
 import { BriefcaseIcon, SearchIcon } from "../../components/ui/icons";
 import { timeAgo } from "../../lib/utils/format";
 import type { JobOverview } from "../../lib/api";
-import { JOB_STATUS_LABEL, JOB_TYPE_LABEL, type JobStatus } from "../../types";
+import { JOB_STATUS_LABEL, JOB_TYPE_LABEL, type JobStatus } from "@shared/types";
 
 const STATUS_FILTERS: (JobStatus | "all")[] = ["all", "closing", "published", "draft", "closed"];
 

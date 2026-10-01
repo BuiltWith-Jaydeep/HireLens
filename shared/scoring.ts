@@ -8,7 +8,7 @@
 // the same file always gets the same score and every UI state can be built
 // and tested. Nothing here is real AI — see docs (AI resume scoring).
 
-import type { ResumeScore } from "../types";
+import type { ResumeScore } from "./types/index.js";
 
 /** Below this the mock treats the PDF as having no extractable text — the
  *  same case the backend reports for scanned/image-only PDFs. */
@@ -49,7 +49,7 @@ function pick<T>(list: T[], n: number, seed: number): T[] {
   const pool = [...list];
   while (out.length < n && pool.length) {
     s = Math.imul(s ^ (s >>> 13), 0x5bd1e995) >>> 0;
-    out.push(pool.splice(s % pool.length, 1)[0]);
+    out.push(pool.splice(s % pool.length, 1)[0]!);
   }
   return out;
 }

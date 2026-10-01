@@ -7,7 +7,7 @@ import { Eye, EyeOff, Mail, Lock, Phone, User, FileText } from "lucide-react";
 import { SignupResumeScore } from "../ai/SignupResumeScore";
 import { registerCandidate } from "../../lib/api";
 import { humanizeError } from "../../components/ui/humanizeError";
-import { PERSON_NAME_MESSAGE, isPersonName } from "../../lib/validation/names";
+import { PERSON_NAME_MESSAGE, isPersonName } from "@shared/validation/names";
 
 // Form schemas
 const step1Schema = z.object({

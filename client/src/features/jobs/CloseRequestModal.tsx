@@ -4,7 +4,7 @@
 // admin finalizes it.
 
 import { Button, CapacityMeter, Modal } from "../../components/ui";
-import type { CapacityState } from "../../lib/pipeline";
+import type { CapacityState } from "@shared/pipeline";
 
 interface CloseRequestModalProps {
   jobTitle: string;

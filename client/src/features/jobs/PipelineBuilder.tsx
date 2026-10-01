@@ -56,12 +56,12 @@ import {
   pipelineFromTemplate,
   sorted,
   type PipelineIssue,
-} from "../../lib/pipeline";
-import { validateExamConfig } from "../../lib/exam/scoring";
+} from "@shared/pipeline";
+import { validateExamConfig } from "@shared/exam/scoring";
 import { cn } from "../../lib/utils";
-import type { ExamConfig, PipelineStage, PipelineTemplate } from "../../types";
+import type { ExamConfig, PipelineStage, PipelineTemplate } from "@shared/types";
 import { ExamStageConfig } from "../exam/ExamStageConfig";
-import { stageColor } from "../../types";
+import { stageColor } from "@shared/types";
 
 interface PipelineBuilderProps {
   value: PipelineStage[];

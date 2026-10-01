@@ -16,8 +16,8 @@ import {
   type AdminJobFilters,
   type JobFilters,
 } from "../lib/api";
-import type { CloseChoice } from "../lib/pipeline";
-import type { JobInput, StageMoves } from "../types";
+import type { CloseChoice } from "@shared/pipeline";
+import type { JobInput, StageMoves } from "@shared/types";
 import { invalidateHiring, qk } from "./queryKeys";
 import { useSessionStore } from "../stores/sessionStore";
 

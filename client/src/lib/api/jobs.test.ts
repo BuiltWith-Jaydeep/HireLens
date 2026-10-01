@@ -13,7 +13,7 @@ import {
   createJob,
 } from "./index";
 import { applyMany, createJobs, jobInput, stageId, STAGES_A } from "../../test/fixtures";
-import { FINAL_STAGE_ID, buildPipeline, newStageId, normalizeOrder, sorted } from "../pipeline";
+import { FINAL_STAGE_ID, buildPipeline, newStageId, normalizeOrder, sorted } from "@shared/pipeline";
 
 describe("creating jobs with their own pipeline", () => {
   it("stores each job's pipeline independently", async () => {

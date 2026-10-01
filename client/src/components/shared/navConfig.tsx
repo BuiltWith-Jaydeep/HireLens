@@ -2,7 +2,7 @@
 // sidebar, the tablet rail and the mobile drawer/bottom bar.
 
 import type { ReactNode } from "react";
-import type { Role } from "../../types";
+import type { Role } from "@shared/types";
 import {
   AuditIcon,
   BellIcon,

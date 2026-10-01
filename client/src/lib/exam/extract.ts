@@ -9,8 +9,9 @@
 //                   image-only → simulated OCR
 // The PDF/OCR paths are frontend-phase SIMULATIONS (see mockOcr.ts).
 
-import type { ExamSource } from "../../types";
-import { cellText } from "./normalize";
+import type { ExamSource } from "@shared/types";
+import { cellText } from "@shared/exam/normalize";
+import type { ExtractedSheet } from "@shared/exam/preview";
 import { parseTextTable, simulateExtraction, type SimulationRosterEntry } from "./mockOcr";
 
 export const MAX_EXAM_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
@@ -47,13 +48,7 @@ export function validateExamFile(file: { name: string; size: number }): string |
   return null;
 }
 
-export interface ExtractedSheet {
-  name: string;
-  rows: string[][];
-  /** The row number each row has in the file (1-based), so the preview can
-   *  say "row 14" and mean the row the recruiter sees in Excel. */
-  rowNumbers: number[];
-}
+export type { ExtractedSheet };
 
 export interface Extracted {
   source: ExamSource;

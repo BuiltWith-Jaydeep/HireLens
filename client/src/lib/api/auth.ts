@@ -26,18 +26,18 @@ import type {
   CompanySize,
   Industry,
   User,
-} from "../../types";
+} from "@shared/types";
 import {
   ADMIN_DESIGNATIONS,
   COMPANY_SIZES,
   OTHER_INDUSTRY_ID,
   RECRUITER_DESIGNATIONS,
-} from "../../types";
-import { companyRequestFlags, matchCompany, recruiterRequestFlags } from "../company/matching";
-import { companyNameKey, linkedInKey, normalizeWebsite, parseWebUrl, websiteKey } from "../company/normalize";
+} from "@shared/types";
+import { companyRequestFlags, matchCompany, recruiterRequestFlags } from "@shared/company/matching";
+import { companyNameKey, linkedInKey, normalizeWebsite, parseWebUrl, websiteKey } from "@shared/company/normalize";
 import { sha256Hex } from "../crypto/sha256";
 import { superadminPassphraseHash } from "../config";
-import { scoreResumeGeneral } from "../scoring";
+import { scoreResumeGeneral } from "@shared/scoring";
 import { formatDateTime } from "../utils/format";
 import { ApiError, clone, latency, maybeFail, nextId } from "./client";
 import {

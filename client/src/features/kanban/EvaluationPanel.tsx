@@ -34,15 +34,15 @@ import {
   SparklesIcon,
   XIcon,
 } from "../../components/ui/icons";
-import { allowedTargets, stageInfo } from "../../lib/pipeline";
+import { allowedTargets, stageInfo } from "@shared/pipeline";
 import {
   evaluationSchema,
   type EvaluationFormValues,
-} from "../../lib/validation/formSchemas";
+} from "@shared/validation/formSchemas";
 import { formatDateTime, formatFileSize } from "../../lib/utils/format";
-import type { Application, ExamResult, Job } from "../../types";
+import type { Application, ExamResult, Job } from "@shared/types";
 import { ExamResultsSection } from "../exam/ExamResultsSection";
-import { DECLINED_STAGE_ID, NOTE_MAX_LENGTH, REJECTED_STAGE_ID } from "../../types";
+import { DECLINED_STAGE_ID, NOTE_MAX_LENGTH, REJECTED_STAGE_ID } from "@shared/types";
 
 interface EvaluationPanelProps {
   app: Application | null;

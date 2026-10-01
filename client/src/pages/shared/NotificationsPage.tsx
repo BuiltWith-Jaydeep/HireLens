@@ -24,8 +24,8 @@ import {
 } from "../../components/ui";
 import { BellIcon, CheckIcon } from "../../components/ui/icons";
 import { timeAgo } from "../../lib/utils/format";
-import type { AppNotification } from "../../types";
-import { NOTIFICATION_KIND_LABEL } from "../../types";
+import type { AppNotification } from "@shared/types";
+import { NOTIFICATION_KIND_LABEL } from "@shared/types";
 import { cn } from "../../lib/utils";
 
 export default function NotificationsPage() {

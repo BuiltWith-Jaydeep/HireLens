@@ -3,7 +3,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { commitExamImport, getExamImports, getExamResults } from "../lib/api";
-import type { ExamImportInput } from "../types";
+import type { ExamImportInput } from "@shared/types";
 import { qk } from "./queryKeys";
 
 export function useExamResults(jobId: string | undefined) {

@@ -12,9 +12,9 @@ import { Button, Modal, TextField, humanizeError } from "../../components/ui";
 import {
   createRecruiterSchema,
   type CreateRecruiterValues,
-} from "../../lib/validation/formSchemas";
+} from "@shared/validation/formSchemas";
 import { formatPhone, normalizePhone } from "../../lib/utils/format";
-import type { User } from "../../types";
+import type { User } from "@shared/types";
 
 interface RecruiterFormModalProps {
   /** Omit to create a new recruiter. */

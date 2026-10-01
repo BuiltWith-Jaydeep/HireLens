@@ -5,8 +5,8 @@
 import { useMemo, useState } from "react";
 import { Button, Modal } from "../../components/ui";
 import { WarningIcon } from "../../components/ui/icons";
-import { sorted, stageInfo } from "../../lib/pipeline";
-import type { PipelineStage, StageMoves } from "../../types";
+import { sorted, stageInfo } from "@shared/pipeline";
+import type { PipelineStage, StageMoves } from "@shared/types";
 
 interface RemoveStagesDialogProps {
   open: boolean;

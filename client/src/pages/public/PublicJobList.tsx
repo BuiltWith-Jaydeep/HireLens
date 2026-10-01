@@ -17,8 +17,8 @@ import {
 } from "../../components/ui";
 import { BriefcaseIcon, SearchIcon } from "../../components/ui/icons";
 import { didYouMean } from "../../lib/utils/format";
-import type { JobType } from "../../types";
-import { JOB_TYPE_LABEL } from "../../types";
+import type { JobType } from "@shared/types";
+import { JOB_TYPE_LABEL } from "@shared/types";
 
 const TYPE_OPTIONS: { value: JobType | "all"; label: string }[] = [
   { value: "all", label: "All types" },

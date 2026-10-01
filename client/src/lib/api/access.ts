@@ -9,7 +9,7 @@
 // emailed the reason and may apply again after the cooldown. Unreviewed
 // requests expire after `pendingTtlDays`.
 
-import type { AccessRequestView } from "../../types";
+import type { AccessRequestView } from "@shared/types";
 import { ApiError, latency, maybeFail } from "./client";
 import { audit, notify, requireAdmin, sendEmail, sweepExpired } from "./internal";
 import { db } from "./store";

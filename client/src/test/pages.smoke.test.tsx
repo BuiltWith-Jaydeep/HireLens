@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { screen } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { renderApp } from "./render";
-import type { User } from "../types";
+import type { User } from "@shared/types";
 import type { DemoRole } from "../stores/sessionStore";
 
 import CandidateDashboard from "../pages/candidate/CandidateDashboard";

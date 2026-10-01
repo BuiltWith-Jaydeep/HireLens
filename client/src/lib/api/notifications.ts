@@ -2,7 +2,7 @@
 // written by other flows (mainly stage changes). See pages-and-dataflow.md
 // Scenario D.
 
-import type { AppNotification } from "../../types";
+import type { AppNotification } from "@shared/types";
 import { clone, latency, maybeFail } from "./client";
 import { db } from "./store";
 

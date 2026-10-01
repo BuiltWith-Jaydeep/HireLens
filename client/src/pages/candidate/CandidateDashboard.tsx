@@ -26,7 +26,7 @@ import {
   SparklesIcon,
 } from "../../components/ui/icons";
 import { timeAgo } from "../../lib/utils/format";
-import type { Application } from "../../types";
+import type { Application } from "@shared/types";
 
 export default function CandidateDashboard() {
   const user = useSessionStore((s) => s.user);

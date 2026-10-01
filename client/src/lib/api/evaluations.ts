@@ -4,7 +4,7 @@
 // candidate side never fetches evaluations at all (pages-and-dataflow.md
 // Scenario C); the backend enforces this with RBAC later.
 
-import type { Evaluation, EvaluationInput } from "../../types";
+import type { Evaluation, EvaluationInput } from "@shared/types";
 import { ApiError, clone, latency, maybeFail, nextId } from "./client";
 import { db } from "./store";
 

@@ -2,7 +2,7 @@
 // tables and tunable settings. Each is a database table in the backend phase
 // (docs/architecture.md §6) — nothing here is a constant in a component.
 
-import type { Role } from "./user";
+import type { Role } from "./user.js";
 
 // ------------------------------------------------------------- audit log ---
 

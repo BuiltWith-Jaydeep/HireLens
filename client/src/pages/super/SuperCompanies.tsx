@@ -22,7 +22,7 @@ import { RejectRequestModal } from "../../features/access/RejectRequestModal";
 import { useCompanies, useSetCompanyStatus } from "../../hooks/usePlatform";
 import type { CompanyListItem } from "../../lib/api";
 import { toast } from "../../stores/uiStore";
-import { COMPANY_SIZE_LABEL, COMPANY_STATUS_COLOR, COMPANY_STATUS_LABEL, type CompanyStatus } from "../../types";
+import { COMPANY_SIZE_LABEL, COMPANY_STATUS_COLOR, COMPANY_STATUS_LABEL, type CompanyStatus } from "@shared/types";
 
 export default function SuperCompanies() {
   const companies = useCompanies();

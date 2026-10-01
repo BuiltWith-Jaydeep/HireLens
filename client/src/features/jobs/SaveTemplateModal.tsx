@@ -6,9 +6,9 @@ import { useState } from "react";
 import { Button, Modal, TextAreaField, TextField, humanizeError } from "../../components/ui";
 import { useCreateTemplate } from "../../hooks/usePlatform";
 import { TEMPLATE_DESCRIPTION_MAX, TEMPLATE_NAME_MAX } from "../../lib/api";
-import { isExam, sorted } from "../../lib/pipeline";
+import { isExam, sorted } from "@shared/pipeline";
 import { toast } from "../../stores/uiStore";
-import type { PipelineStage } from "../../types";
+import type { PipelineStage } from "@shared/types";
 import { PipelinePreview } from "./PipelineBuilder";
 
 export function SaveTemplateModal({ pipeline, onClose }: { pipeline: PipelineStage[]; onClose: () => void }) {

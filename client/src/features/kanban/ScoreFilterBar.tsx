@@ -4,8 +4,8 @@
 // sight of how many candidates each band holds.
 
 import { cn } from "../../lib/utils";
-import { SCORE_BAND_LABEL, scoreBand, type ScoreBand } from "../../lib/scoring";
-import type { Application } from "../../types";
+import { SCORE_BAND_LABEL, scoreBand, type ScoreBand } from "@shared/scoring";
+import type { Application } from "@shared/types";
 import type { CardSort } from "./boardModel";
 
 const BANDS: ScoreBand[] = ["all", "high", "mid", "low", "none"];

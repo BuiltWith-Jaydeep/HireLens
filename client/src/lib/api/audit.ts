@@ -2,7 +2,7 @@
 // internal.audit(). A company admin reads only their company's rows; the
 // super-admin reads every row. Rows never contain candidate data.
 
-import type { AuditEntry } from "../../types";
+import type { AuditEntry } from "@shared/types";
 import { ApiError, clone, latency, maybeFail } from "./client";
 import { db } from "./store";
 

@@ -9,7 +9,7 @@
 // On a shared host (sites.google.com, *.wixsite.com…) the domain says nothing
 // about the company, so the key keeps the site's own part and is flagged.
 
-import type { MatchingLookups } from "../../types";
+import type { MatchingLookups } from "../types/index.js";
 
 /** Parse a URL a person typed ("acme.com", "http://acme.com/x"). Null when it
  *  can't be a web address. */

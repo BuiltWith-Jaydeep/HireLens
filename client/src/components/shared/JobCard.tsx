@@ -1,8 +1,8 @@
 // Job card used on the public listings grid and the candidate's browse view.
 
 import { Link } from "react-router-dom";
-import type { Job } from "../../types";
-import { JOB_TYPE_LABEL } from "../../types";
+import type { Job } from "@shared/types";
+import { JOB_TYPE_LABEL } from "@shared/types";
 import { formatSalaryRange, timeAgo } from "../../lib/utils/format";
 import { Badge } from "../ui";
 import { BuildingIcon, MapPinIcon } from "../ui/icons";

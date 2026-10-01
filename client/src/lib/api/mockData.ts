@@ -28,10 +28,10 @@ import type {
   PipelineStage,
   StageEvent,
   User,
-} from "../../types";
-import { REJECTED_STAGE_ID, WITHDRAWN_STAGE_ID } from "../../types";
-import { stageInfo } from "../pipeline";
-import { scoreJobMatch, scoreResumeGeneral } from "../scoring";
+} from "@shared/types";
+import { REJECTED_STAGE_ID, WITHDRAWN_STAGE_ID } from "@shared/types";
+import { stageInfo } from "@shared/pipeline";
+import { scoreJobMatch, scoreResumeGeneral } from "@shared/scoring";
 
 /** Dates are generated relative to "now" so the demo never looks stale. */
 const DAY = 86400000;

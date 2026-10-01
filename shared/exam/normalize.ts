@@ -3,7 +3,7 @@
 // nothing about candidates, stages or scores: matching and score calculation
 // happen later, in their own modules.
 
-import type { ColumnMapping, ExamField } from "./columns";
+import type { ColumnMapping, ExamField } from "./columns.js";
 
 export interface ParsedRow {
   /** Index in the data rows (0-based). */
@@ -125,8 +125,8 @@ export function parseRows(rows: string[][], mapping: ColumnMapping, rowNumbers: 
     if (absent) {
       obtained = null;
     } else if (slash) {
-      obtained = parseNumber(slash[1]);
-      total = parseNumber(slash[2]);
+      obtained = parseNumber(slash[1]!);
+      total = parseNumber(slash[2]!);
     } else if (!isBlank(obtainedRaw)) {
       if (/%\s*$/.test(obtainedRaw) && mapping.percentage == null) {
         // The "Score" column actually holds a percentage.
@@ -192,5 +192,5 @@ export function parseRows(rows: string[][], mapping: ColumnMapping, rowNumbers: 
 export function isFooterOrEmpty(row: string[]): boolean {
   const cells = row.map(cellText).filter((c) => c);
   if (!cells.length) return true;
-  return cells.length <= 3 && /^(total|grand total|average|avg|mean|summary|count)\b/i.test(cells[0]);
+  return cells.length <= 3 && /^(total|grand total|average|avg|mean|summary|count)\b/i.test(cells[0]!);
 }

@@ -13,8 +13,8 @@ import {
   finalizeJobClose,
 } from "./index";
 import { applyMany, createJobs, stageId } from "../../test/fixtures";
-import { FINAL_STAGE_ID } from "../pipeline";
-import { DECLINED_STAGE_ID, REJECTED_STAGE_ID, WITHDRAWN_STAGE_ID } from "../../types";
+import { FINAL_STAGE_ID } from "@shared/pipeline";
+import { DECLINED_STAGE_ID, REJECTED_STAGE_ID, WITHDRAWN_STAGE_ID } from "@shared/types";
 import { db } from "./store";
 
 /** Walk an application forward to the job's final stage one step at a time. */

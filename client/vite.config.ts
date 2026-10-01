@@ -1,6 +1,10 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { fileURLToPath } from 'node:url'
+
+// Rules shared with the server live outside client/ (phases.md B2).
+const shared = fileURLToPath(new URL('../shared', import.meta.url))
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -8,4 +12,16 @@ export default defineConfig({
     react(),
     tailwindcss(),
   ],
+  resolve: {
+    alias: { '@shared': shared },
+    // shared/ has its own node_modules; the app must still use ONE copy of each.
+    dedupe: ['zod', 'vitest'],
+  },
+  // Same-origin /api in dev, like production on Vercel (not used until phases.md B4).
+  server: {
+    fs: { allow: ['.', shared] },
+    proxy: {
+      '/api': 'http://localhost:5000',
+    },
+  },
 })

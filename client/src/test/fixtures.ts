@@ -3,9 +3,9 @@
 //   Job B: Applied → Technical Interview → Coding Round → HR Interview → Selected
 
 import { applyToJob, createJob, getOutbox, type ApiError } from "../lib/api";
-import { buildPipeline, pipelineFromTemplate } from "../lib/pipeline";
+import { buildPipeline, pipelineFromTemplate } from "@shared/pipeline";
 import { mockTemplates } from "../lib/api/mockPlatform";
-import type { Job, JobInput } from "../types";
+import type { Job, JobInput } from "@shared/types";
 
 export function jobInput(
   title: string,

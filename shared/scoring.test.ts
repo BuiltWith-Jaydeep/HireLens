@@ -5,7 +5,7 @@ import {
   scoreBand,
   scoreJobMatch,
   scoreResumeGeneral,
-} from "./scoring";
+} from "./scoring.js";
 
 describe("scoreResumeGeneral (mock of Gemini general score)", () => {
   it("returns a 0–100 score with 2–3 feedback bullets", () => {

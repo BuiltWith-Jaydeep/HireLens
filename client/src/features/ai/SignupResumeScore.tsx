@@ -8,7 +8,7 @@ import { useEffect } from "react";
 import { Sparkles } from "lucide-react";
 import { useScoreResume } from "../../hooks/useUsers";
 import { humanizeError } from "../../components/ui";
-import { scoreVerdict } from "../../lib/scoring";
+import { scoreVerdict } from "@shared/scoring";
 
 export function SignupResumeScore({ file }: { file: File | undefined }) {
   const score = useScoreResume();

@@ -23,8 +23,8 @@ import type {
   ResumeScore,
   User,
   UserStatus,
-} from "../../types";
-import { scoreResumeGeneral, UnreadableResumeError } from "../scoring";
+} from "@shared/types";
+import { scoreResumeGeneral, UnreadableResumeError } from "@shared/scoring";
 import { ApiError, clone, latency, maybeFail, nextId } from "./client";
 import { audit, capacityOf, findCompany, notify, publicUser, requireAdmin, sendEmail } from "./internal";
 import { db } from "./store";

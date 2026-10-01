@@ -1,9 +1,9 @@
 // Pure helpers behind the Kanban board: which columns a job's board has, and
 // how the AI-score filter and sort pick the visible cards.
 
-import { OUTCOME_STAGE_IDS, sorted, stageInfo } from "../../lib/pipeline";
-import { scoreBand, type ScoreBand } from "../../lib/scoring";
-import type { Application, Job, StageInfo } from "../../types";
+import { OUTCOME_STAGE_IDS, sorted, stageInfo } from "@shared/pipeline";
+import { scoreBand, type ScoreBand } from "@shared/scoring";
+import type { Application, Job, StageInfo } from "@shared/types";
 
 export type CardSort = "newest" | "match" | "evaluation";
 

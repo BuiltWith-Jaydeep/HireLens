@@ -23,8 +23,8 @@ import {
 } from "../../components/ui";
 import { FileTextIcon } from "../../components/ui/icons";
 import { formatDate, timeAgo } from "../../lib/utils/format";
-import type { Application, ProgressBucket } from "../../types";
-import { BUCKET_LABEL, BUCKET_ORDER, bucketOf } from "../../types";
+import type { Application, ProgressBucket } from "@shared/types";
+import { BUCKET_LABEL, BUCKET_ORDER, bucketOf } from "@shared/types";
 
 type SortKey = "recent" | "oldest" | "stage";
 

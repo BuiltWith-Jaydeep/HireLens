@@ -8,8 +8,8 @@
 
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import type { Application } from "../../types";
-import type { ExamResultView } from "../../lib/exam/scoring";
+import type { Application } from "@shared/types";
+import type { ExamResultView } from "@shared/exam/scoring";
 import { ExamResultLine } from "../exam/ExamBits";
 import { Avatar, MatchScoreBadge, ScoreBadge } from "../../components/ui";
 import { GripIcon, LockIcon } from "../../components/ui/icons";

@@ -13,8 +13,8 @@
 //
 // Recruiter/admin only — no candidate-facing adapter returns exam results.
 
-import type { ExamImport, ExamImportInput, ExamResult } from "../../types";
-import { checkEligibility, isExamStage } from "../exam/eligibility";
+import type { ExamImport, ExamImportInput, ExamResult } from "@shared/types";
+import { checkEligibility, isExamStage } from "@shared/exam/eligibility";
 import { ApiError, clone, latency, maybeFail, nextId } from "./client";
 import { db } from "./store";
 

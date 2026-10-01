@@ -27,7 +27,7 @@ import {
   MapPinIcon,
 } from "../../components/ui/icons";
 import { formatSalaryRange, timeAgo } from "../../lib/utils/format";
-import { JOB_TYPE_LABEL } from "../../types";
+import { JOB_TYPE_LABEL } from "@shared/types";
 
 export default function JobDetail() {
   const { id } = useParams<{ id: string }>();
@@ -251,7 +251,7 @@ function ApplyAction({
   compact,
 }: {
   closed: boolean;
-  existingStage?: import("../../types").StageInfo;
+  existingStage?: import("@shared/types").StageInfo;
   isCandidate: boolean;
   loggedOut: boolean;
   onApply: () => void;

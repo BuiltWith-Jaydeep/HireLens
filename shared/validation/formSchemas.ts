@@ -3,8 +3,8 @@
 // touched.
 
 import { z } from "zod";
-import { NOTE_MAX_LENGTH } from "../../types";
-import { PERSON_NAME_MESSAGE, isPersonName } from "./names";
+import { NOTE_MAX_LENGTH } from "../types/index.js";
+import { PERSON_NAME_MESSAGE, isPersonName } from "./names.js";
 
 /** Recruiter's score + note on a candidate. */
 export const evaluationSchema = z.object({

@@ -1,8 +1,8 @@
 // Shapes the analytics data into the colored bars the charts draw.
 // Cross-job data uses progress buckets; one job's view uses its real stages.
 
-import type { BucketCount, BucketTime, JobStageStat } from "../../types";
-import { BUCKET_COLOR, stageColor } from "../../types";
+import type { BucketCount, BucketTime, JobStageStat } from "@shared/types";
+import { BUCKET_COLOR, stageColor } from "@shared/types";
 
 /** One labelled, colored bar — what every stage/bucket chart draws. */
 export interface ColoredBar {

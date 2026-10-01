@@ -19,14 +19,14 @@ import { Eye, EyeOff, Globe, Lock, Mail, Phone } from "lucide-react";
 import { ApiError, requestRecruiterAccess } from "../../lib/api";
 import { humanizeError } from "../../components/ui/humanizeError";
 import { useSignupOptions } from "../../hooks/usePlatform";
-import { linkedInKey, parseWebUrl } from "../../lib/company/normalize";
-import { PERSON_NAME_MESSAGE, isPersonName } from "../../lib/validation/names";
+import { linkedInKey, parseWebUrl } from "@shared/company/normalize";
+import { PERSON_NAME_MESSAGE, isPersonName } from "@shared/validation/names";
 import {
   COMPANY_SIZES,
   COMPANY_SIZE_LABEL,
   OTHER_INDUSTRY_ID,
   RECRUITER_DESIGNATIONS,
-} from "../../types";
+} from "@shared/types";
 import {
   BackButton,
   FieldError,
