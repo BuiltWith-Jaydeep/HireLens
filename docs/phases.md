@@ -18,7 +18,7 @@
 |---|---|
 | Frontend (`client/`) | **Complete on a mock API** that already behaves like the backend must: per-job pipelines, Kanban, exams + import, AI scoring (mock), two-step closing, **multi-company tenancy, company/recruiter/candidate signups with email codes, approvals, super-admin, audit log, pipeline templates in "DB", hidden super-admin gate, Terms/Privacy**. 305 tests (Vitest + RTL) green; typecheck, lint (0 errors), build green. |
 | Mock "database" | `client/src/lib/api/store.ts` — every key is a future table; seeds in `mockData.ts` + `mockPlatform.ts`. Resets on reload. |
-| Backend (`server/`) | Scaffold only (`package.json` with Express 5 deps, `tsconfig.json`, `.env`, `.env.example`, `bun.lock`). **No source yet.** |
+| Backend (`server/`) | **Skeleton built (B1, 2026-10-01):** Express 5 app factory, env check, error shape, `validate`, `/api/health`, 12 tests. No database or domain routes yet. |
 | Outside services | All created and tested (Neon `production` + `dev`, Backblaze B2, Gmail SMTP, Resend key, Gemini `gemini-3.5-flash-lite`, Turnstile, Vercel project `hire-lens`) — [env-setup.md](env-setup.md). |
 | Hosting decision | **Vercel for frontend AND backend** (Express as Vercel Functions, `sin1`), Neon Postgres (Singapore), Backblaze B2 (files), Gmail SMTP (email) — architecture.md §1. |
 | Who builds | **Claude, one phase per chat**; the owner reviews and commits after each phase. |
@@ -826,10 +826,10 @@ codes, approvals + flags, hidden gate and why the passphrase is only a server-si
 ## Master checklist
 
 **Baseline**
-- [ ] B0 multi-company frontend reviewed, committed, merged (+ tool files git-ignored)
+- [x] B0 multi-company frontend reviewed, committed, merged (+ tool files git-ignored)
 
 **Foundation (B1–B4)**
-- [ ] B1 server skeleton + error shape + tests
+- [x] B1 server skeleton + error shape + tests
 - [ ] B2 `shared/` used by both sides
 - [ ] B3 Prisma schema + partial unique indexes + base/demo seeds (same ids)
 - [ ] B4 client `http.ts` + MSW fake server + transition bridge

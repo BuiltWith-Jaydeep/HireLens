@@ -181,7 +181,17 @@ PROJECT/
 │   │   └── main.tsx                (HashRouter)
 │   ├── vite.config.ts, vitest.config.ts
 │   └── package.json                (bun: dev / build / lint / test / typecheck)
-├── server/                         ← scaffold only (package.json, tsconfig.json) — filled in the backend phase
+├── server/                         ← Express 5 API (skeleton built in phases.md B1; grows one domain per phase)
+│   ├── src/
+│   │   ├── config.ts               ← the ONLY reader of process.env; Zod-checked at start-up (each phase adds its variables)
+│   │   ├── app.ts                  ← createApp(): helmet → JSON 1 MB → cookie-parser → request id + log → /api → 404 → error handler
+│   │   ├── local.ts                ← local entry (`bun run dev`, port 5000)
+│   │   ├── lib/errors.ts           ← HttpError + notFoundHandler + errorHandler ({ error: { message, action?, code?, data? } })
+│   │   ├── middleware/             ← validate.ts (Zod body/query/params), requestLog.ts
+│   │   └── routes/                 ← index.ts (mounts every /api router), health.ts
+│   ├── api/index.ts                ← Vercel function entry (exports the app; wired up in B19)
+│   ├── test/                       ← `bun test` + Supertest (own tsconfig: Bun types for tests only)
+│   └── package.json                (bun: dev / test / typecheck) — ESM, NodeNext, no Bun-only APIs in src/
 └── README.md
 ```
 

@@ -8,4 +8,10 @@ export default defineConfig({
     react(),
     tailwindcss(),
   ],
+  // Same-origin /api in dev, like production on Vercel (not used until phases.md B4).
+  server: {
+    proxy: {
+      '/api': 'http://localhost:5000',
+    },
+  },
 })

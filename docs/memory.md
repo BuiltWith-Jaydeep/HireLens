@@ -30,7 +30,7 @@
 ## Standing facts (don't lose these)
 
 - **Project:** HireLens — recruitment pipeline tracker. Owner: Jayadip (MCA Sem 3).
-- **Current phase:** frontend complete on a backend-shaped mock (multi-company). Backend planned, not built — follow [phases.md](phases.md) (B0…B20). Package manager: **bun** only.
+- **Current phase:** frontend complete on a backend-shaped mock (multi-company). Backend in progress — B0–B1 done, next B2 — follow [phases.md](phases.md) (B0…B20). Package manager: **bun** only.
 - **Golden rule:** finish Phase 3 (types + mock data + mock API + routing) before building real pages.
 - **Multi-company platform, any field.** 4 roles: candidate · recruiter · company admin (CEO, one per company, one company per website) · super-admin (seeded, hidden gate only). Full spec: [signup-and-approval-flow.md](signup-and-approval-flow.md).
 - **Access model:** candidates self-register; a company admin registers the company → super-admin approves; a recruiter signs up matched to an existing company (website → name → LinkedIn; no match = refused) → that company's admin approves, or the admin creates them. Every account enters a 6-digit email code before login. One email = one account. NO role dropdown at signup.
@@ -75,6 +75,13 @@ The UML set in `Resources/UML` (use case, activity, sequence and class diagrams,
 ---
 
 ## Log (newest first)
+
+## 2026-10-01 — B1 server skeleton (B0 closed)
+- **Phase:** B1 (built, waiting for owner review — not committed). B0 was merged as PR #5 (commit 0733e25).
+- **Done:** `server/` reinstalled with bun (the npm-installed `node_modules` removed). `src/config.ts` (Zod env check), `src/app.ts` (factory), `src/local.ts`, `api/index.ts` (Vercel entry), `lib/errors.ts` (`HttpError`, 404, error handler), `middleware/{validate,requestLog}.ts`, `routes/{index,health}.ts`. Client: Vite dev proxy `/api → localhost:5000` (unused until B4). 12 server tests green; server typecheck green; client 305 tests, typecheck, lint (0 errors), build green.
+- **Decisions made (owner):** Vercel entry lives at `server/api/index.ts`; removed `dotenv`, `tsx`, `cors`, `express-rate-limit` (added `zod`, `supertest`); `config.ts` validates only what is used so far (`PORT`, `NODE_ENV`, `CLIENT_URL`, `JWT_SECRET`, `JWT_EXPIRES_IN`) — each phase adds its own.
+- **Next:** B2 — `shared/` code used by client and server.
+- **Gotchas / notes:** ESM + NodeNext → relative imports end in `.js`. `src/` gets Node types only; `test/tsconfig.json` adds Bun types. Express 5: `req.query` is a getter, so `validate` redefines it. Tests add routes through `createApp({ extendApi })`. `CLIENT_URL` falls back to `https://$VERCEL_URL`, then `http://localhost:5173`. The app has only been run under bun; the Node/Vercel run is first proven in B19.
 
 ## 2026-09-30 — Master plan re-planned (phases.md B0–B20) + gate how-to
 - **Phase:** planning only (no code). Next: **B0**.
