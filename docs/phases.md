@@ -197,8 +197,8 @@ answers `/api/health`, returns errors in the agreed shape, and has a test harnes
 3. `src/config.ts`: read env **once**, validate with Zod, crash at start-up with a readable message
    naming the missing variable. No other file reads `process.env`.
 4. `src/app.ts` (factory, no `listen`) → `src/local.ts` (listens on `PORT`, default 5000) and
-   `api/index.ts` (Vercel function exporting the app). Middleware order: `helmet` → JSON 1 MB →
-   `cookie-parser` → request id + one-line logger → `/api` routes → JSON 404 → error handler.
+   `api/index.ts` (Vercel function exporting the app). Middleware order: `helmet` → request id +
+   one-line logger → JSON 1 MB → `cookie-parser` → `/api` routes → JSON 404 → error handler.
 5. `HttpError(status, message, action?, code?, data?)` mirrors the client's `ApiError` (incl. the
    login codes `verify-email`, `setup-account`, `pending-approval`, `request-rejected`,
    `company-disabled`, `company-not-found`, `company-ambiguous`, `cooldown`). Zod errors → 400 with

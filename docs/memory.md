@@ -78,6 +78,13 @@ The UML set in `Resources/UML` (use case, activity, sequence and class diagrams,
 
 ## Log (newest first)
 
+## 2026-10-02 — B1–B3 verified end to end; request log moved before the body parser
+- **Phase:** verification of B1–B3 (no new phase). B3 is committed and merged (386d4a3, PR #7); `jaydeep` = `main`.
+- **Done:** full green bar re-run (client 305 tests, typecheck, lint, build; shared + server typecheck; server 179 tests) and the manual scenarios of B1–B3 (local start, missing/bad env, 404 / 400 / 413 shapes, DB-down 503, reset → base-only seed → seed twice, every seeded row compared with `shared/demo`) — no bugs. One change: `requestLog` now runs **before** `express.json()` in `src/app.ts`, so malformed-JSON and oversize requests are logged and carry `X-Request-Id` (asserted in `errors.test.ts`).
+- **Decisions made (owner):** fix the log order now; `SUPERADMIN_EMAIL` / `SUPERADMIN_NAME` stay unset until B7; B4 starts in a new chat.
+- **Next:** owner reviews + commits this small change; then B4.
+- **Gotchas / notes:** a server test run leaves test rows in dev — run `bun run db:reset:dev && bun run db:seed` afterwards (done; dev is the clean demo world).
+
 ## 2026-10-02 — B3 follow-up: every table tested (normal + edge), 48 more constraints, all docs re-checked
 - **Phase:** B3 (still waiting for owner review — not committed).
 - **Done:** three new server test files — `db.tables.accounts|hiring|platform.test.ts` — cover **all 27 tables** with normal and edge scenarios (126 tests; server total **179**, ~5 min): valid life cycles, boundary values, unicode / very long text, JSON and array round-trips, exact timestamps, simultaneous requests (double signup, double apply, double code, double exam attempt, same template name), transactions that must leave nothing behind, RESTRICT on every foreign key, enum labels = the mapper. `test/helpers/factory.ts` builds valid rows; `refused()` returns what the database said.

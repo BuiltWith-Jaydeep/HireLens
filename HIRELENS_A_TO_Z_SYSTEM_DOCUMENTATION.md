@@ -1233,7 +1233,7 @@ The app uses **HashRouter** (`http://localhost:5173/#/jobs`).
 server/
 ├── src/
 │   ├── config.ts           # ✅ The ONLY reader of process.env; Zod-checked at start-up
-│   ├── app.ts              # ✅ createApp(): helmet → JSON 1 MB → cookies → request log → /api → 404 → error handler
+│   ├── app.ts              # ✅ createApp(): helmet → request log → JSON 1 MB → cookies → /api → 404 → error handler
 │   ├── local.ts            # ✅ Local entry (bun run dev, port 5000)
 │   ├── lib/
 │   │   ├── errors.ts       # ✅ HttpError + the one error shape { error: { message, action?, code?, data? } }

@@ -97,11 +97,13 @@ describe("error shape", () => {
       .send("{not json");
     expect(bad.status).toBe(400);
     expect(typeof bad.body.error.message).toBe("string");
+    expect(bad.headers["x-request-id"]).toBeTruthy();
 
     const big = await request(app)
       .post("/api/_test/validate")
       .send({ email: "a@b.co", pad: "x".repeat(1024 * 1024 + 1) });
     expect(big.status).toBe(413);
+    expect(big.headers["x-request-id"]).toBeTruthy();
   });
 });
 

@@ -201,7 +201,7 @@ PROJECT/
 │   │                                 wipe.ts, counts.ts, env.ts, index.ts (`db:seed`), reset.ts (`db:reset:dev`)
 │   ├── src/
 │   │   ├── config.ts               ← the ONLY reader of process.env; Zod-checked at start-up (each phase adds its variables)
-│   │   ├── app.ts                  ← createApp(): helmet → JSON 1 MB → cookie-parser → request id + log → /api → 404 → error handler
+│   │   ├── app.ts                  ← createApp(): helmet → request id + log → JSON 1 MB → cookie-parser → /api → 404 → error handler
 │   │   ├── local.ts                ← local entry (`bun run dev`, port 5000)
 │   │   ├── lib/errors.ts           ← HttpError + notFoundHandler + errorHandler ({ error: { message, action?, code?, data? } })
 │   │   ├── lib/db.ts               ← the ONE Prisma client (adapter-pg, pooled DATABASE_URL) + pingDb(); lib/pgUrl.ts
