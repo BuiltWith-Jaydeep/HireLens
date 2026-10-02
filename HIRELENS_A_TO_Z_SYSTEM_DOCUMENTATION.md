@@ -2,10 +2,11 @@
 
 > **Document Type:** Master System Architectural & Functional Specification
 > **Platform Name:** HireLens (Recruitment SaaS)
-> **Version:** 1.2.0 (Frontend implementation on mock data; backend planned)
-> **Last updated:** 2026-09-28 — exam stages + exam result import (Excel/CSV, column mapping, matching, categories, attempts; simulated PDF text/OCR). Earlier (2026-09-27): per-job pipelines, vacancies & manual two-step closing, admin recruiter management, AI resume scoring, tests, bun
+> **Version:** 1.3.0 (Frontend complete on mock data; backend in progress — server skeleton and database built)
+> **Last updated:** 2026-10-02 — every statement re-checked against the code after backend phase B3: backend status and stack (Vercel, Neon, Backblaze B2, Gmail SMTP, Gemini 3.5), file paths after the move to `shared/`, four roles and company tenancy, notification kinds, the database schema as built (§7), routes, the server folder and commands. Earlier: 2026-09-28 — exam stages + exam result import (Excel/CSV, column mapping, matching, categories, attempts; simulated PDF text/OCR). Earlier (2026-09-27): per-job pipelines, vacancies & manual two-step closing, admin recruiter management, AI resume scoring, tests, bun
 > **Audience:** Developers, Architects, Project Evaluators, System Administrators, and Product Managers
-> **Status labels used in this document:** ✅ **Built** (frontend, in-memory mock data) · ⏳ **Planned** (backend phase, not built yet)
+> **Status labels used in this document:** ✅ **Built** (frontend on in-memory mock data, unless the line says "server" or "database") · 🚧 **In progress** · ⏳ **Planned** (backend phase, not built yet)
+> **Where the code is:** `client/` (React app) · `shared/` (types, Zod schemas, pipeline / matching / exam / scoring rules, seed data — used by client and server) · `server/` (Express API, Prisma schema, seeds). Paths like `lib/api/*` or `features/…` are under `client/src/`.
 
 ---
 
@@ -44,7 +45,7 @@
 ### 1.1 What is HireLens?
 **HireLens** is a recruitment SaaS platform built to replace static hiring spreadsheets with a visual, candidate-centric pipeline. It covers the hiring lifecycle — public job discovery, resume submission, **per-job** Kanban stage progression, private candidate scoring, AI resume scoring, in-app notifications, manual job closing with admin oversight, and role-scoped analytics.
 
-The frontend is fully built for all four roles of a **multi-company platform** (candidate · recruiter · company admin · HireLens super-admin — see [docs/signup-and-approval-flow.md](docs/signup-and-approval-flow.md)) and runs on an **in-memory mock data layer** (it resets on reload). The backend (Express, Prisma/PostgreSQL, auth, file storage, email, Gemini) is planned and slots in behind the API adapter without page changes.
+The frontend is fully built for all four roles of a **multi-company platform** (candidate · recruiter · company admin · HireLens super-admin — see [docs/signup-and-approval-flow.md](docs/signup-and-approval-flow.md)) and runs on an **in-memory mock data layer** (it resets on reload). The backend slots in behind the API adapter without page changes and is **in progress**: the Express server skeleton and the PostgreSQL database (27 tables on Neon, Prisma 7, seeded with the same demo world) are built; the API routes, auth, file storage, email and Gemini follow phase by phase ([docs/phases.md](docs/phases.md)). No page calls the server yet.
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────────┐
@@ -96,19 +97,19 @@ flowchart TB
 
     subgraph AdapterModes ["Data Source Transition"]
         direction LR
-        MockDB[("In-Memory Store\n(mockData.ts / store.ts)")]
+        MockDB[("In-Memory Store\n(store.ts, seeded from shared/demo)")]
         RealAPI["Express Backend API\n(TypeScript / Node.js)"]
         Adapter -.->|Frontend Phase| MockDB
         Adapter ===>|Production Phase| RealAPI
     end
 
-    subgraph BackendInfra ["Backend & Infrastructure (Planned / Scaffolded)"]
+    subgraph BackendInfra ["Backend & Infrastructure (skeleton + database built; the rest planned)"]
         direction TB
-        AuthSec["Security & Middlewares\n(Helmet / CORS / Rate-Limit / JWT)"]
-        PrismaORM["Prisma ORM Client"]
-        PostgresDB[("PostgreSQL Database\n(Neon Cloud)")]
-        R2Storage[("Cloudflare R2\n(Resume Storage)")]
-        EmailSvc["Resend API\n(Transactional Email)"]
+        AuthSec["Security & Middlewares\n(Helmet built / JWT cookie, rate limits, Turnstile planned)"]
+        PrismaORM["Prisma 7 Client (built)"]
+        PostgresDB[("PostgreSQL 18 on Neon\n(27 tables, built)")]
+        R2Storage[("Backblaze B2\n(Resume & Logo Storage, planned)")]
+        EmailSvc["Gmail SMTP\n(Email, planned; Resend later)"]
         Gemini["Google Gemini\n(AI Resume Scoring)"]
 
         RealAPI --> AuthSec
@@ -126,7 +127,7 @@ flowchart TB
 | **Core Framework** | React | 19.x | Component-driven declarative UI. |
 | **Build & Tooling** | Vite | 8.x | Fast HMR dev server and production bundling. |
 | **Package Manager** | bun | 1.x | The only package manager in the repo (`bun install`, `bun run …`); no npm, no `package-lock.json`. |
-| **Language** | TypeScript | 6.x | Compile-time type safety; the types are the draft of the Prisma schema. |
+| **Language** | TypeScript | 6.x | Compile-time type safety; the types (now in `shared/types`) were the draft of the Prisma schema. |
 | **Styling & Theme** | Tailwind CSS v4 | `@import "tailwindcss"` | Utility-first styling combined with the glassmorphism tokens in `glass.css`. |
 | **Animation** | Framer Motion | 12.x | Landing-page 3D deck, transitions and vector animations. |
 | **Server State Cache** | TanStack Query | v5 | Caching, background refetching, optimistic updates with rollback (Kanban moves). |
@@ -137,35 +138,37 @@ flowchart TB
 | **Data Visualization** | Recharts | 3.x | Analytics charts. |
 | **Spreadsheet parsing** | SheetJS (`xlsx`) | 0.20.x (official CDN tarball) | Reads exam exports (.xlsx, .xls, .csv) in the browser; lazy-loaded only when importing exam results. |
 | **Icons** | Lucide React + inline set | Latest | Vector icons. |
-| **Testing** | Vitest + React Testing Library | Vitest 5.x, jsdom | Module tests + a whole-system test (`bun run test`). |
+| **Testing** | Vitest + React Testing Library | Vitest 5.x, jsdom | 305 tests: module tests + a whole-system test (`bun run test`). |
 
-### 2.3 Backend Technology Stack (`server/`) — ⏳ Planned (scaffold only)
-| Category | Technology | Package | Architectural Justification |
+### 2.3 Backend Technology Stack (`server/`) — 🚧 skeleton and database built, routes planned
+| Category | Technology | Package | State · Architectural Justification |
 | :--- | :--- | :--- | :--- |
-| **Runtime & Server** | Node.js + Express | `express` v5.x | REST API on TypeScript via `tsx`. |
-| **Data Layer & ORM** | Prisma + PostgreSQL | `@prisma/client` | Typed queries, migrations, relational integrity (Neon cloud DB). |
-| **Authentication** | JWT + `bcryptjs` | `jsonwebtoken`, `bcryptjs` | Password hashing and httpOnly cookie sessions. |
-| **Security Shield** | Helmet & Rate-Limit | `helmet`, `express-rate-limit` | HTTP security headers and login throttling. |
-| **CORS & Cookies** | `cors`, `cookie-parser` | Latest | Strict origin binding (`CLIENT_URL`) and cookie parsing. |
-| **Object Storage** | Cloudflare R2 | S3-compatible API | Presigned direct-to-storage resume uploads. |
-| **Email Service** | Resend API | SDK / REST | Transactional emails for hiring events. |
-| **AI Resume Scoring** | Google Gemini | `gemini-2.0-flash-lite` | Strict-JSON resume scores; key (`GEMINI_API_KEY`) kept server-side only. |
+| **Runtime & Server** | Express 5 + TypeScript (ESM) | `express` v5.x | ✅ Skeleton built. **bun** runs it locally; production runs on Node as Vercel Functions (Singapore). |
+| **Data Layer & ORM** | Prisma 7 + PostgreSQL 18 (Neon) | `prisma`, `@prisma/client`, `@prisma/adapter-pg` | ✅ Built: 27 tables, 21 enums, partial unique indexes, 64 CHECK constraints, migrations, seeds. |
+| **Shared code** | `shared/` | `zod` | ✅ Built: types, Zod schemas and rules imported by client and server (`@shared/…`). |
+| **Authentication** | JWT + `bcryptjs` | `jsonwebtoken`, `bcryptjs` | ⏳ Password hashing and httpOnly cookie sessions (1 day), `tokenVersion` logout-everywhere. |
+| **Security Shield** | Helmet, rate limits, Turnstile | `helmet` | ✅ Helmet in place · ⏳ rate-limit and lockout counters in Postgres (functions share no memory), Cloudflare Turnstile. No `cors` package — the site and `/api` share one origin. |
+| **Object Storage** | Backblaze B2 | AWS SDK v3 (S3-compatible) | ⏳ Presigned direct-to-storage uploads (resumes, logos). |
+| **Email Service** | Gmail SMTP (Resend once a domain is verified) | Nodemailer | ⏳ Signup/approval emails, then hiring-event emails. |
+| **AI Resume Scoring** | Google Gemini | `gemini-3.5-flash-lite` | ⏳ Strict-JSON resume scores and exam OCR; key (`GEMINI_API_KEY`) kept server-side only. |
+| **Testing** | `bun test` + Supertest | — | ✅ 179 tests against the Neon `dev` branch (incl. normal + edge scenarios for every table). |
+| **Hosting** | Vercel (frontend + backend), Neon, Backblaze B2 | — | ✅ Frontend live · ⏳ API deployment in the last phases. |
 
-The `server/` folder currently contains only `package.json`, `tsconfig.json` and `.env.example`.
+What exists in `server/` today: `src/` (app factory, env check, error shape, health route, the Prisma client, the enum mapper, the id helper), `prisma/` (schema, migrations, seeds), `api/index.ts` (Vercel entry) and `test/`. See §9.1.
 
 ### 2.4 The Mock-API Adapter Boundary Pattern
 A foundational architectural strength of HireLens is the **Adapter Boundary Pattern** (`client/src/lib/api/*`). Rather than coupling React components directly to raw `fetch` calls or static mock files:
 1. Every business domain exposes dedicated asynchronous adapter functions (e.g., `getJobs()`, `applyToJob()`, `updateApplicationStage()`, `addEvaluation()`).
 2. UI components and TanStack Query hooks invoke *only* these adapter contracts.
 3. During the current frontend phase, adapter functions interact with an in-memory reactive data store (`store.ts`) and simulate real network latency (`client.ts`).
-4. **The rules live beside the adapters:** `lib/pipeline.ts` holds the pure hiring rules (move rules, capacity, close plan). The adapters enforce them exactly as the backend will; the UI uses the same functions only to explain a move before trying it.
-5. **Zero Frontend Rewrite:** Connecting the live backend requires altering only the inner function bodies within `lib/api/*` to call `fetch(`${VITE_API_BASE_URL}/...`)`. Not a single UI component or custom hook requires modification.
+4. **The rules are shared:** `shared/pipeline.ts` holds the pure hiring rules (move rules, capacity, close plan), next to the company-matching and exam rules in `shared/company/` and `shared/exam/`. The adapters enforce them exactly as the backend will (the server imports the same files); the UI uses the same functions only to explain a move before trying it.
+5. **Zero Frontend Rewrite:** Connecting the live backend — one domain per phase — requires altering only the inner function bodies within `lib/api/*` to call `fetch(`${VITE_API_BASE_URL}/...`)`. Not a single UI component or custom hook requires modification.
 
 ---
 
 ## 3. User Roles & Access Control Matrix (RBAC)
 
-HireLens implements a 3-role access model behind a single authentication gate.
+HireLens implements a **4-role** access model: the three roles below share the login page, and the fourth — the **HireLens super-admin** (platform owner, amber `#d97706`) — enters only through a hidden gate on that page and governs companies without ever seeing their candidates. "Administrator" below always means the **company admin** (the company's CEO/owner, exactly one per company), and everything they see is limited to **their own company**. Full rules: [docs/signup-and-approval-flow.md](docs/signup-and-approval-flow.md).
 
 ```
                          ┌─────────────────────────────┐
@@ -201,23 +204,27 @@ HireLens implements a 3-role access model behind a single authentication gate.
 | **Create / Edit Jobs & Pipelines** | ❌ | ❌ | ✅ (own jobs) | ❌ |
 | **Request Job Close / Withdraw Request** | ❌ | ❌ | ✅ (own jobs) | ❌ |
 | **Finalize Job Close (incl. over-capacity choice)** | ❌ | ❌ | ❌ | ✅ |
-| **View Applicant Pipeline** | ❌ | ❌ | ✅ (own jobs, editable) | ✅ (all jobs, read-only) |
+| **View Applicant Pipeline** | ❌ | ❌ | ✅ (own jobs, editable) | ✅ (own company's jobs, read-only) |
 | **Move Applications Between Stages** | ❌ | ❌ | ✅ | ❌ |
 | **Submit Scores (1–10) & Notes** | ❌ | ❌ | ✅ | ❌ |
 | **Import Exam Results (preview + confirm)** | ❌ | ❌ | ✅ (own jobs, published/closing) | ❌ |
 | **View Exam Results** | ❌ | 🚫 **Never** | ✅ | ✅ (read-only) |
 | **View Scores, Notes & AI Match Score** | ❌ | 🚫 **Never** | ✅ | ✅ |
-| **Role-Scoped Analytics** | ❌ | ❌ | ✅ (own jobs) | ✅ (whole org) |
+| **Role-Scoped Analytics** | ❌ | ❌ | ✅ (own jobs) | ✅ (own company) |
 | **Create / Edit / Reset / Disable / Delete Recruiters** | ❌ | ❌ | ❌ | ✅ (exclusive) |
-| **Enable / Disable Users** | ❌ | ❌ | ❌ | ✅ (not admins) |
+| **Enable / Disable Users** | ❌ | ❌ | ❌ | ✅ (own recruiters only) |
+| **Approve / Reject Recruiter Join Requests** | ❌ | ❌ | ❌ | ✅ (own company) |
+| **Company Profile & Audit Log** | ❌ | ❌ | ❌ | ✅ (own company) |
+
+**Super-admin (not in the table):** reviews company registrations and name/website/LinkedIn changes, disables/enables companies, manages industries and global pipeline templates, reads the full audit log and platform counts. No access to any company's candidates, resumes, scores, notes or boards.
 
 ### 3.2 The Critical Recruiter-Creation Security Rule
 Letting users pick a privileged role at open registration is a privilege-escalation bug. HireLens' design:
-- **Updated 2026-09-30 — multi-company:** the rules below are superseded by [docs/signup-and-approval-flow.md](docs/signup-and-approval-flow.md): one admin per company (registered by its CEO, approved by a HireLens super-admin); recruiters join their company by a matched, email-verified signup approved by that admin, or are created by the admin; every account verifies its email; admins are scoped to their company.
-- **Candidates self-register** via the public wizard (`/signup/candidate`).
-- **Recruiters are created by Administrators** in the Admin console (`/admin/recruiters` or `/admin/users`), with a temporary password shown once.
-- **Admin accounts are never self-service**; they are provisioned at setup.
-- Known deviation: the pre-existing public `/signup/recruiter` wizard still exists; it is kept until the backend auth cleanup (§12 #8).
+- **Candidates self-register** via the public wizard (`/signup/candidate`) and prove their email with a 6-digit code.
+- **A company is created only by its admin** (CEO/owner) at `/signup/company`; a **HireLens super-admin approves** it. One admin per company, one company per website.
+- **Recruiters** either sign up at `/signup/recruiter` — the API matches them to an existing company (website → name → LinkedIn; no match = refused, nothing created) and **that company's admin approves**, seeing impersonation warnings — or are **created by their company admin** with a temporary password shown once (first login = email code + own password).
+- **The super-admin is seeded**, never self-registers, and logs in only through the hidden gate.
+- **No role dropdown anywhere**; one email = one account; every account verifies its email before it can log in.
 - `RoleRoute.tsx` redirects wrong-role navigation (UX only). ⏳ Real enforcement is backend RBAC middleware on every protected endpoint.
 - Candidate-facing API responses **strip** evaluation scores, notes and the AI match score (done today by `toCandidateApplication()` in the mock layer).
 
@@ -261,9 +268,10 @@ graph TD
 ### Module 1: Authentication, Onboarding & Identity Management
 
 #### 1. Role Selection Hub (`RoleSelector.tsx`)
-- Presents prospective users with an interactive, glassmorphic dual-card choice interface:
-  - **Candidate Card:** Job seeker route targeting `/signup/candidate`.
-  - **Recruiter Card:** Hiring entity route targeting `/signup/recruiter`.
+- Presents prospective users with an interactive, glassmorphic three-card choice interface:
+  - **Candidate Card** ("I am looking for a job"): `/signup/candidate`.
+  - **Recruiter Card** ("I recruit for a company"): `/signup/recruiter`.
+  - **Company Card** ("I run a company"): `/signup/company`.
 - Features animated icon hover states, SVG badges, and role explanation tooltips.
 
 #### 2. Candidate 3-Step Registration Wizard (`CandidateSignupForm.tsx`)
@@ -283,16 +291,24 @@ Prevents user drop-off by segmenting extensive profile creation across three str
 #### 3. Recruiter 3-Step Registration Wizard (`RecruiterSignupForm.tsx`) — company-matched request (§12 #8)
 
 > **2026-09-30:** submitting now matches the company (website → name → LinkedIn), sends an email code and creates a request the company admin approves. A matching **Company signup wizard** (`CompanySignupForm.tsx`, `/signup/company`) registers a company; `/verify-email` and `/setup-account` complete the flows; the login page hides the super-admin gate (`LensGate.tsx`).
-- **Step 1: Recruiter Identity:** Full Name, Work Email, Contact Number, and Password validation.
-- **Step 2: Company Setup:** Company Logo uploader with instant thumbnail preview, Company Name, Industry category, HQ Location, Designation, and Company Size selector (`1-20`, `21-50`, `51-200`, `201-1000`, `1000+`).
-- **Step 3: Company Bio & Submission:** Website URL, LinkedIn profile, rich company description, and Terms verification.
+- **Step 1: Recruiter credentials:** Full Name, Work Email, Mobile, and Password with the live checklist.
+- **Step 2: Company & role:** Company Name, Company Size (`1-10`, `11-50`, `51-200`, `201-500`, `501-1000`, `1000+`), Designation (HR / Recruiter / Hiring Manager / Founder / Talent Acquisition), Industry (from the Industry table + Other), Company Location. What is typed here is used only to **find** the company and is shown to its admin — it never changes the company.
+- **Step 3: Web presence:** Company Website and LinkedIn (both required), About (optional), Terms. Submit → matched company → email code → the company admin approves. No match → "your company's admin has to register it first" with a link to the company signup.
+
+#### 3b. Company 3-Step Registration Wizard (`CompanySignupForm.tsx`)
+- **You** (name, work email, mobile, password, designation: Founder / Co-founder / CEO / Owner / Managing Director / Director) · **Company** (logo optional ≤ 1 MB, name, industry, size, head-office city, founded year optional) · **Web presence** (website, LinkedIn, about 50–1,000 characters, terms).
+- Submit → pending admin + pending company + email code → HireLens review queue. A website that already has a company is refused (one admin per website).
+
+#### 3c. Verify Email & Set Up Account (`VerifyEmailPage.tsx`, `SetupAccountPage.tsx`)
+- Six code boxes (paste works), resend after 60 s, 5 tries per code, 10-minute codes. In demo mode the emails appear in the **Dev inbox** (bottom-left).
+- An invited recruiter's first login: code + their own password (not the temporary one).
 
 #### 4. Unified Login Gate (`LoginForm.tsx`)
-- Serves as the single authentication portal for Candidates, Recruiters, and Admins.
+- Serves as the single authentication portal for Candidates, Recruiters, and Company Admins; the HireLens super-admin uses the hidden gesture gate on the same page (`LensGate.tsx`): trace a circle around the lens logo, then enter the passphrase.
 - Implements real-time email schema validation, password masking toggle (Show/Hide), disabled-until-valid submit states, and humanized inline error handling.
-- **Disabled or deleted accounts are refused** after the credentials match ("This account has been disabled… contact your HireLens admin").
+- **Every account state gets its own answer** after the credentials match: unverified → the code screen; invited → the setup screen; pending → "waiting for approval"; rejected → the reason and when to retry; disabled or deleted, or a disabled company → a clear refusal.
 - **1-click demo logins** (Candidate Priya · Recruiter Amit · Admin Neha) are **kept on purpose** until real auth exists; seeded emails log in with any password of 6+ characters (e.g. `amit@hirelens.com` / `Password1!`).
-- ⏳ Mock limits until the backend: recruiters created in the admin UI can't log in yet, and passwords (incl. temporary ones) aren't really checked.
+- Accounts created in the session (signups, admin-created recruiters with their temporary password) must use their exact password; only the seeded demo accounts accept any 6+ characters. ⏳ Real password hashes (bcrypt) and sessions arrive with the backend's auth phase (B5); the demo accounts of the dev database already carry a bcrypt hash.
 
 #### 5. Password Recovery Engine (`ForgotPasswordPage.tsx`)
 - Zod-validated email submission form; shows a self-dismissing 5-second toast on submit.
@@ -339,10 +355,10 @@ Prevents user drop-off by segmenting extensive profile creation across three str
 
 #### 1. Core Application Data Model ✅
 - One application per `(jobId, candidateId)` — duplicates are refused.
-- `stageId` points into **the application's own job pipeline**, or to the system outcomes `rejected` / `withdrawn`. Screens derive a `StageInfo` (name, kind, position) from it.
+- `stageId` points into **the application's own job pipeline**, or to the system outcomes `rejected` / `withdrawn` / `declined` (offer declined). Screens derive a `StageInfo` (name, kind, position) from it. (In the database these are two columns — a stage of the job **or** an outcome, exactly one; §7.)
 - Each application keeps a timeline of `StageEvent`s (stage name snapshot, date, label) and, when rejected, a `rejectionReason`.
 
-#### 2. Pipeline Templates & the Pipeline Builder ✅ (`lib/pipeline.ts`, `PipelineBuilder.tsx`)
+#### 2. Pipeline Templates & the Pipeline Builder ✅ (`shared/pipeline.ts`, `PipelineBuilder.tsx`)
 | Template | Stages |
 | :--- | :--- |
 | **Standard** | Applied → Screening → Interview → Offer → Hired |
@@ -350,8 +366,11 @@ Prevents user drop-off by segmenting extensive profile creation across three str
 | **Technical** | Applied → Technical Interview → Coding Round → HR Interview → Selected |
 | **Full corporate** | Applied → Resume Screening → Technical Interview → Manager Interview → Offer → Hired |
 | **Two exams** | Applied → *Exam 1* → Interview 1 → *Exam 2* → Interview 2 → Selected |
+| **Walk-in / Store staff** | Applied → Interview → Trial day → Selected |
+| **Skilled trade** | Applied → Phone screen → Practical test → Selected |
+| **Creative / portfolio** | Applied → Portfolio review → Interview → Selected |
 
-*Italic* = created as an **exam stage** (Module 12).
+*Italic* = created as an **exam stage** (Module 12). These eight **global** templates are rows of the `PipelineTemplate` table (managed by the super-admin; "Standard" is the default); each company can also save its own templates, visible only inside that company.
 
 - Or a custom pipeline: 2–10 stages, names up to 40 characters. Any middle stage can be made an exam stage.
 - **Applied** is always first and locked. The **final (hiring) stage** is always last — it can be renamed, not moved or removed. Middle stages can be added, removed, renamed and reordered **at any time**, even after candidates applied.
@@ -360,12 +379,12 @@ Prevents user drop-off by segmenting extensive profile creation across three str
 
 #### 3. Move Rules ✅ (enforced by the adapter, explained by the UI)
 - One step **forward or back** in the job's own order, or **Reject** from any open stage.
-- Cards in the final stage, **Rejected** or **Withdrawn** cannot move. **Withdrawn** is set only by the candidate.
-- Moving into the final stage or Rejected requires confirmation. A move that puts the job **over capacity** adds a warning to the confirm — it is allowed (Module 10).
+- A card in the final stage can only be marked **Offer declined** (by the candidate or the recruiter, while the job isn't closed) — that frees the seat. **Rejected**, **Withdrawn** and **Offer declined** cards cannot move. **Withdrawn** is set only by the candidate.
+- Moving into the final stage, Rejected or Offer declined requires confirmation, then shows a 10-second **Undo** — nothing is saved or sent until it ends. A move that puts the job **over capacity** adds a warning to the confirm — it is allowed (Module 10).
 - A *closing* job's board stays workable; a *closed* job's board is read-only.
 
 #### 4. The Kanban Board ✅ (`KanbanBoard.tsx`, `PipelineBoard.tsx`)
-- Built on `@dnd-kit/core`; columns = the job's pipeline + the Rejected and Withdrawn system columns, colored by the stage's role (Applied grey, final green, Rejected red, Withdrawn muted, middle stages blue/purple/amber by position).
+- Built on `@dnd-kit/core`; columns = the job's pipeline + the Rejected, Withdrawn and Offer declined system columns, colored by the stage's role (Applied grey, final green, Rejected red, Withdrawn muted, middle stages blue/purple/amber by position).
 - **CandidateCard:** name, applied date, **AI match score pill**, latest evaluation score.
 - **Header:** capacity meter (confirmed / vacancies) and banners — capacity reached · closing, awaiting admin · closed (read-only).
 - **Score filter** (All / 80–100 / 60–79 / Below 60 / Not scored, with counts) and **sort** (newest / AI match score / recruiter score).
@@ -413,7 +432,7 @@ Prevents user drop-off by segmenting extensive profile creation across three str
 
 #### 1. Recruiter Evaluation Panel (`EvaluationPanel.tsx`)
 - Opens as an interactive modal directly from any candidate card on the Kanban board.
-- Displays candidate details, the resume (🟡 the Download button is a placeholder until R2 exists), the **AI match** section and the allowed **stage actions**.
+- Displays candidate details, the resume (🟡 the Download button is a placeholder until file storage on Backblaze B2 exists — phase B6), the **AI match** section and the allowed **stage actions**.
 - Read-only for admins and on closed jobs.
 
 #### 2. Structured Multi-Factor Scorecard
@@ -431,10 +450,10 @@ Prevents user drop-off by segmenting extensive profile creation across three str
 | **General score** (0–100 + 2–3 tips) | The resume on its own (no job context) | The candidate | Every resume upload/replace on the Profile page (stored: `generalScore`, `generalFeedback`, `scoredAt`); inline preview in the signup wizard (not stored) |
 | **Match score** (0–100 + feedback) | The resume against one job's title, requirements and responsibilities | Recruiter + admin only | Once, when the application is submitted (stored: `matchScore`, `matchFeedback`) |
 
-- **Now:** `lib/scoring.ts` is a deterministic heuristic (same input → same score). Files under 3 KB are treated as unreadable, like a scanned PDF.
+- **Now:** `shared/scoring.ts` is a deterministic heuristic (same input → same score). Files under 3 KB are treated as unreadable, like a scanned PDF.
 - **Score bands** used by the board filter and colors: 80–100 (green) · 60–79 (amber) · below 60 (red) · not scored.
 - The score **informs** the recruiter; it never moves, rejects or hides a candidate by itself.
-- ⏳ **Backend:** `POST /api/resumes/score-general` (multipart PDF) → `pdf-parse` → empty text returns `422` "We couldn't read any text in this PDF." (not retryable; the upload still succeeds) → Gemini `gemini-2.0-flash-lite` with a strict-JSON prompt `{ "score": number, "feedback": string[] }`, validated with Zod and clamped → on HTTP 429 **retry once**, then a retryable "try again" error. The match score is computed inside `POST /api/applications`. `GEMINI_API_KEY` lives only in `server/.env`.
+- ⏳ **Backend:** `POST /api/resumes/score-general` (the PDF is uploaded to Backblaze B2 first; the request carries only its key — Vercel caps request bodies at 4.5 MB) → `pdf-parse` → empty text returns `422` "We couldn't read any text in this PDF." (not retryable; the upload still succeeds) → Gemini `gemini-3.5-flash-lite` with a strict-JSON prompt `{ "score": number, "feedback": string[] }`, validated with Zod and clamped → on HTTP 429 **retry once**, then a retryable "try again" error. The match score is computed inside `POST /api/applications`. `GEMINI_API_KEY` lives only in `server/.env`.
 
 ---
 
@@ -447,7 +466,7 @@ sequenceDiagram
     participant Kanban as Kanban Board
     participant Engine as Stage Change (adapter)
     participant InApp as In-App Notification Store
-    participant Resend as Resend Email (planned)
+    participant Resend as Email (planned — Gmail SMTP)
     actor Candidate
     actor Admins
 
@@ -456,13 +475,14 @@ sequenceDiagram
     Engine->>InApp: notify(candidate, "stage-change")
     Engine-->>Resend: (planned) email the candidate
     InApp-->>Candidate: Unread badge + list item
-    Engine->>InApp: final stage reached? notify(all admins, "candidate-hired")
-    Engine->>InApp: confirmed reached vacancies (first time)? notify(owner + admins, "capacity-reached")
+    Engine->>InApp: final stage reached? notify(the company's admin, "candidate-hired")
+    Engine->>InApp: confirmed reached vacancies (first time)? notify(owner + company admin, "capacity-reached")
 ```
 
 #### 1. Event Trigger & Fanout ✅ in-app · ⏳ email
 - Every hiring event creates in-app notification rows (`userId`, `kind`, message, unread, deep link, `jobId`).
-- ⏳ In the backend phase the same handlers also call **Resend** (one event, two side effects). Emailing the closing stats to admins is future work.
+- ⏳ In the backend phase (B15) the same handlers also send an email — Gmail SMTP now, Resend once a domain is verified (one event, two side effects), including the closing stats to the company's admin. Signup and approval emails already exist in the mock (Dev inbox) and become real in B7.
+- **Company events go only to that company's admin** — never to another company's.
 
 #### 2. Notification Kinds ✅
 | Kind | Sent to | When |
@@ -470,16 +490,18 @@ sequenceDiagram
 | `stage-change` | Candidate | Moved to another stage (incl. because a stage was removed) |
 | `new-applicant` | Job owner | A candidate applied |
 | `application-withdrawn` | Job owner | A candidate withdrew |
-| `capacity-reached` | Owner + all admins | Confirmed reached vacancies — once per crossing; the job stays open |
-| `close-requested` / `close-cancelled` | All admins | The owner requested / withdrew a close |
+| `offer-declined` | Job owner (when the candidate declines) + the company's admin | A final-stage candidate declined the offer. When the recruiter marks it instead, the candidate gets a `stage-change` notice |
+| `capacity-reached` | Owner + the company's admin | Confirmed reached vacancies — once per crossing; the job stays open |
+| `close-requested` / `close-cancelled` | The company's admin | The owner requested / withdrew a close |
 | `job-closed` | Affected candidates + owner | An admin finalized the close (with the reason) |
-| `candidate-hired` | All admins | A candidate reached a job's final stage |
-| `job-reassigned` | Receiving recruiter | A deleted recruiter's active jobs were moved to them |
+| `candidate-hired` | The company's admin | A candidate reached a job's final stage |
+| `job-reassigned` | Receiving recruiter | A disabled or deleted recruiter's non-closed jobs were moved to them |
+| `access-requested` | The reviewer: the company's admin (a recruiter asks to join) or every super-admin (a new company, a company-details change) | A verified request is waiting |
 | `account` | The user | Account events |
 
 #### 3. Notification Bell & Page ✅ (`NotificationBell.tsx`, `NotificationsPage.tsx`)
 - Bell with unread badge in every role's shell; dropdown of recent alerts; **Mark all as read** (optimistic).
-- The page lists every alert with its kind label and deep link; each role has its own route (`/app`, `/recruiter`, `/admin` + `/notifications`).
+- The page lists every alert with its kind label and deep link; each role has its own route (`/app`, `/recruiter`, `/admin`, `/super` + `/notifications`).
 - **Achievement empty state:** *"You're all caught up 🎉"*. ⏳ Filter by kind is not built yet.
 
 ---
@@ -511,12 +533,12 @@ Scoped to the recruiter's own jobs:
 *(Illustrative bar lengths; the per-job stage names come from that job's pipeline — here the seeded QA Engineer job, Quick exam template.)*
 
 #### 2. Administrator Organization Analytics ✅ (`OrgAnalytics.tsx`)
-- Org-wide tiles and progress-bucket charts across all recruiters and jobs, plus an application trend.
+- Company-wide tiles and progress-bucket charts across all of **the admin's company's** recruiters and jobs, plus an application trend.
 - **Recruiter breakdown table:** jobs posted, applications and hires per recruiter.
 
 #### 3. Strict Query-Level Scoping
 - Recruiter analytics are computed only from jobs where `postedByRecruiterId` = the recruiter; a per-job view of someone else's job is refused.
-- Admins get unfiltered org aggregates.
+- A company admin gets the aggregates of their own company only; the super-admin gets platform counts (companies by status, people by role, jobs) — never candidate data.
 
 ---
 
@@ -536,8 +558,8 @@ Scoped to the recruiter's own jobs:
            │ 5. Direct PUT Upload (Bypasses Backend Memory Buffer)
            ▼
   ┌───────────────────────────────────────────────────────────────────────┐
-  │                  Cloudflare R2 Object Storage Bucket                  │
-  │                  (Secure Storage Key: resumes/app-123.pdf)            │
+  │               Backblaze B2 Object Storage Bucket (planned)            │
+  │               (Storage Key: <prefix>/resumes/<owner>/<random>)        │
   └───────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -547,22 +569,22 @@ Scoped to the recruiter's own jobs:
 - **Instant feedback:** an inline error ("please upload a PDF under 5 MB") before any transfer starts.
 
 #### 2. Progress-Tracked Uploads ✅ (`ApplyModal.tsx`, `CandidateProfile.tsx`)
-- A simulated progress bar today; ⏳ real XHR progress events against R2 later (same callback signature).
+- A simulated progress bar today; ⏳ real XHR progress events against Backblaze B2 later — phase B6 (same callback signature).
 - A profile upload/replace is followed by the AI general score (Module 4).
 
-#### 3. Direct-to-Storage Presigned Cloudflare R2 Architecture ⏳ Planned
-1. The client requests a presigned upload URL from Express.
-2. The browser `PUT`s the file directly to Cloudflare R2.
-3. Only the metadata (`key`, `fileName`, `sizeBytes`) is saved in the database. Resume download will use a presigned GET.
+#### 3. Direct-to-Storage Presigned Backblaze B2 Architecture ⏳ Planned (phase B6)
+1. The client requests a presigned upload URL from Express (`POST /api/uploads/presign`; type and size re-checked on the server).
+2. The browser `PUT`s the file directly to Backblaze B2 (S3-compatible) — file bytes never pass through the API.
+3. Only the metadata (`key`, `fileName`, `sizeBytes`) is saved in the database (the `Resume` and `Upload` tables already exist). Downloads go through `GET /api/files/:key`, which checks access and redirects to a short-lived presigned GET.
 
 ---
 
 ### Module 8: Interactive Landing Experience & Cyber Physics Engine
 
-#### 1. Cinematic Video Intro Gate (`IntroGate.tsx`)
-- Full-screen cinematic video overlay rendered on first visit to `/`.
+#### 1. Animated Intro Gate (`IntroGate.tsx`)
+- A full-screen animated intro (about 6 seconds, **no video** — CSS keyframes and inline SVG: circuit traces, the owl mark, the HIRELENS wordmark, a loading counter that zooms into the page) shown on first visit to `/`.
 - Uses `sessionStorage` (`hirelens_intro_seen`) to prevent repetitive playback on page refresh.
-- Includes interactive sound controls (Mute/Unmute toggle) and an instant "Skip Intro" option with smooth fade transitions.
+- Includes an optional synthesised sound (Web Audio, off by default), an instant "Skip" (also `Esc`) and a still brand card for reduced-motion users.
 
 #### 2. Cyber Matrix Particle Canvas Physics (`HeroCanvas.tsx`)
 Behind the hero typography runs an interactive HTML5 `<canvas>` rendering a mathematical network of dynamic nodes:
@@ -609,7 +631,8 @@ HireLens employs a signature frosted-glass visual aesthetic scoped strictly unde
 CSS custom property `--role` dynamically rebinds based on the authenticated user:
 - Candidate View: `.role-candidate` → `--role: #f97362` (Coral)
 - Recruiter View: `.role-recruiter` → `--role: #8b5cf6` (Purple)
-- Admin View: `.role-admin` → `--role: #2da8b8` (Teal)
+- Company Admin View: `.role-admin` → `--role: #2da8b8` (Teal)
+- Super-admin View: `.role-superadmin` → `--role: #d97706` (Amber)
 
 #### 3. The Reusable UI Primitives (`components/ui/`)
 1. **`Button`**: primary, secondary, outline, ghost and destructive variants with loading spinners.
@@ -647,42 +670,52 @@ CSS custom property `--role` dynamically rebinds based on the authenticated user
 
 #### 2. Vacancies & the Capacity Notice ✅
 - **Confirmed** = applications in the job's final stage. Capacity = confirmed / vacancies, shown by `CapacityMeter` on the dashboard, Manage Jobs, the board and the admin screens.
-- When confirmed reaches vacancies, the owner and **all admins** get **one** `capacity-reached` notification. `capacityNotifiedAt` prevents repeats and is cleared when the count drops below vacancies, so a new crossing notifies again.
+- When confirmed reaches vacancies, the owner and **the company's admin** get **one** `capacity-reached` notification. `capacityNotifiedAt` prevents repeats and is cleared when the count drops below vacancies, so a new crossing notifies again.
 - **The job never closes automatically**, and moves are never blocked — going over capacity only adds a warning to the move confirm.
 
 #### 3. Step 1 — the Recruiter Requests the Close ✅
-- **Close** (with a confirm explaining both steps) sets the status to **closing**: the job disappears from the public board, new applications are refused, and the board stays workable. All admins are notified.
-- The recruiter can **Withdraw close request** → back to published (admins notified).
+- **Close** (with a confirm explaining both steps) sets the status to **closing**: the job disappears from the public board, new applications are refused, and the board stays workable. The company's admin is notified.
+- The recruiter can **Withdraw close request** → back to published (the admin is notified).
 
-#### 4. Step 2 — the Admin Finalizes ✅ (`FinalizeCloseModal.tsx`)
+#### 4. Step 2 — the Company Admin Finalizes ✅ (`FinalizeCloseModal.tsx`)
 - Every applicant still in an **open stage** is rejected with *"This position has been closed."* and notified.
 - If **confirmed > vacancies**, a choice is **mandatory**: **Keep all**, or **Pick exactly `vacancies`** candidates to keep (list with score filter and sort; confirm stays disabled until exactly that many are ticked). Unpicked confirmed candidates are rejected with *"The position has been filled."* and notified.
 - The owner is notified; the job becomes **closed** and its board read-only.
-- ⏳ Future: email the closing stats to the admins (to be decided).
+- ⏳ Future (phase B15): email the closing stats to the company's admin.
 
 ---
 
 ### Module 11: Admin Console & Recruiter Management
 
 #### 1. Admin Dashboard ✅
-- **Needs your attention:** jobs *closing — awaiting your close* and jobs at/over capacity, each linking to the job.
-- Org tiles, a progress-bucket chart and per-recruiter cards.
+- **Needs your attention:** recruiters waiting for approval, jobs *closing — awaiting your close* and jobs at/over capacity, each linking to its page.
+- Company tiles, a progress-bucket chart and per-recruiter cards — own company only.
 
 #### 2. Jobs & Job Detail ✅ (`/admin/jobs`, `/admin/jobs/:id`)
-- Every job in the org, any status, with owner, applicants and capacity; search plus status and owner filters.
+- Every job of the admin's company, any status, with owner, applicants and capacity; search plus status and owner filters. Another company's job id answers "not found".
 - Job detail: summary, capacity, the **read-only pipeline board** (same columns and score filter as the recruiter's; no moves), read-only evaluations, and **Finalize close** (Module 10).
 
 #### 3. Recruiter Management ✅ (`/admin/recruiters`, `/admin/recruiters/:id`, also `/admin/users`)
 | Action | Behaviour |
 | :--- | :--- |
-| **Create** | Name, email, company, designation, phone → status *invited* + a **temporary password shown once** (copy button) |
-| **Edit** | Update the same fields (duplicate emails refused) |
-| **Reset password** | New temporary password, shown once |
-| **Disable / Enable** | A disabled recruiter can't log in; their published jobs stay live |
-| **Delete** | Soft delete. If they own **published or closing** jobs, the admin must pick an **active** recruiter to receive them (that recruiter is notified). Drafts and closed jobs stay under the deleted recruiter as history |
+| **Access requests** (tab) | Verified signups asking to join the company, each with what they typed, how the company was matched and **warnings** (same name / mobile / LinkedIn as a colleague, Gmail address, found by name only, shared host…). **Approve** (the confirm repeats the warnings) or **Reject** (reason required, emailed) |
+| **Create** | Name, email, designation, phone — **no company field** (always the admin's own company) → status *invited* + a **temporary password shown once** (copy button); first login = email code + own password |
+| **Edit** | Update the same fields (duplicate emails refused; a changed email must be verified at the next login) |
+| **Reset password** | New temporary password, shown once; the recruiter is back to *invited* and sets up again at the next login |
+| **Disable / Enable** | A disabled recruiter can't log in. **Disabling is blocked** until every non-closed job they own (published, closing **and draft**) is reassigned to another **active** recruiter of the same company |
+| **Delete** | Soft delete, with the same required reassignment of every non-closed job (the receiver is notified). Closed jobs stay under the deleted recruiter as history |
+
+Every one of these actions is written to the company's **audit log** (`/admin/audit`).
 
 #### 4. User Management ✅ (`/admin/users`)
-- Everyone (candidates, recruiters, admins) with search and role/status filters; disable/enable (admins can't be disabled here); a Create recruiter button. No admin creation anywhere in the UI.
+- The company's team plus the candidates who applied to its jobs (candidates read-only), with search and role/status filters; disable/enable recruiters (the admin can't be disabled here; a candidate's account can't be disabled by a company); a Create recruiter button. No admin creation anywhere in the UI — a company's admin exists only through the company signup.
+
+#### 5. Company Profile & Audit Log ✅ (`/admin/company`, `/admin/audit`)
+- Profile fields (logo, industry, size, city, founded, about) save at once. **Name, website and LinkedIn** change only through a request the HireLens super-admin approves.
+- The audit log lists the company's approvals, rejections, account and profile changes (searchable; never candidate data).
+
+#### 6. Super-admin Portal ✅ (`/super/*`)
+- Overview (counts only), Requests (new companies and company-details changes, with warnings; approve / reject with a reason), Companies (disable with a reason / enable), Industries, global Pipeline templates, the full Audit log, Notifications.
 
 ---
 
@@ -711,7 +744,7 @@ An **exam is a configurable stage type**, not a global stage. A job may have no 
 
 - An exam stage that already holds results can't be removed or switched back to normal (the row is locked with an explanation; the adapter refuses it too). Its settings can still change — pass/fail and categories are **derived at read time**, so stored results always follow the current settings.
 
-#### 2. Import pipeline ✅ (`lib/exam/*` — separate concerns)
+#### 2. Import pipeline ✅ (`shared/exam/*` for the rules, `client/src/lib/exam/{extract,mockOcr}.ts` for reading the file — separate concerns)
 ```
  file ─▶ extract.ts ──────────────▶ columns.ts ─▶ normalize.ts ─▶ matching.ts ─▶ scoring.ts ─▶ preview.ts ─▶ [confirm] ─▶ lib/api/exams.ts
         .xlsx/.xls/.csv → SheetJS   header row,     "45/50","84%",   THIS job only:   total, %,      counts +        re-checks every row,
@@ -739,10 +772,10 @@ An **exam is a configurable stage type**, not a global stage. A job may have no 
 
 #### 5. Persistence
 - ✅ Frontend phase: results live in the in-memory mock store — they survive navigation and re-renders; a browser reload resets them with all other demo data.
-- ⏳ Backend phase: `ExamResult` / `ExamImport` rows — **imported results must survive a page refresh.**
+- ⏳ Backend phase (B14): `ExamResult` / `ExamImport` rows — **imported results must survive a page refresh.** The two tables already exist in the database (§7), with the isolation rules enforced by foreign keys.
 
 #### 6. Test files ✅
-`Resources/Testing Docs/OCR test/` — 40 generated exports (normal files, header variants, title rows and footers, multi-sheet, percentage-only, "45/50" marks, first/last names, ambiguous names, unmatched and ineligible people, wrong-job IDs, roll numbers, absent rows, invalid values, duplicates, ID/email conflicts, missing/ambiguous columns, a second exam stage and a re-attempt, a wrong exam name, 120 rows, text-layer/scanned/blank/fake/encrypted PDFs, fake/damaged/renamed/empty workbooks, an image) with a README giving the expected preview for each, plus the generator script.
+`Resources/Testing Docs/OCR test/` (`Resources/` is the folder next to `PROJECT/`, outside the git repo) — 40 generated exports (normal files, header variants, title rows and footers, multi-sheet, percentage-only, "45/50" marks, first/last names, ambiguous names, unmatched and ineligible people, wrong-job IDs, roll numbers, absent rows, invalid values, duplicates, ID/email conflicts, missing/ambiguous columns, a second exam stage and a re-attempt, a wrong exam name, 120 rows, text-layer/scanned/blank/fake/encrypted PDFs, fake/damaged/renamed/empty workbooks, an image) with a README giving the expected preview for each, plus the generator script.
 
 ---
 
@@ -773,11 +806,11 @@ sequenceDiagram
     Recruiter->>Frontend: Move card one step (confirm into final stage)
     Frontend->>API: updateApplicationStage(appId, stageId)
     API->>Store: checkMove() → move + timeline + notify(candidate)
-    API->>Store: confirmed = vacancies → notify(owner + admins "capacity-reached") once
+    API->>Store: confirmed = vacancies → notify(owner + company admin "capacity-reached") once
 
     Note over Recruiter, Admin: 4. Two-step close
     Recruiter->>Frontend: Close → confirm
-    Frontend->>API: requestJobClose(jobId) → status "closing", admins notified
+    Frontend->>API: requestJobClose(jobId) → status "closing", the company's admin notified
     Admin->>Frontend: /admin/jobs/:id → Finalize close (keep all / pick exactly N if over capacity)
     Frontend->>API: finalizeJobClose(jobId, adminId, choice)
     API->>Store: reject open applicants + notify; status "closed"; owner notified
@@ -802,9 +835,10 @@ sequenceDiagram
 3. `addEvaluation()` stores it tagged with the current stage and updates `latestScore` on the card. The candidate never sees it.
 
 ### Scenario D: Administrator Recruiter Provisioning & Management
-1. The admin opens `/admin/recruiters` → **Create recruiter** (name, email, company, designation, phone).
-2. `createRecruiter()` creates a user with `role: "recruiter"`, `status: "invited"` and returns a **temporary password**, shown once.
-3. Later the admin can edit, reset the password, disable/enable, or delete — reassigning any published/closing jobs to an active recruiter, who is notified.
+1. The company admin opens `/admin/recruiters` → **Create recruiter** (name, email, designation, phone — the company is always the admin's own).
+2. `createRecruiter()` creates a user with `role: "recruiter"`, `status: "invited"`, `companyId` = the admin's company, and returns a **temporary password**, shown once. The recruiter's first login asks for an email code and their own password.
+3. Later the admin can edit, reset the password, disable/enable, or delete — disabling and deleting first require reassigning every non-closed job (published, closing and draft) to an active recruiter of the same company, who is notified.
+4. The other way in: a recruiter signs up, is matched to the company, verifies their email, and the admin approves the request under **Access requests**.
 
 ### Scenario E: Editing a Pipeline That Already Has Candidates
 1. The recruiter removes **Screening**, which holds two candidates, and saves.
@@ -841,7 +875,7 @@ HireLens establishes a strict architectural boundary between **Server State** an
 │ • Jobs, Applications, Evaluations    │ • Active filter & search parameters  │
 │ • Notifications & Analytics metrics  │ • Currently dragged Kanban card      │
 │ • Automated cache invalidation       │ • Multi-step form wizard persistence │
-│ • Rules enforced in adapters         │ • Mock signed-in user (demo session) │
+│ • Rules enforced in adapters (shared)│ • Mock signed-in user (demo session) │
 │ • Optimistic UI mutations & rollback │ • Active user session & role toggle  │
 │ • SWR (Stale-While-Revalidate)       │ • Transient global toast alerts      │
 └──────────────────────────────────────┴──────────────────────────────────────┘
@@ -861,21 +895,34 @@ Every data-driven component implements four explicit states via `<StateWrapper>`
 
 ## 7. Database Schema & Data Model Specification
 
-The TypeScript types in `client/src/types/*` are the draft of this schema (⏳ Prisma in the backend phase).
+✅ **Built (database, phase B3).** The schema is `server/prisma/schema.prisma` — **27 tables** on PostgreSQL 18 (Neon), created by one migration and seeded with the same demo world the frontend mock uses. The TypeScript types in `shared/types/*` were its draft; the authoritative description (every table, every difference from the types, every constraint) is [docs/architecture.md](docs/architecture.md) §6.1. The diagram shows the relationships and the key columns.
 
 ```mermaid
 erDiagram
+    COMPANY ||--|| USER : "has one admin"
+    COMPANY ||--o{ USER : "employs (recruiters, admin)"
+    COMPANY ||--o{ JOB : "owns"
+    COMPANY ||--o{ ACCESS_REQUEST : "receives"
+    COMPANY ||--o{ PIPELINE_TEMPLATE : "saves own"
+    COMPANY ||--o{ AUDIT_LOG : "is about"
+    INDUSTRY ||--o{ COMPANY : "classifies"
     USER ||--o| CANDIDATE_PROFILE : "extends (if candidate)"
+    USER ||--o{ RESUME : "uploads"
+    RESUME ||--o| CANDIDATE_PROFILE : "is current resume of"
+    RESUME ||--o{ APPLICATION : "was submitted with"
+    USER ||--o{ ACCESS_REQUEST : "applies / reviews"
+    USER ||--o{ VERIFICATION_CODE : "proves email"
+    USER ||--o{ SETUP_TICKET : "first login"
     USER ||--o{ JOB : "posts (if recruiter)"
     USER ||--o{ APPLICATION : "submits (if candidate)"
     USER ||--o{ EVALUATION : "authors (if recruiter)"
     USER ||--o{ NOTIFICATION : "receives"
-
+    USER ||--o{ UPLOAD : "owns"
     JOB ||--|{ PIPELINE_STAGE : "owns (ordered)"
     JOB ||--o{ APPLICATION : "receives"
-    PIPELINE_STAGE ||--o{ APPLICATION : "holds (or system stage)"
-    APPLICATION ||--o{ EVALUATION : "contains"
+    PIPELINE_STAGE ||--o{ APPLICATION : "holds (or an outcome)"
     APPLICATION ||--o{ STAGE_EVENT : "logs timeline"
+    APPLICATION ||--o{ EVALUATION : "contains"
     PIPELINE_STAGE ||--o{ EXAM_IMPORT : "receives (exam stages)"
     EXAM_IMPORT ||--|{ EXAM_RESULT : "creates"
     APPLICATION ||--o{ EXAM_RESULT : "has attempts"
@@ -883,36 +930,89 @@ erDiagram
     USER {
         string id PK
         string name
-        string email UK
-        string passwordHash
-        enum role "candidate | recruiter | admin"
-        enum status "active | invited | disabled"
+        string email "lower-case; unique among non-deleted users"
+        string passwordHash "bcrypt; null for the super-admin"
+        enum role "candidate | recruiter | admin | superadmin"
+        enum status "active | invited | pending | rejected | disabled"
+        string companyId FK "recruiters and admins only"
         string phone
-        string company
         string designation
+        string linkedIn
+        datetime emailVerifiedAt
+        int tokenVersion
         datetime deletedAt "soft delete"
-        string avatarUrl
         datetime createdAt
+    }
+
+    COMPANY {
+        string id PK
+        string name
+        string nameKey "matching key"
+        string website
+        string domainKey "unique among non-rejected companies"
+        boolean sharedHost
+        string linkedInUrl
+        string linkedInKey
+        string industryId FK "null when Other"
+        string industryOther
+        enum size "1-10 | 11-50 | 51-200 | 201-500 | 501-1000 | 1000+"
+        string hqCity
+        int foundedYear
+        string about
+        string logoKey "B2 object key"
+        enum status "pending | active | rejected | disabled"
+        string adminUserId FK "unique"
+        string rejectionReason
+        datetime approvedAt
+        datetime disabledAt
     }
 
     CANDIDATE_PROFILE {
         string userId PK, FK
         string headline
         string location
-        string phone
-        string[] skills
+        string[] skills "max 20"
         string linkedIn
         string portfolio
-        json resume "key, fileName, sizeBytes, uploadedAt, generalScore, generalFeedback, scoredAt"
+        string resumeId FK "the candidate's own resume"
+    }
+
+    RESUME {
+        string id PK
+        string candidateId FK
+        string key "unique; B2 object key"
+        string fileName
+        int sizeBytes
+        datetime uploadedAt
+        int generalScore "0-100, candidate-visible"
+        string[] generalFeedback
+        datetime scoredAt
+    }
+
+    ACCESS_REQUEST {
+        string id PK
+        enum kind "company-registration | recruiter-join | company-change"
+        enum status "unverified | pending | approved | rejected | expired"
+        string userId FK
+        string companyId FK
+        enum matchedBy "website | name | linkedin"
+        json submitted
+        json changes
+        json flags
+        datetime verifiedAt
+        string reviewerId FK
+        datetime reviewedAt
+        string rejectionReason
+        datetime expiresAt
     }
 
     JOB {
         string id PK
+        string companyId FK
         string title
         string description
         string[] responsibilities
         string[] requirements
-        string company
         string location
         enum type "full-time | part-time | internship | contract"
         int salaryMin "nullable"
@@ -920,19 +1020,55 @@ erDiagram
         int vacancies
         enum status "draft | published | closing | closed"
         string postedByRecruiterId FK
-        datetime createdAt
         datetime closeRequestedAt
         datetime closedAt
         datetime capacityNotifiedAt
     }
 
     PIPELINE_STAGE {
-        string id PK "stable; 'applied' first, 'final' last"
-        string jobId FK
-        string name "max 40"
+        string jobId PK, FK
+        string id PK "stable; 'applied' first, 'final' last; unique inside the job"
+        string name
         int order
         enum type "normal | exam (middle stages only)"
-        json exam "ExamConfig: examName, maxMarks, passPercent, eligibility, categories[]"
+        json exam "ExamConfig, only on exam stages"
+    }
+
+    APPLICATION {
+        string id PK
+        string jobId FK
+        string candidateId FK
+        string stageId FK "a stage of ITS job - or null"
+        enum outcome "rejected | withdrawn | declined - or null"
+        string resumeId FK
+        string coverNote
+        string rejectionReason
+        string declineReason
+        int matchScore "0-100, recruiter/admin only"
+        string[] matchFeedback
+        datetime createdAt
+        datetime updatedAt
+    }
+
+    STAGE_EVENT {
+        string id PK
+        string applicationId FK
+        string stageId "snapshot"
+        string stageName "snapshot"
+        enum kind "applied | active | final | rejected | withdrawn | declined"
+        string label
+        datetime at
+    }
+
+    EVALUATION {
+        string id PK
+        string applicationId FK
+        string recruiterId FK
+        int score "1 - 10"
+        string note
+        string stageId "snapshot"
+        string stageName "snapshot"
+        datetime createdAt
     }
 
     EXAM_IMPORT {
@@ -948,7 +1084,7 @@ erDiagram
         int needsReview
         int excluded
         int invalid
-        string importedBy FK
+        string importedById FK
         datetime createdAt
     }
 
@@ -956,9 +1092,8 @@ erDiagram
         string id PK
         string jobId FK
         string stageId FK
-        string applicationId FK
-        string candidateId FK
-        string importId FK
+        string applicationId FK "must belong to the same job"
+        string importId FK "must be for the same job and stage"
         int attempt "1..n per (application, stage)"
         boolean absent
         float obtained
@@ -966,8 +1101,8 @@ erDiagram
         float percentage
         enum fileResult "pass | fail | null"
         string fileCategory
-        int correct
-        int incorrect
+        float correct
+        float incorrect
         string rank
         string externalId "roll no. as in the file"
         string attemptLabel
@@ -976,55 +1111,48 @@ erDiagram
         datetime createdAt
     }
 
-    APPLICATION {
+    PIPELINE_TEMPLATE {
         string id PK
-        string jobId FK
-        string candidateId FK
-        string stageId "job stage id, or 'rejected' | 'withdrawn'"
-        json resumeFile
-        string coverNote
-        float latestScore
-        int matchScore "0-100, recruiter/admin only"
-        string[] matchFeedback
-        string rejectionReason
-        datetime createdAt
-        datetime updatedAt
-    }
-
-    STAGE_EVENT {
-        string id PK
-        string applicationId FK
-        string stageId
-        string stageName "snapshot"
-        enum kind "applied | active | final | rejected | withdrawn"
-        string label
-        datetime at
-    }
-
-    EVALUATION {
-        string id PK
-        string applicationId FK
-        string recruiterId FK
-        int score "1 - 10"
-        string note "max 500 chars"
-        string stageId
-        string stageName
-        datetime createdAt
+        string name "unique per scope, ignoring case"
+        string description
+        string[] stages "2-10"
+        string[] examStages "middle stages only"
+        enum scope "global | company"
+        string companyId FK
+        string createdById FK
+        boolean isDefault "exactly one"
     }
 
     NOTIFICATION {
         string id PK
         string userId FK
-        enum kind "stage-change | new-applicant | application-withdrawn | job-closed | capacity-reached | close-requested | close-cancelled | candidate-hired | job-reassigned | account"
+        enum kind "stage-change | new-applicant | application-withdrawn | offer-declined | job-closed | capacity-reached | close-requested | close-cancelled | candidate-hired | job-reassigned | access-requested | account"
         string message
         boolean read
-        string href
-        string jobId
+        string href "a path inside the app"
+        string jobId FK
+        datetime createdAt
+    }
+
+    AUDIT_LOG {
+        string id PK
+        string actorId FK "null = the system"
+        string actorName
+        enum actorRole "candidate | recruiter | admin | superadmin | system"
+        string companyId FK
+        string action "e.g. company.approved"
+        enum targetType "company | user | request | job | industry | template | session"
+        string targetId
+        string summary
         datetime createdAt
     }
 ```
 
-**Invariants:** 2–10 stages per job; the first is `applied`, the last is `final` (renamable); stage ids never change on rename/reorder; a stage holding applications can be removed only with a destination; one application per (job, candidate); `capacityNotifiedAt` is set on the first crossing and cleared when confirmed drops below vacancies. Exam: only middle stages can be `exam`; results are keyed by (jobId, stageId, applicationId) and unique per `attempt`; an exam stage with results can't be removed or made `normal`; pass/fail and category are derived from the stage's current config, not stored.
+**Also in the schema, without relationships worth drawing:** `VERIFICATION_CODE` (hashed 6-digit codes; one active per user and purpose), `SETUP_TICKET` (an invited recruiter's first login), `SUPERADMIN_GATE` (the hidden gate's failure counter — a single row), `RATE_LIMIT` (login/signup throttling counters), `UPLOAD` (presigned uploads waiting to be claimed), `EMAIL_LOG` (every email sent or logged), `INDUSTRY`, `PLATFORM_SETTING` (the tunable timers), and the four matching lookups `SHARED_HOST`, `SECOND_LEVEL_SUFFIX`, `COMPANY_NAME_STOPWORD`, `FREE_EMAIL_DOMAIN`.
+
+**Never stored (derived when read):** the company name on jobs and users, an application's `latestScore`, the recruiter's name on an evaluation, exam pass/fail and category, an exam result's candidate.
+
+**Invariants — enforced by the database itself** (unique indexes, composite foreign keys and 64 CHECK constraints), on top of the rules in `shared/pipeline.ts`: one live account per email; one live company per website; one admin per company; one application per (job, candidate); an application sits in a stage of **its own job** or in an outcome — never both, never neither; a stage holding applications (or an exam stage holding results) can't be removed; an exam result can only attach to an application and an import batch of the same job; one result per (application, stage, attempt); a resume can only be attached to its own candidate's profile or application; job `closed` ⇄ `closedAt`, `closing` ⇄ `closeRequestedAt`; scores stay in range (resume and match 0–100, evaluation 1–10, exam percentage 0–100); every foreign key is `RESTRICT` — nothing disappears by cascade. Still enforced in code (the API): 2–10 stages per job with `applied` first and `final` last; one step forward/back; `capacityNotifiedAt` set on the first crossing and cleared when confirmed drops below vacancies; only middle stages can be `exam`.
 
 ---
 
@@ -1035,11 +1163,15 @@ The app uses **HashRouter** (`http://localhost:5173/#/jobs`).
 ### 8.1 Public Routes (No Authentication Required)
 | Route Path | View Component | Description & Key Features |
 | :--- | :--- | :--- |
-| `/` | `LandingPage.tsx` | Marketing landing page: video intro gate, particle canvas, 3D feature deck, face-mesh team scan. |
-| `/login` | `LoginForm.tsx` | Login for every role; 1-click demo logins (kept); refuses disabled accounts. |
-| `/signup` | `RoleSelector.tsx` | Candidate or recruiter signup choice. |
+| `/` | `LandingPage.tsx` | Marketing landing page: animated intro gate, particle canvas, 3D feature deck, face-mesh team scan. |
+| `/login` | `LoginForm.tsx` | Login for candidates, recruiters and company admins; 1-click demo logins (kept); every account state handled; the hidden super-admin gate. |
+| `/signup` | `RoleSelector.tsx` | Three cards: candidate · recruiter · company. |
 | `/signup/candidate` | `CandidateSignupForm.tsx` | 3-step candidate wizard with live password rules and an AI resume score preview. |
-| `/signup/recruiter` | `RecruiterSignupForm.tsx` | Pre-existing 3-step recruiter wizard (deviation — §12 #8). |
+| `/signup/recruiter` | `RecruiterSignupForm.tsx` | 3-step recruiter wizard: matched to a company, email code, approved by that company's admin (§12 #8). |
+| `/signup/company` | `CompanySignupForm.tsx` | The CEO/owner registers the company; email code; HireLens approves. |
+| `/verify-email` | `VerifyEmailPage.tsx` | 6-digit email code with resend countdown. |
+| `/setup-account` | `SetupAccountPage.tsx` | An invited recruiter's first login: code + own password. |
+| `/terms`, `/privacy` | `TermsPage.tsx`, `PrivacyPage.tsx` | Terms of Use and Privacy Policy (India, DPDP Act 2023). |
 | `/forgot-password` | `ForgotPasswordPage.tsx` | Recovery request form with a toast (no email sent yet). |
 | `/dashboard` | `DashboardRouter.tsx` | Post-login entry that routes to the role home. |
 | `/jobs` | `PublicJobList.tsx` | Published jobs with location/type filters and "did you mean" search. |
@@ -1066,67 +1198,106 @@ The app uses **HashRouter** (`http://localhost:5173/#/jobs`).
 | `/recruiter/analytics` | `RecruiterAnalytics.tsx` | Progress buckets + one job's real stages. |
 | `/recruiter/notifications` | `NotificationsPage.tsx` | Applicants, withdrawals, capacity, closures, reassignments. |
 
-### 8.4 Administrator Portal Routes (`/admin/*` — Teal `#2da8b8`)
+### 8.4 Company Admin Portal Routes (`/admin/*` — Teal `#2da8b8`, own company only)
 | Route Path | View Component | Description & Key Features |
 | :--- | :--- | :--- |
 | `/admin` | `AdminDashboard.tsx` | Needs your attention (closing / capacity), org tiles, charts, recruiter cards. |
 | `/admin/jobs` | `AdminJobs.tsx` | Every job, any status; search and filters. |
 | `/admin/jobs/:id` | `AdminJobDetail.tsx` | Read-only pipeline + evaluations + exam results; Finalize close. |
-| `/admin/recruiters` | `Recruiters.tsx` | Create / edit / reset password / disable / enable / delete with reassignment. |
+| `/admin/recruiters` | `Recruiters.tsx` | **Team** tab: create / edit / reset password / disable / enable / delete with reassignment. **Access requests** tab: approve / reject recruiters who asked to join. |
 | `/admin/recruiters/:id` | `RecruiterDetail.tsx` | One recruiter's profile, status, jobs and actions. |
-| `/admin/users` | `UserManagement.tsx` | All users; search, role/status filters, disable/enable; create recruiter. |
-| `/admin/analytics` | `OrgAnalytics.tsx` | Org-wide charts and recruiter breakdown table. |
-| `/admin/notifications` | `NotificationsPage.tsx` | Close requests, capacity, hires, reassignments. |
+| `/admin/users` | `UserManagement.tsx` | The company's team and its applicants (read-only); search, role/status filters, disable/enable recruiters; create recruiter. |
+| `/admin/analytics` | `OrgAnalytics.tsx` | Company charts and recruiter breakdown table. |
+| `/admin/company` | `CompanyProfile.tsx` | Company profile; name/website/LinkedIn via a HireLens-approved change request. |
+| `/admin/audit` | `AuditLogPage.tsx` | The company's audit rows. |
+| `/admin/notifications` | `NotificationsPage.tsx` | Access requests, close requests, capacity, hires, reassignments. |
+
+### 8.5 Super-admin Portal Routes (`/super/*` — Amber `#d97706`, hidden gate only)
+| Route Path | View Component | Description & Key Features |
+| :--- | :--- | :--- |
+| `/super` | `SuperDashboard.tsx` | Platform counts only (companies by status, people by role, jobs). |
+| `/super/requests` | `SuperRequests.tsx` | New companies and company-details changes, with warnings; approve / reject with a reason. |
+| `/super/companies` | `SuperCompanies.tsx` | Every company; disable (reason) / enable. |
+| `/super/industries` | `SuperIndustries.tsx` | Add, rename, hide industries. |
+| `/super/templates` | `SuperTemplates.tsx` | Global pipeline templates. |
+| `/super/audit`, `/super/notifications` | `AuditLogPage.tsx`, `NotificationsPage.tsx` | Every audit row; review notices. |
 
 ---
 
 ## 9. Backend Architecture, Security & REST API Specification
 
-> ⏳ **Planned.** Nothing below exists in `server/` yet. The endpoints mirror the adapter functions in `client/src/lib/api/*`, whose comments name each future endpoint.
+> 🚧 **In progress.** Built so far: the server skeleton (§9.1), the database (§7) and one route, `GET /api/health`. Every other endpoint below is ⏳ planned. The endpoints mirror the adapter functions in `client/src/lib/api/*`, whose comments name each future endpoint. **The authoritative plan** — which routes are built in which phase, with their tests — is [docs/phases.md](docs/phases.md) §3; the auth and approval routes are specified in [docs/signup-and-approval-flow.md](docs/signup-and-approval-flow.md) §16.
 
-### 9.1 Express Server Blueprint (`server/`)
+### 9.1 The Express Server as Built (`server/`)
 ```text
 server/
 ├── src/
-│   ├── config/             # Environment variables and clients (DB, R2, Resend, Gemini)
-│   ├── controllers/        # Request handlers
-│   ├── middlewares/        # Auth verification, RBAC guard, error handler
-│   ├── routes/             # REST route declarations
-│   ├── services/           # Business logic (pipeline rules, close plan), email, R2 presigning, AI scoring
-│   ├── prisma/             # Prisma schema and migrations
-│   └── server.ts           # Express application mount point
-├── .env.example            # ✅ exists (PORT, JWT, CLIENT_URL, GEMINI_API_KEY)
-├── package.json
+│   ├── config.ts           # ✅ The ONLY reader of process.env; Zod-checked at start-up
+│   ├── app.ts              # ✅ createApp(): helmet → JSON 1 MB → cookies → request log → /api → 404 → error handler
+│   ├── local.ts            # ✅ Local entry (bun run dev, port 5000)
+│   ├── lib/
+│   │   ├── errors.ts       # ✅ HttpError + the one error shape { error: { message, action?, code?, data? } }
+│   │   ├── db.ts           # ✅ The one Prisma client (adapter-pg) + pingDb()
+│   │   ├── enums.ts        # ✅ Enum mapper: shared spelling ("full-time") ⇄ Prisma identifier (full_time)
+│   │   └── ids.ts          # ✅ newId(kind): prefixed random ids for new rows
+│   ├── middleware/         # ✅ validate (Zod body/query/params), requestLog · ⏳ requireAuth, requireRole (B5)
+│   ├── routes/             # ✅ index, health · ⏳ one router per domain (B5–B14)
+│   └── generated/prisma/   # ✅ Prisma client (generated on install; git-ignored)
+├── prisma/
+│   ├── schema.prisma       # ✅ 27 tables, 21 enums
+│   ├── migrations/         # ✅ SQL history (incl. the hand-written CHECK constraints)
+│   └── seed/               # ✅ base.ts (every environment), demo.ts (dev + tests), guard.ts (never production)
+├── prisma.config.ts        # ✅ Prisma CLI config (migrations use the direct Neon URL)
+├── api/index.ts            # ✅ Vercel function entry (wired up at deployment)
+├── test/                   # ✅ bun test + Supertest — 179 tests
+├── .env.example            # ✅ Every server variable (docs/env-setup.md explains each)
+├── package.json            # ✅ dev / test / typecheck / db:migrate / db:deploy / db:seed / db:seed:base / db:reset:dev / db:studio
 └── tsconfig.json
 ```
 
-### 9.2 Proposed REST API Endpoints
+Business rules are not re-written on the server: the routes import them from `shared/` (pipeline rules, close plan, company matching, exam checks, Zod schemas).
+
+### 9.2 REST API Endpoints (✅ = built, everything else ⏳ planned)
 
 ```
-AUTH & ACCOUNT
-  POST   /api/auth/login                          Authenticate & set httpOnly JWT cookie (refuses disabled/deleted)
-  POST   /api/auth/register-candidate             Public candidate registration (role: candidate)
-  POST   /api/auth/logout                         Clear session cookie
+HEALTH
+  GET    /api/health                              ✅ { ok, db, time } — 200 when the database answers, 503 when it doesn't
+
+AUTH & ACCOUNT (public unless noted)
+  POST   /api/auth/login                          Authenticate & set the httpOnly JWT cookie; every account state has its own code
+  POST   /api/auth/logout                         Clear the session cookie
   GET    /api/auth/me                             Current session user
+  POST   /api/auth/signup                         Candidate registration (role set by the API)
+  POST   /api/auth/company-signup                 The CEO/owner registers a company (pending → super-admin review)
+  POST   /api/auth/recruiter-requests             Recruiter asks to join a matched company (→ company admin review)
+  POST   /api/auth/verify-email/send  ·  POST /api/auth/verify-email      6-digit email code
+  POST   /api/auth/setup/resend  ·  POST /api/auth/setup                  Invited recruiter's first login
+  POST   /api/auth/superadmin                     The hidden gate (passphrase checked against a bcrypt hash)
+  GET    /api/lookups/signup                      Industries, sizes, designations
+  GET    /api/me/account-status                   Is this session still allowed?
+
+FILES
+  POST   /api/uploads/presign  ·  POST /api/uploads/confirm               Presigned upload to Backblaze B2
+  GET    /api/files/:key                          Access check → redirect to a short-lived presigned GET
 
 JOBS (public + recruiter)
-  GET    /api/jobs                                Published jobs only, with search/filters
-  GET    /api/jobs/:id                            Job detail (any status for owner/admin)
-  GET    /api/recruiters/:id/jobs                 [Recruiter] Own jobs, all statuses
-  POST   /api/jobs                                [Recruiter] Create (draft | published) with pipeline + vacancies
+  GET    /api/jobs                                Published jobs of ACTIVE companies only, with search/filters
+  GET    /api/jobs/:id                            Job detail (drafts: owner or the company's admin)
+  POST   /api/jobs                                [Recruiter] Create (draft | published) with pipeline + vacancies; the company is the recruiter's own
   PATCH  /api/jobs/:id                            [Recruiter] Edit; body may carry stageMoves { removedStageId: targetStageId }
-  PATCH  /api/jobs/:id/close-request              [Recruiter] Request close → "closing"; admins notified
+  PATCH  /api/jobs/:id/close-request              [Recruiter] Request close → "closing"; the company's admin notified
   DELETE /api/jobs/:id/close-request              [Recruiter] Withdraw the request → "published"
 
 APPLICATIONS & KANBAN
   GET    /api/me/applications                     [Candidate] Own applications (scores stripped)
   GET    /api/applications/:id                    [Candidate] Application detail (scores stripped)
-  GET    /api/jobs/:jobId/applications            [Recruiter/Admin] Kanban source (with match scores)
+  GET    /api/jobs/:jobId/applications            [Owner recruiter / company admin] Kanban source (with match scores)
   POST   /api/applications                        [Candidate] Apply; computes the AI match score once
   PATCH  /api/applications/:id/stage              [Recruiter] Move (rules enforced; capacity notice once per crossing)
   PATCH  /api/applications/:id/withdraw           [Candidate] Withdraw (record kept as Withdrawn)
+  (decline an offer)                              [Candidate / Recruiter] Final-stage card → Offer declined; the route is named in phase B11
 
-EXAM RESULTS (RECRUITER OWNER; ADMIN READ-ONLY; NEVER CANDIDATES)
+EXAM RESULTS (RECRUITER OWNER; COMPANY ADMIN READ-ONLY; NEVER CANDIDATES)
   GET    /api/jobs/:jobId/exam-results            Every attempt of this job's exam stages
   GET    /api/jobs/:jobId/exam-imports            Import batches, newest first
   POST   /api/jobs/:jobId/stages/:stageId/exam-imports
@@ -1134,135 +1305,160 @@ EXAM RESULTS (RECRUITER OWNER; ADMIN READ-ONLY; NEVER CANDIDATES)
                                                   eligible, once per batch, marks in range); all-or-nothing;
                                                   stores attempt N+1; never moves a card
 
-EVALUATIONS (RECRUITER; ADMIN READ-ONLY)
+EVALUATIONS (RECRUITER; COMPANY ADMIN READ-ONLY)
   GET    /api/applications/:id/evaluations        Evaluations, newest first
   POST   /api/evaluations                         Score (1-10) + note, tagged with the current stage
 
 PROFILE, RESUME & AI SCORING
   GET    /api/me/profile   ·   PATCH /api/me/profile
-  PUT    /api/me/resume                           Replace resume + re-run the general score
+  PUT    /api/me/resume                           Replace resume (by its storage key) + re-run the general score
   POST   /api/me/resume/score                     Re-run the general score on the resume on file
-  POST   /api/resumes/score-general               Multipart PDF → { score, feedback } (pdf-parse + Gemini)
+  POST   /api/resumes/score-general               { key } of a PDF already in B2 → { score, feedback } (pdf-parse + Gemini)
 
-ADMIN
-  GET    /api/admin/users                         All users (soft-deleted hidden)
-  PATCH  /api/admin/users/:id/status              active | disabled
+COMPANY ADMIN (every route scoped to the admin's own company — another company's id = 404)
+  GET    /api/admin/recruiter-requests  ·  POST …/:id/approve  ·  POST …/:id/reject (reason required)
+  GET    /api/admin/company  ·  PATCH /api/admin/company  ·  POST /api/admin/company/change-requests
+  GET    /api/admin/users                         The team + candidates who applied to the company's jobs
+  PATCH  /api/admin/users/:id/status              active | disabled (reassign non-closed jobs first)
   GET    /api/admin/recruiters   ·   GET /api/admin/recruiters/:id
   POST   /api/admin/recruiters                    Create → { user, temporaryPassword }
   PATCH  /api/admin/recruiters/:id                Edit
   POST   /api/admin/recruiters/:id/reset-password New temporary password
-  DELETE /api/admin/recruiters/:id                Soft delete; active jobs must be reassigned (reassignToId)
+  DELETE /api/admin/recruiters/:id?reassignTo=…   Soft delete; every non-closed job (incl. drafts) goes to an ACTIVE recruiter of the same company
   GET    /api/admin/jobs   ·   GET /api/admin/jobs/:id
   PATCH  /api/admin/jobs/:id/close                Finalize: { mode: "keep-all" } | { mode: "select", keepIds[] }
 
-NOTIFICATIONS & ANALYTICS
-  GET    /api/me/notifications
-  PATCH  /api/notifications/:id/read   ·   PATCH /api/me/notifications/read-all
-  GET    /api/analytics/recruiter/:id             [Recruiter] Own metrics (progress buckets)
-  GET    /api/analytics/jobs/:id                  [Recruiter/Admin] One job's real stages
-  GET    /api/analytics/org                       [Admin] Org-wide metrics
+SUPER-ADMIN
+  /api/super/overview | requests (approve / reject) | companies (status) | industries
+
+TEMPLATES, AUDIT, NOTIFICATIONS & ANALYTICS
+  /api/templates                                  CRUD — global (super-admin) · company (its admin + recruiters)
+  GET    /api/audit?q=                            Company rows for an admin, all rows for the super-admin
+  GET    /api/notifications                       Own notifications; mark read / unread / all read
+  GET    /api/analytics/*                         Recruiter (own jobs) · one job's real stages · company (admin) · platform counts (super-admin)
+
+INTERNAL
+  POST   /api/internal/sweep                      Daily cron: expire unverified / unreviewed requests, delete unclaimed uploads
 ```
 
 ### 9.3 AI Scoring Rules (backend)
 - `pdf-parse` extracts text; empty text → `422`, not retryable (the upload itself still succeeds).
-- Gemini `gemini-2.0-flash-lite`, strict JSON `{ "score": number, "feedback": string[] }`, validated with Zod, score clamped to 0–100, 2–3 feedback bullets.
+- Gemini `gemini-3.5-flash-lite` (the name comes from `GEMINI_MODEL`), strict JSON `{ "score": number, "feedback": string[] }`, validated with Zod, score clamped to 0–100, 2–3 feedback bullets.
 - HTTP 429 → retry **once** after a short back-off, then a retryable error. Scoring failures never block an upload or an application.
 - `GEMINI_API_KEY` only in `server/.env` — never a `VITE_*` variable, never sent to the browser.
-- Prisma fields: `Resume.generalScore Int?`, `Resume.generalFeedback String[]`, `Resume.scoredAt DateTime?`, `Application.matchScore Int?`, `Application.matchFeedback String[]`.
+- Prisma fields (✅ already in the schema): `Resume.generalScore Int?`, `Resume.generalFeedback String[]`, `Resume.scoredAt DateTime?`, `Application.matchScore Int?`, `Application.matchFeedback String[]`. The database refuses scores outside 0–100 and a score without its `scoredAt`.
 
 ### 9.4 Exam Import Rules (backend)
 - Mirror `commitExamImport()` (`client/src/lib/api/exams.ts`): owner only; job `published` or `closing`; the stage must be an exam stage of **this** job (by id); every application must belong to this job and pass `checkEligibility()`; one row per application per batch; `0 ≤ obtained ≤ total`, `0 ≤ percentage ≤ 100`.
-- PDF text: `pdf-parse`; scanned pages: an OCR engine (e.g. Tesseract or a cloud OCR API). Both produce plain text for the same `parseTextTable → columns → matching` flow; OCR output is always previewed, never trusted blindly.
-- Results must persist across refreshes (`ExamResult`, `ExamImport`). Candidate-facing responses never include them.
+- PDF text: `pdf-parse`; scanned pages: Gemini vision (`gemini-3.5-flash-lite`, same key) as the OCR; the file reaches the server through Backblaze B2, not the request body. Both produce plain text for the same `parseTextTable → columns → matching` flow; OCR output is always previewed, never trusted blindly.
+- Results must persist across refreshes (`ExamResult`, `ExamImport` — ✅ the tables exist; the database itself refuses a result for another job's application, another stage's batch, a duplicate attempt, or marks out of range). Candidate-facing responses never include them.
 
 ---
 
 ## 10. Step-by-Step Backend Integration & Migration Guide
 
-Connecting the React frontend to the live backend requires no changes to UI components:
+Connecting the React frontend to the live backend requires no changes to UI components. It happens **domain by domain** — after every phase the app works end to end, with the switched domains on the real API and the rest still on the mock. The full plan, with tests and manual scenarios per phase, is [docs/phases.md](docs/phases.md).
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │                      BACKEND MIGRATION WORKFLOW                             │
 ├─────────────────────────────────────────────────────────────────────────────┤
-│ 1. Write the Prisma schema from types/*.ts (incl. PipelineStage + scores)   │
-│ 2. Port lib/pipeline.ts to the server and enforce it in every route         │
-│ 3. Reuse the Zod schemas from client/src/lib/validation                     │
-│ 4. Implement the REST endpoints in §9.2                                     │
-│ 5. Update function bodies in client/src/lib/api/* from mock to fetch()      │
-│ 6. Real auth (httpOnly JWT) → then remove the demo logins                   │
-│ 7. R2 presigned uploads; Resend emails next to each notification            │
-│ 8. Gemini scoring (§9.3)                                                    │
-│ 9. Deploy: Neon → R2 → Render (API) → Vercel (client) → fix CORS            │
+│ ✅ B1  Server skeleton (Express 5, env check, error shape, health)           │
+│ ✅ B2  shared/ — types, Zod schemas and rules used by client and server      │
+│ ✅ B3  Database — Prisma schema (27 tables), migration, base + demo seeds    │
+│ ⏳ B4  Client HTTP layer + MSW fake server for the client tests              │
+│ ⏳ B5  Login, sessions (httpOnly JWT), RBAC + company scope                  │
+│ ⏳ B6  Backblaze B2 presigned uploads; candidate profile                     │
+│ ⏳ B7  Real emails (Gmail SMTP), hashed codes, the three signups             │
+│ ⏳ B8  Approvals, company profile, super-admin, templates, audit, notices    │
+│ ⏳ B9–B12  Team management · jobs & pipelines · applications · analytics     │
+│ ⏳ B13–B15 Gemini scoring · exams + real OCR · event emails                  │
+│ ⏳ B16 The mock leaves the app (it stays as the tests' fake server)          │
+│ ⏳ B17–B20 Password reset, hardening, deployment on Vercel, final docs       │
 └─────────────────────────────────────────────────────────────────────────────┘
 ```
 
-1. **Database:** generate the migration from the Prisma schema mapped from `client/src/types/*.ts`.
-2. **Rules:** `lib/pipeline.ts` is pure TypeScript and can run on the server unchanged; the server must enforce the move rules, capacity notice and close plan (the UI only explains them).
-3. **Validation:** import the Zod schemas from `client/src/lib/validation/*.ts` in Express middlewares.
-4. **Adapters:** replace the bodies in `client/src/lib/api/*.ts` with `fetch()` calls to `import.meta.env.VITE_API_BASE_URL`; delete `mockData.ts` and `store.ts`.
-5. **Uploads:** replace the simulated progress in `upload.ts` with an XHR `PUT` to the R2 presigned URL.
-6. **Email:** add Resend calls beside the notification inserts; later, email the closing stats to admins.
-6a. **Exam results:** add `ExamResult` / `ExamImport` tables and the endpoints in §9.2; replace `client/src/lib/exam/mockOcr.ts` with real PDF text extraction + OCR (§9.4).
-7. **Auth cleanup:** once real auth works, remove the 1-click demo logins and decide on the public recruiter wizard.
+1. **Database (done):** the Prisma schema was written from `shared/types/*.ts`; see §7.
+2. **Rules (done):** `shared/pipeline.ts` and the other shared rules are pure TypeScript; the server imports them and must enforce the move rules, capacity notice and close plan (the UI only explains them).
+3. **Validation (done):** the Zod schemas live in `shared/validation/*.ts`; Express validates request bodies with the same ones.
+4. **Adapters:** in each domain phase, replace that domain's bodies in `client/src/lib/api/*.ts` with `fetch()` calls to `import.meta.env.VITE_API_BASE_URL` (`/api`); the mock code moves to the client tests' fake server in B16.
+5. **Uploads:** replace the simulated progress in `upload.ts` with an XHR `PUT` to the Backblaze B2 presigned URL.
+6. **Email:** Gmail SMTP beside the notification inserts (Resend once a domain is verified); later, email the closing stats to the company's admin.
+6a. **Exam results:** the `ExamResult` / `ExamImport` tables exist; add the endpoints in §9.2 and replace `client/src/lib/exam/mockOcr.ts` with real PDF text extraction + OCR (§9.4).
+7. **Auth cleanup:** once real auth works, remove the 1-click demo logins and the demo role switcher (B18).
 
 ---
 
 ## 11. Installation, Environment Setup, Testing & Developer Guidelines
 
 ### 11.1 Prerequisites
-- **bun** v1.0+ — the only package manager (no npm, no `package-lock.json`)
-- **Node.js** v18+
+- **bun** v1.x — the only package manager (no npm, no `package-lock.json`)
+- **Node.js** 20.19+ (22 LTS recommended; production runs the server on Node)
 - **Git**
 
 ### 11.2 Environment Configuration
-Copy the examples to `.env` in `client/` and `server/`:
+Copy the examples to `.env` in `client/` and `server/`. **Every variable, where its value comes from and which ones are secret: [docs/env-setup.md](docs/env-setup.md).** The essentials:
 
-**Client (`client/.env`)** — from `client/.env.example`:
+**Client (`client/.env`)** — from `client/.env.example` (public values only — they ship in the browser bundle):
 ```env
-VITE_API_BASE_URL=http://localhost:5000/api
+VITE_API_BASE_URL=/api
+VITE_SUPPORT_EMAIL=support@hirelens.app
+VITE_SUPERADMIN_PASSPHRASE_SHA256=        # hidden gate; empty = it never opens (moves to the server in B8)
 ```
 
-**Server (`server/.env`)** — from `server/.env.example`, plus the planned services:
+**Server (`server/.env`)** — from `server/.env.example`:
 ```env
 PORT=5000
 NODE_ENV=development
-JWT_SECRET=your_super_secret_jwt_key_here
-JWT_EXPIRES_IN=7d
 CLIENT_URL=http://localhost:5173
-GEMINI_API_KEY=your_gemini_api_key_here          # in .env.example — server only, never VITE_*
-# Planned later (not yet in .env.example):
-DATABASE_URL=postgresql://user:password@neon.tech/hirelens?sslmode=require
-CLOUDFLARE_R2_BUCKET=hirelens-resumes
-RESEND_API_KEY=re_123456789
+JWT_SECRET=at_least_32_random_characters
+JWT_EXPIRES_IN=1d
+DATABASE_URL=postgresql://…-pooler…/neondb?sslmode=require    # Neon DEV branch, pooled (the app)
+DIRECT_URL=postgresql://…/neondb?sslmode=require             # Neon DEV branch, direct (migrations)
+DEMO_PASSWORD=one_password_for_every_demo_account             # dev + tests only
+# Used from later phases (already in .env.example): S3_* (Backblaze B2), EMAIL_*, SMTP_*,
+# GEMINI_API_KEY / GEMINI_MODEL, TURNSTILE_SECRET_KEY, SUPERADMIN_EMAIL / SUPERADMIN_NAME
 ```
+Secrets live only in `server/.env` — never in a `VITE_*` variable.
 
 ### 11.3 Installation & Local Execution
 
 ```bash
+# Shared rules (once) — client and server both import shared/
+cd shared
+bun install
+
 # Frontend
-cd client
+cd ../client
 bun install
 bun run dev          # http://localhost:5173  (HashRouter: /#/jobs)
 
-# Backend (scaffold only — dependencies install, but there is no dev server yet)
+# Backend (optional for now — no page calls it yet)
 cd ../server
-bun install
+bun install          # also generates the Prisma client
+bun run db:deploy    # apply the migrations to the Neon dev branch
+bun run db:seed      # base + demo data
+bun run dev          # http://localhost:5000/api/health
 ```
 
-Log in with the 1-click demo buttons on `/login` (kept until real auth). All data is in memory and resets on reload.
+Log in with the 1-click demo buttons on `/login` (kept until real auth). The app's data is in memory and resets on reload; the database holds the same demo world but nothing reads it yet.
 
 ### 11.4 Testing & Checks
 ```bash
 cd client
-bun run test         # Vitest + React Testing Library
+bun run test         # Vitest + React Testing Library (305 tests)
 bun run typecheck    # tsc -b
 bun run build        # tsc -b && vite build
-bun run lint
+bun run lint         # also lints shared/
+
+cd ../server
+bun test             # 179 tests, ~5 min — they WIPE and re-seed the Neon dev database
+bun run typecheck
 ```
-- **Module tests:** pipeline rules, scoring, the adapters (applications, jobs, users, exams), the pipeline builder, job form, Kanban board, admin flows, candidate views, login and role access.
+- **Server tests (`server/test/`):** every one of the 27 tables has normal and edge scenarios (`db.tables.accounts|hiring|platform.test.ts` — valid life cycles, boundary values, unicode and very long text, simultaneous requests, transactions that must leave nothing behind); plus the seeds and their production guards, migrating an empty database from zero, the enum mapper, ids, the error shape and the health route.
+- **Client module tests** (paths under `client/src/`): pipeline rules, scoring, company matching, the adapters (applications, jobs, users, exams, auth, platform), the pipeline builder, job form, Kanban board, admin flows, candidate views, login and role access.
 - **Exam import tests:** `lib/exam/exam.test.ts` (column mapping, normalization, scoring/categorisation, matching, eligibility, preview, simulated OCR), `lib/exam/extract.test.ts` (real .xlsx/.xls/.csv bytes, broken files, PDF routing), `lib/api/exams.test.ts` (job/stage isolation, attempts, eligibility, ownership, closed jobs, no auto-move, edit guard), `features/exam/examUi.test.tsx` (no controls without exams, one Import per exam stage, preview → resolve → confirm → card result → survives re-render, mapping errors, builder toggle and lock).
-- **Exam test files:** `Resources/Testing Docs/OCR test/` (Module 12 §6) — each file's expected preview is listed in its README.
+- **Exam test files:** `Resources/Testing Docs/OCR test/` (next to `PROJECT/`, outside the repo — Module 12 §6) — each file's expected preview is listed in its README.
 - **Whole system:** `src/test/system.test.ts` runs one hiring lifecycle across every role (company registered and approved → recruiter signs up and is approved → two jobs with different pipelines → applications with match scores → capacity notice without auto-close → pipeline edit → close request → admin finalize over capacity → candidate outcome → analytics); `src/test/pages.smoke.test.tsx` renders every page for its role.
 
 ### 11.5 Simulating Error States in the Frontend Phase
@@ -1275,12 +1471,13 @@ __hirelensFailureRate(0);
 ```
 
 ### 11.6 Developer Guidelines
-- Pages call hooks; hooks call `lib/api/*`; never import mock data into a page.
-- Hiring rules live in `lib/pipeline.ts`; never hard-code a stage list.
+- Pages call hooks; hooks call `client/src/lib/api/*`; never import mock data (`shared/demo/*`) into a page.
+- Rules used by client and server live in `shared/` (`@shared/…`) — never copied. Hiring rules live in `shared/pipeline.ts`; never hard-code a stage list.
 - Never show evaluation scores, notes or AI match scores to candidates; the AI only informs, never decides.
 - Jobs never close automatically; closing is recruiter request → admin finalize.
-- Exam import: keep extraction, mapping, normalization, matching, scoring and the adapter commit separate (`lib/exam/*`); add new export column names to `EXAM_FIELDS`; never map silently, never auto-assign an ambiguous row, never move a card on import, never show results to candidates.
-- Keep `bun run test`, `bun run typecheck` and `bun run build` passing.
+- Exam import: keep extraction, mapping, normalization, matching, scoring and the adapter commit separate (`shared/exam/*`, `client/src/lib/exam/{extract,mockOcr}.ts`); add new export column names to `EXAM_FIELDS`; never map silently, never auto-assign an ambiguous row, never move a card on import, never show results to candidates.
+- Server: every enum value crosses `server/src/lib/enums.ts`; ids come from `newId()`; validate whole numbers with Zod `.int()` before Prisma (it silently cuts fractions); a new table or constraint gets its tests in `server/test/db.tables.*.test.ts`.
+- Keep `bun run test`, `bun run typecheck` and `bun run build` passing in `client/`, and `bun test` + `bun run typecheck` in `server/`.
 
 ---
 
@@ -1311,7 +1508,7 @@ The UML set in `Resources/UML` (use case, activity, sequence and class diagrams,
 
 ## 13. Conclusion & Architectural Summary
 
-HireLens unites a glassmorphic interface with strict role isolation, per-job hiring pipelines (with configurable exam stages and a previewed, human-confirmed exam result import), human-controlled job closing and AI-assisted (never AI-decided) screening. The frontend is complete on mock data and tested module by module and end to end; the adapter boundary lets the planned Express/PostgreSQL/Gemini backend slot in without rewriting a single page. Every page follows the 4-state UX rule.
+HireLens unites a glassmorphic interface with strict role isolation, per-job hiring pipelines (with configurable exam stages and a previewed, human-confirmed exam result import), human-controlled job closing and AI-assisted (never AI-decided) screening. The frontend is complete on mock data and tested module by module and end to end; the adapter boundary lets the Express/PostgreSQL/Gemini backend slot in domain by domain without rewriting a single page — its server skeleton and database are built and tested, and the API routes follow. Every page follows the 4-state UX rule.
 
 ---
-*Documentation compiled for the HireLens Project (2026) — updated 2026-09-28.*
+*Documentation compiled for the HireLens Project (2026) — updated 2026-10-02.*

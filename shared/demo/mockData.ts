@@ -28,10 +28,10 @@ import type {
   PipelineStage,
   StageEvent,
   User,
-} from "@shared/types";
-import { REJECTED_STAGE_ID, WITHDRAWN_STAGE_ID } from "@shared/types";
-import { stageInfo } from "@shared/pipeline";
-import { scoreJobMatch, scoreResumeGeneral } from "@shared/scoring";
+} from "../types/index.js";
+import { REJECTED_STAGE_ID, WITHDRAWN_STAGE_ID } from "../types/index.js";
+import { stageInfo } from "../pipeline.js";
+import { scoreJobMatch, scoreResumeGeneral } from "../scoring.js";
 
 /** Dates are generated relative to "now" so the demo never looks stale. */
 const DAY = 86400000;
@@ -747,7 +747,7 @@ export const mockApplications: ApplicationRecord[] = applicationSeeds.map((s) =>
   const job = mockJobs.find((j) => j.id === s.jobId)!;
   const cand = mockUsers.find((u) => u.id === s.candidateId)!;
   const timeline = buildTimeline(job, s.stage, s.days, s.from);
-  const first = cand.name.split(" ")[0].toLowerCase();
+  const first = cand.name.split(" ")[0]!.toLowerCase();
   const coverNote =
     s.candidateId === "u-cand-1"
       ? "I have been building React interfaces for two years and would love to work on a product that fixes hiring."
@@ -759,7 +759,7 @@ export const mockApplications: ApplicationRecord[] = applicationSeeds.map((s) =>
           job,
           candidate: {
             skills: s.candidateId === "u-cand-1" ? PRIYA_SKILLS : [],
-            coverNote,
+            ...(coverNote ? { coverNote } : {}),
             resumeFileName: `${first}-resume.pdf`,
           },
         });
@@ -779,7 +779,7 @@ export const mockApplications: ApplicationRecord[] = applicationSeeds.map((s) =>
       sizeBytes: 380000 + (s.days % 7) * 42000,
       uploadedAt: daysAgo(s.days),
     },
-    coverNote,
+    ...(coverNote ? { coverNote } : {}),
     timeline,
     latestScore: s.score ?? null,
     // The seed pins the number so every filter band has cards; the feedback
@@ -787,7 +787,7 @@ export const mockApplications: ApplicationRecord[] = applicationSeeds.map((s) =>
     matchScore: s.match ?? null,
     matchFeedback: match?.feedback ?? null,
     createdAt: daysAgo(s.days),
-    updatedAt: timeline[timeline.length - 1].at,
+    updatedAt: timeline[timeline.length - 1]!.at,
   };
 });
 

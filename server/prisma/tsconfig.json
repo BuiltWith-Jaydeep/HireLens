@@ -1,0 +1,10 @@
+{
+  // The seed scripts run under bun (tooling), but use only Node APIs so they
+  // also run under Node. Same strictness as the server.
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "../..",
+    "paths": { "@shared/*": ["../../shared/*"] }
+  },
+  "include": ["seed", "../prisma.config.ts"]
+}

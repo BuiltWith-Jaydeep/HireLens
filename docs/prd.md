@@ -3,8 +3,8 @@
 > **Project:** HireLens — a Recruitment Pipeline Tracker
 > **Author / Owner:** Jayadip (MCA Sem 3, GTU) — solo developer
 > **Document status:** Living document — update as scope changes (see [memory.md](memory.md))
-> **Current build phase:** Frontend done on a mock API that behaves like the backend — now a **multi-company platform** (companies, 4 roles, signups with email codes, approvals, super-admin). Outside services set up and tested ([env-setup.md](env-setup.md)); server code not written yet — the plan is [phases.md](phases.md).
-> **Last updated:** 2026-09-30 (multi-company platform: company admin signup, recruiter signup matched to a company + admin approval, email verification, super-admin, audit log — full spec in [signup-and-approval-flow.md](signup-and-approval-flow.md))
+> **Current build phase:** Frontend done on a mock API that behaves like the backend — now a **multi-company platform** (companies, 4 roles, signups with email codes, approvals, super-admin). Outside services set up and tested ([env-setup.md](env-setup.md)). **Backend in progress:** the server skeleton (B1), the shared rules (B2) and the database — 27 tables on Neon with base + demo seeds (B3) — are built; no page talks to the server yet (each domain is switched from B5 on). The plan is [phases.md](phases.md).
+> **Last updated:** 2026-10-02 (status after B3; notices go to the company's admin, not "all admins") · 2026-09-30 (multi-company platform: company admin signup, recruiter signup matched to a company + admin approval, email verification, super-admin, audit log — full spec in [signup-and-approval-flow.md](signup-and-approval-flow.md))
 
 ---
 
@@ -54,7 +54,7 @@ Full spec: [signup-and-approval-flow.md](signup-and-approval-flow.md).
 
 ---
 
-## 4. The three user journeys (in plain words)
+## 4. The four user journeys (in plain words)
 
 **Candidate:** browses open jobs (no login needed to look) → signs up / logs in (the signup wizard previews an AI score of the resume) → applies to a job (uploads resume) → sees *their own* application sitting in one of **that job's** stages (every job can have different stages) → gets notified when a recruiter moves them → can withdraw (the record stays as "Withdrawn"), or decline an offer once in the final stage ("Offer declined", frees the seat) → never sees recruiter scores, notes or the AI match score. They *do* see their own general resume score on the Profile page.
 
@@ -92,9 +92,9 @@ A **pipeline** is the sequence of stages a candidate moves through. **Every job 
 
 A **Kanban board** is the visual version — each stage is a column, each candidate is a card, and moving a card is changing one `stageId` field on that application row (one `PATCH` endpoint). **Move rules:** one step forward or back, or Reject from any open stage; a final-stage card can only be marked **Offer declined** (by the candidate or the recruiter, while the job isn't closed); Rejected, Withdrawn and Offer declined cards cannot move. Moving into the final stage, Rejected or Offer declined asks for confirmation, then shows a 10-second **Undo** — the change is saved (and the candidate notified) only when the window ends or the recruiter leaves the board.
 
-**Vacancies & capacity.** Each job has `vacancies`. *Confirmed* = applications in the final stage. When confirmed reaches vacancies, the owner and all admins get **one** "capacity reached" notification (again only if the count drops below and then crosses again). **The job never closes automatically** and moves are never blocked — going over capacity only shows a warning confirm.
+**Vacancies & capacity.** Each job has `vacancies`. *Confirmed* = applications in the final stage. When confirmed reaches vacancies, the owner and **the company's admin** get **one** "capacity reached" notification (again only if the count drops below and then crosses again). **The job never closes automatically** and moves are never blocked — going over capacity only shows a warning confirm.
 
-**Closing is always manual and two-step.** The recruiter's Close sets the job to **closing** (hidden from the public board, no new applications, board still workable, the recruiter can withdraw the request). An admin **finalizes** it: every applicant in an open stage is rejected ("This position has been closed.") and notified; if the job is over capacity the admin must choose *keep all* or pick exactly `vacancies` to keep (the rest get "The position has been filled."). Admins can also close a published job directly. There is no reopen.
+**Closing is always manual and two-step.** The recruiter's Close sets the job to **closing** (hidden from the public board, no new applications, board still workable, the recruiter can withdraw the request). The company's admin **finalizes** it: every applicant in an open stage is rejected ("This position has been closed.") and notified; if the job is over capacity the admin must choose *keep all* or pick exactly `vacancies` to keep (the rest get "The position has been filled."). Admins can also close a published job directly. There is no reopen.
 
 ---
 
@@ -211,7 +211,7 @@ A **Kanban board** is the visual version — each stage is a column, each candid
 
 - Every page in the inventory (Must + Should) exists and renders.
 - The mock API layer is fully wired; all TypeScript types are defined.
-- All three role flows work end-to-end on mock data.
+- All four role flows work end-to-end on mock data.
 - The 4-states rule is applied on every page.
 - Routing + role protection work (a candidate can't reach recruiter/admin routes).
 - Glassmorphism design system applied consistently.
@@ -235,15 +235,15 @@ A **Kanban board** is the visual version — each stage is a column, each candid
 
 Frontend: React + Vite + TypeScript · Tailwind + shadcn/ui (restyled to glassmorphism) · Zustand (client state) · TanStack Query (server state) · React Hook Form + Zod · @dnd-kit/core (Kanban) · Recharts · React Router.
 
-Backend (planned): Node + Express + TypeScript · Prisma 7 (`@prisma/adapter-pg`) · PostgreSQL (Neon, Singapore) · Custom JWT (httpOnly cookie, 1 day) + bcryptjs · Cloudflare Turnstile (CAPTCHA) · Backblaze B2 (resumes, S3-compatible) · Gmail SMTP (email; Resend once a domain exists).
+Backend (in progress — skeleton and database built, routes from B5): Node + Express 5 + TypeScript · Prisma 7 (`@prisma/adapter-pg`) · PostgreSQL 18 (Neon, Singapore) · Custom JWT (httpOnly cookie, 1 day) + bcryptjs · Cloudflare Turnstile (CAPTCHA) · Backblaze B2 (resumes, S3-compatible) · Gmail SMTP (email; Resend once a domain exists).
 
 AI (planned): Google Gemini `gemini-3.5-flash-lite` for resume scoring and exam OCR, called only from the backend.
 
-Tooling: **bun** for installs, scripts and local runs (no npm) · Vitest + React Testing Library for tests (MSW once the mocks are removed) · `bun test` + Supertest on the server.
+Tooling: **bun** for installs, scripts and local runs (no npm) · Vitest + React Testing Library for the client (305 tests; MSW from B4) · `bun test` + Supertest on the server (179 tests, incl. normal + edge scenarios for every table).
 
 Hosting: Vercel for frontend **and** backend (Express as Vercel Functions, region Singapore) · Neon (DB) · Backblaze B2 (files) · GitHub (source). Setup: [env-setup.md](env-setup.md).
 
-> **Now vs later:** The frontend + mock-data layer is being built now. Backend, DB, file storage, email, and deployment are planned and slot in behind the mock API adapter without changing page components. See [phases.md](phases.md).
+> **Now vs later:** The frontend + mock-data layer is complete. The server skeleton and the database exist; the API routes, file storage, email, AI and the backend's deployment are built phase by phase and slot in behind the mock API adapter without changing page components. See [phases.md](phases.md).
 
 ---
 

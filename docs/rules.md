@@ -4,19 +4,24 @@
 > Part A = engineering do/avoid. Part B = the UI/UX rules (loading, empty, error,
 > forms, etc.) — follow these on **every** page. Companion to [prd.md](prd.md),
 > [architecture.md](architecture.md), [design.md](design.md).
-> **Last updated:** 2026-09-30 (multi-company rules — see [signup-and-approval-flow.md](signup-and-approval-flow.md))
+> **Last updated:** 2026-10-02 (B3: database rules for the server; every file path now names the real location) · 2026-09-30 (multi-company rules — see [signup-and-approval-flow.md](signup-and-approval-flow.md))
 
 ---
 
 # PART A — Engineering Do / Avoid
 
 ### DO
-- **Types first.** Define `types/*.ts` before building a page that uses that data.
-- **Go through the mock API adapter** (`lib/api/*`) for all data — never import mock arrays into a page/component directly.
+- **Types first.** Define the type in `shared/types/*.ts` before building a page (or a route) that uses that data.
+- **Go through the API adapter** (`client/src/lib/api/*`) for all data — never import mock arrays (`shared/demo/*`) into a page/component directly.
 - **Finish one role fully before starting the next** (Candidate → Recruiter → Admin). No three half-finished dashboards.
 - **Every page handles 4 states** — loading, success, empty, error (Part B, Rule 13).
-- **Validate with Zod**, share the schema so the backend can reuse it later.
-- **Rules used by both sides live in `shared/`** (types, Zod schemas, `pipeline.ts`, `scoring.ts`, `company/`, `exam/`) and are imported as `@shared/…` — never copied. Inside `shared/`: no React, no DOM, no Node-only APIs, relative imports end in `.js`, and the code must pass the server's strict type checks. Older mentions of `lib/pipeline.ts`, `lib/company/…`, `lib/exam/…` or `types/*.ts` in the docs mean the same files under `shared/`.
+- **Validate with Zod**; the schemas live in `shared/validation/` so the server validates with the very same ones. Whole numbers need `.int()` — Prisma silently cuts a fraction instead of refusing it.
+- **Rules used by both sides live in `shared/`** (types, Zod schemas, `pipeline.ts`, `scoring.ts`, `company/`, `exam/`) and are imported as `@shared/…` — never copied. Inside `shared/`: no React, no DOM, no Node-only APIs, relative imports end in `.js`, and the code must pass the server's strict type checks.
+- **Seed data has one home: `shared/demo/`.** `baseData.ts` (settings, lookups, industries, global templates — every environment) and `mockData.ts` / `mockPlatform.ts` (the demo world — dev and tests only) feed both the client mock and the server seeds. Never copy a seed row into `server/` or `client/`.
+- **The database is the last line of defence, not the first.** It refuses what can never be right (64 CHECK constraints, unique indexes, composite foreign keys — architecture.md §6.1), but a refusal there surfaces as a generic 500. Every route validates first (Zod) and answers a human message; a `P2003` / `P2039` in the log means a route let something through.
+- **Every table has normal + edge-case tests** (`server/test/db.tables.*.test.ts`). A new table or constraint gets its tests in the same change — the suite fails if a table exists that the list doesn't name.
+- **Server database rules (from B3):** every enum value crosses `server/src/lib/enums.ts` (the database stores `full-time`, Prisma's TypeScript says `full_time`); every new row's id comes from `newId()` in `server/src/lib/ids.ts`; nothing derived is stored; rows are never hard-deleted. A schema change = edit `schema.prisma` → `bun run db:migrate` (the owner runs it — it is interactive) → hand-write any CHECK constraint into that migration's SQL → `bunx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script` must print an empty migration. Don't use `IN (…)` in a partial index condition (Postgres rewrites it and Prisma reports drift).
+- **Server tests run on the Neon `dev` branch and wipe it** — don't keep hand-made data there that you can't lose. Seeds, reset and tests refuse a production database.
 - **Keep `main` demo-safe.** Feature work on branches; merge only when stable.
 - **Follow the access model exactly** ([signup-and-approval-flow.md](signup-and-approval-flow.md)): candidates self-register; a **company admin** registers the company and a **super-admin approves it**; a **recruiter** signs up matched to an existing company and **that company's admin approves**, or is created by the admin; the super-admin is seeded and enters only through the hidden gate.
 - **Every account proves its email with a code before it can log in** — candidates, recruiters, admins, invited recruiters (at first login), and anyone whose email was changed.
@@ -24,14 +29,14 @@
 - **Tenancy in every company-scoped adapter/route:** resolve the actor first (`requireAdmin`, `requireSuperAdmin`, `requireCompanyMember`), then filter by the actor's company. Another company's id = the same 404 as a missing one. Company notices go to `companyAdmins(companyId)`, never to "all admins".
 - **The actor and their company come from the session** (the JWT cookie in the backend), never from a form field. A job's company is the recruiter's company; the form's Company field is read-only and ignored (S12).
 - **Name, website and LinkedIn of a company change only through a super-admin-approved request.** Everything else on the profile the company admin saves directly.
-- **Flags inform, humans decide.** Matching/impersonation flags (lib/company/matching.ts) are shown to the reviewer; they never approve, reject or block by themselves.
+- **Flags inform, humans decide.** Matching/impersonation flags (`shared/company/matching.ts`) are shown to the reviewer; they never approve, reject or block by themselves.
 - **Audit every approval, rejection, account change and company change** (`internal.audit`, same transaction in the backend). Audit rows never hold candidate data.
 - **Data is data:** industries, pipeline templates, platform settings (TTLs, cooldowns, limits) and the matching word-lists live in tables — never as constants in a component.
 - **Disabling or deleting a recruiter** requires reassigning every non-closed job (drafts too) to another **active recruiter of the same company**.
 - **Seed realistic demo data** so no screen looks empty in a viva.
 - **Optimistic UI for the Kanban drag** (update instantly, roll back on failure).
-- **Pipeline rules live in one place** — `lib/pipeline.ts` (pure, unit-tested). The adapters enforce them like the backend will; the UI uses the same functions to explain a move *before* it is attempted. Never hard-code a stage list: every job has its own pipeline.
-- **Exam import keeps its concerns separate** — extraction (`lib/exam/extract.ts`, `mockOcr.ts`), column mapping (`columns.ts`), normalization, matching, scoring/categorisation and the Kanban state (adapter) each live in their own module. Never hard-code one exam software's column names; add variants to `EXAM_FIELDS`. Never map a column silently when unsure — leave it unmapped and let the recruiter choose. Key results by stage **id**, never by name. Never assign an ambiguous row, and never move a card because of an import.
+- **Pipeline rules live in one place** — `shared/pipeline.ts` (pure, unit-tested in `client/src/lib/pipeline.test.ts`). The mock adapters enforce them today and the API routes will import the same file; the UI uses the same functions to explain a move *before* it is attempted. Never hard-code a stage list: every job has its own pipeline.
+- **Exam import keeps its concerns separate** — extraction (`client/src/lib/exam/extract.ts`, `mockOcr.ts`), column mapping (`shared/exam/columns.ts`), normalization, matching, scoring/categorisation (`shared/exam/*`) and the Kanban state (adapter `client/src/lib/api/exams.ts`) each live in their own module. Never hard-code one exam software's column names; add variants to `EXAM_FIELDS`. Never map a column silently when unsure — leave it unmapped and let the recruiter choose. Key results by stage **id**, never by name. Never assign an ambiguous row, and never move a card because of an import.
 - **Closing a job is always a human decision.** Reaching vacancies only notifies (once per crossing). Recruiter requests → admin finalizes.
 - **Destructive or irreversible hiring actions confirm first:** moving into the final stage, Rejected or Offer declined, going over capacity, removing an occupied stage, switching template on an existing or customised pipeline, requesting or withdrawing a close, finalizing a close, disabling or deleting a recruiter, replacing a resume, importing exam results (preview first, then an explicit Import).
 - **Then give a safety net where it's cheap:** a 10-second **Undo** toast (`toast.undo`, `UNDO_MS`) after final Kanban moves (delayed commit: nothing is saved or sent until the window ends), removing a pipeline stage, list item or exam category, turning an exam stage back to normal, switching template, and "Mark all read". Undo restores into the *current* state (`useLatest`), never a stale snapshot.

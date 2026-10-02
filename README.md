@@ -11,7 +11,7 @@
 [![Live demo](https://img.shields.io/badge/Live_demo-hire--lens--wheat.vercel.app-22d3ee?style=for-the-badge&logo=vercel&logoColor=white)](https://hire-lens-wheat.vercel.app)
 
 ![Frontend](https://img.shields.io/badge/Frontend-complete-34d399?style=flat-square)
-![Backend](https://img.shields.io/badge/Backend-planned-fbbf24?style=flat-square)
+![Backend](https://img.shields.io/badge/Backend-in_progress-fbbf24?style=flat-square)
 ![Data](https://img.shields.io/badge/Data-in--memory_mock-94a3b8?style=flat-square)
 
 ![React](https://img.shields.io/badge/React_19-20232a?style=flat-square&logo=react&logoColor=61DAFB)
@@ -35,7 +35,7 @@
 
 Small teams track hiring in spreadsheets and email threads. Sheets drift out of sync, nobody can see where candidates are stuck, resumes are scattered across inboxes, interview feedback lives in chat, and candidates hear nothing.
 
-HireLens replaces that with one visual pipeline. Candidates browse and apply, recruiters move people through **their own per-job stages** on a drag-and-drop Kanban board, and admins oversee every job and finalize every close.
+HireLens replaces that with one visual pipeline. Candidates browse and apply, recruiters move people through **their own per-job stages** on a drag-and-drop Kanban board, and each company's admin oversees that company's jobs and finalizes every close.
 
 > Want to look around? Open the **[live demo](https://hire-lens-wheat.vercel.app)** and use the role switcher in the top bar to explore the Candidate, Recruiter and Admin views. Data is mock data held in memory, so it resets on reload.
 
@@ -45,18 +45,19 @@ HireLens replaces that with one visual pipeline. Candidates browse and apply, re
 | :--- | :--- |
 | Frontend (`client/`) | ✅ Built for all four roles on a **multi-company** platform (candidate · recruiter · company admin · HireLens super-admin). Runs on an in-memory mock layer that enforces the backend's rules |
 | Signup & approvals | ✅ Company, recruiter and candidate signups with 6-digit email codes (demo emails in the **Dev inbox**), company approval by HireLens, recruiter approval by their company's admin, audit log — [spec](docs/signup-and-approval-flow.md) |
-| Backend (`server/`) | ⏳ Scaffold only. Not built yet |
-| AI resume scoring | 🧪 Mock heuristic today. Google Gemini is specified for the backend phase |
+| Backend (`server/`) | 🚧 In progress. Built: the Express 5 server skeleton (health route, error shape) and the **database** — 27 tables on Neon PostgreSQL with Prisma 7, base + demo seeds, 179 tests. Next: the API routes, one domain at a time ([plan](docs/phases.md)). The app itself still runs on the mock layer |
+| Shared rules (`shared/`) | ✅ Types, Zod schemas, pipeline / matching / exam / scoring rules and the seed data, imported by both client and server |
+| AI resume scoring | 🧪 Mock heuristic today. Google Gemini (`gemini-3.5-flash-lite`) is specified for the backend phase |
 | Exam result import | ✅ Excel/CSV parsed in the browser (SheetJS). 🧪 PDF text extraction and OCR are simulated until the backend |
 | Deployment | ✅ Frontend live on Vercel |
 
-The frontend talks to the data layer only through an adapter boundary (`client/src/lib/api/*`), so the Express backend can slot in later without rewriting pages or hooks.
+The frontend talks to the data layer only through an adapter boundary (`client/src/lib/api/*`), so the Express backend slots in domain by domain without rewriting pages or hooks.
 
 <img src="docs/assets/divider.svg" alt="" width="100%" />
 
 ## 🧭 One pipeline per job
 
-There is no global stage list. Every job owns its pipeline, and the recruiter moves candidates one step at a time. When the vacancies fill up, HireLens **notifies** the recruiter and admins. It never closes the job on its own.
+There is no global stage list. Every job owns its pipeline, and the recruiter moves candidates one step at a time. When the vacancies fill up, HireLens **notifies** the recruiter and the company's admin. It never closes the job on its own.
 
 <div align="center">
 <img src="docs/assets/pipeline.svg" alt="Animated Kanban: a candidate card moves from Applied through Screening, Interview and Offer to Hired, and the vacancy meter reaches 2 of 2 while the job stays open." width="100%" />
@@ -71,6 +72,11 @@ Start from a template or build your own (2 to 10 stages). Stages can be added, r
 | Technical | Applied → Technical Interview → Coding Round → HR Interview → Selected |
 | Full corporate | Applied → Resume Screening → Technical Interview → Manager Interview → Offer → Hired |
 | Two exams | Applied → Exam 1 → Interview 1 → Exam 2 → Interview 2 → Selected |
+| Walk-in / Store staff | Applied → Interview → Trial day → Selected |
+| Skilled trade | Applied → Phone screen → Practical test → Selected |
+| Creative / portfolio | Applied → Portfolio review → Interview → Selected |
+
+These eight are global templates (rows of a table, managed by the HireLens super-admin); each company can also save its own.
 
 Any middle stage can be marked as an **exam stage**, with its own max marks, pass percentage and result categories.
 
@@ -111,7 +117,7 @@ Any middle stage can be marked as an **exam stage**, with its own max marks, pas
 <tr>
 <th width="33%">🟠 Candidate</th>
 <th width="33%">🟣 Recruiter</th>
-<th width="33%">🟢 Admin</th>
+<th width="33%">🟢 Company admin</th>
 </tr>
 <tr valign="top">
 <td>
@@ -139,23 +145,27 @@ Any middle stage can be marked as an **exam stage**, with its own max marks, pas
 </td>
 <td>
 
+- Registers the company; HireLens approves it
 - "Needs your attention" dashboard
-- Read-only view of every job's pipeline
+- Approve or reject recruiters who ask to join, with impersonation warnings
+- Read-only view of every job's pipeline in the company
 - Finalize closes, including the over-capacity choice
 - Create, edit, reset, disable and delete recruiters, with job reassignment
-- User management across all roles
-- Organisation-wide analytics
-- Notifications for capacity, close requests and hires
+- The company's team and its applicants (read-only)
+- Company profile, company analytics and audit log
+- Notifications for access requests, capacity, close requests and hires
 
 </td>
 </tr>
 </table>
 
-**Landing experience:** interactive canvas hero with mouse-repulsion physics, a video intro gate, a swipeable 3D feature deck, a 3D particle face-mesh team section and an animated 404 page.
+**HireLens super-admin** (amber, reached only through a hidden gate on the login page): reviews new companies and changes to a company's name, website or LinkedIn, disables or re-enables companies, manages the industry list and the global pipeline templates, and reads the full audit log. Never sees a company's candidates.
+
+**Landing experience:** interactive canvas hero with mouse-repulsion physics, an animated intro gate, a swipeable 3D feature deck, a 3D particle face-mesh team section and an animated 404 page.
 
 ### Rules the product enforces
 
-- **Jobs never close automatically.** Closing is a human decision: the recruiter requests, an admin finalizes.
+- **Jobs never close automatically.** Closing is a human decision: the recruiter requests, the company's admin finalizes.
 - **Candidates never see scores.** Evaluation scores, private notes and the AI match score are stripped from every candidate-facing response.
 - **AI informs, it never decides.** A score never moves, rejects or hides a candidate by itself.
 - **Exam results never move candidates.** Imported results are scored and categorised; the recruiter still decides who moves on.
@@ -182,7 +192,7 @@ stateDiagram-v2
     Closed --> [*]
 ```
 
-When an admin finalizes a close, applicants still in an open stage are rejected with a reason and notified. If more candidates are confirmed than there are vacancies, the admin must either keep all of them or pick exactly the number of vacancies to keep.
+When the company's admin finalizes a close, applicants still in an open stage are rejected with a reason and notified. If more candidates are confirmed than there are vacancies, the admin must either keep all of them or pick exactly the number of vacancies to keep.
 
 ### Architecture
 
@@ -190,12 +200,14 @@ When an admin finalizes a close, applicants still in an open stage are rejected 
 flowchart LR
     UI["Pages and components"] --> Hooks["TanStack Query hooks"]
     Hooks --> Adapter["API adapters<br/>client/src/lib/api"]
-    Rules["Hiring rules<br/>lib/pipeline.ts"] --- Adapter
+    Rules["Shared rules<br/>shared/ (pipeline, matching, exam, Zod)"] --- Adapter
     Adapter -->|today| Mock[("In-memory store")]
-    Adapter -.->|planned| API["Express + PostgreSQL"]
+    Adapter -.->|domain by domain| API["Express 5 API<br/>server/"]
+    Rules --- API
+    API --> DB[("PostgreSQL on Neon<br/>27 tables, Prisma 7")]
 ```
 
-Pages call hooks, hooks call the adapters, and the pure hiring rules in `lib/pipeline.ts` are enforced by the adapters exactly as the backend will enforce them. Switching to the real backend means changing the adapter bodies, not the UI.
+Pages call hooks, hooks call the adapters, and the pure hiring rules in `shared/` (for example `shared/pipeline.ts`) are enforced by the adapters exactly as the backend will enforce them — the server imports the very same files. Switching a domain to the real backend means changing its adapter bodies, not the UI. The database is built (the server skeleton answers `/api/health` with a database ping); the API routes follow phase by phase.
 
 <img src="docs/assets/divider.svg" alt="" width="100%" />
 
@@ -220,17 +232,20 @@ Pages call hooks, hooks call the adapters, and the pure hiring rules in `lib/pip
 | Tests | Vitest 5 + React Testing Library + jsdom |
 | Package manager | bun |
 
-### Backend (`server/`): planned
+### Backend (`server/`): in progress
 
-| Area | Technology |
-| :--- | :--- |
-| Server | Node.js + Express + TypeScript |
-| Database | PostgreSQL with Prisma |
-| Auth | JWT in httpOnly cookies + bcrypt |
-| Hardening | Helmet, CORS, rate limiting |
-| Files | Cloudflare R2 with presigned uploads |
-| Email | Resend |
-| AI scoring | Google Gemini (`gemini-2.0-flash-lite`), server-side only |
+| Area | Technology | State |
+| :--- | :--- | :--- |
+| Server | Express 5 + TypeScript. bun locally, Node on Vercel Functions (Singapore) | ✅ Skeleton built |
+| Database | PostgreSQL 18 on Neon (Singapore) with Prisma 7 + `@prisma/adapter-pg`: 27 tables, real enums, partial unique indexes, 64 CHECK constraints | ✅ Built, seeded, tested |
+| Shared code | `shared/`: types, Zod schemas and rules used by client and server | ✅ Built |
+| Auth | JWT in an httpOnly cookie (1 day) + bcrypt, rate limits and lockout in Postgres, Cloudflare Turnstile | ⏳ Planned |
+| Hardening | Helmet (in place), same-origin cookies, body limits | 🚧 Partly |
+| Files | Backblaze B2 (S3-compatible) with presigned uploads | ⏳ Planned |
+| Email | Gmail SMTP now, Resend once a domain is verified | ⏳ Planned |
+| AI scoring | Google Gemini (`gemini-3.5-flash-lite`), server-side only | ⏳ Planned |
+| Tests | `bun test` + Supertest against the Neon `dev` branch | ✅ 179 tests |
+| Hosting | Vercel for frontend and backend, Neon, Backblaze B2 | ✅ Frontend live |
 
 <img src="docs/assets/divider.svg" alt="" width="100%" />
 
@@ -240,14 +255,27 @@ Pages call hooks, hooks call the adapters, and the pure hiring rules in `lib/pip
 
 ```bash
 git clone https://github.com/BuiltWith-Jaydeep/HireLens.git
-cd HireLens/client
-bun install
+cd HireLens/shared && bun install      # rules shared by client and server (needed by both)
+cd ../client && bun install
 bun run dev
 ```
 
-The app runs at `http://localhost:5173`. It uses HashRouter, so routes look like `http://localhost:5173/#/jobs`. Everything runs on mock data, so no backend or `.env` file is needed yet.
+The app runs at `http://localhost:5173`. It uses HashRouter, so routes look like `http://localhost:5173/#/jobs`. The app still runs on mock data, so the frontend needs no backend. (`client/.env` is only needed for the hidden super-admin gate — see `docs/env-setup.md` §7.)
 
-### Scripts (run inside `client/`)
+### Running the server (optional for now)
+
+No page calls the server yet, but the skeleton and the database are real. You need `server/.env` (copy `server/.env.example`; every value is explained in `docs/env-setup.md`) pointing at a Neon **dev** branch.
+
+```bash
+cd HireLens/server
+bun install            # also generates the Prisma client
+bun run db:deploy      # apply the migrations
+bun run db:seed        # base + demo data (dev only)
+bun run dev            # http://localhost:5000/api/health
+bun test               # 179 tests — they wipe and re-seed the dev database
+```
+
+### Client scripts (run inside `client/`)
 
 | Command | What it does |
 | :--- | :--- |
@@ -258,15 +286,30 @@ The app runs at `http://localhost:5173`. It uses HashRouter, so routes look like
 | `bun run typecheck` | `tsc -b` |
 | `bun run lint` | ESLint |
 
+### Server scripts (run inside `server/`)
+
+| Command | What it does |
+| :--- | :--- |
+| `bun run dev` | Start the API on port 5000 |
+| `bun test` | Server tests (resets the dev database) |
+| `bun run typecheck` | Type-check the server, its tests and the seed scripts |
+| `bun run db:migrate` | Create/apply a migration while developing (interactive) |
+| `bun run db:deploy` | Apply existing migrations |
+| `bun run db:seed` / `db:seed:base` | Base + demo data / base data only |
+| `bun run db:reset:dev` | Empty every table of the dev database |
+| `bun run db:studio` | Browse the tables in Prisma Studio |
+
 <details>
-<summary><b>Environment variables (only needed once the backend exists)</b></summary>
+<summary><b>Environment variables</b></summary>
 
 <br/>
+
+Every variable, where its value comes from and which ones are secret: **[docs/env-setup.md](docs/env-setup.md)**. Start from `client/.env.example` and `server/.env.example`. The essentials:
 
 `client/.env`
 
 ```env
-VITE_API_BASE_URL=http://localhost:5000/api
+VITE_API_BASE_URL=/api
 ```
 
 `server/.env`
@@ -274,11 +317,15 @@ VITE_API_BASE_URL=http://localhost:5000/api
 ```env
 PORT=5000
 NODE_ENV=development
-JWT_SECRET=your_jwt_secret_key
-JWT_EXPIRES_IN=7d
 CLIENT_URL=http://localhost:5173
-GEMINI_API_KEY=your_gemini_api_key_here   # server only, never a VITE_* variable
+JWT_SECRET=at_least_32_random_characters
+JWT_EXPIRES_IN=1d
+DATABASE_URL=postgresql://…-pooler…/neondb?sslmode=require   # Neon dev branch, pooled
+DIRECT_URL=postgresql://…/neondb?sslmode=require            # Neon dev branch, direct (migrations)
+DEMO_PASSWORD=one_password_for_every_demo_account            # dev only
 ```
+
+Secrets live only in `server/.env` (git-ignored) — never in a `VITE_*` variable.
 
 </details>
 
@@ -302,24 +349,33 @@ __hirelensFailureRate(0)    // back to normal
 
 ```text
 HireLens/
+├── shared/                       # Used by BOTH client and server (imported as @shared/…)
+│   ├── types/                    # Domain types (User, Company, Job + PipelineStage, Application, ...)
+│   ├── validation/               # Zod schemas
+│   ├── pipeline.ts               # Per-job pipeline rules (pure, tested)
+│   ├── scoring.ts                # Mock AI resume scoring
+│   ├── company/                  # Company matching: website / name / LinkedIn keys, impersonation flags
+│   ├── exam/                     # Exam import: column mapping, normalization, matching, scoring, preview
+│   └── demo/                     # Seed data: base data (every environment) + the demo world
 ├── client/                       # React frontend
 │   └── src/
-│       ├── types/                # Domain types (User, Job + PipelineStage, Application, ...)
 │       ├── lib/
-│       │   ├── pipeline.ts       # Per-job pipeline rules (pure, tested)
-│       │   ├── scoring.ts        # Mock AI resume scoring
-│       │   ├── exam/             # Exam import: extract, (mock) OCR, column mapping, matching, scoring, preview
-│       │   ├── api/              # API adapters (mock now, fetch later) + seed data
-│       │   └── validation/       # Zod schemas
+│       │   ├── api/              # API adapters (mock now, fetch domain by domain) + in-memory store
+│       │   ├── exam/             # File reading (SheetJS) + simulated PDF text / OCR
+│       │   └── gesture/, crypto/ # The hidden super-admin gate
 │       ├── hooks/                # TanStack Query hooks
 │       ├── stores/               # Zustand stores
 │       ├── components/           # Landing sections, ui/ design system, shared/
-│       ├── features/             # auth, apply, jobs, kanban, exam, admin, ai, analytics
+│       ├── features/             # auth, access, apply, jobs, kanban, exam, admin, ai, analytics, legal
 │       ├── layouts/              # App shell + role layouts
-│       ├── pages/                # public / candidate / recruiter / admin / shared
+│       ├── pages/                # public / candidate / recruiter / admin / super / legal / shared
 │       ├── routes/               # RoleRoute guard
 │       └── test/                 # Test setup + whole-system test
-├── server/                       # Express backend (scaffold)
+├── server/                       # Express 5 API
+│   ├── src/                      # app, config, routes (health), lib (db, enums, ids, errors), middleware
+│   ├── prisma/                   # schema.prisma, migrations/, seed/ (base + demo)
+│   ├── api/index.ts              # Vercel function entry
+│   └── test/                     # bun test + Supertest
 ├── docs/                         # Project docs + README assets
 ├── FRONTEND-GUIDE.md
 ├── HowMuchDone.md
@@ -333,7 +389,8 @@ HireLens/
 | `HIRELENS_A_TO_Z_SYSTEM_DOCUMENTATION.md` | Full system specification |
 | `docs/prd.md` | Product requirements and page inventory |
 | `docs/signup-and-approval-flow.md` | Companies, the four roles, signups, email codes, approvals, super-admin, impersonation safeguards — every rule and decision |
-| `docs/architecture.md` | Stack, data model, routes, backend and AI scoring spec |
+| `docs/architecture.md` | Stack, folder tree, data model (**§6.1: the database as built**), routes, backend and AI scoring spec |
+| `docs/env-setup.md` | Every outside service and environment variable; database commands and seeds |
 | `docs/pages-and-dataflow.md` | Every page, with real-life data-flow scenarios |
 | `docs/rules.md` | Engineering and UI/UX rulebook |
 | `docs/design.md` | Glassmorphism design system |

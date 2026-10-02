@@ -2,7 +2,7 @@
 
 > How to create every outside account the backend needs, and exactly which value goes
 > into which env variable. Companion to [architecture.md](architecture.md) and [memory.md](memory.md).
-> **Last updated:** 2026-09-29
+> **Last updated:** 2026-10-02 (B3: §8 database commands and seeds; `DEMO_PASSWORD`, `SUPERADMIN_EMAIL`, `SUPERADMIN_NAME`) · 2026-09-29
 
 **Never paste a secret into chat, a commit or a screenshot.** Put values only into
 `server/.env` / `client/.env` (both git-ignored). `*.env.example` files hold names and dummy values only.
@@ -14,18 +14,18 @@
 | Topic | Choice | Why |
 |---|---|---|
 | Hosting | **Vercel for frontend AND backend** (Hobby), function region **Singapore `sin1`**, Express on the **Node runtime** | One platform and one push; same domain, so the auth cookie is first-party with no proxy; no Render-style 1-minute sleep. Replaces Render. Hobby = non-commercial use only. |
-| Database | **Neon**, one project `hirelens`, region **AWS Singapore**, branches `main` (production) + `dev` (localhost **and** server tests) | Closest Neon region to India (no Mumbai), next to the `sin1` functions. Tests reset the `dev` branch, never `main`. |
+| Database | **Neon**, one project `HireLens`, region **AWS Singapore**, PostgreSQL 18, branches `production` + `dev` (localhost **and** server tests) | Closest Neon region to India (no Mumbai), next to the `sin1` functions. Tests reset the `dev` branch, never `main`. |
 | ORM connection | **Prisma 7 + `@prisma/adapter-pg`** | Prisma 7 requires a driver adapter. App uses the **pooled** URL (many function instances → pooling matters), migrations the **direct** URL (the pooler breaks migration locks). |
 | Runtime | **bun** for installs, scripts, local dev and tests; **Node** in production on Vercel | Vercel's Bun runtime is still Beta. So the server code avoids Bun-only APIs (`Bun.s3`, `Bun.password`). |
 | File storage | **Backblaze B2**, region **EU Central (Amsterdam)**, one private bucket with `dev/` and `prod/` prefixes | 10 GB free with **no card**; S3-compatible; presigned URLs + CORS supported. No Asia region exists — Amsterdam is closest. Replaces Cloudflare R2 (needs a card). |
 | S3 client | **AWS SDK v3** (`@aws-sdk/client-s3` + `@aws-sdk/s3-request-presigner`) | Works on Node (Vercel) and Bun (local). |
 | Vercel limits the design follows | Files never pass through the API (4.5 MB body limit): the signup score preview and exam PDF/OCR first upload to B2, then the server reads them from B2. Rate-limit and lockout counters live in **Postgres** (functions don't share memory). Emails sent after the response use `waitUntil`. | |
-| Email | **Resend**, no domain yet, `EMAIL_MODE=log` in dev | Without a verified domain Resend's test sender only delivers to your own account email. Verify a domain before the live demo. |
+| Email | **Gmail SMTP** now (§3b, decided later on 2026-09-29); Resend once a domain is verified (`EMAIL_PROVIDER=gmail\|resend`). `EMAIL_MODE=log` in tests | Without a verified domain Resend's test sender only delivers to your own account email, and it can't send as `@gmail.com`. |
 | AI | **Gemini `gemini-3.5-flash-lite`** (model name in `GEMINI_MODEL`) | `gemini-2.0-flash-lite` (old docs) was shut down 2026-06-01. A Google AI Pro subscription does **not** add Gemini API quota — the API free tier is separate. |
 | Session | JWT in an httpOnly cookie, **1 day** | Plus bcrypt, rate limits (IP + email), same error for wrong email/password, account lockout, `tokenVersion` logout-everywhere, strong password rule. |
 | CAPTCHA | **Cloudflare Turnstile** on login, signup, forgot password, recruiter access request | Free; test keys work on localhost with no setup. |
 | API URL | `VITE_API_BASE_URL=/api` everywhere: Vite proxy → `localhost:5000` in dev, same Vercel domain in production | Same-origin in both, so cookies behave the same. |
-| Mocks | Deleted once the backend is up; client tests move to **MSW** | Server rules are tested with `bun test` + Supertest. |
+| Mocks | Leave the app once every domain is switched (phases.md B16) and live on as the client tests' fake server behind **MSW** | Server rules are tested with `bun test` + Supertest. |
 
 ---
 
@@ -39,7 +39,7 @@
    - Branch: **dev** · Database: `neondb` · Role: `neondb_owner`.
    - **Connection pooling ON** → copy the string (hostname contains `-pooler`) → paste as `DATABASE_URL` in `server/.env`.
    - **Connection pooling OFF** → copy again (no `-pooler`) → paste as `DIRECT_URL`.
-5. Do **not** put the `main` branch strings in your local `.env`. They go into Vercel only, at deployment.
+5. Do **not** put the **production** branch's strings in your local `.env`. They go into Vercel only, at deployment. (If one ever lands there by mistake, the seeds, the reset and the tests refuse a database marked production — §8.)
 
 ## 2. Backblaze B2 (files) → `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`
 
@@ -87,7 +87,9 @@ The files already hold Cloudflare's **always-pass test keys**, so this step is o
 
 ## 6. Vercel (deployment)
 
-Nothing to do yet. At deployment the same variable names go into **Vercel → Project → Settings → Environment Variables** with production values: a new `JWT_SECRET`, the Neon **`main`** strings, `STORAGE_PREFIX=prod`, `NODE_ENV=production`, `CLIENT_URL` = the Vercel URL, and the real Turnstile keys (with the Vercel domain added to the widget).
+The variables are **already set** in Vercel → Project → Settings → Environment Variables (2026-09-29, see memory.md): Production uses the Neon **`production`** branch strings, its own `JWT_SECRET`, `STORAGE_PREFIX=prod`, `EMAIL_MODE=send`, `CLIENT_URL` and the real Turnstile keys; Preview uses the Neon `dev` strings, `STORAGE_PREFIX=dev`, `EMAIL_MODE=log` and the Turnstile test keys. **`NODE_ENV` is deliberately NOT set in Vercel** (it would skip devDependencies and break the Vite build).
+
+Still to do at deployment (phases.md B19): add `SUPERADMIN_EMAIL`, `SUPERADMIN_NAME`, `SUPERADMIN_PASSPHRASE_HASH`, `CRON_SECRET`; **never** add `DEMO_PASSWORD`; change the project's Root Directory so `server/api/` is included; run `bun run db:deploy` and then `bun run db:seed:base` **with `NODE_ENV=production`** against the production branch (that run writes the production marker — §8); add the B2 CORS rule for the Vercel domain.
 
 ---
 
@@ -106,6 +108,35 @@ step: [signup-and-approval-flow.md §11.1](signup-and-approval-flow.md).
 Empty = the gate never opens. Because every `VITE_` value ships to the browser, use a long
 passphrase; in phase B8 the check moves to the server with a bcrypt hash in `server/.env`
 (`SUPERADMIN_PASSPHRASE_HASH`) and the client variable is deleted.
+
+## 8. Database commands and seeds (from phases.md B3)
+
+All from `server/`, all with **bun**. The Prisma CLI reads the **direct** URL (`DIRECT_URL`); the app and the seeds use the **pooled** `DATABASE_URL`. Both must point at the Neon **`dev`** branch locally.
+
+| Command | What it does |
+|---|---|
+| `bun install` | also runs `prisma generate` (the client lands in `src/generated/prisma`, git-ignored) |
+| `bun run db:migrate` | `prisma migrate dev` — create/apply a migration while developing. **Interactive: run it yourself in a terminal** (Prisma refuses it from a non-interactive shell) |
+| `bun run db:deploy` | `prisma migrate deploy` — apply existing migrations (production, B19) |
+| `bun run db:seed` | base + demo seed (dev only; needs `DEMO_PASSWORD`) |
+| `bun run db:seed:base` | base seed only — the one production gets |
+| `bun run db:reset:dev` | empties every table (schema stays). Refuses production |
+| `bun run db:studio` | Prisma Studio (browse the tables) |
+| `bun test` | server tests (179, about 5 minutes) — **they empty and re-seed the dev branch**, so anything you created by hand in dev is gone afterwards (owner decision 2026-10-01). One file: `bun test test/db.tables.hiring.test.ts`. After a run, `bun run db:reset:dev && bun run db:seed` gives a clean demo world again |
+| `bunx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script` | drift check — must print "This is an empty migration" |
+
+**Variables the seeds read** (`server/.env`, git-ignored):
+
+- `DEMO_PASSWORD` — one password for **every demo account** (also Rajesh's temporary password). 8+ characters, a number, a symbol. The demo seed refuses to run without it. To change it: edit the value, then `bun run db:reset:dev && bun run db:seed` (the seed is add-only, so a plain re-seed keeps the old hashes).
+- `SUPERADMIN_EMAIL`, `SUPERADMIN_NAME` — the seeded super-admin (`u-super-1`, no password — the hidden gate is its only door). Optional locally: falls back to `rhea@hirelens.app` / Rhea Menon. Set them to your own inbox before B7. **Required in production** — the base seed refuses without both. Re-running the base seed updates the super-admin's email and name.
+
+**Production safety.** The base seed run with `NODE_ENV=production` writes `PlatformSetting environment = "production"`. The demo seed, `db:reset:dev` and the test helper refuse to run when `NODE_ENV=production` **or** that row exists — so a production URL pasted into a local `.env` can't be wiped or filled with demo data.
+
+**Notes**
+- Both seeds are idempotent and add-only: a re-run adds missing rows and never overwrites (a super-admin's edits survive; a deleted global template comes back).
+- `pg` warns that `sslmode=require` will change meaning in pg v9; the server asks for `sslmode=verify-full` itself (`src/lib/pgUrl.ts`), which is what `require` means today — leave Neon's URLs as copied.
+- `prisma migrate reset` needs your explicit consent when an AI agent runs it. `bun run db:reset:dev` is the everyday way to empty dev.
+- If a `bun install` is interrupted (terminal closed mid-install), bun's cache can keep half-written files and later installs break with `Invalid package config`. Fix: `bun pm cache rm`, delete `node_modules`, `bun install`.
 
 ## Variable reference
 
@@ -130,6 +161,7 @@ passphrase; in phase B8 the check moves to the server with a bcrypt hash in `ser
 | client | `VITE_SUPERADMIN_PASSPHRASE_SHA256` | SHA-256 hex of the hidden super-admin passphrase (see §7). **Frontend phase only** — removed in phases.md B8 | public by nature (never the passphrase itself) |
 | server | `SUPERADMIN_PASSPHRASE_HASH` | from B8: bcrypt hash of the passphrase (§7) | **yes** |
 | server | `CRON_SECRET` | from B7: protects the daily expiry sweep route | **yes** |
-| server | `SUPERADMIN_EMAIL`, `SUPERADMIN_NAME` | from B3: the seeded super-admin (your own inbox — receives "new company waiting" emails). Dev falls back to `rhea@hirelens.app` / Rhea Menon; the production seed refuses to run without them | no (but personal — keep out of git) |
+| server | `SUPERADMIN_EMAIL`, `SUPERADMIN_NAME` | from B3: the seeded super-admin (your own inbox — receives "new company waiting" emails). Dev falls back to `rhea@hirelens.app` / Rhea Menon; the production seed refuses to run without them (§8) | no (but personal — keep out of git) |
+| server | `DEMO_PASSWORD` | from B3: the one password of every demo account in dev/tests (§8). You choose it; never set it in Vercel | **yes** |
 
 **Paste rules:** one `NAME=value` per line, no spaces around `=`, no quotes needed. Replace the whole `PASTE_…` placeholder.

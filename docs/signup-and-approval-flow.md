@@ -6,8 +6,9 @@
 > Companion to [prd.md](prd.md), [architecture.md](architecture.md), [rules.md](rules.md),
 > [pages-and-dataflow.md](pages-and-dataflow.md), [phases.md](phases.md).
 > **Status:** built in the frontend + mock API (every rule is enforced by the mock adapters exactly
-> as the backend must enforce it; tests in §22). Backend work for it is Phases B5–B8 in [phases.md](phases.md) (S2 in B17).
-> **Last updated:** 2026-09-30
+> as the backend must enforce it; tests in §22). **The tables behind it exist since B3** (§15 — as
+> built in [architecture.md §6.1](architecture.md)); the routes are Phases B5–B8 in [phases.md](phases.md) (S2 in B17).
+> **Last updated:** 2026-10-02 (§15 as built, §21/§22 paths after the move to `shared/`) · 2026-09-30
 
 ---
 
@@ -160,7 +161,7 @@ companies can't be joined.
 | — | 2+ companies share the name and nothing else matches | **refused** `company-ambiguous` | "Check the website address — it must be your company's own website." |
 | — | Nothing matches | **refused** `company-not-found`, **nothing is created** | "Your company's admin (its CEO or owner) has to register the company first…" + link to `/signup/company` |
 
-### 4.2 Normalisation rules (`lib/company/normalize.ts`, data from lookup tables)
+### 4.2 Normalisation rules (`shared/company/normalize.ts`, data from lookup tables)
 
 **Website → domain key** (decision B3, clarified): *same domain = same company*.
 
@@ -435,7 +436,21 @@ the backend, also as a daily Vercel cron — so a late cron never lets an expire
 
 ---
 
-## 15. Data model (backend target — the mock `db` has the same tables)
+## 15. Data model (the mock `db` has the same tables · **built in Postgres in B3**)
+
+> **As built:** `server/prisma/schema.prisma`, explained in [architecture.md §6.1](architecture.md). The
+> sketch below is still right in substance; the real tables differ only where the database needed it:
+> `Company.industryId` is null when the industry is "Other" (`industryOther` holds the text) ·
+> `Industry` and `PipelineTemplate` have a lower-cased `nameKey` that carries the unique index ·
+> emails are stored lower-case and unique among **non-deleted** users · the website's `domainKey` is
+> unique among companies that are **not rejected** · one **open** change request per company and one
+> **active** code per user + purpose are unique indexes · `AuditLog.action` and `EmailLog.kind` are
+> plain text, every other fixed set is a Postgres enum · `EmailLog` also has `sentAt` · `SetupTicket`
+> has `createdAt` · `PlatformSetting.value` is JSON (numbers stay numbers).
+> The database also enforces this spec's own rules: a rejection needs a reviewer, a date and a reason;
+> an `unverified` request has no `verifiedAt`; `matchedBy` exists only on a recruiter's join request;
+> `changes` only (and always) on a change request; expiry is after creation; a disabled company has
+> `disabledAt`, an active one `approvedAt`; the gate counter is a single row.
 
 ```
 User            + companyId?  (null for candidates & super-admin)
@@ -609,12 +624,13 @@ Pages: `/admin/audit` (own company), `/super/audit` (all). Searchable. Never con
 
 | Concern | Files |
 |---|---|
-| Types | `client/src/types/{user,company,access,platform,template}.ts` |
-| Matching & flags (pure) | `client/src/lib/company/{normalize,matching}.ts` |
-| Name rule | `client/src/lib/validation/names.ts` |
+| Types | `shared/types/{user,company,access,platform,template}.ts` |
+| Matching & flags (pure) | `shared/company/{normalize,matching}.ts` |
+| Name rule | `shared/validation/names.ts` |
+| Tables, constraints, seeds | `server/prisma/schema.prisma`, `server/prisma/migrations/`, `server/prisma/seed/{base,demo}.ts` |
 | Hidden-gate gesture (pure) | `client/src/lib/gesture/loop.ts`; SHA-256: `client/src/lib/crypto/sha256.ts`; env: `client/src/lib/config.ts` |
 | Adapters | `client/src/lib/api/{auth,access,companies,superadmin,templates,audit,users,jobs,applications,analytics}.ts`; helpers `internal.ts` (tenancy, codes, audit, email, expiry), `views.ts` |
-| Seed | `client/src/lib/api/mockPlatform.ts` (companies, requests, lookups, settings, templates, audit), `mockData.ts` (people, jobs) |
+| Seed | `shared/demo/baseData.ts` (settings, lookups, industries, global templates — every environment), `shared/demo/mockPlatform.ts` (companies, requests, company template, audit), `shared/demo/mockData.ts` (people, jobs) — one copy for the client mock and the server seeds |
 | Hooks | `client/src/hooks/usePlatform.ts` (+ actor ids in `useUsers`, `useJobs`, `useAnalytics`, `useApplications`) |
 | Signup UI | `features/auth/{RoleSelector,CompanySignupForm,RecruiterSignupForm,CandidateSignupForm,OtpInput,LensGate,LoginForm}.tsx`, `features/auth/signup/{SignupKit.tsx,signupHelpers.ts}`, `pages/{VerifyEmailPage,SetupAccountPage}.tsx` |
 | Company admin UI | `pages/admin/{Recruiters (Access requests tab),CompanyProfile,UserManagement,RecruiterDetail}.tsx`, `features/access/{RequestCard,RejectRequestModal}.tsx`, `pages/shared/AuditLogPage.tsx` |
@@ -624,7 +640,7 @@ Pages: `/admin/audit` (own company), `/super/audit` (all). Searchable. Never con
 
 ## 22. Tests covering it
 
-`lib/company/company.test.ts` (normalisation, matching order, flags, names) · `lib/gesture/gesture.test.ts`
+Client (`client/src/…`): `lib/company/company.test.ts` (normalisation, matching order, flags, names) · `lib/gesture/gesture.test.ts`
 · `lib/api/platform.test.ts` (company + recruiter flows, one admin per website, cooldown, expiry with
 fake clocks, change requests, company disable, hidden gate + lockout, tenancy, templates, audit) ·
 `lib/api/auth.test.ts` (login states, invited setup, email codes, one email one account) ·
@@ -632,9 +648,15 @@ fake clocks, change requests, company disable, hidden gate + lockout, tenancy, t
 (gate UI, login→code, verify page, wizards, Access requests tab) · `test/system.test.ts` (end to end:
 CEO signup → super-admin → recruiter signup → admin approval → hiring → close) · `test/pages.smoke.test.tsx`.
 
+Server (`server/test/…`, since B3 — the tables only; the routes get their tests in B5–B8):
+`db.tables.accounts.test.ts` (User, Company, AccessRequest, VerificationCode, SetupTicket,
+SuperadminGate, RateLimit — normal and edge scenarios incl. simultaneous signups) ·
+`db.schema.test.ts` (one live account per email, one live company per website, one open change
+request) · `seed.guard.test.ts`.
+
 ## 23. Not built yet
 
-Real email/DB (backend), **S2** domain rule (flag only today — B17), admin transfer (B17), Turnstile
+Real email and the API routes on the real database (the tables exist since B3 — phases.md B5–B8), **S2** domain rule (flag only today — B17), admin transfer (B17), Turnstile
 (B18), password reset/change (B17), super-admin UI for the matching lookups and settings (B17) —
 all scheduled in [phases.md](phases.md). **Not planned** (owner, 2026-09-30): S4/S13 colleague
 vouching/notices, S6 DNS proof, S9 job reports, S11 re-verification.

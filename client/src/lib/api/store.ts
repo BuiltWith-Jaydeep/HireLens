@@ -1,6 +1,7 @@
 // The in-memory "database" for the frontend phase.
 //
-// Seeded once from mockData / mockPlatform, then mutated by adapter writes so
+// Seeded once from shared/demo (mockData / mockPlatform — the same rows the
+// server's demo seed writes), then mutated by adapter writes so
 // changes persist across navigation within a session (apply to a job, drag a
 // card, approve a recruiter). Reloading the page resets to seed — exactly the
 // behaviour you want for a demo.
@@ -20,7 +21,7 @@ import {
   mockNotifications,
   mockProfiles,
   mockUsers,
-} from "./mockData";
+} from "@shared/demo/mockData";
 import {
   mockAccessRequests,
   mockAuditLog,
@@ -30,7 +31,7 @@ import {
   mockPlatformNotifications,
   mockSettings,
   mockTemplates,
-} from "./mockPlatform";
+} from "@shared/demo/mockPlatform";
 import { clone } from "./client";
 import type {
   AccessRequest,

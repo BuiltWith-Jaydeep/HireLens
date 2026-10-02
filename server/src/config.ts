@@ -1,5 +1,7 @@
 // The ONLY file that reads process.env. Everything else imports `config`.
 // Each phase adds the variables it starts using (DB in B3, storage in B6, email in B7…).
+// Exceptions (tooling, never part of the running app): prisma.config.ts and
+// the seed scripts under prisma/seed/.
 import { z } from "zod";
 
 const schema = z.object({
@@ -10,6 +12,8 @@ const schema = z.object({
   VERCEL_URL: z.string().min(1).optional(),
   JWT_SECRET: z.string().min(32, "must be at least 32 characters"),
   JWT_EXPIRES_IN: z.string().min(1).default("1d"),
+  // Neon's POOLED url (many function instances). Migrations use DIRECT_URL (prisma.config.ts).
+  DATABASE_URL: z.string().regex(/^postgres(ql)?:\/\//, "must be a postgresql:// connection string"),
 });
 
 export interface Config {
@@ -20,6 +24,7 @@ export interface Config {
   clientUrl: string;
   jwtSecret: string;
   jwtExpiresIn: string;
+  databaseUrl: string;
 }
 
 type Env = Record<string, string | undefined>;
@@ -48,6 +53,7 @@ export function loadConfig(env: Env): Config {
       e.CLIENT_URL ?? (e.VERCEL_URL ? `https://${e.VERCEL_URL}` : "http://localhost:5173"),
     jwtSecret: e.JWT_SECRET,
     jwtExpiresIn: e.JWT_EXPIRES_IN,
+    databaseUrl: e.DATABASE_URL,
   };
 }
 

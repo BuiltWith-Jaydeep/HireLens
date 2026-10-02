@@ -106,7 +106,7 @@ describe("error shape", () => {
 });
 
 describe("config", () => {
-  const good = { JWT_SECRET: "x".repeat(48) };
+  const good = { JWT_SECRET: "x".repeat(48), DATABASE_URL: "postgresql://u:p@localhost/db" };
 
   test("defaults for everything optional", () => {
     const config = loadConfig(good);
@@ -130,5 +130,15 @@ describe("config", () => {
     expect(loadConfig({ ...good, CLIENT_URL: "https://hl.app", VERCEL_URL: "x.vercel.app" }).clientUrl).toBe(
       "https://hl.app"
     );
+  });
+});
+
+describe("config — database", () => {
+  test("missing DATABASE_URL → start-up error naming it", () => {
+    expect(() => loadConfig({ JWT_SECRET: "x".repeat(48) })).toThrow(/DATABASE_URL is missing/);
+  });
+
+  test("a non-postgres DATABASE_URL is refused", () => {
+    expect(() => loadConfig({ JWT_SECRET: "x".repeat(48), DATABASE_URL: "mysql://x" })).toThrow(/DATABASE_URL/);
   });
 });

@@ -4,7 +4,7 @@
 
 import { applyToJob, createJob, getOutbox, type ApiError } from "../lib/api";
 import { buildPipeline, pipelineFromTemplate } from "@shared/pipeline";
-import { mockTemplates } from "../lib/api/mockPlatform";
+import { mockTemplates } from "@shared/demo/mockPlatform";
 import type { Job, JobInput } from "@shared/types";
 
 export function jobInput(

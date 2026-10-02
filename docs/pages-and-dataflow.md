@@ -5,10 +5,11 @@
 > are grouped by priority — **Must → Should → May → Might.** The last section is a
 > real-life data-flow walkthrough with concrete scenarios.
 > Companion to [prd.md](prd.md), [rules.md](rules.md), [design.md](design.md).
-> **Last updated:** 2026-09-30 (multi-company: signups with email codes, company/recruiter approvals, super-admin pages, company profile, audit log, legal pages — rules in [signup-and-approval-flow.md](signup-and-approval-flow.md))
+> **Last updated:** 2026-10-02 (paths after the move to `shared/`; Backblaze B2 and Gmail SMTP instead of R2 and Resend; notices go to the company's admin) · 2026-09-30 (multi-company: signups with email codes, company/recruiter approvals, super-admin pages, company profile, audit log, legal pages — rules in [signup-and-approval-flow.md](signup-and-approval-flow.md))
 
 **Legend**
 - **Access:** 🌐 Public · 🧑 Candidate · 🧑‍💼 Recruiter · 🛡️ Company admin · 👑 Super-admin (HireLens)
+- **Where the code is:** rules shared with the server live in `shared/` (`shared/pipeline.ts`, `shared/exam/*`, `shared/scoring.ts`, `shared/types/*`); adapters in `client/src/lib/api/*`; file reading and simulated OCR in `client/src/lib/exam/{extract,mockOcr}.ts`.
 - **States** = the 4 required states (Loading / Empty / Error / Success) — see [rules.md](rules.md) Part B.
 - Every page is a **thin** component: layout + components + one data hook. Glass styling per [design.md](design.md).
 
@@ -42,7 +43,7 @@
 - **UX/states:** Loading = skeleton; Error = "Couldn't load this job — Retry"; if the job id doesn't exist → friendly not-found. **Apply while logged out → prompt to log in / sign up**, then return here.
 
 ### 4. Login — 🌐 Public
-- **Purpose:** authenticate all three roles through one form.
+- **Purpose:** authenticate candidates, recruiters and company admins through one form (the super-admin enters through the hidden gate below).
 - **Structure:** centered glass card → email + password → "Log in" → link to candidate signup.
 - **Design:** small centered glass-strong card over the gradient.
 - **UX/states (Rule 7 + 9):**
@@ -127,7 +128,7 @@
 - **Structure:** list of their jobs (status: draft / published / **closing — awaiting admin** / closed) with capacity meter, Board / Edit / **Close** actions; a *closing* job offers **Withdraw close request** → **Job Form**.
 - **Job Form — one page, sections + sticky summary rail:** Basics (title, type, location, description with char count) · Company (prefilled from the recruiter) · Hiring (vacancies, optional salary min/max) · Responsibilities and Requirements (list editors) · **Hiring pipeline** (template picker: Standard / Quick exam / Technical / Full corporate / Two exams, then add / remove / rename / reorder middle stages; Applied and the final stage are locked, the final stage is renamable). Any middle stage can be toggled to an **Exam** stage, which opens its settings: exam name, maximum marks, pass mark %, *who can receive results* (only candidates in this stage / in it or past it / any application of the job) and editable categories (default Excellent 90 · Good 75 · Average 60 · Low 0). The rail shows a live summary + what's missing. Two buttons: **Save as draft** (title only) and **Publish** (everything valid).
 - **Editing an existing job:** the pipeline can be changed any time. Removing a stage that still holds candidates opens *Move candidates before removing* — pick an open destination stage per removed stage; those candidates move and are notified. Lowering vacancies below the confirmed count shows a warning (allowed). A closed job can't be edited. An exam stage that already has imported results can't be removed or switched back to a normal stage (the row explains why); its settings can still change.
-- **Close (recruiter):** confirm modal explaining the two steps — the job becomes *closing* (hidden from the job board, no new applicants, board still workable), all admins are notified, and an admin finalizes it.
+- **Close (recruiter):** confirm modal explaining the two steps — the job becomes *closing* (hidden from the job board, no new applicants, board still workable), the company's admin is notified, and that admin finalizes it.
 - **UX/states (Rule 7):** RHF + Zod inline live validation; character counts; disabled-until-valid submit with visible missing fields; forgiving salary formatting. Loading/empty/error on the list.
 
 ### 12. Pipeline / Kanban Board — 🧑‍💼 Recruiter (the flagship page)
@@ -230,7 +231,7 @@
 - **Save as draft** needs only a title; Publish later from the edit form.
 
 ### 25. Password Reset — 🌐 Public
-- "Forgot password" → email flow (needs backend + Resend). Live requirement checklist on the new password (Rule 7.5).
+- "Forgot password" → email flow (needs the backend — phases.md B17; email goes out through Gmail SMTP). Live requirement checklist on the new password (Rule 7.5).
 
 ### 26. Settings — 🧑/🧑‍💼/🛡️ (per role)
 - Basic account settings (change password, notification preferences).
@@ -255,8 +256,8 @@
 
 # PART 2 — DATA FLOW (real-life scenarios)
 
-> How data actually moves. In the **current frontend phase**, "the server" = the
-> **mock API adapter** (`lib/api/*`) returning mock data with simulated latency.
+> How data actually moves. Until a domain is switched to HTTP (phases.md §3), "the server" = the
+> **mock API adapter** (`client/src/lib/api/*`) returning mock data with simulated latency.
 > The *shape* of the flow is identical to the real backend later — only the
 > adapter's insides change (mock → `fetch`). See [architecture.md](architecture.md) §3.
 
@@ -276,7 +277,7 @@ UI-only state (modal open, selected filter, dragged card, current mock user) liv
 2. She clicks a card → **Job Detail** → `getJob(id)` → the job renders. She clicks **Apply**.
 3. (Logged out → she's sent to **Login/Signup** first, then returned to the job.)
 4. **Apply Flow** modal: she picks a PDF. Frontend **validates type + size** before doing anything (Rule 7 / file validation).
-5. Upload runs with a **progress bar** (Rule 12). In the real backend this is a presigned-URL upload straight to R2; now it's a mock progress simulation.
+5. Upload runs with a **progress bar** (Rule 12). In the real backend (phases.md B6) this is a presigned-URL upload straight to Backblaze B2; now it's a mock progress simulation.
 6. On finish → `applyToJob({ jobId, resume })` → creates an **Application** record with `stage = "applied"`. TanStack Query **optimistically** adds it so her dashboard updates instantly; rolls back + shows a human error if it fails (Rule 9).
 7. Her **My Applications** / **Candidate Dashboard** now shows the application with an "Applied" badge.
 
@@ -289,7 +290,7 @@ UI-only state (modal open, selected filter, dragged card, current mock user) liv
 **Story:** Recruiter Amit reviews applicants and drags Priya from "Applied" to "Screening".
 
 1. Amit opens **Kanban Board** for "Frontend Intern" → `useJob(jobId)` + `useApplications(jobId)` → columns are built from **that job's `pipeline`** (+ Rejected / Withdrawn / Offer declined) and cards grouped by `stageId` (skeleton while loading; "No one's applied yet" empty state if none — Rule 3).
-2. He **drags** Priya's card from **Applied → Screening** (`@dnd-kit/core`). `checkMove()` (lib/pipeline.ts) confirms it's one step forward; a two-step jump would be refused with the reason.
+2. He **drags** Priya's card from **Applied → Screening** (`@dnd-kit/core`). `checkMove()` (`shared/pipeline.ts`) confirms it's one step forward; a two-step jump would be refused with the reason.
 3. **Optimistically**, the card moves to Screening **instantly** (Rule 12) while `updateApplicationStage(appId, "screening-stage-id")` runs in the background; the adapter re-checks the same rules.
 4. **This stage change is the event that fans out** (Scenario D): it creates a **Notification** for Priya (and later sends an email).
 5. If the update fails → the card **rolls back** to Applied + a toast explains why (Rule 6). Never a silent wrong-state.
@@ -315,7 +316,7 @@ UI-only state (modal open, selected filter, dragged card, current mock user) liv
 
 1. The stage-change is the single trigger.
 2. **Effect 1 (in-app, now):** a **Notification** row is created for Priya (`{ userId, message: "Your application for Frontend Intern moved to Screening", read: false }`). Her bell badge updates; her Notifications list shows it (achievement empty state when she clears it — Rule 5).
-3. **Effect 2 (email, backend phase):** the same event calls **Resend** to email her — one backend event handler, two side effects. (Mocked/omitted in the frontend phase.)
+3. **Effect 2 (email, phases.md B15):** the same event also emails her (Gmail SMTP now; Resend once a domain is verified) — one backend event handler, two side effects. (Not sent while the domain runs on the mock.)
 
 **Why it matters:** this is where "Notifications" as a module lives — it has no UI of its own to *create* alerts; it's driven by events from other modules (mainly stage changes).
 
@@ -360,20 +361,20 @@ UI-only state (modal open, selected filter, dragged card, current mock user) liv
 - Server-ish data → **TanStack Query** through the **mock API adapter**; UI-only state → **Zustand**.
 - Every fetch renders one of the **4 states** (loading/empty/error/success) via `<StateWrapper>`.
 - **Stage change** is the pivotal event — it drives notifications (and later email), capacity notices and hire alerts.
-- **Pipelines are per job.** Never assume a global stage list; use `lib/pipeline.ts`.
-- **Exam import keeps concerns apart:** extraction (`extract.ts`/`mockOcr.ts`) → mapping (`columns.ts`) → normalization → matching → scoring/categorisation → preview → adapter commit. Results are keyed by stage **id**, never name; importing never moves a card.
+- **Pipelines are per job.** Never assume a global stage list; use `shared/pipeline.ts`.
+- **Exam import keeps concerns apart:** extraction (`client/src/lib/exam/extract.ts`/`mockOcr.ts`) → mapping (`shared/exam/columns.ts`) → normalization → matching → scoring/categorisation → preview → adapter commit. Results are keyed by stage **id**, never name; importing never moves a card.
 - **Jobs never auto-close.** Capacity notifies; the recruiter requests and an admin finalizes.
 - **Access control** is real only on the backend later; frontend role routing is UX. Recruiters come from **a verified signup approved by their company's admin** or from **that admin creating them**; companies come only from their admin's signup approved by a **super-admin**. Every admin read is **scoped to their company**.
 - The adapter boundary means the **backend swaps in with zero page changes.**
 
 ---
 
-### Scenario G — Capacity reached (notify, never close)
+### Scenario G2 — Capacity reached (notify, never close)
 
 **Story:** "QA Engineer" has **3 vacancies**. Amit moves the third candidate into its final stage, "Hired".
 
 1. `updateApplicationStage()` moves the card; confirmed = 3 = vacancies.
-2. `syncCapacity(job)` sees the crossing and `capacityNotifiedAt` is empty → **one** `capacity-reached` notification to Amit and **every active admin**: "Required hiring capacity reached…". `capacityNotifiedAt` is set, so re-renders or more moves don't repeat it.
+2. `syncCapacity(job)` sees the crossing and `capacityNotifiedAt` is empty → **one** `capacity-reached` notification to Amit and **his company's admin** (Neha — never another company's): "Required hiring capacity reached…". `capacityNotifiedAt` is set, so re-renders or more moves don't repeat it.
 3. **The job stays published.** Amit's board shows a "capacity reached" banner; he can keep working.
 4. If Amit moves a fourth candidate to Hired, the confirm warns "this puts the job over capacity (4/3)"; he can proceed. If the count later drops below 3, `capacityNotifiedAt` is cleared, so a new crossing notifies again.
 
@@ -381,10 +382,10 @@ UI-only state (modal open, selected filter, dragged card, current mock user) liv
 
 **Story:** "Backend Engineer" has 2 vacancies and 3 confirmed. Amit is done hiring.
 
-1. Amit clicks **Close** → confirm → `requestJobClose(jobId, amitId)` → status **closing**. The job leaves the public board, new applications are refused, the board stays workable. Every admin gets `close-requested`. (He could still **Withdraw close request** → back to published, admins get `close-cancelled`.)
+1. Amit clicks **Close** → confirm → `requestJobClose(jobId, amitId)` → status **closing**. The job leaves the public board, new applications are refused, the board stays workable. The company's admin (Neha) gets `close-requested`. (He could still **Withdraw close request** → back to published; she gets `close-cancelled`.)
 2. Neha sees it under **Needs your attention** → `/admin/jobs/:id` → **Finalize close**.
 3. Because 3 > 2 the modal **requires a choice**: *Keep all 3* or *Pick exactly 2*. She filters by match score, ticks two, confirms → `finalizeJobClose(jobId, nehaId, { mode: "select", keepIds })`.
-4. Result: the unpicked confirmed candidate → Rejected, reason "The position has been filled."; everyone still in an open stage → Rejected, "This position has been closed."; each is notified (`job-closed`); Amit is notified; status **closed**, the board becomes read-only. *(Future: email the closing stats to admins.)*
+4. Result: the unpicked confirmed candidate → Rejected, reason "The position has been filled."; everyone still in an open stage → Rejected, "This position has been closed."; each is notified (`job-closed`); Amit is notified; status **closed**, the board becomes read-only. *(Future — phases.md B15: email the closing stats to the company's admin.)*
 
 ### Scenario I — AI resume scoring (mock now, Gemini later)
 

@@ -3,7 +3,7 @@
 > Companion to [prd.md](prd.md). Describes the app flow, tech stack, folder/file
 > structure, data model, and how the frontend-first build slots the backend in
 > cleanly later.
-> **Last updated:** 2026-09-30 (multi-company platform: companies as tenants, 4 roles, email codes, approvals, audit log, templates/industries/settings as tables — spec in [signup-and-approval-flow.md](signup-and-approval-flow.md); backend plan in [phases.md](phases.md))
+> **Last updated:** 2026-10-02 (B3 — database as built: §6.1, server tree: §4; every path and status statement re-checked against the code) · 2026-09-30 (multi-company platform: companies as tenants, 4 roles, email codes, approvals, audit log, templates/industries/settings as tables — spec in [signup-and-approval-flow.md](signup-and-approval-flow.md); backend plan in [phases.md](phases.md))
 
 ---
 
@@ -26,7 +26,7 @@
 | Tests | **Vitest + React Testing Library** (jsdom) | Module-by-module unit/integration tests + one whole-system test |
 | Package manager | **bun** | Installs and scripts — no npm, no `package-lock.json` |
 
-### Backend (decided 2026-09-29 — server code not written yet)
+### Backend (decided 2026-09-29 — skeleton built in B1, database in B3; domain routes start in B5)
 Every outside service below is created and tested; step-by-step setup and every env variable are in [env-setup.md](env-setup.md).
 
 | Layer | Choice | Why |
@@ -61,7 +61,7 @@ Every outside service below is created and tested; step-by-step setup and every 
      Express writes a Notification row (Postgres)  AND  sends an email (Gmail SMTP / Resend)  ── one event, two side effects
 ```
 
-**Frontend-phase flow (NOW):** React → mock API adapter (`lib/api/*`) → the in-memory `db` (`lib/api/store.ts`: one key per future table, seeded from `mockData.ts` + `mockPlatform.ts`). No network. The adapter's function signatures are identical to the future real ones, so when the backend exists, only the *inside* of each adapter function changes (mock return → `fetch`), and **no page component changes.**
+**Today's flow (until each domain is switched — phases.md §3):** React → mock API adapter (`client/src/lib/api/*`) → the in-memory `db` (`client/src/lib/api/store.ts`: one key per table, seeded from `shared/demo/mockData.ts` + `mockPlatform.ts` — the same rows the server's demo seed writes to Postgres). No network yet: the server (`/api/health`, the database) exists, but no page calls it before B5. The adapter's function signatures are identical to the future real ones, so when the backend exists, only the *inside* of each adapter function changes (mock return → `fetch`), and **no page component changes.**
 
 **Tenancy (multi-company).** Every recruiter, admin and job has a `companyId`. Company-scoped endpoints first resolve the **actor** (`requireAdmin` / `requireSuperAdmin` / `requireCompanyMember` in `internal.ts`) and filter every read and write by the actor's company. In the mock the actor's id is the first argument (hooks pass the signed-in user); **the backend reads the actor from the JWT cookie and ignores any id in the request** — same signatures, one unused parameter. Company notices (capacity, close requests, hires) go only to that company's admin (`companyAdmins(job.companyId)`).
 
@@ -72,7 +72,7 @@ Every outside service below is created and tested; step-by-step setup and every 
 This is the single most important architectural decision. Write the data layer as functions that today return mock data, tomorrow call the real API — components never know the difference.
 
 ```typescript
-// client/src/types/job.ts  — written NOW, before any backend exists
+// shared/types/job.ts  — written before any backend existed (it lived in client/src/types until B2)
 export interface Job {
   id: string;
   title: string;
@@ -90,8 +90,8 @@ export interface Job {
 
 ```typescript
 // client/src/lib/api/jobs.ts
-import type { Job } from "../../types/job";
-import { mockJobs } from "./mockData";
+import type { Job } from "@shared/types";
+import { mockJobs } from "@shared/demo/mockData";   // simplified — the real adapter reads the in-memory store
 
 export async function getJobs(): Promise<Job[]> {
   // TODO(backend): replace with fetch(`${import.meta.env.VITE_API_BASE_URL}/jobs`)  (VITE_API_BASE_URL=/api)
@@ -102,13 +102,13 @@ export async function getJobs(): Promise<Job[]> {
 
 Components and TanStack Query hooks call `getJobs()` and never care whether it's mock or real. When the backend lands, you change the *inside* of `getJobs()` only. This is the **repository / adapter pattern** — standard, not a shortcut.
 
-> **Bonus:** the `types/*.ts` interfaces you write now become an almost 1:1 draft of the future Prisma schema. You're doing database design disguised as frontend typing.
+> **Bonus:** the `shared/types/*.ts` interfaces were an almost 1:1 draft of the Prisma schema built in B3 (§6.1 lists the few places where the tables differ). That was database design disguised as frontend typing.
 
 ---
 
 ## 4. Folder / file structure
 
-Monorepo from day one (backend folder empty for now), so the backend slots in without restructuring. This is the tree **as built** (frontend phase):
+Monorepo from day one, so the backend slots in without restructuring. This is the tree **as built** (frontend complete; server skeleton + database built — phases.md B1–B3):
 
 ```
 PROJECT/
@@ -120,6 +120,9 @@ PROJECT/
 │   ├── pipeline.ts, scoring.ts     ← per-job pipeline rules; deterministic resume scoring (+ scoring.test.ts)
 │   ├── company/                    ← normalize.ts, matching.ts
 │   ├── exam/                       ← columns, normalize, matching, eligibility, scoring, preview
+│   ├── demo/                       ← seed data — ONE copy for the client mock and the server seeds (B3):
+│   │                                 baseData.ts (settings, lookups, industries, 8 global templates — every environment),
+│   │                                 mockData.ts + mockPlatform.ts (the demo world — dev + tests only)
 │   └── globals.d.ts                ← the few globals that exist in both browser and Node (URL)
 ├── client/                         ← React app (built)
 │   ├── src/
@@ -158,9 +161,8 @@ PROJECT/
 │   │   │   │   ├── templates.ts, audit.ts
 │   │   │   │   ├── internal.ts     "server" helpers (tenancy guards, notify, audit, email outbox, codes, expiry) — not exported
 │   │   │   │   ├── views.ts        response shapes for requests/companies — not exported
-│   │   │   │   ├── store.ts        in-memory "database": one key per table (resets on reload)
-│   │   │   │   ├── mockData.ts     ← seed: people, jobs, applications…
-│   │   │   │   └── mockPlatform.ts ← seed: companies, access requests, lookups, settings, templates, audit
+│   │   │   │   └── store.ts        in-memory "database": one key per table (resets on reload), seeded from shared/demo/
+│   │   │   │                       (mockData.ts and mockPlatform.ts moved to shared/demo in B3)
 │   │   │   ├── validation/         ← (now shared/validation/) Zod schemas
 │   │   │   └── utils/              ← formatters
 │   │   ├── hooks/                  ← TanStack Query hooks: useJobs(), useApplications()...
@@ -190,17 +192,29 @@ PROJECT/
 │   │   └── main.tsx                (HashRouter)
 │   ├── vite.config.ts, vitest.config.ts
 │   └── package.json                (bun: dev / build / lint / test / typecheck)
-├── server/                         ← Express 5 API (skeleton built in phases.md B1; grows one domain per phase)
+├── server/                         ← Express 5 API (skeleton B1, database B3; grows one domain per phase)
+│   ├── prisma.config.ts            ← Prisma CLI config: migrations use DIRECT_URL (loads server/.env itself)
+│   ├── prisma/
+│   │   ├── schema.prisma           ← 27 tables, 21 enums, 7 partial unique indexes (§6.1)
+│   │   ├── migrations/             ← SQL history; the 16 hand-written CHECK constraints are in the init migration
+│   │   └── seed/                   ← base.ts (every env), demo.ts (dev + tests), guard.ts (never production),
+│   │                                 wipe.ts, counts.ts, env.ts, index.ts (`db:seed`), reset.ts (`db:reset:dev`)
 │   ├── src/
 │   │   ├── config.ts               ← the ONLY reader of process.env; Zod-checked at start-up (each phase adds its variables)
 │   │   ├── app.ts                  ← createApp(): helmet → JSON 1 MB → cookie-parser → request id + log → /api → 404 → error handler
 │   │   ├── local.ts                ← local entry (`bun run dev`, port 5000)
 │   │   ├── lib/errors.ts           ← HttpError + notFoundHandler + errorHandler ({ error: { message, action?, code?, data? } })
+│   │   ├── lib/db.ts               ← the ONE Prisma client (adapter-pg, pooled DATABASE_URL) + pingDb(); lib/pgUrl.ts
+│   │   ├── lib/enums.ts            ← two-way enum mapper: shared spelling ("full-time") ⇄ Prisma identifier (full_time)
+│   │   ├── lib/ids.ts              ← newId(kind): prefixed random ids for new rows (job-…, app-…, u-…)
+│   │   ├── generated/prisma/       ← the Prisma client (generated on install; git-ignored)
 │   │   ├── middleware/             ← validate.ts (Zod body/query/params), requestLog.ts
-│   │   └── routes/                 ← index.ts (mounts every /api router), health.ts
+│   │   └── routes/                 ← index.ts (mounts every /api router), health.ts (+ DB ping: 200 up / 503 down)
 │   ├── api/index.ts                ← Vercel function entry (exports the app; wired up in B19)
-│   ├── test/                       ← `bun test` + Supertest (own tsconfig: Bun types for tests only)
-│   └── package.json                (bun: dev / test / typecheck) — ESM, NodeNext, no Bun-only APIs in src/
+│   ├── test/                       ← `bun test` + Supertest (own tsconfig: Bun types for tests only);
+│   │                                 helpers/db.ts resets + seeds the Neon dev branch before a DB test file
+│   └── package.json                (bun: dev / test / typecheck / db:migrate / db:deploy / db:seed / db:seed:base /
+│                                    db:reset:dev / db:studio) — ESM, NodeNext, no Bun-only APIs in src/
 └── README.md
 ```
 
@@ -267,12 +281,12 @@ PROJECT/
 </Routes>
 ```
 
-- `RoleRoute` reads the current user from the Zustand `authStore` and redirects to `/login` (or a "not authorized" screen) if the role doesn't match.
+- `RoleRoute` reads the current user from the Zustand `sessionStore` (`stores/sessionStore.ts`) and redirects to `/login` (or a "not authorized" screen) if the role doesn't match.
 - **Frontend role-gating is UX only.** Real security is backend RBAC middleware later. Document this in viva answers. See [rules.md](rules.md).
 
 ---
 
-## 6. Data model (draft — becomes the Prisma schema later)
+## 6. Data model (the draft below · **as built: §6.1**)
 
 ```
 User            { id, name, email, passwordHash, role: 'candidate'|'recruiter'|'admin'|'superadmin',
@@ -319,9 +333,95 @@ Notification    { id, userId, kind, message, read: boolean, href?, jobId?, creat
 
 Relationships: a `Company` has one admin `User`, many recruiter `User`s, many `Job`s and many `AccessRequest`s; candidates belong to no company. A `Job` has many `PipelineStage`s and many `Application`s; an `Application` belongs to one `Job` and one candidate `User`, sits in one stage of **its own job's** pipeline, and has many `Evaluation`s, `StageEvent`s and `ExamResult`s (each tied to one exam `PipelineStage` of the same job and one `ExamImport`); a `User` has exactly one `role`. This is textbook relational (foreign keys) — the reason Postgres is chosen over Mongo.
 
-**Pipeline invariants** (enforced in `lib/pipeline.ts` now, in the API later): the first stage is `applied`, the last is `final` (renamable); 2–10 stages; stage ids are stable, so renaming or reordering never touches an application; a stage that still holds applications can only be removed together with a destination for them. **Confirmed** = applications in the final stage. **Capacity** = confirmed vs. `vacancies`; `capacityNotifiedAt` makes the notice fire once per crossing.
+**Pipeline invariants** (enforced by `shared/pipeline.ts` — in the mock adapters today, in the API routes from B10; the database adds its own guards, §6.1): the first stage is `applied`, the last is `final` (renamable); 2–10 stages; stage ids are stable, so renaming or reordering never touches an application; a stage that still holds applications can only be removed together with a destination for them. **Confirmed** = applications in the final stage. **Capacity** = confirmed vs. `vacancies`; `capacityNotifiedAt` makes the notice fire once per crossing.
 
 **Exam invariants:** only middle stages can be exam stages; a job can have any number of them. Results are keyed by `(jobId, stageId, applicationId)` — never by stage name — so "Exam 1" of one job never sees another job's "Exam 1". An exam stage that holds results can't be removed or switched back to normal. A re-import adds attempt N+1 (older attempts kept; the latest is shown). Importing never moves a card.
+
+### 6.1 As built (phases.md B3, 2026-10-02) — `server/prisma/schema.prisma`
+
+**27 tables** on Neon Postgres (the 26 listed in phases.md B3 + `CandidateProfile`, which the mock has as `db.profiles`):
+
+| Group | Tables |
+|---|---|
+| People & tenants | `User`, `Company`, `CandidateProfile`, `Resume` |
+| Signup & security | `AccessRequest`, `VerificationCode`, `SetupTicket`, `SuperadminGate`, `RateLimit`, `Upload` |
+| Platform data | `Industry`, `PipelineTemplate`, `PlatformSetting`, `SharedHost`, `SecondLevelSuffix`, `CompanyNameStopword`, `FreeEmailDomain` |
+| Hiring | `Job`, `PipelineStage`, `Application`, `StageEvent`, `Evaluation`, `ExamImport`, `ExamResult` |
+| Logs | `Notification`, `AuditLog`, `EmailLog` |
+
+**Where the built schema differs from the draft above** (the API responses keep the draft's shape — the server maps):
+
+| Topic | As built | Why |
+|---|---|---|
+| Ids | Strings. Seeded rows keep the mock's ids (`u-rec-1`, `co-1`, `job-1`); new rows get a prefixed random id from `src/lib/ids.ts` (`job-9f3k2x7q1mz0ab`). The database never generates ids | Readable in URLs, logs and Studio; unguessable |
+| Fixed value sets | **Real Postgres enums** (21). The database stores the shared spelling (`full-time`, `1-10`, `recruiter-join`) via `@map`; Prisma's TypeScript uses identifiers (`full_time`, `size_1_10`), so every enum read/write goes through `src/lib/enums.ts` (complete in both directions at compile time, and a test compares it with the database's labels). `AuditLog.action` and `EmailLog.kind` are plain text — later phases keep adding values | Owner decision; identifiers can't contain `-` or `+` |
+| `PipelineStage` key | `(jobId, id)` — every job has a stage called `applied` and one called `final`. A stage id can never be `rejected` / `withdrawn` / `declined` | Stage ids are only unique inside one job; the API shows stage and outcome in one field |
+| An application's stage | Two columns: `stageId` (composite foreign key to **its own job's** stage) **or** `outcome` (`rejected` / `withdrawn` / `declined`) — exactly one, enforced by a CHECK. The API still returns one `stageId` string | A card can never point at a missing stage or another job's stage |
+| Exam results | Foreign keys to their stage, to `(applicationId, jobId)` and to `(importId, jobId, stageId)`. **`candidateId` is not stored** (it is the application's) | The database itself blocks removing an exam stage with results, attaching a result to another job's application, or to another stage's import batch |
+| `StageEvent`, `Evaluation` | Stage id + name are a text **snapshot** (no foreign key) | History survives a renamed or removed stage |
+| Resumes | Own table. `CandidateProfile.resumeId` = the current one; `Application.resumeId` = the one it was submitted with. Both are composite foreign keys that include the candidate | Replacing a profile resume never breaks an old application; nobody can attach **someone else's** resume |
+| Phone | Only on `User` (the profile API reads it from there) | One copy |
+| Company industry | `industryId` (foreign key) **or** `industryOther` text — exactly one; the API shows a null `industryId` as `"other"` | A real foreign key to `Industry` |
+| Company logo | `logoKey` (B2 object key, B6) instead of the mock's `logoUrl` data URL | Files live in B2 |
+| Derived values | Never stored: company name on jobs/users, `latestScore`, recruiter name on evaluations, exam pass/fail and category, a result's candidate | One source of truth |
+| Case-insensitive names | `Industry.nameKey`, `PipelineTemplate.nameKey` (lower-cased) carry the unique indexes; emails are stored lower-case (CHECK) | Plain indexes, no extension |
+| Deletes | Soft delete only for users (`deletedAt`); **every foreign key is `RESTRICT`** (a test checks all of them). Really deleted by design: pipeline templates, used setup tickets, swept uploads | No row disappears by cascade |
+
+**Uniqueness the database enforces**
+
+| Rule | How |
+|---|---|
+| One **live** account per email | partial unique `User(email) WHERE deletedAt IS NULL` |
+| One live company per website | partial unique `Company(domainKey) WHERE status <> 'rejected'` (= pending, active, disabled) |
+| One admin per company | unique `Company.adminUserId` |
+| One open name/website/LinkedIn change per company | partial unique on `AccessRequest(companyId)` for open `company-change` rows |
+| One active code per user and purpose | partial unique `VerificationCode(userId, purpose) WHERE usedAt IS NULL` |
+| Template name unique per scope | two partial uniques on `nameKey` (global · per company) |
+| Exactly one default template | partial unique `WHERE isDefault` |
+| One application per (job, candidate) · one exam result per (application, stage, attempt) · industry name · resume key | plain unique |
+
+Partial indexes use Prisma's `partialIndexes` preview feature. Their conditions avoid `IN (…)` on purpose: Postgres rewrites it to `= ANY (ARRAY[…])` and Prisma Migrate would then report drift on every run.
+
+**CHECK constraints — 64, hand-written in the init migration** (Prisma Migrate leaves them alone). The rule of thumb: the database refuses values that can **never** be right, whatever the code does; lengths and formats of user text stay with the Zod schemas in `shared/validation`.
+
+| Table | The database refuses… |
+|---|---|
+| `User` | a candidate or super-admin with a company · an email that isn't lower-case, has no `@` or contains a space · a blank name · a negative `tokenVersion` |
+| `Company` | both or neither of industry / other · founded year outside 1800–2100 · blank name or domain key · `disabledAt` not matching the `disabled` status · an active/disabled company without `approvedAt` |
+| `CandidateProfile` | more than 20 skills |
+| `Resume` | score outside 0–100 · size ≤ 0 · a score without its `scoredAt` (or the reverse) · blank key or file name |
+| `AccessRequest` | `matchedBy` on anything but a join request · a change request without `changes` (or `changes` on another kind) · approved/rejected without reviewer + date (or a reviewer on an undecided request) · a rejection without a reason · `unverified` with a `verifiedAt`, or pending/approved/rejected without one · expiry not after creation · `flags` that isn't a list |
+| `VerificationCode` · `SetupTicket` · `Upload` | negative attempts · expiry not after sending/creation · blank code hash · upload size ≤ 0 |
+| `SuperadminGate` · `RateLimit` | a second gate row · negative counters · blank key |
+| `Industry` · `PlatformSetting` · the 4 lookups | blank names/keys · negative order · lookup values that are empty or space-padded |
+| `PipelineTemplate` | scope and company disagreeing · a company template as the default · fewer than 2 or more than 10 stages · exam stages that aren't **middle** stages of the list · blank name |
+| `Job` | vacancies < 1 · negative salary or max < min · blank title · `closedAt` not matching the `closed` status · `closeRequestedAt` not matching the `closing` status |
+| `PipelineStage` | an exam stage without its config (or a normal one with a config) · negative order · blank name · an id that is blank or an outcome word |
+| `Application` | a stage **and** an outcome, or neither · match score outside 0–100 · a rejection reason without the `rejected` outcome · a decline reason without the `declined` outcome |
+| `Evaluation` | score outside 1–10 · blank note |
+| `ExamImport` · `ExamResult` | negative counts · attempt or source row < 1 · an absent row with marks · a present row without a percentage, with a percentage outside 0–100, total ≤ 0, or marks outside 0…total |
+| `Notification` · `AuditLog` · `EmailLog` | blank message · a link that isn't a path inside the app (`/…`) · an action not shaped like `company.approved` · blank summary · `sent` without `sentAt` (or the reverse) · an address without `@` |
+
+**What the database can NOT catch — routes must (B5+):**
+- **Fractions on whole-number columns are silently cut, not refused** (Prisma stores 7.5 as 7, 2.9 vacancies as 2). Validate integers with Zod `.int()` before Prisma. `shared/validation/formSchemas.ts` → `evaluationSchema.score` has no `.int()` yet.
+- **Postgres text can't hold a NUL character (`\u0000`)** — the insert fails. Strip it or answer 400, never 500.
+- **Cross-table roles**: that an application's `candidateId` is a candidate, an evaluation's `recruiterId` is the job's owner, a profile belongs to a candidate — checked in the route.
+- **Lengths and formats** of names, notes, descriptions (Zod).
+- **A company template named like a global one**: the database allows it; the API refuses it like the mock does (B8).
+- **Prisma error codes** the error handler meets: `P2002` unique (→ 409 today), `P2003` foreign key, `P2039` CHECK violation. The last two mean a route let something through — they answer the generic 500 on purpose and show up in the log.
+
+**Concurrency the schema makes safe** (each has a test with simultaneous requests): two signups with one email, two registrations of one website, a double-clicked Apply, "send code" twice, a second open change request, the same template name twice, the same exam attempt twice → exactly one wins. Counters (`RateLimit`, `SuperadminGate`) are bumped with atomic increments / upserts. A card move is a conditional update ("move it only if it is still where I saw it") — B11.
+
+**Circular link.** `User.companyId → Company` and `Company.adminUserId → User`: a signup creates the user, then the company, then links the user — in one transaction (a failed step leaves nothing behind; tested).
+
+**Seeds** (`server/prisma/seed/`, data in `shared/demo/`) — both idempotent and **add-only** (a re-run never overwrites a row):
+
+| Seed | Command | Where | Writes |
+|---|---|---|---|
+| Base | `bun run db:seed:base` | every environment | super-admin `u-super-1` (from `SUPERADMIN_EMAIL` / `SUPERADMIN_NAME`, no password), 20 industries, 8 global templates, 8 settings, the 4 lookup lists, the gate row. In production mode it also writes `PlatformSetting environment = "production"` and refuses to run without the super-admin variables |
+| Demo | `bun run db:seed` (base + demo) | Neon `dev` + tests only | the mock world with the same ids: 5 companies, 29 people, 11 jobs (50 stages), 47 applications (48 resume rows, 138 timeline events, 6 evaluations), 4 requests, the company template, 17 notifications, 9 audit rows. Every demo account uses the bcrypt hash (cost 12) of `DEMO_PASSWORD` |
+
+`bun run db:reset:dev` empties every table. The demo seed, the reset and the test helper all **refuse a production database**: `NODE_ENV=production`, or the `environment = "production"` marker row (which travels with the database, so a production URL pasted into a local `.env` is caught too). Demo resumes are rows only — no files exist in B2 until B6.
 
 ---
 
@@ -344,8 +444,8 @@ Relationships: a `Company` has one admin `User`, many recruiter `User`s, many `J
 
 ## 9. How the backend slots in (built by Claude phase by phase — [phases.md](phases.md))
 
-1. Fill `server/` with Express + Prisma; define the Prisma schema from the `types/*.ts` drafts.
-2. Reuse the **same Zod schemas** from `client/src/lib/validation/` on the server to validate request bodies (one source of truth).
+1. ✅ (B1, B3) `server/` has Express + Prisma; the Prisma schema was written from the `shared/types/*.ts` drafts (§6.1).
+2. ✅ (B2) The Zod schemas live in `shared/validation/` and are imported by both sides (`@shared/…`); the routes use them from B5 on.
 3. **Domain by domain** (owner decision 2026-09-30): each server phase also changes that domain's `lib/api/*` function bodies from mock to a real `fetch` to `VITE_API_BASE_URL` (`/api`), so the app works end to end after every phase (map: phases.md §3). **No page component changes.** When every domain is switched (B16) the mock layer (`mockData.ts`, `store.ts`, mock-only helpers) leaves the app and lives on only as the client tests' fake server behind MSW.
 4. Add backend RBAC middleware (JWT role check on every protected route), `helmet`, same-origin cookies, rate limits (counters in Postgres) and Turnstile on login / signup / forgot password / access requests.
 5. Wire Backblaze B2 presigned uploads for resumes and email (Gmail SMTP, `EMAIL_PROVIDER` switch to Resend later) for stage-change events.
@@ -354,7 +454,7 @@ Relationships: a `Company` has one admin `User`, many recruiter `User`s, many `J
 
 ### 9.1 AI resume scoring — backend spec (not built; the frontend uses a mock today)
 
-The frontend already calls these through the adapter (`scoreResume`, `updateResume`, `rescoreResume` in `lib/api/users.ts`; the match score is computed inside `applyToJob`). The mock is a **deterministic heuristic** in `lib/scoring.ts`: same input → same score.
+The frontend already calls these through the adapter (`scoreResume`, `updateResume`, `rescoreResume` in `lib/api/users.ts`; the match score is computed inside `applyToJob`). The mock is a **deterministic heuristic** in `shared/scoring.ts`: same input → same score.
 
 | What | Endpoint | Who sees it | When |
 |---|---|---|---|
@@ -381,8 +481,8 @@ Full route table, rules and error codes: [signup-and-approval-flow.md](signup-an
 ```
 POST   /api/jobs                           create (status draft | published) with pipeline + vacancies
 PATCH  /api/jobs/:id                       edit; body may carry stageMoves { removedStageId: targetStageId }
-PATCH  /api/jobs/:id/close-request         owner → status "closing"; all admins notified
-DELETE /api/jobs/:id/close-request         owner withdraws → "published"; admins notified
+PATCH  /api/jobs/:id/close-request         owner → status "closing"; the company's admin notified
+DELETE /api/jobs/:id/close-request         owner withdraws → "published"; the company's admin notified
 PATCH  /api/admin/jobs/:id/close           company admin finalize (own company's job); body { mode: "keep-all" } or { mode: "select", keepIds[] }
                                             (choice required only when confirmed > vacancies)
 GET    /api/admin/jobs, /api/admin/jobs/:id
@@ -408,8 +508,8 @@ POST   /api/jobs/:jobId/stages/:stageId/exam-imports  owner only; job published|
                                                       batch, marks in range. All-or-nothing.
 ```
 
-- **Parsing today** happens in the browser (`lib/exam/*`) so the preview is instant; the server re-validates the confirmed rows. The backend may later accept the raw file and run the same parser server-side.
-- **PDF / OCR:** today `lib/exam/mockOcr.ts` returns **simulated** text — the PDF's real content is not read. Planned: `pdf-parse` for text-layer PDFs and Gemini vision (`gemini-3.5-flash-lite`, same key) as the OCR for scanned pages; the file reaches the server through B2, not the request body. Both return plain text that goes through the same `parseTextTable → columns → matching` flow, so only `mockOcr.ts` is replaced.
+- **Parsing today** happens in the browser (`shared/exam/*` for mapping, normalization, matching, scoring and the preview; `client/src/lib/exam/extract.ts` reads the file) so the preview is instant; the server re-validates the confirmed rows. The backend may later accept the raw file and run the same parser server-side.
+- **PDF / OCR:** today `client/src/lib/exam/mockOcr.ts` returns **simulated** text — the PDF's real content is not read. Planned: `pdf-parse` for text-layer PDFs and Gemini vision (`gemini-3.5-flash-lite`, same key) as the OCR for scanned pages; the file reaches the server through B2, not the request body. Both return plain text that goes through the same `parseTextTable → columns → matching` flow, so only `mockOcr.ts` is replaced.
 - **Persistence:** the frontend mock keeps results in memory, so a browser reload resets them together with all other demo data. **In the real (backend) build, imported results MUST survive a page refresh** — they are `ExamResult` / `ExamImport` rows.
 - **RBAC:** candidate-facing responses never include exam results (same rule as evaluations).
 
@@ -432,8 +532,12 @@ bun run lint
 ```
 
 - **Exam test files:** `Resources/Testing Docs/OCR test/` holds 40 generated exam exports (normal files, variant headers, ambiguous/unmatched/wrong-job rows, bad values, broken files, PDFs) with a README of the expected preview for each — see §9.3.
+- **Server tests (`cd server && bun test`, 179 tests)** run against the Neon **`dev`** branch: `test/helpers/db.ts` empties every table and re-seeds base + demo before a DB test file — so a test run **wipes whatever you created by hand in dev** (owner decision). A full run takes about 5 minutes (every query crosses to Singapore).
+  - `db.tables.accounts|hiring|platform.test.ts` — **every one of the 27 tables, normal and edge scenarios** (126 tests): each changes one thing on a valid row and checks the database accepts or refuses it by constraint name; plus unicode/long text, JSON and array round-trips, exact timestamps, simultaneous requests, transactions that must leave nothing behind, and checks on the whole database (table list, every foreign key `RESTRICT`, enum labels = the mapper, 64 CHECKs, 7 partial indexes). `test/helpers/factory.ts` makes the valid rows.
+  - `db.schema.test.ts` (the seeded world, seed-twice, the main rules), `seed.guard.test.ts` (the refusals), `migrate.test.ts` (migrates a throw-away database from zero, then drops it), `enums.test.ts`, `ids.test.ts`, `health.test.ts`, `errors.test.ts`, `shared.test.ts`.
+  - In bun, never `await expect(promise).rejects…` on a promise that waits for the database — it hangs; use `refused()` from `test/helpers/factory.ts`.
 - `src/test/setup.ts` resets the in-memory store and turns simulated latency off before every test, so tests are fast and independent.
-- **Module tests:** `lib/pipeline.test.ts`, `lib/scoring.test.ts`, `lib/company/company.test.ts` (website/name/LinkedIn keys, matching order, impersonation flags, person names), `lib/gesture/gesture.test.ts` (hidden-gate loop), `lib/api/{applications,jobs,users,exams,auth,platform}.test.ts` (adapters enforce the rules like the backend will — `platform.test.ts` covers signups, one admin per website, cooldowns, expiry with fake clocks, approvals, company changes, company disable, the gate lockout, tenancy, templates and audit), `features/auth/authFlows.test.tsx` (gate UI, login → code, verify page, both company-aware wizards, Access requests tab), `lib/exam/exam.test.ts` (mapping, normalization, scoring, matching, eligibility, preview, simulated OCR), `lib/exam/extract.test.ts` (real .xlsx/.xls/.csv bytes, bad files, PDF routing), `features/exam/examUi.test.tsx` (board controls, the full import flow, the builder's exam toggle), `features/jobs/PipelineBuilder.test.tsx`, `pages/recruiter/{JobForm,KanbanBoard}.test.tsx`, `pages/admin/adminFlows.test.tsx`, `pages/candidate/candidateViews.test.tsx`, `features/auth/LoginForm.test.tsx`, `routes/roleAccess.test.tsx`.
+- **Module tests** (paths under `client/src/` unless noted): `lib/pipeline.test.ts`, `shared/scoring.test.ts` (in `shared/`, run by the client's Vitest), `lib/company/company.test.ts` (website/name/LinkedIn keys, matching order, impersonation flags, person names), `lib/gesture/gesture.test.ts` (hidden-gate loop), `lib/api/{applications,jobs,users,exams,auth,platform}.test.ts` (adapters enforce the rules like the backend will — `platform.test.ts` covers signups, one admin per website, cooldowns, expiry with fake clocks, approvals, company changes, company disable, the gate lockout, tenancy, templates and audit), `features/auth/authFlows.test.tsx` (gate UI, login → code, verify page, both company-aware wizards, Access requests tab), `lib/exam/exam.test.ts` (mapping, normalization, scoring, matching, eligibility, preview, simulated OCR), `lib/exam/extract.test.ts` (real .xlsx/.xls/.csv bytes, bad files, PDF routing), `features/exam/examUi.test.tsx` (board controls, the full import flow, the builder's exam toggle), `features/jobs/PipelineBuilder.test.tsx`, `pages/recruiter/{JobForm,KanbanBoard}.test.tsx`, `pages/admin/adminFlows.test.tsx`, `pages/candidate/candidateViews.test.tsx`, `features/auth/LoginForm.test.tsx`, `routes/roleAccess.test.tsx`.
 - **Whole-system:** `test/system.test.ts` runs one hiring lifecycle across every role (a textile company's owner registers → email code → super-admin approves → a recruiter signs up, is matched by website, verifies and is approved by that admin → two jobs with different pipelines → applications with match scores → capacity notice without auto-close → pipeline edit → close request → admin finalize over capacity → candidate outcome → analytics). `test/pages.smoke.test.tsx` renders every page for its role.
 
 ---
