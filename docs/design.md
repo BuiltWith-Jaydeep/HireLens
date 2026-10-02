@@ -3,7 +3,7 @@
 > The visual language for HireLens. **Glassmorphism only. ONE fixed theme — no
 > dark/light toggle.** Built on Tailwind + shadcn/ui, with shadcn's tokens
 > overridden to a glass look. Companion to [rules.md](rules.md) (glass styling is
-> required on every page). **Last updated:** 2026-09-27
+> required on every page). **Last updated:** 2026-10-02 (file paths after the move to `shared/`; four role accents) · 2026-09-27
 
 ---
 
@@ -17,7 +17,7 @@ colorful gradient background — with background blur (`backdrop-filter`), subtl
 - **No dark/light switch.** One theme only. Do not build a `ThemeProvider` toggle.
 - **The background is a soft gradient**, not flat — it's what makes the blur read as glass.
 - **Glass panels, not solid cards.** Content sits on translucent, blurred surfaces.
-- **Per-role accent tint** (coral / purple / blue) on a shared neutral glass base, so the three roles feel distinct but part of one system.
+- **Per-role accent tint** (coral / purple / teal / amber) on a shared neutral glass base, so the four roles feel distinct but part of one system.
 
 ---
 
@@ -101,9 +101,9 @@ colorful gradient background — with background blur (`backdrop-filter`), subtl
 --stage-withdrawn:  #9aa0b4;   /* muted grey */
 ```
 
-**Stages are per job, so colors follow the stage's *role*, not its name** (`stageColor()` in `types/application.ts`): Applied → grey; the job's final stage (whatever it is called) → green; Rejected → red; Withdrawn → muted grey; middle stages cycle blue → purple → amber by position. The same colors drive the progress buckets in analytics (Applied / In progress / Selected / Rejected / Withdrawn).
+**Stages are per job, so colors follow the stage's *role*, not its name** (`stageColor()` in `shared/types/application.ts`): Applied → grey; the job's final stage (whatever it is called) → green; Rejected → red; Withdrawn → muted grey; middle stages cycle blue → purple → amber by position. The same colors drive the progress buckets in analytics (Applied / In progress / Selected / Rejected / Withdrawn).
 
-**Score colors** (AI scores, `scoreColor()` in `lib/scoring.ts`): 80–100 → `--success`, 60–79 → `--warning`, below 60 → `--danger`, no score → muted. Always shown with the number, never color alone.
+**Score colors** (AI scores, `scoreColor()` in `shared/scoring.ts`): 80–100 → `--success`, 60–79 → `--warning`, below 60 → `--danger`, no score → muted. Always shown with the number, never color alone.
 
 **Capacity meter** (`CapacityMeter`): confirmed / vacancies bar — normal below capacity, success at capacity, warning over capacity, with a text label.
 
@@ -244,7 +244,7 @@ As a Tailwind utility (add to `index.css` `@layer components`):
 - [ ] Soft gradient background visible behind panels.
 - [ ] Content sits on translucent, **blurred** glass surfaces (not solid cards).
 - [ ] 1px light border + soft shadow on panels.
-- [ ] Correct **role accent** applied (coral/purple/blue) — base glass identical across roles.
+- [ ] Correct **role accent** applied (coral / purple / teal / amber) — base glass identical across roles.
 - [ ] Text is dark-on-light and **legible** on the glass.
 - [ ] Rounded-2xl panels, rounded-xl controls.
 - [ ] **No** dark/light toggle anywhere.

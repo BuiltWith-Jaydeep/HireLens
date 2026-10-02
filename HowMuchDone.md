@@ -4,7 +4,7 @@ Welcome to **HireLens**, a recruitment SaaS application designed to replace mess
 
 This document is the developer manual for the whole project: what is built, where it lives, how each page and rule works, and what is still planned — so that both **humans** and **AIs** can grasp the codebase quickly. For a code-level map see [FRONTEND-GUIDE.md](FRONTEND-GUIDE.md); for requirements and design see [docs/](docs/).
 
-> **Last updated:** 2026-09-28
+> **Last updated:** 2026-10-02 (backend status after B3 — server skeleton + database built; file paths after the move to `shared/`; routes, seed counts and notices re-checked against the code) · 2026-09-28
 
 ---
 
@@ -21,11 +21,14 @@ This document is the developer manual for the whole project: what is built, wher
 | Candidate portal (dashboard, applications, detail + withdraw, profile + AI resume score, notifications) | ✅ Built on mock data |
 | Recruiter portal (dashboard, jobs, one-page job form with pipeline builder, per-job Kanban, analytics, notifications) | ✅ Built on mock data |
 | Company admin portal (dashboard, jobs, job detail + finalize close, recruiters + **access requests**, recruiter detail, users, company analytics, **company profile**, **audit log**, notifications) | ✅ Built on mock data — scoped to the admin's company |
-| Per-job pipelines, vacancies + capacity notice, two-step manual close | ✅ Built (rules in `lib/pipeline.ts`) |
+| Per-job pipelines, vacancies + capacity notice, two-step manual close | ✅ Built (rules in `shared/pipeline.ts`) |
 | AI resume scoring | ✅ Mock heuristic · ⏳ Gemini in the backend |
 | Exam stages + exam result import (Excel/CSV, preview, matching, categories, attempts) | ✅ Built on mock data · PDF text / OCR **simulated** · ⏳ real OCR + persistence in the backend |
-| Tests | ✅ Vitest + React Testing Library: module tests + whole-system test |
-| Backend (Express, Prisma/Neon, auth, Backblaze B2, Gmail SMTP, Gemini) | ⏳ Planned — `server/` is a scaffold; plan in [docs/phases.md](docs/phases.md) |
+| Tests | ✅ Client: Vitest + React Testing Library — 305 tests (module tests + whole-system test). ✅ Server: `bun test` — 179 tests (incl. normal + edge scenarios for every database table) |
+| Shared code (`shared/`) | ✅ Types, Zod schemas, pipeline / company-matching / exam / scoring rules and the seed data — one copy used by client and server |
+| Backend — server skeleton (Express 5, env check, error shape, `/api/health` with a database ping) | ✅ Built (phase B1) |
+| Backend — database (Prisma 7, 27 tables on Neon PostgreSQL, enums, constraints, base + demo seeds) | ✅ Built (phase B3) — [docs/architecture.md](docs/architecture.md) §6.1 |
+| Backend — API routes, auth, Backblaze B2 uploads, Gmail SMTP emails, Gemini | ⏳ Planned, one domain per phase — [docs/phases.md](docs/phases.md) (B4–B20). No page calls the server yet |
 | Demo-login removal, password reset, admin transfer | ⏳ Deferred until the backend exists |
 
 All app data is **in memory** and resets on reload — imported exam results included. (In the real backend build, imported results must survive a refresh.)
@@ -47,11 +50,15 @@ All app data is **in memory** and resets on reload — imported exam results inc
 *   **Routing:** React Router with **HashRouter** (`/#/jobs`).
 *   **Tests:** Vitest + React Testing Library (jsdom).
 
-### 2. Backend (`server/`) — scaffold, planned
-*   **Framework:** Node.js + Express (TypeScript, run with `tsx`).
-*   **Security:** `helmet`, `express-rate-limit`, `cors`, `cookie-parser`.
-*   **Auth:** `bcryptjs` + `jsonwebtoken` (httpOnly cookie).
-*   **Planned:** Prisma + PostgreSQL (Neon), Cloudflare R2 (resumes), Resend (email), Google Gemini `gemini-2.0-flash-lite` (resume scoring).
+### 2. Backend (`server/`) — skeleton + database built, routes planned
+*   **Framework:** Express 5 (TypeScript, ESM). **bun** runs it locally (`bun run dev`, `bun test`); production runs on Node as Vercel Functions (Singapore).
+*   **Built:** env check (`src/config.ts`, Zod), one error shape (`src/lib/errors.ts`), `helmet`, `cookie-parser`, request log, `validate` middleware, `GET /api/health` (pings the database).
+*   **Database (built):** PostgreSQL 18 on Neon + Prisma 7 with `@prisma/adapter-pg` — 27 tables, 21 enums, partial unique indexes, 64 CHECK constraints, one migration; base seed (every environment) + demo seed (dev and tests).
+*   **Installed for later phases:** `bcryptjs` + `jsonwebtoken` (auth, B5).
+*   **Planned:** auth and RBAC, Backblaze B2 (resumes and logos, presigned uploads), Gmail SMTP email (Resend once a domain is verified), Google Gemini `gemini-3.5-flash-lite` (resume scoring, exam OCR), Cloudflare Turnstile. No `cors` package: the site and `/api` share one origin.
+
+### 3. Shared (`shared/`)
+*   Pure TypeScript used by both sides (`@shared/…`): types, Zod schemas, `pipeline.ts`, `scoring.ts`, `company/`, `exam/`, and the seed data in `demo/`. Its own `package.json` (zod) — run `bun install` there once.
 
 ---
 
@@ -59,60 +66,85 @@ All app data is **in memory** and resets on reload — imported exam results inc
 
 ```text
 PROJECT/
+├── shared/                           # Used by BOTH client and server (imported as @shared/…)
+│   ├── types/                        # user, company, access, platform, template, job, application,
+│   │                                 #   evaluation, exam, notification, analytics
+│   ├── validation/                   # Zod schemas (jobSchema, formSchemas, names)
+│   ├── pipeline.ts                   # Per-job pipeline rules (pure)
+│   ├── scoring.ts                    # Mock AI scoring (+ scoring.test.ts)
+│   ├── company/                      # normalize.ts, matching.ts (company matching + impersonation flags)
+│   ├── exam/                         # columns, normalize, matching, eligibility, scoring, preview
+│   └── demo/                         # Seed data: baseData (every environment), mockData + mockPlatform (demo world)
+│
 ├── client/
-│   ├── public/                       # Static assets (intro video, feature-card videos, logo)
+│   ├── public/                       # Static assets (feature-card videos, logo images)
 │   ├── src/
 │   │   ├── app/QueryProvider.tsx     # TanStack Query client
 │   │   ├── assets/
 │   │   ├── components/
 │   │   │   ├── features/ footer/ hero/ intro/ section4/ team/ work/   # Landing sections
-│   │   │   ├── shared/               # navConfig, NotificationBell, JobCard
+│   │   │   ├── shared/               # navConfig, NotificationBell, JobCard, DevInbox
 │   │   │   └── ui/                   # Design system: Button, Card, Badge, Modal, DataTable,
 │   │   │                             #   StateWrapper, EmptyState, ErrorState, Banner, CapacityMeter …
 │   │   ├── features/
-│   │   │   ├── auth/                 # AuthLayout, LoginForm, CandidateSignupForm,
-│   │   │   │                         #   RecruiterSignupForm, RoleSelector, authStore
+│   │   │   ├── auth/                 # AuthLayout, LoginForm, LensGate, OtpInput, RoleSelector, authStore,
+│   │   │   │                         #   CandidateSignupForm, RecruiterSignupForm, CompanySignupForm, signup/SignupKit
+│   │   │   ├── access/               # RequestCard, RejectRequestModal
+│   │   │   ├── legal/                # LegalDocument
 │   │   │   ├── apply/                # ApplyModal
-│   │   │   ├── jobs/                 # PipelineBuilder, ListEditor, RemoveStagesDialog, CloseRequestModal
+│   │   │   ├── jobs/                 # PipelineBuilder, ListEditor, RemoveStagesDialog, SaveTemplateModal, CloseRequestModal
 │   │   │   ├── exam/                 # ExamStageConfig, ExamImportModal, ExamResultsSection, ExamBits
 │   │   │   ├── kanban/               # PipelineBoard, StageColumn, CandidateCard, EvaluationPanel,
 │   │   │   │                         #   MoveConfirmModal, ScoreFilterBar, boardModel
 │   │   │   ├── admin/                # RecruiterFormModal, TempPasswordModal, DeleteRecruiterModal,
-│   │   │   │                         #   FinalizeCloseModal
+│   │   │   │                         #   ReassignJobsField, FinalizeCloseModal
 │   │   │   ├── ai/                   # ResumeScoreCard, SignupResumeScore
 │   │   │   └── analytics/            # Charts + chartData
-│   │   ├── hooks/                    # TanStack Query hooks per domain
-│   │   ├── layouts/                  # AppShell, role layouts, public job-board layout
+│   │   ├── hooks/                    # TanStack Query hooks per domain (+ usePlatform, useLatest)
+│   │   ├── layouts/                  # AppShell, role layouts (4 roles), public job-board layout
 │   │   ├── lib/
-│   │   │   ├── api/                  # Adapters (future REST calls) + in-memory store + seed data
-│   │   │   ├── pipeline.ts           # Per-job pipeline rules (pure)
-│   │   │   ├── scoring.ts            # Mock AI scoring
-│   │   │   ├── exam/                 # Exam import: extract, mockOcr, columns, normalize, matching,
-│   │   │   │                         #   eligibility, scoring, preview (one concern per file)
-│   │   │   ├── validation/           # Zod schemas
+│   │   │   ├── api/                  # Adapters (future REST calls) + in-memory store (seeded from shared/demo)
+│   │   │   ├── exam/                 # extract.ts (SheetJS) + mockOcr.ts (simulated PDF text / OCR) + exam tests
+│   │   │   ├── gesture/ crypto/      # The hidden super-admin gate (circle gesture, SHA-256)
+│   │   │   ├── company/              # company.test.ts (tests of shared/company)
+│   │   │   ├── pipeline.test.ts      # Tests of shared/pipeline.ts
+│   │   │   ├── config.ts             # Public env values
 │   │   │   ├── utils/format.ts
 │   │   │   └── utils.ts              # cn()
 │   │   ├── pages/
-│   │   │   ├── public/ candidate/ recruiter/ admin/ shared/
-│   │   │   ├── LandingPage, DashboardRouter, DashboardPage, ForgotPasswordPage, NotFoundPage
+│   │   │   ├── public/ candidate/ recruiter/ admin/ super/ legal/ shared/
+│   │   │   ├── LandingPage, DashboardRouter, DashboardPage, VerifyEmailPage, SetupAccountPage,
+│   │   │   │   ForgotPasswordPage, NotFoundPage
 │   │   ├── routes/RoleRoute.tsx
 │   │   ├── stores/                   # sessionStore, uiStore
 │   │   ├── styles/glass.css
-│   │   ├── test/                     # setup, fixtures, render helper, system + smoke tests
-│   │   ├── types/                    # user, job, application, evaluation, exam, notification, analytics
+│   │   ├── test/                     # setup, fixtures, render helper, system + smoke + confirm/undo tests
 │   │   ├── App.tsx                   # Route tree
 │   │   └── main.tsx                  # HashRouter mount
 │   ├── .env.example
 │   ├── package.json                  # Scripts: dev, build, lint, preview, test, typecheck
-│   ├── vite.config.ts
+│   ├── vite.config.ts                # @shared alias, /api dev proxy
 │   └── vitest.config.ts
 │
-├── server/                           # Backend scaffold
-│   ├── .env.example                  # PORT, JWT, CLIENT_URL, GEMINI_API_KEY
-│   ├── package.json
+├── server/                           # Express 5 API — skeleton + database built
+│   ├── src/
+│   │   ├── config.ts                 # The only reader of process.env (Zod-checked)
+│   │   ├── app.ts, local.ts          # App factory; local entry (port 5000)
+│   │   ├── lib/                      # errors, db (Prisma client), pgUrl, enums (mapper), ids
+│   │   ├── middleware/               # validate, requestLog
+│   │   ├── routes/                   # index, health
+│   │   └── generated/prisma/         # Prisma client (generated, git-ignored)
+│   ├── prisma/                       # schema.prisma, migrations/, seed/ (base, demo, guard, reset…)
+│   ├── prisma.config.ts
+│   ├── api/index.ts                  # Vercel function entry
+│   ├── test/                         # bun test + Supertest (helpers/db.ts, helpers/factory.ts)
+│   ├── .env.example                  # Every server variable (see docs/env-setup.md)
+│   ├── package.json                  # Scripts: dev, test, typecheck, db:migrate, db:deploy, db:seed,
+│   │                                 #   db:seed:base, db:reset:dev, db:studio
 │   └── tsconfig.json
 │
-├── docs/                             # prd, architecture, rules, design, pages-and-dataflow, phases, memory
+├── docs/                             # prd, architecture, rules, design, pages-and-dataflow, phases, memory,
+│                                     #   signup-and-approval-flow, env-setup
 ├── FRONTEND-GUIDE.md
 ├── HIRELENS_A_TO_Z_SYSTEM_DOCUMENTATION.md
 ├── HowMuchDone.md                    # This file
@@ -129,45 +161,49 @@ Routes are declared in [App.tsx](client/src/App.tsx). App pages sit behind [Role
 | Path | Component | Access | Description |
 | :--- | :--- | :--- | :--- |
 | `/` | [LandingPage](client/src/pages/LandingPage.tsx) | Public | Marketing landing page (intro gate, particle canvas, features deck, team scan, footer CTA) |
-| `/login` | [LoginForm](client/src/features/auth/LoginForm.tsx) | Public | Login for all roles + 1-click demo logins; refuses disabled/deleted accounts |
-| `/signup` | [RoleSelector](client/src/features/auth/RoleSelector.tsx) | Public | Candidate or recruiter signup choice |
+| `/login` | [LoginForm](client/src/features/auth/LoginForm.tsx) | Public | Login for candidates, recruiters and company admins + 1-click demo logins; every account state handled (code needed, setup, pending, rejected, disabled, company disabled); the hidden super-admin gate |
+| `/signup` | [RoleSelector](client/src/features/auth/RoleSelector.tsx) | Public | Three cards: candidate · recruiter · company |
 | `/signup/candidate` | [CandidateSignupForm](client/src/features/auth/CandidateSignupForm.tsx) | Public | 3-step candidate wizard with inline AI resume score preview |
-| `/signup/recruiter` | [RecruiterSignupForm](client/src/features/auth/RecruiterSignupForm.tsx) | Public | 3-step recruiter wizard (pre-existing; a deviation from the UML — see the end of this file) |
+| `/signup/recruiter` | [RecruiterSignupForm](client/src/features/auth/RecruiterSignupForm.tsx) | Public | 3-step recruiter wizard: matched to a company (website → name → LinkedIn), email code, approved by that company's admin |
+| `/signup/company` | [CompanySignupForm](client/src/features/auth/CompanySignupForm.tsx) | Public | The CEO/owner registers the company; email code; HireLens approves |
+| `/verify-email`, `/setup-account` | [VerifyEmailPage](client/src/pages/VerifyEmailPage.tsx), [SetupAccountPage](client/src/pages/SetupAccountPage.tsx) | Public | 6-digit email code; an invited recruiter's first login (code + own password) |
+| `/terms`, `/privacy` | [pages/legal](client/src/pages/legal/) | Public | Terms of Use and Privacy Policy |
 | `/forgot-password` | [ForgotPasswordPage](client/src/pages/ForgotPasswordPage.tsx) | Public | Password recovery request (toast confirmation) |
-| `/dashboard` | [DashboardRouter](client/src/pages/DashboardRouter.tsx) | After login | Sends a signed-in user to their role home, or lets a mock sign-in pick a demo identity |
+| `/dashboard` | [DashboardRouter](client/src/pages/DashboardRouter.tsx) | After login | Sends a signed-in user to their role home |
 | `/jobs`, `/jobs/:id` | [PublicJobList](client/src/pages/public/PublicJobList.tsx), [JobDetail](client/src/pages/public/JobDetail.tsx) | Public | Job board (published jobs only) and job detail with Apply |
 | `/app`, `/app/applications`, `/app/applications/:id`, `/app/profile`, `/app/notifications` | [pages/candidate](client/src/pages/candidate/) | Candidate | Candidate portal |
 | `/recruiter`, `/recruiter/jobs`, `/recruiter/jobs/new`, `/recruiter/jobs/:id/edit`, `/recruiter/jobs/:id/board`, `/recruiter/analytics`, `/recruiter/notifications` | [pages/recruiter](client/src/pages/recruiter/) | Recruiter | Recruiter portal |
-| `/admin`, `/admin/jobs`, `/admin/jobs/:id`, `/admin/recruiters`, `/admin/recruiters/:id`, `/admin/users`, `/admin/analytics`, `/admin/notifications` | [pages/admin](client/src/pages/admin/) | Admin | Admin portal |
+| `/admin`, `/admin/jobs`, `/admin/jobs/:id`, `/admin/recruiters`, `/admin/recruiters/:id`, `/admin/users`, `/admin/analytics`, `/admin/company`, `/admin/audit`, `/admin/notifications` | [pages/admin](client/src/pages/admin/) | Company admin | Company admin portal (own company only) |
+| `/super`, `/super/requests`, `/super/companies`, `/super/industries`, `/super/templates`, `/super/audit`, `/super/notifications` | [pages/super](client/src/pages/super/) | Super-admin | HireLens platform portal (hidden gate only) |
 | `*` | [NotFoundPage](client/src/pages/NotFoundPage.tsx) | Public | Animated 404 |
 
 ---
 
 ## 🧠 Core Hiring Rules (how the app behaves)
 
-All rules live in [lib/pipeline.ts](client/src/lib/pipeline.ts) (pure, unit-tested). The mock adapters in [lib/api](client/src/lib/api/) enforce them exactly as the backend will.
+All rules live in [shared/pipeline.ts](shared/pipeline.ts) (pure, unit-tested; the server imports the same file). The mock adapters in [lib/api](client/src/lib/api/) enforce them exactly as the backend will.
 
 ### 1. Every job has its own pipeline
-*   Templates: **Standard** (Applied → Screening → Interview → Offer → Hired), **Quick exam** (Applied → *Exam* → Selected), **Technical** (Applied → Technical Interview → Coding Round → HR Interview → Selected), **Full corporate** (Applied → Resume Screening → Technical Interview → Manager Interview → Offer → Hired), **Two exams** (Applied → *Exam 1* → Interview 1 → *Exam 2* → Interview 2 → Selected) — or a custom pipeline of 2–10 stages. *Italic* = created as an exam stage.
+*   Templates: **Standard** (Applied → Screening → Interview → Offer → Hired), **Quick exam** (Applied → *Exam* → Selected), **Technical** (Applied → Technical Interview → Coding Round → HR Interview → Selected), **Full corporate** (Applied → Resume Screening → Technical Interview → Manager Interview → Offer → Hired), **Two exams** (Applied → *Exam 1* → Interview 1 → *Exam 2* → Interview 2 → Selected) plus **Walk-in / Store staff**, **Skilled trade** and **Creative / portfolio** — eight global templates stored as data (managed by the super-admin), and each company's own saved templates — or a custom pipeline of 2–10 stages. *Italic* = created as an exam stage.
 *   **Applied** is always first and locked. The **final (hiring) stage** is always last; it can be renamed but not moved or removed. Middle stages can be added, removed, renamed and reordered at any time.
-*   **Rejected** and **Withdrawn** are system outcome columns at the end of every board. Only the candidate can withdraw; the record is kept as Withdrawn.
+*   **Rejected**, **Withdrawn** and **Offer declined** are system outcome columns at the end of every board. Only the candidate can withdraw; the record is kept as Withdrawn.
 *   Removing a stage that still holds candidates requires choosing an open destination stage; those candidates move and are notified. Stage ids are stable, so renames and reorders never touch applications.
 
 ### 2. Moving candidates
 *   One step forward or back in the job's order, or **Reject** from any open stage.
-*   Cards in the final stage, Rejected or Withdrawn cannot move. A closed job's board is read-only.
-*   Moving into the final stage or Rejected asks for confirmation. Every move notifies the candidate; reaching the final stage also alerts all admins.
+*   A card in the final stage can only be marked **Offer declined** (by the candidate or the recruiter; it frees the seat). Rejected, Withdrawn and Offer declined cards cannot move. A closed job's board is read-only.
+*   Moving into the final stage, Rejected or Offer declined asks for confirmation, then shows a 10-second **Undo** (nothing is saved or sent until it ends). Every move notifies the candidate; reaching the final stage also alerts the company's admin.
 
 ### 3. Vacancies and capacity — never an automatic close
 *   *Confirmed* = applications in the final stage. The capacity meter shows confirmed / vacancies.
-*   When confirmed reaches vacancies, the owner and all admins get **one** "capacity reached" notification (`capacityNotifiedAt`; it can fire again only after the count drops below and crosses again).
+*   When confirmed reaches vacancies, the owner and the company's admin get **one** "capacity reached" notification (`capacityNotifiedAt`; it can fire again only after the count drops below and crosses again).
 *   The job stays open. A move that goes over capacity is allowed after a warning in the confirm.
 *   Lowering vacancies below the confirmed count is allowed with a warning.
 
 ### 4. Closing is manual and two-step
-1.  **Recruiter → Close:** status becomes **closing** — hidden from the job board, no new applications, the board is still workable. All admins are notified. The recruiter can **withdraw the request** (back to published; admins notified).
-2.  **Admin → Finalize close:** every applicant in an open stage is rejected with "This position has been closed." and notified. If confirmed > vacancies the admin **must choose**: keep all, or pick **exactly** `vacancies` to keep (with a score filter and sort); the rest are rejected with "The position has been filled." The owner is notified; the job is **closed** and read-only. Admins can also close a published job directly. There is no reopen.
-3.  *Future:* email the closing stats to the admins (decided later).
+1.  **Recruiter → Close:** status becomes **closing** — hidden from the job board, no new applications, the board is still workable. The company's admin is notified. The recruiter can **withdraw the request** (back to published; the admin is notified).
+2.  **Company admin → Finalize close:** every applicant in an open stage is rejected with "This position has been closed." and notified. If confirmed > vacancies the admin **must choose**: keep all, or pick **exactly** `vacancies` to keep (with a score filter and sort); the rest are rejected with "The position has been filled." The owner is notified; the job is **closed** and read-only. Admins can also close a published job directly. There is no reopen.
+3.  *Future (phase B15):* email the closing stats to the company's admin.
 
 ### 5. Companies, signups and recruiter management
 *   Full rules: [docs/signup-and-approval-flow.md](docs/signup-and-approval-flow.md).
@@ -188,7 +224,7 @@ All rules live in [lib/pipeline.ts](client/src/lib/pipeline.ts) (pure, unit-test
 ### 7. AI resume scoring
 *   **General score** (0–100 + 2–3 tips), judged on the resume alone: runs on every resume upload/replace on the Profile page (stored) and as an inline preview in the signup wizard (not stored). Visible to the candidate.
 *   **Match score** (0–100 + feedback) against one job: computed once when the candidate applies. Visible to **recruiters and admins only**; candidate screens strip it.
-*   Now: a deterministic mock in [lib/scoring.ts](client/src/lib/scoring.ts). Later: Gemini behind the backend (spec in [docs/architecture.md](docs/architecture.md) §9.1; `GEMINI_API_KEY` in `server/.env.example`).
+*   Now: a deterministic mock in [shared/scoring.ts](shared/scoring.ts). Later: Gemini (`gemini-3.5-flash-lite`) behind the backend (spec in [docs/architecture.md](docs/architecture.md) §9.1; `GEMINI_API_KEY` in `server/.env.example`).
 
 ---
 
@@ -228,10 +264,10 @@ All rules live in [lib/pipeline.ts](client/src/lib/pipeline.ts) (pure, unit-test
 
 ## 🗄️ Data Layer
 
-*   **Pages → hooks → adapters → store.** Pages call TanStack Query hooks ([hooks/](client/src/hooks/)); hooks call adapter functions ([lib/api/](client/src/lib/api/)), one per future REST endpoint; the adapters read and write an in-memory store seeded from [mockData.ts](client/src/lib/api/mockData.ts).
-*   **Seed data:** 1 admin (Neha), 4 recruiters (Farhan Ali disabled), 14 candidates, 7 jobs with different pipelines and scenarios (job-1 1/3 confirmed; job-2 4/5; job-5 3/3 with the capacity notice sent; job-4 *closing* and over capacity 3/2; a draft; a closed job), 32 applications, notifications.
+*   **Pages → hooks → adapters → store.** Pages call TanStack Query hooks ([hooks/](client/src/hooks/)); hooks call adapter functions ([lib/api/](client/src/lib/api/)), one per future REST endpoint; the adapters read and write an in-memory store seeded from [shared/demo/](shared/demo/) (`mockData.ts`, `mockPlatform.ts`, `baseData.ts`) — the same rows the server's demo seed writes to PostgreSQL.
+*   **Seed data:** 5 companies (HireLens Labs, Threadline Apparel, Brew & Bloom Cafe — active; GreenLeaf Organics, Sunrise Tutors — waiting for HireLens review), 5 company admins (Neha for HireLens Labs), 8 recruiters (Rajesh invited, Farhan Ali disabled, two waiting for approval — one of them the impersonation demo), 16 candidates, the super-admin, 11 jobs with different pipelines and scenarios (job-1 1/3 confirmed; job-2 4/5; job-5 3/3 with the capacity notice sent; job-4 *closing* and over capacity 3/2; a draft; a closed job; job-8 with two exam stages; three jobs of the other two companies), 47 applications, 4 access requests, notifications, audit rows.
 *   **Errors:** adapters throw human-readable `ApiError`s. In the browser console, `__hirelensFailureRate(0.5)` makes half of all calls fail so error states can be reviewed; `__hirelensFailureRate(0)` resets it.
-*   **Backend swap:** only the inside of each adapter changes (mock → `fetch`); no page changes.
+*   **Backend swap:** only the inside of each adapter changes (mock → `fetch`), one domain per phase; no page changes. The database those routes will use already exists (27 tables, seeded with this same demo world).
 
 ---
 
@@ -334,31 +370,40 @@ Two panes: a glass form card on the left and a dark brand banner on the right.
 
 ---
 
-## 💻 Backend Configuration (`server/`)
+## 💻 Backend (`server/`) — what exists today
 
-`server/` is a scaffold: [package.json](server/package.json) lists the dependencies (`express`, `helmet`, `cors`, `cookie-parser`, `express-rate-limit`, `bcryptjs`, `jsonwebtoken`, `dotenv`; dev: `tsx`, `typescript`, types) and has no `dev` script yet. Install with `bun install`.
-
-[server/.env.example](server/.env.example) documents `PORT`, `NODE_ENV`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `CLIENT_URL` and `GEMINI_API_KEY` (server-only; never a `VITE_*` variable).
-
-The backend plan (Prisma schema incl. `PipelineStage` (with stage type + exam config), `ExamResult`/`ExamImport` and score fields, endpoints for the two-step close, recruiter management and exam imports, Gemini scoring with one retry on HTTP 429, real PDF text + OCR) is in [docs/architecture.md](docs/architecture.md) §9.
+*   **Server skeleton (B1):** [src/app.ts](server/src/app.ts) builds the Express 5 app (helmet → JSON 1 MB → cookies → request log → `/api` → 404 → error handler); [src/config.ts](server/src/config.ts) is the only reader of `process.env` and stops at start-up with a readable message when a variable is missing; [src/lib/errors.ts](server/src/lib/errors.ts) gives every error the shape `{ error: { message, action?, code?, data? } }`; `GET /api/health` answers `{ ok, db, time }` after pinging the database.
+*   **Database (B3):** [prisma/schema.prisma](server/prisma/schema.prisma) — 27 tables (people and tenants, signup and security, platform data, hiring, logs). Fixed value sets are real PostgreSQL enums; [src/lib/enums.ts](server/src/lib/enums.ts) converts between the shared spelling (`full-time`) and Prisma's (`full_time`). New rows get prefixed ids from [src/lib/ids.ts](server/src/lib/ids.ts). The database enforces the core rules itself: one live account per email, one live company per website, one application per job and candidate, a card sits in a stage of its own job **or** in an outcome, exam results can't leave their job, status and date columns must agree — 64 CHECK constraints in all.
+*   **Seeds:** [prisma/seed/](server/prisma/seed/) — the base seed (super-admin, industries, global templates, settings, lookups) runs in every environment; the demo seed writes the mock world (same ids) into the dev database only. Both refuse to touch a production database.
+*   **Commands** (inside `server/`, after `bun install`): `bun run dev` · `bun test` · `bun run typecheck` · `bun run db:migrate` · `bun run db:deploy` · `bun run db:seed` · `bun run db:seed:base` · `bun run db:reset:dev` · `bun run db:studio`.
+*   **Environment:** [server/.env.example](server/.env.example) lists every variable; [docs/env-setup.md](docs/env-setup.md) explains each one and where its value comes from. Secrets are server-only — never a `VITE_*` variable.
+*   **Not built yet:** every API route except health (auth, uploads, signups, approvals, jobs, applications, analytics, AI, exams, emails). The plan with tests and manual scenarios per phase is [docs/phases.md](docs/phases.md); the data model and what the routes must map is [docs/architecture.md](docs/architecture.md) §6.1 and §9.
 
 ---
 
 ## 🧪 Commands & Tests
 
 ```bash
-cd client
+cd shared && bun install     # once — both client and server import shared/
+
+cd ../client
 bun install
 bun run dev         # http://localhost:5173  (HashRouter: /#/jobs)
-bun run test        # Vitest + React Testing Library
+bun run test        # Vitest + React Testing Library (305 tests)
 bun run typecheck   # tsc -b
 bun run build       # tsc -b && vite build
-bun run lint
+bun run lint        # also lints shared/
+
+cd ../server        # needs server/.env — docs/env-setup.md
+bun install         # also generates the Prisma client
+bun run dev         # http://localhost:5000/api/health
+bun test            # 179 tests, ~5 min — they WIPE and re-seed the Neon dev database
+bun run typecheck
 ```
 
 **Exam import test files:** `../Resources/Testing Docs/OCR test/` holds 40 generated exports (normal cases, header variants, ambiguous / unmatched / wrong-job rows, absent and invalid values, broken files, PDFs) and a README with the expected preview for each. Log in as Amit and use **Graduate Engineer Trainee** (job-8) or **QA Engineer** (job-5).
 
-Tests go module by module (pipeline rules, scoring, adapters, pipeline builder, job form, Kanban, exam import — mapping, normalization, matching, scoring, extraction, adapter isolation and the full UI flow — admin flows, candidate views, login, role access) and then the whole system ([test/system.test.ts](client/src/test/system.test.ts): one hiring lifecycle across all three roles; [test/pages.smoke.test.tsx](client/src/test/pages.smoke.test.tsx): every page renders for its role).
+Tests go module by module (pipeline rules, scoring, adapters, pipeline builder, job form, Kanban, exam import — mapping, normalization, matching, scoring, extraction, adapter isolation and the full UI flow — admin flows, candidate views, login, role access) and then the whole system ([test/system.test.ts](client/src/test/system.test.ts): one hiring lifecycle across every role; [test/pages.smoke.test.tsx](client/src/test/pages.smoke.test.tsx): every page renders for its role).
 
 ---
 
@@ -370,18 +415,20 @@ Tests go module by module (pipeline rules, scoring, adapters, pipeline builder, 
 *   **App portals:** use the light glass system in `styles/glass.css` and the role accent (`--role`). One theme, no dark/light toggle.
 
 ### 2. Data & rules
-*   Pages never import mock data; go through hooks → `lib/api/*`.
-*   Hiring rules belong in `lib/pipeline.ts` — never hard-code a stage list; every job has its own pipeline.
-*   Exam import concerns stay separate (`lib/exam/*`): extraction, mapping, normalization, matching, scoring/categorisation, preview, adapter commit. Add new exam-export column names to `EXAM_FIELDS`; never map a column silently; never auto-assign an ambiguous row; never move a card on import.
+*   Pages never import mock data; go through hooks → `client/src/lib/api/*`.
+*   Rules used by both sides live in `shared/` and are imported as `@shared/…` — never copied.
+*   Hiring rules belong in `shared/pipeline.ts` — never hard-code a stage list; every job has its own pipeline.
+*   Exam import concerns stay separate (`shared/exam/*`, plus `client/src/lib/exam/extract.ts` and `mockOcr.ts`): extraction, mapping, normalization, matching, scoring/categorisation, preview, adapter commit. Add new exam-export column names to `EXAM_FIELDS`; never map a column silently; never auto-assign an ambiguous row; never move a card on import.
 *   Never show exam results to candidates.
 *   Never show match scores, recruiter scores or notes to candidates.
 *   Jobs never close automatically.
+*   Server: every enum value crosses `server/src/lib/enums.ts`; ids come from `newId()`; validate whole numbers with Zod `.int()` before Prisma (it silently cuts fractions); every table has normal + edge tests in `server/test/db.tables.*.test.ts`.
 
 ### 3. State
 *   Server data → TanStack Query. UI state → Zustand. Wizard inputs → `authStore` (`sessionStorage`, not `localStorage`).
 
 ### 4. Tooling & hygiene
-*   **bun only.** Keep `bun run test`, `bun run typecheck` and `bun run build` passing.
+*   **bun only.** Keep `bun run test`, `bun run typecheck` and `bun run build` passing in `client/`, and `bun test` + `bun run typecheck` in `server/`.
 *   Keep existing code comments; comment the *why* of new rules.
 *   No placeholder files or blank images; media links must point to real assets.
 

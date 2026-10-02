@@ -2,8 +2,9 @@
 // requests, pipeline templates, audit log. Same rule as mockData.ts — NEVER
 // import this from a page; go through lib/api/*.
 //
-// Every value here is a database row in the backend phase (seeded by
-// prisma/seed.ts). Nothing in the UI hard-codes these lists.
+// Every value here is a database row in the backend phase: the base rows come
+// from baseData.ts (server base seed, every environment); the rest is the demo
+// world (server demo seed, dev + tests only). Nothing in the UI hard-codes these lists.
 //
 // Demo world:
 //   co-1 HireLens Labs      IT & Software      active   (Neha = admin)
@@ -25,93 +26,35 @@ import type {
   MatchingLookups,
   PipelineTemplate,
   PlatformSettings,
-} from "@shared/types";
-import { companyNameKey, linkedInKey, normalizeWebsite, websiteKey } from "@shared/company/normalize";
-import { companyRequestFlags, recruiterRequestFlags } from "@shared/company/matching";
-import { daysAgo, mockUsers } from "./mockData";
+} from "../types/index.js";
+import { companyNameKey, linkedInKey, normalizeWebsite, websiteKey } from "../company/normalize.js";
+import { companyRequestFlags, recruiterRequestFlags } from "../company/matching.js";
+import { daysAgo, mockUsers } from "./mockData.js";
+import { BASE_INDUSTRIES, BASE_LOOKUPS, BASE_SETTINGS, GLOBAL_TEMPLATES, SUPERADMIN_ID } from "./baseData.js";
 
 const DAY = 86400000;
 const plusDays = (iso: string, days: number) => new Date(+new Date(iso) + days * DAY).toISOString();
 
-// ------------------------------------------------------------- settings ---
+// ------------------------------------------------- base data (every env) ---
+// Settings, lookups, industries and global templates come from baseData.ts —
+// the same rows the server's base seed writes in every environment.
 
-export const mockSettings: PlatformSettings = {
-  otpTtlMinutes: 10,
-  otpResendSeconds: 60,
-  otpMaxAttempts: 5,
-  unverifiedTtlHours: 24,
-  pendingTtlDays: 5,
-  rejectCooldownHours: 24,
-  superadminMaxAttempts: 3,
-  superadminLockMinutes: 5,
-};
+export const mockSettings: PlatformSettings = { ...BASE_SETTINGS };
 
 export const mockLookups: MatchingLookups = {
-  sharedHosts: [
-    "sites.google.com",
-    "wixsite.com",
-    "github.io",
-    "linktr.ee",
-    "blogspot.com",
-    "wordpress.com",
-    "weebly.com",
-    "notion.site",
-    "vercel.app",
-    "netlify.app",
-    "carrd.co",
-    "business.site",
-    "godaddysites.com",
-    "webflow.io",
-    "framer.website",
-    "myshopify.com",
-    "mydukaan.io",
-    "facebook.com",
-    "instagram.com",
-    "linkedin.com",
-  ],
-  secondLevelSuffixes: [
-    "co.in", "org.in", "net.in", "firm.in", "gen.in", "ind.in", "ac.in", "edu.in", "gov.in", "res.in",
-    "co.uk", "org.uk", "ac.uk", "com.au", "net.au", "org.au", "co.nz", "com.sg", "com.my", "co.za",
-    "com.br", "co.jp",
-  ],
-  nameStopwords: [
-    "pvt", "private", "ltd", "limited", "llp", "llc", "opc", "inc", "incorporated", "corp", "corporation",
-    "co", "company", "the", "technologies", "technology", "tech", "solutions", "services", "india",
-    "group", "enterprises", "industries", "international", "global",
-  ],
-  freeEmailDomains: [
-    "gmail.com", "googlemail.com", "yahoo.com", "yahoo.co.in", "outlook.com", "hotmail.com", "live.com",
-    "rediffmail.com", "icloud.com", "proton.me", "protonmail.com", "aol.com", "zoho.com", "yandex.com",
-    "gmx.com", "mail.com",
-  ],
+  sharedHosts: [...BASE_LOOKUPS.sharedHosts],
+  secondLevelSuffixes: [...BASE_LOOKUPS.secondLevelSuffixes],
+  nameStopwords: [...BASE_LOOKUPS.nameStopwords],
+  freeEmailDomains: [...BASE_LOOKUPS.freeEmailDomains],
 };
 
-// ------------------------------------------------------------ industries ---
-
-export const mockIndustries: Industry[] = (
-  [
-    ["it-software", "IT & Software"],
-    ["retail-fashion", "Retail & Fashion"],
-    ["food-beverage", "Food & Beverage"],
-    ["hospitality", "Hospitality & Travel"],
-    ["healthcare", "Healthcare & Clinics"],
-    ["education", "Education & Training"],
-    ["manufacturing", "Manufacturing"],
-    ["construction", "Construction & Real Estate"],
-    ["logistics", "Logistics & Delivery"],
-    ["finance", "Banking & Finance"],
-    ["ecommerce", "E-commerce"],
-    ["media", "Media & Entertainment"],
-    ["marketing", "Marketing & Advertising"],
-    ["agriculture", "Agriculture & Food Production"],
-    ["beauty-wellness", "Beauty & Wellness"],
-    ["automotive", "Automotive"],
-    ["textiles-crafts", "Textiles & Handicrafts"],
-    ["professional", "Legal, Accounting & Consulting"],
-    ["ngo", "NGO & Social Impact"],
-    ["public-sector", "Government & Public Sector"],
-  ] as const
-).map(([id, name], order) => ({ id, name, active: true, order, createdAt: daysAgo(400) }));
+export const mockIndustries: Industry[] = BASE_INDUSTRIES.map(([id, name], order) => ({
+  id,
+  name,
+  active: true,
+  order,
+  createdAt: daysAgo(400),
+}));
 
 // ------------------------------------------------------------- companies ---
 
@@ -291,7 +234,18 @@ function recruiterJoin(
     submitted: { ...typed, industryId: c.industryId, size: c.size, hqCity: c.hqCity },
     changes: null,
     flags: recruiterRequestFlags(
-      { applicant: { name: u.name, email: u.email, phone: u.phone, linkedIn: u.linkedIn }, typed, company: c, by, members },
+      {
+        applicant: {
+          name: u.name,
+          email: u.email,
+          ...(u.phone ? { phone: u.phone } : {}),
+          ...(u.linkedIn ? { linkedIn: u.linkedIn } : {}),
+        },
+        typed,
+        company: c,
+        by,
+        members,
+      },
       mockLookups
     ),
     verifiedAt,
@@ -322,49 +276,32 @@ export const mockAccessRequests: AccessRequest[] = [
 
 // ------------------------------------------------------------ templates ---
 
-const template = (
-  id: string,
-  name: string,
-  description: string,
-  stages: string[],
-  extra: Partial<PipelineTemplate> = {}
-): PipelineTemplate => ({
-  id,
-  name,
-  description,
-  stages,
-  scope: "global",
-  companyId: null,
-  createdById: "u-super-1",
-  createdAt: daysAgo(300),
-  ...extra,
-});
-
 export const mockTemplates: PipelineTemplate[] = [
-  template("standard", "Standard", "A classic screen-interview-offer flow.", ["Applied", "Screening", "Interview", "Offer", "Hired"], { isDefault: true }),
-  template("quick-exam", "Quick exam", "One written or online exam decides it.", ["Applied", "Exam", "Selected"], { examStages: ["Exam"] }),
-  template("technical", "Technical", "Engineering roles with a coding round.", ["Applied", "Technical Interview", "Coding Round", "HR Interview", "Selected"]),
-  template("full-corporate", "Full corporate", "Screening, two interview loops and an offer.", [
-    "Applied",
-    "Resume Screening",
-    "Technical Interview",
-    "Manager Interview",
-    "Offer",
-    "Hired",
-  ]),
-  template("two-exams", "Two exams", "Alternating exam and interview rounds.", ["Applied", "Exam 1", "Interview 1", "Exam 2", "Interview 2", "Selected"], {
-    examStages: ["Exam 1", "Exam 2"],
-  }),
-  template("store-staff", "Walk-in / Store staff", "Shops, cafes and front-desk roles: meet them, then a trial day.", ["Applied", "Interview", "Trial day", "Selected"]),
-  template("skilled-trade", "Skilled trade", "Electricians, tailors, drivers, technicians: a practical test decides.", ["Applied", "Phone screen", "Practical test", "Selected"]),
-  template("creative", "Creative / portfolio", "Design, fashion, content and media roles.", ["Applied", "Portfolio review", "Interview", "Selected"]),
+  ...GLOBAL_TEMPLATES.map(
+    (t): PipelineTemplate => ({
+      id: t.id,
+      name: t.name,
+      description: t.description,
+      stages: [...t.stages],
+      ...(t.examStages ? { examStages: [...t.examStages] } : {}),
+      scope: "global",
+      companyId: null,
+      createdById: SUPERADMIN_ID,
+      ...(t.isDefault ? { isDefault: true } : {}),
+      createdAt: daysAgo(300),
+    })
+  ),
   // A company's own template (only Brew & Bloom Cafe sees it).
-  template("tpl-co3-crew", "Cafe crew", "Our usual hiring for baristas and floor staff.", ["Applied", "Phone call", "Trial shift", "Hired"], {
+  {
+    id: "tpl-co3-crew",
+    name: "Cafe crew",
+    description: "Our usual hiring for baristas and floor staff.",
+    stages: ["Applied", "Phone call", "Trial shift", "Hired"],
     scope: "company",
     companyId: "co-3",
     createdById: "u-rec-6",
     createdAt: daysAgo(50),
-  }),
+  },
 ];
 
 // ------------------------------------------------------------ audit log ---

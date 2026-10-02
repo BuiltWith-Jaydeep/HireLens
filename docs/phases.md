@@ -8,7 +8,7 @@
 > (auth, companies, approvals — the most detailed spec) · [architecture.md](architecture.md) (how) ·
 > [rules.md](rules.md) (do/avoid + UX rules) · [env-setup.md](env-setup.md) (every outside service,
 > already created and tested) · [pages-and-dataflow.md](pages-and-dataflow.md) · [design.md](design.md).
-> **Last updated:** 2026-09-30 (re-planned: domain-by-domain switch, uploads early, clean production)
+> **Last updated:** 2026-10-02 (B3 built — "As built" note under Phase B3) · 2026-09-30 (re-planned: domain-by-domain switch, uploads early, clean production)
 
 ---
 
@@ -17,8 +17,8 @@
 | Area | State |
 |---|---|
 | Frontend (`client/`) | **Complete on a mock API** that already behaves like the backend must: per-job pipelines, Kanban, exams + import, AI scoring (mock), two-step closing, **multi-company tenancy, company/recruiter/candidate signups with email codes, approvals, super-admin, audit log, pipeline templates in "DB", hidden super-admin gate, Terms/Privacy**. 305 tests (Vitest + RTL) green; typecheck, lint (0 errors), build green. |
-| Mock "database" | `client/src/lib/api/store.ts` — every key is a future table; seeds in `mockData.ts` + `mockPlatform.ts`. Resets on reload. |
-| Backend (`server/`) | **Skeleton built (B1, 2026-10-01):** Express 5 app factory, env check, error shape, `validate`, `/api/health`, 12 tests. No database or domain routes yet. |
+| Mock "database" | `client/src/lib/api/store.ts` — every key is a table; seeds in `shared/demo/` (`mockData.ts` + `mockPlatform.ts` + `baseData.ts`, shared with the server seeds since B3). Resets on reload. |
+| Backend (`server/`) | **Skeleton (B1) + database (B3, 2026-10-02):** Express 5 app factory, env check, error shape, `validate`, `/api/health` with a DB ping; Prisma 7 schema (27 tables) migrated on Neon `dev`, base + demo seeds, enum mapper, id helper; 179 tests (incl. normal + edge scenarios for every table). No domain routes yet. |
 | Outside services | All created and tested (Neon `production` + `dev`, Backblaze B2, Gmail SMTP, Resend key, Gemini `gemini-3.5-flash-lite`, Turnstile, Vercel project `hire-lens`) — [env-setup.md](env-setup.md). |
 | Hosting decision | **Vercel for frontend AND backend** (Express as Vercel Functions, `sin1`), Neon Postgres (Singapore), Backblaze B2 (files), Gmail SMTP (email) — architecture.md §1. |
 | Who builds | **Claude, one phase per chat**; the owner reviews and commits after each phase. |
@@ -124,7 +124,7 @@
 | B11 | `applications.ts`, `evaluations.ts` | `/api/applications/*`, `/api/jobs/:id/applications`, `/api/evaluations/*` |
 | B12 | `analytics.ts` | `/api/analytics/*` |
 | B13 | `users.ts`: `scoreResume`, `rescoreResume` (Gemini replaces the interim heuristic) | `/api/resumes/*` |
-| B14 | `exams.ts` (+ `lib/exam/mockOcr.ts` replaced by a server call) | `/api/jobs/:id/exam-*` |
+| B14 | `exams.ts` (+ `client/src/lib/exam/mockOcr.ts` replaced by a server call) | `/api/jobs/:id/exam-*` |
 | B16 | — (nothing left on the in-app mock; it moves wholly to `test/fake-server/`) | — |
 
 **Transition bridge (B4 → B16, dev app only).** While some domains still run on the in-app mock,
@@ -232,6 +232,7 @@ answers `/api/health`, returns errors in the agreed shape, and has a test harnes
 **Goal:** one copy of every rule, imported by client and server.
 **Depends on:** B1. **Read first:** the files listed under Move.
 
+*(Done 2026-10-01 — these files now live under `shared/`; the list shows where they came from.)*
 **Move:** `client/src/types/*`, `lib/validation/*` (Zod, incl. `names.ts`), `lib/pipeline.ts`,
 `lib/company/*`, `lib/exam/*` except `extract.ts`/`mockOcr.ts`, `lib/scoring.ts` (the deterministic
 heuristic is the interim server scorer in B6 until Gemini in B13), `lib/crypto/sha256.ts` only if
@@ -304,6 +305,54 @@ imports `matchCompany`, `checkMove` and the job Zod schema from `@shared`.
 **Done when:** Prisma Studio shows the demo world; seeds idempotent.
 **Docs to update:** architecture.md §6 ("as built"), env-setup.md (`SUPERADMIN_EMAIL`,
 `SUPERADMIN_NAME`), memory.md.
+
+**As built (2026-10-02) — what later phases must know** (full detail: architecture.md §6.1,
+env-setup.md §8). Owner decisions of 2026-10-01 are marked ★.
+- **27 tables**: the list above + `CandidateProfile` (the mock's `db.profiles`). 21 enums, 7 partial
+  unique indexes, **64 CHECK constraints** (hand-written in the init migration).
+- **Every table has normal + edge-case tests** (`server/test/db.tables.{accounts,hiring,platform}.test.ts`,
+  126 of the 179 server tests; `test/helpers/factory.ts` builds valid rows). A later phase that adds
+  a table, column or constraint adds its tests there — the suite fails on an unlisted table.
+- **The database is the last line of defence.** A refusal there is a generic 500 (`P2003` foreign
+  key, `P2039` CHECK), so every route validates first and answers a human message. Two things the
+  database can NOT catch: **Prisma silently cuts a fraction on a whole-number column** (7.5 → 7;
+  validate with Zod `.int()` — `evaluationSchema.score` in `shared/validation/formSchemas.ts` still
+  lacks it: fix in B11), and **text with a NUL character** fails the insert (strip it or answer 400).
+- ★ **Enums are real Postgres enums** storing the shared spelling (`full-time`); Prisma's TypeScript
+  uses identifiers (`full_time`). **Every enum read/write goes through `server/src/lib/enums.ts`**
+  (`enums.jobType.toDb(...)` / `.fromDb(...)`). `AuditLog.action` and `EmailLog.kind` are plain text.
+- ★ **An application's stage is two columns**: `stageId` (foreign key to its own job's stage) or
+  `outcome` (rejected / withdrawn / declined) — exactly one. B11 maps them to the API's single
+  `stageId`. `PipelineStage`'s key is `(jobId, id)`.
+- ★ **New ids** come from `newId(kind)` in `server/src/lib/ids.ts` (`job-…`, `app-…`, `u-…`); the
+  database never generates one.
+- ★ **Demo data lives in `shared/demo/`** (one copy for the client mock and the server seed).
+  B16 moves it to the fake server together with the rest of the mock.
+- ★ **One `DEMO_PASSWORD`** (server/.env) for every demo account — B5's demo buttons use it.
+- ★ **Seeds are add-only**; `db:reset:dev` + `db:seed` gives a pristine demo world.
+- ★ **Production guard** = `NODE_ENV=production` or the `environment = "production"` marker row.
+- ★ **Server tests run on the Neon `dev` branch and wipe it** (`test/helpers/db.ts`: call
+  `resetAndSeed` in `beforeAll`). Never `await expect(p).rejects…` on a database promise in bun —
+  it hangs; catch the error by hand.
+- Other mappings the routes must do: company `industryId` null ⇄ `"other"`; `logoKey` ⇄ the logo
+  URL (B6); phone lives on `User`; resumes are `Resume` rows (`CandidateProfile.resumeId`,
+  `Application.resumeId` — both must be the candidate's OWN resume, a composite foreign key);
+  `latestScore`, company names, recruiter names and an exam result's `candidateId` are derived at
+  read time (`ExamResult` has no `candidateId` column).
+- **Lifecycle columns must move together** (the database refuses a half-update): job `closed` ⇄
+  `closedAt`, `closing` ⇄ `closeRequestedAt` (finalizing a close clears it); company `disabled` ⇄
+  `disabledAt`, active/disabled ⇒ `approvedAt`; request approved/rejected ⇄ `reviewerId` +
+  `reviewedAt` (+ a reason when rejected), pending ⇒ `verifiedAt`; a `rejectionReason` only with the
+  `rejected` outcome, a `declineReason` only with `declined`; email `sent` ⇄ `sentAt`; a resume's
+  score ⇄ `scoredAt`. A stage id can never be `rejected` / `withdrawn` / `declined`.
+- **Races are settled by the database** (unique indexes): double signup, double apply, double "send
+  code", double exam attempt → the loser gets `P2002` (409). B11's card move = a conditional
+  `updateMany` ("only if it is still in the stage I saw"), count 0 → 409.
+- **Demo resumes have no files** in B2 — B6 decides whether to upload sample PDFs.
+- **`EmailLog.text` would hold codes in plain text** — B7 should mask the code when
+  `EMAIL_MODE=send` and keep it readable only in `log` mode (tests).
+- `bun run db:migrate` (`prisma migrate dev`) is interactive — the owner runs it in a terminal;
+  `prisma migrate reset` needs the owner's consent when an agent runs it.
 
 ---
 
@@ -578,7 +627,7 @@ a disabled/invited/other-company recruiter → 400; disable without reassignment
 ## Phase B10 — Jobs, pipelines & templates in use (+ switch) · L
 
 **Goal:** jobs and per-job pipelines on the server with every visibility and close rule.
-**Depends on:** B9. **Read first:** `jobs.ts`, `jobs.test.ts`, `lib/pipeline.ts` (shared),
+**Depends on:** B9. **Read first:** `jobs.ts`, `jobs.test.ts`, `shared/pipeline.ts`,
 architecture.md §9.2, prd.md (closing rules).
 
 **Build**
@@ -609,7 +658,7 @@ notices, exam guard, close request → finalize over capacity (both modes), anot
 
 **Goal:** applying, the Kanban and evaluations on the server with every move rule and privacy rule.
 **Depends on:** B10. **Read first:** `applications.ts`, `applications.test.ts`, `evaluations.ts`,
-`pages/recruiter/KanbanBoard.tsx` (optimistic moves, undo), `lib/pipeline.ts` (`checkMove`).
+`pages/recruiter/KanbanBoard.tsx` (optimistic moves, undo), `shared/pipeline.ts` (`checkMove`).
 
 **Build**
 1. Apply (active company, published job, one per candidate/job, match score via the interim
@@ -655,7 +704,7 @@ numbers.
 
 **Goal:** replace the interim heuristic with Gemini, as architecture.md §9.1.
 **Depends on:** B6, B11. **Read first:** architecture.md §9.1, `users.ts` (`scoreResume`,
-`rescoreResume`), `lib/scoring.ts`.
+`rescoreResume`), `shared/scoring.ts`.
 
 **Build:** `pdf-parse` → Gemini `GEMINI_MODEL`, strict JSON, Zod, clamp 0–100, 2–3 bullets; retry once
 on 429; never blocks upload/apply (score stays empty and can be re-run); the prompt treats the resume
@@ -674,7 +723,8 @@ any text"; re-run a missing score.
 
 **Goal:** persisted exam imports and real PDF reading, as architecture.md §9.3.
 **Depends on:** B11 (B13 for Gemini). **Read first:** architecture.md §9.3, `exams.ts`,
-`exams.test.ts`, `lib/exam/*`, `Resources/Testing Docs/OCR test/README`.
+`exams.test.ts`, `shared/exam/*`, `client/src/lib/exam/{extract,mockOcr}.ts`, `Resources/Testing Docs/OCR test/README`
+(`Resources/` is the folder next to `PROJECT/`, outside the git repo).
 
 **Build:** `ExamImport`/`ExamResult` rows (all-or-nothing, attempts kept); server re-validation with
 the shared code; `POST /api/exam-text { key }` → text via `pdf-parse`, scanned pages via Gemini vision
@@ -712,8 +762,9 @@ close → admin email.
 **Depends on:** B8–B14 (every row of §3 switched). **Read first:** §3; `lib/api/index.ts`.
 
 **Build**
-1. Move `store.ts`, `mockData.ts`, `mockPlatform.ts`, `internal.ts`, `views.ts` and any remaining mock
-   helpers into `client/src/test/fake-server/`; fix imports (tests only).
+1. Move `store.ts`, `internal.ts`, `views.ts` and any remaining mock helpers into
+   `client/src/test/fake-server/`; fix imports (tests only). The seed data stays in `shared/demo/`
+   (since B3 the server's seeds use it too) — the app code must simply stop importing it.
 2. Delete `lib/api/transition.ts`, `IS_MOCK_API`, `setLatencyEnabled`, `__hirelensFailureRate`, demo
    aliases that only the mock used.
 3. The adapter-level rule tests (`lib/api/*.test.ts`) move with the fake server and keep guarding it.
@@ -831,7 +882,7 @@ codes, approvals + flags, hidden gate and why the passphrase is only a server-si
 **Foundation (B1–B4)**
 - [x] B1 server skeleton + error shape + tests
 - [x] B2 `shared/` used by both sides
-- [ ] B3 Prisma schema + partial unique indexes + base/demo seeds (same ids)
+- [x] B3 Prisma schema + partial unique indexes + base/demo seeds (same ids)
 - [ ] B4 client `http.ts` + MSW fake server + transition bridge
 
 **Domain by domain (B5–B15)** — each also switches its client adapters

@@ -1,0 +1,754 @@
+// HireLens database (phases.md B3). Every table mirrors a key of the frontend
+// mock store (client/src/lib/api/store.ts) — see docs/architecture.md §6.
+//
+// Conventions
+// • Ids are strings. Seeded rows keep the mock's ids (u-rec-1, co-1, job-1…);
+//   new rows get a prefixed random id from src/lib/ids.ts (never a DB default).
+// • Enum values are stored exactly as shared/types spells them ("full-time",
+//   "recruiter-join"…) through @map. Prisma's TypeScript uses the identifier
+//   (full_time), so src/lib/enums.ts converts in both directions.
+// • Nothing is hard-deleted by the app: users are soft-deleted (deletedAt) and
+//   every foreign key is RESTRICT, so no row ever disappears by cascade.
+// • Derived values are never stored: the company name on jobs/users, an
+//   application's latest score, a recruiter's name on evaluations, exam
+//   pass/fail and category.
+// • CHECK constraints the schema language can't express live in the migration
+//   SQL (each one is listed in a comment on its model).
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+  previewFeatures     = ["partialIndexes"]
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// =================================================================== enums ===
+
+enum Role {
+  candidate
+  recruiter
+  admin
+  superadmin
+}
+
+enum UserStatus {
+  active
+  invited
+  pending
+  rejected
+  disabled
+}
+
+enum CompanyStatus {
+  pending
+  active
+  rejected
+  disabled
+}
+
+enum CompanySize {
+  size_1_10      @map("1-10")
+  size_11_50     @map("11-50")
+  size_51_200    @map("51-200")
+  size_201_500   @map("201-500")
+  size_501_1000  @map("501-1000")
+  size_1000_plus @map("1000+")
+}
+
+enum AccessRequestKind {
+  company_registration @map("company-registration")
+  recruiter_join       @map("recruiter-join")
+  company_change       @map("company-change")
+}
+
+enum AccessRequestStatus {
+  unverified
+  pending
+  approved
+  rejected
+  expired
+}
+
+enum MatchedBy {
+  website
+  name
+  linkedin
+}
+
+enum CodePurpose {
+  verify_email  @map("verify-email")
+  account_setup @map("account-setup")
+}
+
+/// Who did something in the audit log: a role, or the platform itself.
+enum ActorRole {
+  candidate
+  recruiter
+  admin
+  superadmin
+  system
+}
+
+enum AuditTargetType {
+  company
+  user
+  request
+  job
+  industry
+  template
+  session
+}
+
+enum EmailStatus {
+  /// EMAIL_MODE=log — recorded, never sent (tests, local).
+  logged
+  queued
+  sent
+  failed
+}
+
+enum TemplateScope {
+  global
+  company
+}
+
+enum UploadKind {
+  resume
+  logo
+}
+
+enum JobType {
+  full_time  @map("full-time")
+  part_time  @map("part-time")
+  internship
+  contract
+}
+
+enum JobStatus {
+  draft
+  published
+  closing
+  closed
+}
+
+enum StageType {
+  normal
+  exam
+}
+
+/// The system outcomes that sit outside every job's own pipeline.
+enum ApplicationOutcome {
+  rejected
+  withdrawn
+  declined
+}
+
+/// Timeline events record the kind of stage they moved into.
+enum StageKind {
+  applied
+  active
+  final
+  rejected
+  withdrawn
+  declined
+}
+
+enum ExamSource {
+  excel
+  csv
+  pdf_text @map("pdf-text")
+  ocr
+}
+
+enum PassFail {
+  pass
+  fail
+}
+
+enum NotificationKind {
+  stage_change          @map("stage-change")
+  new_applicant         @map("new-applicant")
+  application_withdrawn @map("application-withdrawn")
+  offer_declined        @map("offer-declined")
+  job_closed            @map("job-closed")
+  capacity_reached      @map("capacity-reached")
+  close_requested       @map("close-requested")
+  close_cancelled       @map("close-cancelled")
+  candidate_hired       @map("candidate-hired")
+  job_reassigned        @map("job-reassigned")
+  access_requested      @map("access-requested")
+  account
+}
+
+// ======================================================= people & tenants ===
+
+/// CHECK: candidates and the super-admin never belong to a company.
+/// CHECK: email is stored lower-case.
+model User {
+  id              String     @id
+  name            String
+  /// Lower-case. One LIVE account per email (partial unique below).
+  email           String
+  /// bcrypt. Null for the super-admin (hidden gate only).
+  passwordHash    String?
+  role            Role
+  status          UserStatus
+  /// Recruiters and admins only. Set right after their company row exists.
+  companyId       String?
+  phone           String?
+  designation     String?
+  linkedIn        String?
+  emailVerifiedAt DateTime?  @db.Timestamptz(3)
+  /// Bumped on disable, delete, password reset or company disable → every
+  /// session issued before is refused (B5).
+  tokenVersion    Int        @default(0)
+  deletedAt       DateTime?  @db.Timestamptz(3)
+  createdAt       DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime   @updatedAt @db.Timestamptz(3)
+
+  company           Company?           @relation("CompanyMembers", fields: [companyId], references: [id], onDelete: Restrict)
+  adminOf           Company?           @relation("CompanyAdmin")
+  profile           CandidateProfile?
+  resumes           Resume[]
+  accessRequests    AccessRequest[]    @relation("RequestApplicant")
+  reviewedRequests  AccessRequest[]    @relation("RequestReviewer")
+  verificationCodes VerificationCode[]
+  setupTickets      SetupTicket[]
+  auditEntries      AuditLog[]
+  templates         PipelineTemplate[]
+  uploads           Upload[]
+  jobsPosted        Job[]
+  applications      Application[]
+  evaluations       Evaluation[]
+  examImports       ExamImport[]
+  notifications     Notification[]
+
+  @@unique([email], map: "User_email_live_key", where: raw("\"deletedAt\" IS NULL"))
+  @@index([companyId, role])
+  @@index([role, status])
+}
+
+/// CHECK: industryId and industryOther — exactly one is set (the API shows a
+/// null industryId as the "other" choice).
+model Company {
+  id              String        @id
+  name            String
+  /// Matching key of the name (shared/company/normalize.ts).
+  nameKey         String
+  /// As typed, normalised to https://…
+  website         String
+  /// Matching key of the website. One pending/active/disabled company per key.
+  domainKey       String
+  sharedHost      Boolean       @default(false)
+  linkedInUrl     String
+  linkedInKey     String?
+  industryId      String?
+  industryOther   String?
+  size            CompanySize
+  hqCity          String
+  foundedYear     Int?
+  about           String
+  /// Backblaze B2 object key (B6). The API serves it through /api/files.
+  logoKey         String?
+  status          CompanyStatus
+  /// The company's one admin.
+  adminUserId     String        @unique
+  rejectionReason String?
+  approvedAt      DateTime?     @db.Timestamptz(3)
+  disabledAt      DateTime?     @db.Timestamptz(3)
+  createdAt       DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime      @updatedAt @db.Timestamptz(3)
+
+  admin          User               @relation("CompanyAdmin", fields: [adminUserId], references: [id], onDelete: Restrict)
+  industry       Industry?          @relation(fields: [industryId], references: [id], onDelete: Restrict)
+  members        User[]             @relation("CompanyMembers")
+  accessRequests AccessRequest[]
+  auditEntries   AuditLog[]
+  templates      PipelineTemplate[]
+  jobs           Job[]
+
+  @@unique([domainKey], map: "Company_domainKey_live_key", where: raw("status <> 'rejected'"))
+  @@index([nameKey])
+  @@index([linkedInKey])
+  @@index([status])
+  @@index([industryId])
+}
+
+/// One row per candidate who has saved a profile. Phone lives on User.
+model CandidateProfile {
+  userId    String   @id
+  headline  String   @default("")
+  location  String   @default("")
+  skills    String[] @default([])
+  linkedIn  String?
+  portfolio String?
+  /// The resume currently on file (older ones stay for the applications that used them).
+  resumeId  String?  @unique
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Restrict)
+  /// (resumeId, userId): the resume must be this candidate's own.
+  resume Resume? @relation(fields: [resumeId, userId], references: [id, candidateId], onDelete: Restrict)
+
+  /// Required by Prisma for the one-to-one composite relation above.
+  @@unique([resumeId, userId])
+}
+
+/// A stored resume file. The profile points at the current one; each
+/// application points at the one it was submitted with.
+/// CHECK: generalScore 0–100; sizeBytes > 0.
+model Resume {
+  id              String    @id
+  candidateId     String
+  /// Backblaze B2 object key (B6).
+  key             String    @unique
+  fileName        String
+  sizeBytes       Int
+  uploadedAt      DateTime  @default(now()) @db.Timestamptz(3)
+  /// AI general score (candidate-visible). Empty = not scored.
+  generalScore    Int?
+  generalFeedback String[]  @default([])
+  scoredAt        DateTime? @db.Timestamptz(3)
+
+  candidate    User              @relation(fields: [candidateId], references: [id], onDelete: Restrict)
+  profile      CandidateProfile?
+  applications Application[]
+
+  /// Lets a profile / application prove the resume belongs to the same candidate.
+  @@unique([id, candidateId])
+  @@index([candidateId])
+}
+
+// ===================================================== signup & security ===
+
+model AccessRequest {
+  id              String              @id
+  kind            AccessRequestKind
+  status          AccessRequestStatus
+  /// The applicant (the new user, or the admin asking for a change).
+  userId          String
+  companyId       String
+  matchedBy       MatchedBy?
+  /// SubmittedCompanyDetails — what the applicant typed.
+  submitted       Json?
+  /// CompanyChange — { field: { from, to } } for company-change requests.
+  changes         Json?
+  /// RequestFlag[] computed when the request was made.
+  flags           Json                @default("[]")
+  verifiedAt      DateTime?           @db.Timestamptz(3)
+  reviewerId      String?
+  reviewedAt      DateTime?           @db.Timestamptz(3)
+  rejectionReason String?
+  expiresAt       DateTime            @db.Timestamptz(3)
+  createdAt       DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime            @updatedAt @db.Timestamptz(3)
+
+  user     User    @relation("RequestApplicant", fields: [userId], references: [id], onDelete: Restrict)
+  reviewer User?   @relation("RequestReviewer", fields: [reviewerId], references: [id], onDelete: Restrict)
+  company  Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
+  /// One open name/website/LinkedIn change per company.
+  @@unique([companyId], map: "AccessRequest_open_change_key", where: raw("kind = 'company-change' AND (status = 'unverified' OR status = 'pending')"))
+  @@index([companyId, kind, status])
+  @@index([userId, createdAt])
+  @@index([status, expiresAt])
+}
+
+/// A 6-digit one-time code. Only its hash is stored (B7).
+model VerificationCode {
+  id        String      @id
+  userId    String
+  email     String
+  purpose   CodePurpose
+  codeHash  String
+  expiresAt DateTime    @db.Timestamptz(3)
+  attempts  Int         @default(0)
+  sentAt    DateTime    @default(now()) @db.Timestamptz(3)
+  usedAt    DateTime?   @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  /// One active code per user and purpose (a new one replaces the old).
+  @@unique([userId, purpose], map: "VerificationCode_active_key", where: raw("\"usedAt\" IS NULL"))
+}
+
+/// First-login ticket for an invited recruiter. The id is the token's hash.
+model SetupTicket {
+  id        String   @id
+  userId    String
+  expiresAt DateTime @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId])
+}
+
+/// The hidden super-admin gate's failure counter. CHECK: exactly one row (id = 1).
+model SuperadminGate {
+  id          Int       @id @default(1)
+  failures    Int       @default(0)
+  lockedUntil DateTime? @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
+}
+
+/// Rate-limit / lockout counters (B5+). Serverless functions share no memory.
+model RateLimit {
+  /// e.g. "login:ip:1.2.3.4" or "login:email:a@b.co"
+  key         String    @id
+  count       Int       @default(0)
+  windowStart DateTime  @db.Timestamptz(3)
+  lockedUntil DateTime? @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
+}
+
+/// A presigned upload waiting to be confirmed and claimed (B6).
+model Upload {
+  key         String     @id
+  kind        UploadKind
+  contentType String
+  sizeBytes   Int
+  /// Null for a public signup's tmp/ upload.
+  ownerId     String?
+  confirmedAt DateTime?  @db.Timestamptz(3)
+  claimedAt   DateTime?  @db.Timestamptz(3)
+  expiresAt   DateTime   @db.Timestamptz(3)
+  createdAt   DateTime   @default(now()) @db.Timestamptz(3)
+
+  owner User? @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+
+  @@index([expiresAt])
+  @@index([ownerId])
+}
+
+// ========================================================= platform data ===
+
+model Industry {
+  id        String   @id
+  name      String
+  /// Lower-cased name — industry names are unique ignoring case.
+  nameKey   String   @unique
+  /// Inactive industries stay on companies but aren't offered at signup.
+  active    Boolean  @default(true)
+  order     Int
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  companies Company[]
+}
+
+/// CHECK: a global template has no company; a company template has one.
+model PipelineTemplate {
+  id          String        @id
+  name        String
+  /// Lower-cased name — unique per scope, ignoring case.
+  nameKey     String
+  description String        @default("")
+  /// Stage names in order (first = Applied, last = the final stage).
+  stages      String[]
+  /// Names from `stages` that start as exam stages.
+  examStages  String[]      @default([])
+  scope       TemplateScope
+  companyId   String?
+  createdById String?
+  /// The template every new job starts from — exactly one row.
+  isDefault   Boolean       @default(false)
+  createdAt   DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime      @updatedAt @db.Timestamptz(3)
+
+  company   Company? @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  createdBy User?    @relation(fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@unique([nameKey], map: "PipelineTemplate_global_name_key", where: raw("scope = 'global'"))
+  @@unique([companyId, nameKey], map: "PipelineTemplate_company_name_key", where: raw("scope = 'company'"))
+  @@unique([isDefault], map: "PipelineTemplate_one_default_key", where: raw("\"isDefault\""))
+  @@index([companyId])
+}
+
+/// Tunable rules (docs §13): otpTtlMinutes, pendingTtlDays… plus the
+/// production marker `environment = "production"` written by the base seed.
+model PlatformSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+}
+
+model SharedHost {
+  value     String   @id
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+}
+
+model SecondLevelSuffix {
+  value     String   @id
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+}
+
+model CompanyNameStopword {
+  value     String   @id
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+}
+
+model FreeEmailDomain {
+  value     String   @id
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+}
+
+// ================================================================ hiring ===
+
+/// CHECK: vacancies ≥ 1; salaries ≥ 0; salaryMax ≥ salaryMin when both set.
+model Job {
+  id                  String    @id
+  companyId           String
+  title               String
+  description         String    @default("")
+  responsibilities    String[]  @default([])
+  requirements        String[]  @default([])
+  location            String    @default("")
+  type                JobType
+  salaryMin           Int?
+  salaryMax           Int?
+  /// Reaching it notifies — never closes the job.
+  vacancies           Int
+  status              JobStatus
+  postedByRecruiterId String
+  closeRequestedAt    DateTime? @db.Timestamptz(3)
+  closedAt            DateTime? @db.Timestamptz(3)
+  /// Set when the capacity notice fired; cleared when the count drops again.
+  capacityNotifiedAt  DateTime? @db.Timestamptz(3)
+  createdAt           DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime  @updatedAt @db.Timestamptz(3)
+
+  company       Company         @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  postedBy      User            @relation(fields: [postedByRecruiterId], references: [id], onDelete: Restrict)
+  stages        PipelineStage[]
+  applications  Application[]
+  examImports   ExamImport[]
+  notifications Notification[]
+
+  @@index([companyId, status])
+  @@index([postedByRecruiterId])
+  @@index([status, createdAt])
+}
+
+/// One stage of ONE job's pipeline. Stage ids repeat across jobs ("applied",
+/// "final"), so the key is (jobId, id). Ids never change: renaming or
+/// reordering never touches an application.
+/// CHECK: an exam stage has an exam config; a normal stage has none.
+model PipelineStage {
+  jobId String
+  id    String
+  name  String
+  order Int
+  type  StageType @default(normal)
+  /// ExamConfig when type = exam.
+  exam  Json?
+
+  job          Job           @relation(fields: [jobId], references: [id], onDelete: Restrict)
+  applications Application[]
+  examImports  ExamImport[]
+  examResults  ExamResult[]
+
+  @@id([jobId, id])
+  @@index([jobId, order])
+}
+
+/// One application per (job, candidate). It sits EITHER in a stage of its own
+/// job (stageId, a real foreign key) OR in a system outcome — never both,
+/// never neither.
+/// CHECK: exactly one of stageId / outcome; matchScore 0–100.
+model Application {
+  id              String              @id
+  jobId           String
+  candidateId     String
+  stageId         String?
+  outcome         ApplicationOutcome?
+  resumeId        String
+  coverNote       String?
+  rejectionReason String?
+  declineReason   String?
+  /// AI job-match score — recruiter/admin only, never sent to the candidate.
+  matchScore      Int?
+  matchFeedback   String[]            @default([])
+  createdAt       DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime            @updatedAt @db.Timestamptz(3)
+
+  job         Job            @relation(fields: [jobId], references: [id], onDelete: Restrict)
+  stage       PipelineStage? @relation(fields: [jobId, stageId], references: [jobId, id], onDelete: Restrict)
+  candidate   User           @relation(fields: [candidateId], references: [id], onDelete: Restrict)
+  /// (resumeId, candidateId): the resume must be the applicant's own.
+  resume      Resume         @relation(fields: [resumeId, candidateId], references: [id, candidateId], onDelete: Restrict)
+  events      StageEvent[]
+  evaluations Evaluation[]
+  examResults ExamResult[]
+
+  @@unique([jobId, candidateId])
+  /// Lets ExamResult prove its application belongs to the same job.
+  @@unique([id, jobId])
+  @@index([candidateId])
+  @@index([jobId, stageId])
+  @@index([resumeId])
+}
+
+/// Timeline row. Stage id + name are a SNAPSHOT (no foreign key), so history
+/// survives a renamed or removed stage.
+model StageEvent {
+  id            String    @id
+  applicationId String
+  stageId       String
+  stageName     String
+  kind          StageKind
+  label         String
+  at            DateTime  @default(now()) @db.Timestamptz(3)
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+
+  @@index([applicationId, at])
+}
+
+/// Recruiter score + note. Never shown to candidates.
+/// CHECK: score 1–10. Stage id + name are a snapshot.
+model Evaluation {
+  id            String   @id
+  applicationId String
+  recruiterId   String
+  score         Int
+  note          String
+  stageId       String
+  stageName     String
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  recruiter   User        @relation(fields: [recruiterId], references: [id], onDelete: Restrict)
+
+  @@index([applicationId, createdAt])
+  @@index([recruiterId])
+}
+
+/// One import batch. The stage is a real foreign key, so an exam stage that
+/// holds results can't be removed.
+model ExamImport {
+  id           String     @id
+  jobId        String
+  stageId      String
+  stageName    String
+  fileName     String
+  source       ExamSource
+  rowCount     Int
+  imported     Int
+  unmatched    Int
+  needsReview  Int
+  excluded     Int
+  invalid      Int
+  importedById String
+  createdAt    DateTime   @default(now()) @db.Timestamptz(3)
+
+  job        Job           @relation(fields: [jobId], references: [id], onDelete: Restrict)
+  stage      PipelineStage @relation(fields: [jobId, stageId], references: [jobId, id], onDelete: Restrict)
+  importedBy User          @relation(fields: [importedById], references: [id], onDelete: Restrict)
+  results    ExamResult[]
+
+  /// Lets ExamResult prove its batch is for the same job and stage.
+  @@unique([id, jobId, stageId])
+  @@index([jobId, stageId, createdAt])
+}
+
+/// One exam ATTEMPT. Pass/fail and category are derived from the stage's
+/// current config at read time — never stored; so is the candidate (it is the
+/// application's). The batch must be for the same job and stage.
+/// CHECK: attempt ≥ 1; sourceRow ≥ 1; an absent row carries no marks; a
+/// present row has a percentage 0–100, total > 0 and 0 ≤ obtained ≤ total.
+model ExamResult {
+  id            String     @id
+  jobId         String
+  stageId       String
+  applicationId String
+  importId      String
+  /// 1-based per (application, stage). A re-import adds the next attempt.
+  attempt       Int
+  absent        Boolean    @default(false)
+  obtained      Float?
+  total         Float?
+  percentage    Float?
+  /// The file's own Result column, if it had one.
+  fileResult    PassFail?
+  fileCategory  String?
+  correct       Float?
+  incorrect     Float?
+  rank          String?
+  externalId    String?
+  attemptLabel  String?
+  source        ExamSource
+  sourceRow     Int
+  createdAt     DateTime   @default(now()) @db.Timestamptz(3)
+
+  stage       PipelineStage @relation(fields: [jobId, stageId], references: [jobId, id], onDelete: Restrict)
+  application Application   @relation(fields: [applicationId, jobId], references: [id, jobId], onDelete: Restrict)
+  import      ExamImport    @relation(fields: [importId, jobId, stageId], references: [id, jobId, stageId], onDelete: Restrict)
+
+  @@unique([applicationId, stageId, attempt])
+  @@index([jobId, stageId])
+  @@index([importId])
+}
+
+// ================================================================== logs ===
+
+model Notification {
+  id        String           @id
+  userId    String
+  kind      NotificationKind
+  message   String
+  read      Boolean          @default(false)
+  href      String?
+  jobId     String?
+  createdAt DateTime         @default(now()) @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  job  Job? @relation(fields: [jobId], references: [id], onDelete: Restrict)
+
+  @@index([userId, read, createdAt])
+  @@index([jobId])
+}
+
+/// Append-only (S16). Never holds candidate data. `action` is plain text
+/// (company.approved, recruiter.created…) because later phases add more.
+model AuditLog {
+  id         String          @id
+  /// Null = the system (e.g. the expiry sweep).
+  actorId    String?
+  actorName  String
+  actorRole  ActorRole
+  companyId  String?
+  action     String
+  targetType AuditTargetType
+  targetId   String
+  summary    String
+  createdAt  DateTime        @default(now()) @db.Timestamptz(3)
+
+  actor   User?    @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  company Company? @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
+  @@index([companyId, createdAt])
+  @@index([createdAt])
+}
+
+/// Every email the platform sends or (EMAIL_MODE=log) would send. `kind` is
+/// plain text (EmailKind grows with the event emails of B15).
+model EmailLog {
+  id        String      @id
+  to        String
+  kind      String
+  subject   String
+  text      String
+  status    EmailStatus
+  error     String?
+  createdAt DateTime    @default(now()) @db.Timestamptz(3)
+  sentAt    DateTime?   @db.Timestamptz(3)
+
+  @@index([to, createdAt])
+  @@index([createdAt])
+}
