@@ -239,7 +239,7 @@ Backend (in progress — skeleton and database built, routes from B5): Node + Ex
 
 AI (planned): Google Gemini `gemini-3.5-flash-lite` for resume scoring and exam OCR, called only from the backend.
 
-Tooling: **bun** for installs, scripts and local runs (no npm) · Vitest + React Testing Library for the client (305 tests; MSW from B4) · `bun test` + Supertest on the server (179 tests, incl. normal + edge scenarios for every table).
+Tooling: **bun** for installs, scripts and local runs (no npm) · Vitest + React Testing Library for the client (320 tests; MSW since B4) · `bun test` + Supertest on the server (179 tests, incl. normal + edge scenarios for every table).
 
 Hosting: Vercel for frontend **and** backend (Express as Vercel Functions, region Singapore) · Neon (DB) · Backblaze B2 (files) · GitHub (source). Setup: [env-setup.md](env-setup.md).
 

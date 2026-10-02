@@ -138,7 +138,7 @@ flowchart TB
 | **Data Visualization** | Recharts | 3.x | Analytics charts. |
 | **Spreadsheet parsing** | SheetJS (`xlsx`) | 0.20.x (official CDN tarball) | Reads exam exports (.xlsx, .xls, .csv) in the browser; lazy-loaded only when importing exam results. |
 | **Icons** | Lucide React + inline set | Latest | Vector icons. |
-| **Testing** | Vitest + React Testing Library | Vitest 5.x, jsdom | 305 tests: module tests + a whole-system test (`bun run test`). |
+| **Testing** | Vitest + React Testing Library | Vitest 5.x, jsdom | 320 tests: module tests + a whole-system test (`bun run test`). |
 
 ### 2.3 Backend Technology Stack (`server/`) — 🚧 skeleton and database built, routes planned
 | Category | Technology | Package | State · Architectural Justification |
@@ -1233,7 +1233,7 @@ The app uses **HashRouter** (`http://localhost:5173/#/jobs`).
 server/
 ├── src/
 │   ├── config.ts           # ✅ The ONLY reader of process.env; Zod-checked at start-up
-│   ├── app.ts              # ✅ createApp(): helmet → JSON 1 MB → cookies → request log → /api → 404 → error handler
+│   ├── app.ts              # ✅ createApp(): helmet → request log → JSON 1 MB → cookies → /api → 404 → error handler
 │   ├── local.ts            # ✅ Local entry (bun run dev, port 5000)
 │   ├── lib/
 │   │   ├── errors.ts       # ✅ HttpError + the one error shape { error: { message, action?, code?, data? } }
@@ -1366,7 +1366,7 @@ Connecting the React frontend to the live backend requires no changes to UI comp
 │ ✅ B1  Server skeleton (Express 5, env check, error shape, health)           │
 │ ✅ B2  shared/ — types, Zod schemas and rules used by client and server      │
 │ ✅ B3  Database — Prisma schema (27 tables), migration, base + demo seeds    │
-│ ⏳ B4  Client HTTP layer + MSW fake server for the client tests              │
+│ ✅ B4  Client HTTP layer + MSW fake server for the client tests              │
 │ ⏳ B5  Login, sessions (httpOnly JWT), RBAC + company scope                  │
 │ ⏳ B6  Backblaze B2 presigned uploads; candidate profile                     │
 │ ⏳ B7  Real emails (Gmail SMTP), hashed codes, the three signups             │
@@ -1446,13 +1446,13 @@ Log in with the 1-click demo buttons on `/login` (kept until real auth). The app
 ### 11.4 Testing & Checks
 ```bash
 cd client
-bun run test         # Vitest + React Testing Library (305 tests)
+bun run test         # Vitest + React Testing Library (320 tests)
 bun run typecheck    # tsc -b
 bun run build        # tsc -b && vite build
 bun run lint         # also lints shared/
 
 cd ../server
-bun test             # 179 tests, ~5 min — they WIPE and re-seed the Neon dev database
+bun test             # 179 tests, ~5 min — they WIPE and re-seed the Neon TEST branch (never dev)
 bun run typecheck
 ```
 - **Server tests (`server/test/`):** every one of the 27 tables has normal and edge scenarios (`db.tables.accounts|hiring|platform.test.ts` — valid life cycles, boundary values, unicode and very long text, simultaneous requests, transactions that must leave nothing behind); plus the seeds and their production guards, migrating an empty database from zero, the enum mapper, ids, the error shape and the health route.

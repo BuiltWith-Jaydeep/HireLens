@@ -14,7 +14,7 @@
 | Topic | Choice | Why |
 |---|---|---|
 | Hosting | **Vercel for frontend AND backend** (Hobby), function region **Singapore `sin1`**, Express on the **Node runtime** | One platform and one push; same domain, so the auth cookie is first-party with no proxy; no Render-style 1-minute sleep. Replaces Render. Hobby = non-commercial use only. |
-| Database | **Neon**, one project `HireLens`, region **AWS Singapore**, PostgreSQL 18, branches `production` + `dev` (localhost **and** server tests) | Closest Neon region to India (no Mumbai), next to the `sin1` functions. Tests reset the `dev` branch, never `main`. |
+| Database | **Neon**, one project `HireLens`, region **AWS Singapore**, PostgreSQL 18, branches `production` (live) + `dev` (localhost + Vercel Preview) + `test` (server tests only — wiped on every run; added 2026-10-02) | Closest Neon region to India (no Mumbai), next to the `sin1` functions. Tests reset the `dev` branch, never `main`. |
 | ORM connection | **Prisma 7 + `@prisma/adapter-pg`** | Prisma 7 requires a driver adapter. App uses the **pooled** URL (many function instances → pooling matters), migrations the **direct** URL (the pooler breaks migration locks). |
 | Runtime | **bun** for installs, scripts, local dev and tests; **Node** in production on Vercel | Vercel's Bun runtime is still Beta. So the server code avoids Bun-only APIs (`Bun.s3`, `Bun.password`). |
 | File storage | **Backblaze B2**, region **EU Central (Amsterdam)**, one private bucket with `dev/` and `prod/` prefixes | 10 GB free with **no card**; S3-compatible; presigned URLs + CORS supported. No Asia region exists — Amsterdam is closest. Replaces Cloudflare R2 (needs a card). |
@@ -39,6 +39,15 @@
    - Branch: **dev** · Database: `neondb` · Role: `neondb_owner`.
    - **Connection pooling ON** → copy the string (hostname contains `-pooler`) → paste as `DATABASE_URL` in `server/.env`.
    - **Connection pooling OFF** → copy again (no `-pooler`) → paste as `DIRECT_URL`.
+   - **Three branches, three jobs** (2026-10-02):
+
+     | Branch | Used by | Variables | Wiped? |
+     |---|---|---|---|
+     | `production` | the live site (Vercel Production) | Vercel only | never |
+     | `dev` | your localhost (`bun run dev`, seeds, Studio) + Vercel Preview | `DATABASE_URL`, `DIRECT_URL` | only by `db:reset:dev` |
+     | `test` (parent: `dev`, id `br-frosty-grass-azi2xiko`) | `bun test` (you or an AI agent) | `TEST_DATABASE_URL`, `TEST_DIRECT_URL` | on **every** test run |
+
+     The `test` branch was created with the Neon CLI: `bunx neonctl branches create --project-id odd-grass-63184550 --name test --parent dev`, then `bunx neonctl connection-string test --project-id … [--pooled]` for the two strings. **After every new migration run `bun run db:deploy:test`** (applies it to the `test` branch) — the tests only empty and re-seed the tables, they don't migrate.
 5. Do **not** put the **production** branch's strings in your local `.env`. They go into Vercel only, at deployment. (If one ever lands there by mistake, the seeds, the reset and the tests refuse a database marked production — §8.)
 
 ## 2. Backblaze B2 (files) → `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`
@@ -122,7 +131,7 @@ All from `server/`, all with **bun**. The Prisma CLI reads the **direct** URL (`
 | `bun run db:seed:base` | base seed only — the one production gets |
 | `bun run db:reset:dev` | empties every table (schema stays). Refuses production |
 | `bun run db:studio` | Prisma Studio (browse the tables) |
-| `bun test` | server tests (179, about 5 minutes) — **they empty and re-seed the dev branch**, so anything you created by hand in dev is gone afterwards (owner decision 2026-10-01). One file: `bun test test/db.tables.hiring.test.ts`. After a run, `bun run db:reset:dev && bun run db:seed` gives a clean demo world again |
+| `bun test` | server tests (179, about 5 minutes) — **they empty and re-seed the Neon `test` branch** (`TEST_DATABASE_URL` + `TEST_DIRECT_URL` in `server/.env`; `test/helpers/env.ts`, preloaded through `bunfig.toml`, swaps them in). Your `dev` data is never touched. Without both variables — or if they equal `DATABASE_URL` / `DIRECT_URL` — the tests refuse to start (owner decision 2026-10-02; before that they wiped `dev`). One file: `bun test test/db.tables.hiring.test.ts`. After a run, `bun run db:reset:dev && bun run db:seed` gives a clean demo world again |
 | `bunx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script` | drift check — must print "This is an empty migration" |
 
 **Variables the seeds read** (`server/.env`, git-ignored):

@@ -1,5 +1,5 @@
 // "Migrate an empty database from zero" (phases.md B3): a throw-away database
-// on the dev branch gets every migration with `prisma migrate deploy`, is
+// on the test branch gets every migration with `prisma migrate deploy`, is
 // checked, then dropped. Nothing in the real dev database is touched.
 import { afterAll, describe, expect, test } from "bun:test";
 import pg from "pg";
@@ -13,7 +13,7 @@ const urlFor = (name: string) => {
   return u.toString();
 };
 
-/** Run one statement on the dev branch's default database. Neon now and then
+/** Run one statement on the test branch's default database. Neon now and then
  *  drops a fresh connection ("Connection terminated unexpectedly") — retry once. */
 async function admin(sql: string): Promise<void> {
   for (let attempt = 1; ; attempt++) {

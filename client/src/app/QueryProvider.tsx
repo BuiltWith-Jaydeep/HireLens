@@ -7,6 +7,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
+import { setSessionEndedHandler } from "../lib/api/http";
 import { useSessionStore } from "../stores/sessionStore";
 
 export function QueryProvider({ children }: { children: ReactNode }) {
@@ -36,6 +38,13 @@ export function QueryProvider({ children }: { children: ReactNode }) {
       lastUserId.current = userId;
     }
   }, [userId, client]);
+
+  // A 401 from the server ends the session: http.ts signs out, this shows why.
+  const navigate = useNavigate();
+  useEffect(() => {
+    setSessionEndedHandler((notice) => navigate("/login", { replace: true, state: { notice } }));
+    return () => setSessionEndedHandler(null);
+  }, [navigate]);
 
   return (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>

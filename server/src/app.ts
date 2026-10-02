@@ -16,9 +16,10 @@ export function createApp(options: AppOptions = {}): Express {
   app.disable("x-powered-by");
 
   app.use(helmet());
+  // Before the body parser, so a malformed or oversize body is logged and gets an id too.
+  app.use(requestLog);
   app.use(express.json({ limit: "1mb" }));
   app.use(cookieParser());
-  app.use(requestLog);
 
   const api = createApiRouter();
   options.extendApi?.(api);

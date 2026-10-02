@@ -1,6 +1,6 @@
 // The database enforces the rules itself (phases.md B3): partial unique
 // indexes, the stage-or-outcome rule, composite foreign keys and CHECKs.
-// Runs against the Neon dev branch, reset + demo-seeded first.
+// Runs against the Neon test branch, reset + demo-seeded first.
 import { beforeAll, describe, expect, test } from "bun:test";
 import { resolveSuperadmin, seedBase } from "../prisma/seed/base.js";
 import { tableCounts } from "../prisma/seed/counts.js";

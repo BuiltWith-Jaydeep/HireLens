@@ -12,6 +12,7 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
+    "db:deploy:test": "bun test/helpers/deployTest.ts",
     "db:seed": "bun prisma/seed/index.ts",
     "db:seed:base": "bun prisma/seed/index.ts --base",
     "db:reset:dev": "bun prisma/seed/reset.ts",

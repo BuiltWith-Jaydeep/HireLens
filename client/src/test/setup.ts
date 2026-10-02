@@ -1,17 +1,27 @@
-// Test setup: DOM matchers, cleanup between tests, and an instant mock API
-// (no simulated latency) with a fresh seed database for every test.
+// Test setup: DOM matchers, cleanup between tests, an instant mock API (no
+// simulated latency) with a fresh seed database for every test, and MSW
+// answering HTTP calls with the fake server (phases.md B4).
 import "@testing-library/jest-dom/vitest";
-import { afterEach, beforeEach } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach } from "vitest";
 import { cleanup } from "@testing-library/react";
 import { setFailureRate, setLatencyEnabled } from "../lib/api/client";
 import { resetDb } from "../lib/api/store";
+import { setFakeSession } from "./fake-server/session";
+import { server } from "./msw/server";
+
+// MSW 3's name for v2's `onUnhandledRequest`.
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 
 beforeEach(() => {
   setLatencyEnabled(false);
   setFailureRate(0);
   resetDb();
+  setFakeSession(null);
 });
 
 afterEach(() => {
   cleanup();
+  server.resetHandlers();
 });
+
+afterAll(() => server.close());

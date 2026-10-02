@@ -24,11 +24,11 @@ This document is the developer manual for the whole project: what is built, wher
 | Per-job pipelines, vacancies + capacity notice, two-step manual close | ✅ Built (rules in `shared/pipeline.ts`) |
 | AI resume scoring | ✅ Mock heuristic · ⏳ Gemini in the backend |
 | Exam stages + exam result import (Excel/CSV, preview, matching, categories, attempts) | ✅ Built on mock data · PDF text / OCR **simulated** · ⏳ real OCR + persistence in the backend |
-| Tests | ✅ Client: Vitest + React Testing Library — 305 tests (module tests + whole-system test). ✅ Server: `bun test` — 179 tests (incl. normal + edge scenarios for every database table) |
+| Tests | ✅ Client: Vitest + React Testing Library — 320 tests (module tests + whole-system test + the HTTP layer on MSW). ✅ Server: `bun test` — 179 tests (incl. normal + edge scenarios for every database table) |
 | Shared code (`shared/`) | ✅ Types, Zod schemas, pipeline / company-matching / exam / scoring rules and the seed data — one copy used by client and server |
 | Backend — server skeleton (Express 5, env check, error shape, `/api/health` with a database ping) | ✅ Built (phase B1) |
 | Backend — database (Prisma 7, 27 tables on Neon PostgreSQL, enums, constraints, base + demo seeds) | ✅ Built (phase B3) — [docs/architecture.md](docs/architecture.md) §6.1 |
-| Backend — API routes, auth, Backblaze B2 uploads, Gmail SMTP emails, Gemini | ⏳ Planned, one domain per phase — [docs/phases.md](docs/phases.md) (B4–B20). No page calls the server yet |
+| Backend — API routes, auth, Backblaze B2 uploads, Gmail SMTP emails, Gemini | ⏳ Planned, one domain per phase — [docs/phases.md](docs/phases.md) (B5–B20). The client's HTTP layer + MSW fake server are ready (B4); no page calls the server yet |
 | Demo-login removal, password reset, admin transfer | ⏳ Deferred until the backend exists |
 
 All app data is **in memory** and resets on reload — imported exam results included. (In the real backend build, imported results must survive a refresh.)
@@ -372,7 +372,7 @@ Two panes: a glass form card on the left and a dark brand banner on the right.
 
 ## 💻 Backend (`server/`) — what exists today
 
-*   **Server skeleton (B1):** [src/app.ts](server/src/app.ts) builds the Express 5 app (helmet → JSON 1 MB → cookies → request log → `/api` → 404 → error handler); [src/config.ts](server/src/config.ts) is the only reader of `process.env` and stops at start-up with a readable message when a variable is missing; [src/lib/errors.ts](server/src/lib/errors.ts) gives every error the shape `{ error: { message, action?, code?, data? } }`; `GET /api/health` answers `{ ok, db, time }` after pinging the database.
+*   **Server skeleton (B1):** [src/app.ts](server/src/app.ts) builds the Express 5 app (helmet → request log → JSON 1 MB → cookies → `/api` → 404 → error handler); [src/config.ts](server/src/config.ts) is the only reader of `process.env` and stops at start-up with a readable message when a variable is missing; [src/lib/errors.ts](server/src/lib/errors.ts) gives every error the shape `{ error: { message, action?, code?, data? } }`; `GET /api/health` answers `{ ok, db, time }` after pinging the database.
 *   **Database (B3):** [prisma/schema.prisma](server/prisma/schema.prisma) — 27 tables (people and tenants, signup and security, platform data, hiring, logs). Fixed value sets are real PostgreSQL enums; [src/lib/enums.ts](server/src/lib/enums.ts) converts between the shared spelling (`full-time`) and Prisma's (`full_time`). New rows get prefixed ids from [src/lib/ids.ts](server/src/lib/ids.ts). The database enforces the core rules itself: one live account per email, one live company per website, one application per job and candidate, a card sits in a stage of its own job **or** in an outcome, exam results can't leave their job, status and date columns must agree — 64 CHECK constraints in all.
 *   **Seeds:** [prisma/seed/](server/prisma/seed/) — the base seed (super-admin, industries, global templates, settings, lookups) runs in every environment; the demo seed writes the mock world (same ids) into the dev database only. Both refuse to touch a production database.
 *   **Commands** (inside `server/`, after `bun install`): `bun run dev` · `bun test` · `bun run typecheck` · `bun run db:migrate` · `bun run db:deploy` · `bun run db:seed` · `bun run db:seed:base` · `bun run db:reset:dev` · `bun run db:studio`.
@@ -389,7 +389,7 @@ cd shared && bun install     # once — both client and server import shared/
 cd ../client
 bun install
 bun run dev         # http://localhost:5173  (HashRouter: /#/jobs)
-bun run test        # Vitest + React Testing Library (305 tests)
+bun run test        # Vitest + React Testing Library (320 tests)
 bun run typecheck   # tsc -b
 bun run build       # tsc -b && vite build
 bun run lint        # also lints shared/
@@ -397,7 +397,7 @@ bun run lint        # also lints shared/
 cd ../server        # needs server/.env — docs/env-setup.md
 bun install         # also generates the Prisma client
 bun run dev         # http://localhost:5000/api/health
-bun test            # 179 tests, ~5 min — they WIPE and re-seed the Neon dev database
+bun test            # 179 tests, ~5 min — they WIPE and re-seed the Neon TEST branch (never dev)
 bun run typecheck
 ```
 
