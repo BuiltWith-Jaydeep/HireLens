@@ -19,7 +19,7 @@
 | Frontend (`client/`) | **Complete on a mock API** that already behaves like the backend must: per-job pipelines, Kanban, exams + import, AI scoring (mock), two-step closing, **multi-company tenancy, company/recruiter/candidate signups with email codes, approvals, super-admin, audit log, pipeline templates in "DB", hidden super-admin gate, Terms/Privacy**. 320 tests (Vitest + RTL; 305 from the frontend phase + 15 for B4) green; typecheck, lint (0 errors), build green. **HTTP layer + MSW fake server ready (B4, 2026-10-02)** — no adapter switched yet. |
 | Mock "database" | `client/src/lib/api/store.ts` — every key is a table; seeds in `shared/demo/` (`mockData.ts` + `mockPlatform.ts` + `baseData.ts`, shared with the server seeds since B3). Resets on reload. |
 | Backend (`server/`) | **Skeleton (B1) + database (B3, 2026-10-02):** Express 5 app factory, env check, error shape, `validate`, `/api/health` with a DB ping; Prisma 7 schema (27 tables) migrated on Neon `dev`, base + demo seeds, enum mapper, id helper; 179 tests (incl. normal + edge scenarios for every table). No domain routes yet. |
-| Outside services | All created and tested (Neon `production` + `dev`, Backblaze B2, Gmail SMTP, Resend key, Gemini `gemini-3.5-flash-lite`, Turnstile, Vercel project `hire-lens`) — [env-setup.md](env-setup.md). |
+| Outside services | All created and tested (Neon `production` + `dev` + `test`, Backblaze B2, Gmail SMTP, Resend key, Gemini `gemini-3.5-flash-lite`, Turnstile, Vercel project `hire-lens`) — [env-setup.md](env-setup.md). |
 | Hosting decision | **Vercel for frontend AND backend** (Express as Vercel Functions, `sin1`), Neon Postgres (Singapore), Backblaze B2 (files), Gmail SMTP (email) — architecture.md §1. |
 | Who builds | **Claude, one phase per chat**; the owner reviews and commits after each phase. |
 
@@ -331,7 +331,7 @@ env-setup.md §8). Owner decisions of 2026-10-01 are marked ★.
 - ★ **One `DEMO_PASSWORD`** (server/.env) for every demo account — B5's demo buttons use it.
 - ★ **Seeds are add-only**; `db:reset:dev` + `db:seed` gives a pristine demo world.
 - ★ **Production guard** = `NODE_ENV=production` or the `environment = "production"` marker row.
-- ★ **Server tests run on the Neon `dev` branch and wipe it** (`test/helpers/db.ts`: call
+- ★ **Server tests run on the Neon `test` branch and wipe it** (changed 2026-10-02: they used to wipe `dev`; now `TEST_DATABASE_URL` / `TEST_DIRECT_URL`, swapped in by `test/helpers/env.ts` — `dev` is localhost only) (`test/helpers/db.ts`: call
   `resetAndSeed` in `beforeAll`). Never `await expect(p).rejects…` on a database promise in bun —
   it hangs; catch the error by hand.
 - Other mappings the routes must do: company `industryId` null ⇄ `"other"`; `logoKey` ⇄ the logo

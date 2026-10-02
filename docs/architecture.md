@@ -38,7 +38,7 @@ Every outside service below is created and tested; step-by-step setup and every 
 | File storage | **Backblaze B2** (S3-compatible, EU Central), one private bucket with `dev/` and `prod/` prefixes, AWS SDK v3 | 10 GB free without a card; presigned PUT/GET so file bytes never pass through the API. Lifecycle "keep only the last version" so deleted resumes are really gone |
 | Email | **Gmail SMTP** (App Password, Nodemailer) now; **Resend** once a domain is verified (`EMAIL_PROVIDER=gmail\|resend`) | Gmail sends from its own address to anyone (500 recipients/day). Resend can't send *as* `@gmail.com` (gmail.com DMARC = quarantine) and, without a domain, only mails the account owner |
 | AI resume scoring + exam OCR | **Google Gemini** `gemini-3.5-flash-lite` (name in `GEMINI_MODEL`) | Cheap, fast, strict-JSON output; called only from the backend (`GEMINI_API_KEY` never reaches the browser). `gemini-2.0-flash-lite` was shut down 2026-06-01 |
-| Tests | `bun test` + Supertest (server) · MSW for the client, answering from a **test-only fake server** (today's mock logic, moved to `client/src/test/fake-server/`) | Server rules tested against the Neon `dev` branch; UI tests keep running without a server; the app bundle ships no mock code |
+| Tests | `bun test` + Supertest (server) · MSW for the client, answering from a **test-only fake server** (today's mock logic, moved to `client/src/test/fake-server/`) | Server rules tested against the Neon `test` branch (its own branch — a test run never touches `dev`); UI tests keep running without a server; the app bundle ships no mock code |
 
 ### Hosting
 **Vercel for frontend and backend** (project `hire-lens`, Hobby plan, function region **Singapore `sin1`**, live at `hire-lens-wheat.vercel.app`) · Neon (Postgres) · Backblaze B2 (files) · GitHub (source). One domain for the site and `/api`, so the auth cookie is first-party and needs no proxy. Because the API runs as Vercel Functions: request bodies are capped at 4.5 MB (files always go straight to B2), functions don't share memory (rate-limit counters live in Postgres), and emails sent after a response use `waitUntil`.
@@ -241,7 +241,8 @@ PROJECT/
 │   │   └── routes/                 ← index.ts (mounts every /api router), health.ts (+ DB ping: 200 up / 503 down)
 │   ├── api/index.ts                ← Vercel function entry (exports the app; wired up in B19)
 │   ├── test/                       ← `bun test` + Supertest (own tsconfig: Bun types for tests only);
-│   │                                 helpers/db.ts resets + seeds the Neon dev branch before a DB test file
+│   │                                 helpers/env.ts (preloaded via bunfig.toml) points the tests at the Neon 	est branch;
+│   │                                 helpers/db.ts resets + seeds it before a DB test file
 │   └── package.json                (bun: dev / test / typecheck / db:migrate / db:deploy / db:seed / db:seed:base /
 │                                    db:reset:dev / db:studio) — ESM, NodeNext, no Bun-only APIs in src/
 └── README.md
@@ -561,7 +562,7 @@ bun run lint
 ```
 
 - **Exam test files:** `Resources/Testing Docs/OCR test/` holds 40 generated exam exports (normal files, variant headers, ambiguous/unmatched/wrong-job rows, bad values, broken files, PDFs) with a README of the expected preview for each — see §9.3.
-- **Server tests (`cd server && bun test`, 179 tests)** run against the Neon **`dev`** branch: `test/helpers/db.ts` empties every table and re-seeds base + demo before a DB test file — so a test run **wipes whatever you created by hand in dev** (owner decision). A full run takes about 5 minutes (every query crosses to Singapore).
+- **Server tests (`cd server && bun test`, 179 tests)** run against the Neon **`test`** branch (`TEST_DATABASE_URL` / `TEST_DIRECT_URL`; `test/helpers/env.ts` is preloaded by `server/bunfig.toml` and refuses to run without them or when they equal the dev URLs — the `dev` branch, your localhost data, is never touched): `test/helpers/db.ts` empties every table and re-seeds base + demo before a DB test file — so a test run **wipes whatever you created by hand in dev** (owner decision). A full run takes about 5 minutes (every query crosses to Singapore).
   - `db.tables.accounts|hiring|platform.test.ts` — **every one of the 27 tables, normal and edge scenarios** (126 tests): each changes one thing on a valid row and checks the database accepts or refuses it by constraint name; plus unicode/long text, JSON and array round-trips, exact timestamps, simultaneous requests, transactions that must leave nothing behind, and checks on the whole database (table list, every foreign key `RESTRICT`, enum labels = the mapper, 64 CHECKs, 7 partial indexes). `test/helpers/factory.ts` makes the valid rows.
   - `db.schema.test.ts` (the seeded world, seed-twice, the main rules), `seed.guard.test.ts` (the refusals), `migrate.test.ts` (migrates a throw-away database from zero, then drops it), `enums.test.ts`, `ids.test.ts`, `health.test.ts`, `errors.test.ts`, `shared.test.ts`.
   - In bun, never `await expect(promise).rejects…` on a promise that waits for the database — it hangs; use `refused()` from `test/helpers/factory.ts`.

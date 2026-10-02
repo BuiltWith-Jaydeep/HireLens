@@ -1,0 +1,21 @@
+// Preloaded before every test file (bunfig.toml). Server tests WIPE their
+// database, so they run only on the Neon `test` branch — never `dev` (the
+// owner's localhost data) and never `production`. No test URL = no test run.
+const pooled = process.env.TEST_DATABASE_URL;
+const direct = process.env.TEST_DIRECT_URL;
+
+if (!pooled || !direct) {
+  throw new Error(
+    "TEST_DATABASE_URL and TEST_DIRECT_URL are missing — server tests wipe their database, so they " +
+      "only run on the Neon `test` branch. Add both to server/.env (docs/env-setup.md §8)."
+  );
+}
+if (pooled === process.env.DATABASE_URL || direct === process.env.DIRECT_URL) {
+  throw new Error(
+    "TEST_DATABASE_URL / TEST_DIRECT_URL point at the same database as DATABASE_URL / DIRECT_URL — " +
+      "tests would wipe it. They must be the Neon `test` branch's own URLs."
+  );
+}
+
+process.env.DATABASE_URL = pooled;
+process.env.DIRECT_URL = direct;

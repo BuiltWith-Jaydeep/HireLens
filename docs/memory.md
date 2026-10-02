@@ -37,7 +37,7 @@
 - **Tenancy:** every admin read/write is scoped to the actor's company (actor from the session, never the body); company notices go only to that company's admin; the super-admin never reads candidate data.
 - **Data is data:** industries, templates, settings (TTLs 10 min / 24 h / 5 days / 24 h cooldown), matching word-lists are tables (mock `db`), never constants.
 - **Where things are:** shared rules, types, Zod schemas and seed data → `shared/` (`@shared/…`); adapters → `client/src/lib/api/`; server → `server/src`, `server/prisma`. `Resources/` (UML, OCR test files) is the folder NEXT TO `PROJECT/`, outside the git repo.
-- **Database (B3):** 27 tables on Neon; 64 CHECK constraints; every table has normal + edge tests (`server/test/db.tables.*.test.ts`); real Postgres enums + the mapper `server/src/lib/enums.ts`; an application's stage = `stageId` (FK) or `outcome`; ids from `newId()`; seed data in `shared/demo/`; seeds add-only; server tests run on Neon `dev` and wipe it; `DEMO_PASSWORD` in `server/.env` for every demo account. Details: architecture.md §6.1, env-setup.md §8.
+- **Database (B3):** 27 tables on Neon; 64 CHECK constraints; every table has normal + edge tests (`server/test/db.tables.*.test.ts`); real Postgres enums + the mapper `server/src/lib/enums.ts`; an application's stage = `stageId` (FK) or `outcome`; ids from `newId()`; seed data in `shared/demo/`; seeds add-only; server tests run on the Neon `test` branch and wipe it (`dev` = localhost, never touched by tests; new migration → `bun run db:deploy:test`); `DEMO_PASSWORD` in `server/.env` for every demo account. Details: architecture.md §6.1, env-setup.md §8.
 - **Super-admin passphrase:** never in code/docs/git — only its SHA-256 in `client/.env` (frontend phase); bcrypt in `server/.env` from B8.
 - **Design:** glassmorphism only, single theme, no dark/light toggle (see design.md).
 - **Build order (backend):** one domain end to end at a time, in the phases.md order.
@@ -77,6 +77,13 @@ The UML set in `Resources/UML` (use case, activity, sequence and class diagrams,
 ---
 
 ## Log (newest first)
+
+## 2026-10-02 — Neon `test` branch: server tests no longer wipe `dev`
+- **Phase:** between B4 and B5 (built, waiting for owner review — not committed). B4 is committed (14793fe, not pushed).
+- **Done:** new Neon branch **`test`** (parent `dev`, `br-frosty-grass-azi2xiko`), created with `bunx neonctl`; its URLs are `TEST_DATABASE_URL` / `TEST_DIRECT_URL` in `server/.env` (+ `.env.example`). `server/bunfig.toml` preloads `test/helpers/env.ts`, which swaps them into `DATABASE_URL` / `DIRECT_URL` before any test loads — and **refuses to run** when they are missing or equal to the dev URLs. New script `bun run db:deploy:test` (applies migrations to the test branch). Proven with a marker row in `dev` that survived a full test run. B4's browser check done in headless Edge (landing, login, signup, jobs, job detail, terms, 404, signed-out `/recruiter` → login all render).
+- **Decisions made (owner):** three branches — `production` (live), `dev` (localhost + Vercel Preview), `test` (tests / AI agents, wiped every run); create it with the Neon CLI; no fallback to dev; commit B4 first.
+- **Next:** owner reviews + commits this; then B5.
+- **Gotchas / notes:** **after every new migration run `bun run db:deploy:test`** — the tests re-seed but don't migrate. `db:reset:dev` + `db:seed` are no longer needed after a test run. `neonctl` logs in through the browser once and keeps its token in the user profile (nothing in the repo). Vercel is unchanged (Preview still uses `dev`).
 
 ## 2026-10-02 — B4 client HTTP layer + MSW fake server + transition bridge
 - **Phase:** B4 (built, waiting for owner review — not committed). The request-log change below is committed (5081114, not pushed).

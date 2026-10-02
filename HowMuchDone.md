@@ -397,7 +397,7 @@ bun run lint        # also lints shared/
 cd ../server        # needs server/.env — docs/env-setup.md
 bun install         # also generates the Prisma client
 bun run dev         # http://localhost:5000/api/health
-bun test            # 179 tests, ~5 min — they WIPE and re-seed the Neon dev database
+bun test            # 179 tests, ~5 min — they WIPE and re-seed the Neon TEST branch (never dev)
 bun run typecheck
 ```
 

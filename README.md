@@ -244,7 +244,7 @@ Pages call hooks, hooks call the adapters, and the pure hiring rules in `shared/
 | Files | Backblaze B2 (S3-compatible) with presigned uploads | ⏳ Planned |
 | Email | Gmail SMTP now, Resend once a domain is verified | ⏳ Planned |
 | AI scoring | Google Gemini (`gemini-3.5-flash-lite`), server-side only | ⏳ Planned |
-| Tests | `bun test` + Supertest against the Neon `dev` branch | ✅ 179 tests |
+| Tests | `bun test` + Supertest against the Neon `test` branch | ✅ 179 tests |
 | Hosting | Vercel for frontend and backend, Neon, Backblaze B2 | ✅ Frontend live |
 
 <img src="docs/assets/divider.svg" alt="" width="100%" />
@@ -272,7 +272,7 @@ bun install            # also generates the Prisma client
 bun run db:deploy      # apply the migrations
 bun run db:seed        # base + demo data (dev only)
 bun run dev            # http://localhost:5000/api/health
-bun test               # 179 tests — they wipe and re-seed the dev database
+bun test               # 179 tests — they wipe and re-seed the Neon TEST branch (TEST_DATABASE_URL), never dev
 ```
 
 ### Client scripts (run inside `client/`)

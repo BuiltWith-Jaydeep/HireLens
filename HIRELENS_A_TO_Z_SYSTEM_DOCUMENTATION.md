@@ -1452,7 +1452,7 @@ bun run build        # tsc -b && vite build
 bun run lint         # also lints shared/
 
 cd ../server
-bun test             # 179 tests, ~5 min — they WIPE and re-seed the Neon dev database
+bun test             # 179 tests, ~5 min — they WIPE and re-seed the Neon TEST branch (never dev)
 bun run typecheck
 ```
 - **Server tests (`server/test/`):** every one of the 27 tables has normal and edge scenarios (`db.tables.accounts|hiring|platform.test.ts` — valid life cycles, boundary values, unicode and very long text, simultaneous requests, transactions that must leave nothing behind); plus the seeds and their production guards, migrating an empty database from zero, the enum mapper, ids, the error shape and the health route.

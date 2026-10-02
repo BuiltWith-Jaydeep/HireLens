@@ -1,5 +1,6 @@
-// Server test database helper (phases.md B3). Tests run against the Neon DEV
-// branch (owner decision) — each DB test file starts from a clean demo world:
+// Server test database helper (phases.md B3). Tests run against the Neon TEST
+// branch (test/helpers/env.ts swaps the URLs in before anything loads; the
+// dev branch is never touched) — each DB test file starts from a clean demo world:
 //   guard (never production) → empty every table → base seed → demo seed.
 import { resolveSuperadmin, seedBase } from "../../prisma/seed/base.js";
 import { hashDemoPassword, seedDemo } from "../../prisma/seed/demo.js";
@@ -10,7 +11,7 @@ import { prisma } from "../../src/lib/db.js";
 
 let passwordHash: Promise<string> | undefined;
 
-/** Reset the dev database to the seeded demo world. Call in beforeAll. */
+/** Reset the test database to the seeded demo world. Call in beforeAll. */
 export async function resetAndSeed(): Promise<void> {
   const nodeEnv = nodeEnvOf();
   await assertNotProduction(prisma, nodeEnv, "reset the test database");
