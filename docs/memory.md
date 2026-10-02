@@ -30,7 +30,7 @@
 ## Standing facts (don't lose these)
 
 - **Project:** HireLens — recruitment pipeline tracker. Owner: Jayadip (MCA Sem 3).
-- **Current phase:** frontend complete on a backend-shaped mock (multi-company). Backend in progress — B0–B3 built (B3 waiting for review/commit), next B4 — follow [phases.md](phases.md) (B0…B20). Package manager: **bun** only.
+- **Current phase:** frontend complete on a backend-shaped mock (multi-company). Backend in progress — B0–B4 built (B4 waiting for review/commit), next B5 — follow [phases.md](phases.md) (B0…B20). Package manager: **bun** only.
 - **Golden rule:** finish Phase 3 (types + mock data + mock API + routing) before building real pages.
 - **Multi-company platform, any field.** 4 roles: candidate · recruiter · company admin (CEO, one per company, one company per website) · super-admin (seeded, hidden gate only). Full spec: [signup-and-approval-flow.md](signup-and-approval-flow.md).
 - **Access model:** candidates self-register; a company admin registers the company → super-admin approves; a recruiter signs up matched to an existing company (website → name → LinkedIn; no match = refused) → that company's admin approves, or the admin creates them. Every account enters a 6-digit email code before login. One email = one account. NO role dropdown at signup.
@@ -77,6 +77,13 @@ The UML set in `Resources/UML` (use case, activity, sequence and class diagrams,
 ---
 
 ## Log (newest first)
+
+## 2026-10-02 — B4 client HTTP layer + MSW fake server + transition bridge
+- **Phase:** B4 (built, waiting for owner review — not committed). The request-log change below is committed (5081114, not pushed).
+- **Done:** `client/src/lib/api/http.ts` (`http.get/post/put/patch/delete`: base `VITE_API_BASE_URL`, cookie, JSON; error body → `ApiError` with `action`/`code`/`data`; network failure message; 401 on an authenticated call → session cleared + `/login` with a notice). `msw` 3 added (dev dependency); `src/test/msw/server.ts` started in `src/test/setup.ts`, unhandled request = failed test. `src/test/fake-server/`: `handlers.ts` (one empty list per domain), `session.ts` (acting user, set by `renderApp`), `respond.ts` (mock function → JSON / error shape). `lib/api/transition.ts` (`bridgeSession`). `app/QueryProvider.tsx` registers the "go to /login with a notice" navigation — no page changed (`LoginForm` already shows `location.state.notice`). Tests: `http.test.ts` (11, incl. the `GET /api/health` proof) + `transition.test.ts` (4). **No adapter switched; the app still runs fully on the mock.**
+- **Decisions made (owner):** commit the leftover request-log change first; build + test the bridge now, call it from B5 (`/api/auth/me` doesn't exist yet); a 401 shows "Your session has ended — please sign in again." on the login page; run the full server suite too; `testTimeout` 15 s for the client (see gotchas). **Mine:** public calls opt out of the 401 handling with `{ auth: false }`; a network failure is `ApiError` status 0; the test base URL comes from `test.env` in `vitest.config.ts`.
+- **Next:** owner reviews + commits B4; then B5 (login, sessions, RBAC — the first adapters switch; wire `bridgeSession`).
+- **Gotchas / notes:** (1) **MSW 3**: `server.listen({ onUnhandledFrame: "error" })` — v2's `onUnhandledRequest` is a type error and is silently ignored at run time. (2) MSW doesn't expose the request's `credentials` to a handler — assert it on a `fetch` spy. (3) Node's `fetch` refuses relative URLs, hence `http://localhost/api` in tests. (4) `JobForm.test.tsx` "publishes a job…" takes ~5 s in a full parallel run and timed out on the untouched baseline too (1 of 2 runs) — hence `testTimeout: 15_000`. (5) A test that sets `useSessionStore` by hand and calls a switched adapter must also `setFakeSession(user)`. (6) Manual check done over HTTP only (dev server serves the app with the API stopped — proxy 502 — and running — `/api/health` 200 through the proxy); the owner should click through the app once in a browser.
 
 ## 2026-10-02 — B1–B3 verified end to end; request log moved before the body parser
 - **Phase:** verification of B1–B3 (no new phase). B3 is committed and merged (386d4a3, PR #7); `jaydeep` = `main`.

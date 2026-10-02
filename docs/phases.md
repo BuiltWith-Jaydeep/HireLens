@@ -8,7 +8,7 @@
 > (auth, companies, approvals — the most detailed spec) · [architecture.md](architecture.md) (how) ·
 > [rules.md](rules.md) (do/avoid + UX rules) · [env-setup.md](env-setup.md) (every outside service,
 > already created and tested) · [pages-and-dataflow.md](pages-and-dataflow.md) · [design.md](design.md).
-> **Last updated:** 2026-10-02 (B3 built — "As built" note under Phase B3) · 2026-09-30 (re-planned: domain-by-domain switch, uploads early, clean production)
+> **Last updated:** 2026-10-02 (B4 built — "As built" notes under Phases B3 and B4) · 2026-09-30 (re-planned: domain-by-domain switch, uploads early, clean production)
 
 ---
 
@@ -16,7 +16,7 @@
 
 | Area | State |
 |---|---|
-| Frontend (`client/`) | **Complete on a mock API** that already behaves like the backend must: per-job pipelines, Kanban, exams + import, AI scoring (mock), two-step closing, **multi-company tenancy, company/recruiter/candidate signups with email codes, approvals, super-admin, audit log, pipeline templates in "DB", hidden super-admin gate, Terms/Privacy**. 305 tests (Vitest + RTL) green; typecheck, lint (0 errors), build green. |
+| Frontend (`client/`) | **Complete on a mock API** that already behaves like the backend must: per-job pipelines, Kanban, exams + import, AI scoring (mock), two-step closing, **multi-company tenancy, company/recruiter/candidate signups with email codes, approvals, super-admin, audit log, pipeline templates in "DB", hidden super-admin gate, Terms/Privacy**. 320 tests (Vitest + RTL; 305 from the frontend phase + 15 for B4) green; typecheck, lint (0 errors), build green. **HTTP layer + MSW fake server ready (B4, 2026-10-02)** — no adapter switched yet. |
 | Mock "database" | `client/src/lib/api/store.ts` — every key is a table; seeds in `shared/demo/` (`mockData.ts` + `mockPlatform.ts` + `baseData.ts`, shared with the server seeds since B3). Resets on reload. |
 | Backend (`server/`) | **Skeleton (B1) + database (B3, 2026-10-02):** Express 5 app factory, env check, error shape, `validate`, `/api/health` with a DB ping; Prisma 7 schema (27 tables) migrated on Neon `dev`, base + demo seeds, enum mapper, id helper; 179 tests (incl. normal + edge scenarios for every table). No domain routes yet. |
 | Outside services | All created and tested (Neon `production` + `dev`, Backblaze B2, Gmail SMTP, Resend key, Gemini `gemini-3.5-flash-lite`, Turnstile, Vercel project `hire-lens`) — [env-setup.md](env-setup.md). |
@@ -383,6 +383,22 @@ network error message; 401 clears the session. The 305 existing tests unchanged 
 entirely on the mock (nothing switched yet).
 **Done when:** harness ready, all green. **Docs to update:** architecture.md §3 and §10 (MSW + fake
 server), memory.md.
+
+**As built (2026-10-02) — what later phases must know** (detail: architecture.md §3.1).
+- **Switching an adapter:** body → `http.get/post/put/patch/delete<T>(path, body?, { query?, auth? })`;
+  the old mock body moves to `client/src/test/fake-server/` and its route is added to that domain's
+  list in `fake-server/handlers.ts` as `respond(() => mockFn(requireFakeSession().id, …))`.
+- **Public endpoints pass `{ auth: false }`** (login, signups, verify, lookups, the gate) — otherwise
+  their 401 would sign the user out and show "Your session has ended".
+- **MSW is version 3**: the option is `onUnhandledFrame: "error"` (v2 called it `onUnhandledRequest`).
+  MSW does not show the request's `credentials` flag to a handler — assert it on a `fetch` spy.
+- **Tests use `http://localhost/api`** (`test.env` in `vitest.config.ts`); a per-test route is
+  `server.use(http.get(`${API}/…`, …))` with `API` from `test/msw/server.ts`.
+- **The fake session is set by `renderApp`** and cleared before every test. A test that sets
+  `useSessionStore` by hand and then calls a switched adapter must also call `setFakeSession(user)`.
+- **`bridgeSession(user, company)` exists but nothing calls it** — B5 calls it after login and after
+  session restore (owner decision: `/api/auth/me` doesn't exist before B5).
+- ★ `testTimeout` is 15 s (owner decision): `JobForm.test.tsx` takes ~5 s in a full parallel run.
 
 ---
 
@@ -883,7 +899,7 @@ codes, approvals + flags, hidden gate and why the passphrase is only a server-si
 - [x] B1 server skeleton + error shape + tests
 - [x] B2 `shared/` used by both sides
 - [x] B3 Prisma schema + partial unique indexes + base/demo seeds (same ids)
-- [ ] B4 client `http.ts` + MSW fake server + transition bridge
+- [x] B4 client `http.ts` + MSW fake server + transition bridge
 
 **Domain by domain (B5–B15)** — each also switches its client adapters
 - [ ] B5 login, sessions, `tokenVersion`, RBAC + company scope

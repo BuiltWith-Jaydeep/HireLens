@@ -7,6 +7,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { DEMO_USERS, useSessionStore, type DemoRole } from "../stores/sessionStore";
 import { Toaster } from "../components/ui";
+import { setFakeSession } from "./fake-server/session";
 import type { User } from "@shared/types";
 
 interface Options {
@@ -23,6 +24,7 @@ interface Options {
 export function renderApp(ui: ReactElement, { as = null, route = "/", path = "/", extraPaths = [] }: Options = {}) {
   const user = as == null ? null : typeof as === "string" ? DEMO_USERS[as] : as;
   useSessionStore.setState({ user, hydrated: true });
+  setFakeSession(user);
 
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },

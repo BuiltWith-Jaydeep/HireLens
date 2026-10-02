@@ -102,6 +102,31 @@ export async function getJobs(): Promise<Job[]> {
 
 Components and TanStack Query hooks call `getJobs()` and never care whether it's mock or real. When the backend lands, you change the *inside* of `getJobs()` only. This is the **repository / adapter pattern** — standard, not a shortcut.
 
+### 3.1 The real transport and the fake server (phases.md B4 — plumbing only, nothing switched yet)
+
+- **`client/src/lib/api/http.ts`** — the one place that calls `fetch`. `http.get/post/put/patch/delete(path, …)`:
+  base `VITE_API_BASE_URL` (default `/api`), `credentials: "include"` (the session is an httpOnly cookie), JSON in and out.
+  - A non-2xx answer becomes the existing `ApiError(message, status, action, { code, data })`, read from the server's
+    `{ error: { message, action?, code?, data? } }` body. A non-JSON error (a proxy's HTML page) gets the generic
+    "Something went wrong on our side — please try again."
+  - A network failure → `ApiError("Can't reach the server — check your connection and try again.", 0)`.
+  - **401 on an authenticated call** → the session store is cleared and the user lands on `/login` with the notice
+    "Your session has ended — please sign in again." (once, however many calls fail together). `http.ts` is not a
+    React file, so `app/QueryProvider.tsx` registers the navigation with `setSessionEndedHandler`; `LoginForm` already
+    shows `location.state.notice`. **Public calls pass `{ auth: false }`** (login, signup, lookups): their 401 is an
+    answer for the form (wrong password), never an ended session.
+- **A switched adapter** (from B5) keeps its signature and becomes one line, e.g. `return http.get<Job[]>("/jobs")`.
+  Its old mock body moves to `client/src/test/fake-server/` and gets an MSW handler.
+- **`client/src/test/msw/server.ts`** — MSW (`msw/node`) started in `src/test/setup.ts`; a request no handler knows
+  **fails the test**. Tests use the absolute base `http://localhost/api` (`test.env` in `vitest.config.ts` — Node's
+  `fetch` refuses relative URLs).
+- **`client/src/test/fake-server/`** — `handlers.ts` (one list per domain, empty until its phase), `session.ts`
+  (the acting user = the test stand-in for the cookie; set by `renderApp`, cleared before every test), `respond.ts`
+  (runs a mock function and answers its result as JSON, or its thrown `ApiError` in the server's error shape).
+- **`client/src/lib/api/transition.ts`** — `bridgeSession(user, company)`, the transition bridge of phases.md §3:
+  copies a signed-in user who exists only in Postgres (and their company) into the mock `db`, so still-mocked domains
+  recognise them. Dev app only (no-op under tests); **called from B5** (login / session restore); deleted in B16.
+
 > **Bonus:** the `shared/types/*.ts` interfaces were an almost 1:1 draft of the Prisma schema built in B3 (§6.1 lists the few places where the tables differ). That was database design disguised as frontend typing.
 
 ---
@@ -159,6 +184,8 @@ PROJECT/
 │   │   │   │   ├── notifications.ts, analytics.ts, upload.ts, auth.ts (3 signups, codes, login, setup, gate)
 │   │   │   │   ├── access.ts (recruiter requests), companies.ts (company profile), superadmin.ts,
 │   │   │   │   ├── templates.ts, audit.ts
+│   │   │   │   ├── http.ts         the real transport (fetch + cookie → ApiError, 401 → /login) — §3.1; unused until B5
+│   │   │   │   ├── transition.ts   transition bridge (server user → mock db), dev app only — §3.1; deleted in B16
 │   │   │   │   ├── internal.ts     "server" helpers (tenancy guards, notify, audit, email outbox, codes, expiry) — not exported
 │   │   │   │   ├── views.ts        response shapes for requests/companies — not exported
 │   │   │   │   └── store.ts        in-memory "database": one key per table (resets on reload), seeded from shared/demo/
@@ -188,6 +215,8 @@ PROJECT/
 │   │   │                              VerifyEmailPage, SetupAccountPage
 │   │   ├── routes/                 ← RoleRoute
 │   │   ├── test/                   ← Vitest setup, fixtures, render helper, page smoke + whole-system tests
+│   │   │   ├── msw/server.ts       MSW server for the tests (unhandled request = failed test) — §3.1
+│   │   │   └── fake-server/        handlers.ts (per domain), session.ts (acting user), respond.ts — §3.1
 │   │   ├── App.tsx
 │   │   └── main.tsx                (HashRouter)
 │   ├── vite.config.ts, vitest.config.ts
@@ -536,7 +565,8 @@ bun run lint
   - `db.tables.accounts|hiring|platform.test.ts` — **every one of the 27 tables, normal and edge scenarios** (126 tests): each changes one thing on a valid row and checks the database accepts or refuses it by constraint name; plus unicode/long text, JSON and array round-trips, exact timestamps, simultaneous requests, transactions that must leave nothing behind, and checks on the whole database (table list, every foreign key `RESTRICT`, enum labels = the mapper, 64 CHECKs, 7 partial indexes). `test/helpers/factory.ts` makes the valid rows.
   - `db.schema.test.ts` (the seeded world, seed-twice, the main rules), `seed.guard.test.ts` (the refusals), `migrate.test.ts` (migrates a throw-away database from zero, then drops it), `enums.test.ts`, `ids.test.ts`, `health.test.ts`, `errors.test.ts`, `shared.test.ts`.
   - In bun, never `await expect(promise).rejects…` on a promise that waits for the database — it hangs; use `refused()` from `test/helpers/factory.ts`.
-- `src/test/setup.ts` resets the in-memory store and turns simulated latency off before every test, so tests are fast and independent.
+- `src/test/setup.ts` resets the in-memory store and turns simulated latency off before every test, so tests are fast and independent. Since B4 it also starts **MSW** (`src/test/msw/server.ts`, an unhandled request fails the test), clears the fake server's session and removes per-test handlers after each test. Client total: **320 tests** (the 305 from the frontend phase + 15 for B4). `testTimeout` is 15 s (the longest form test takes ~5 s when all files run in parallel).
+- **HTTP layer (B4):** `lib/api/http.test.ts` (success JSON incl. the `GET /api/health` proof, cookie + body + query, 204, error body → `ApiError` with `action`/`code`/`data`, non-JSON error, network failure, 401 ends the session once, a public call's 401 doesn't, an unhandled request fails, the fake server's `respond` + session) and `lib/api/transition.test.ts` (no-op under tests; upsert of user + company in dev mode). A test adds a route for itself with `server.use(http.get(`${API}/…`, …))`.
 - **Module tests** (paths under `client/src/` unless noted): `lib/pipeline.test.ts`, `shared/scoring.test.ts` (in `shared/`, run by the client's Vitest), `lib/company/company.test.ts` (website/name/LinkedIn keys, matching order, impersonation flags, person names), `lib/gesture/gesture.test.ts` (hidden-gate loop), `lib/api/{applications,jobs,users,exams,auth,platform}.test.ts` (adapters enforce the rules like the backend will — `platform.test.ts` covers signups, one admin per website, cooldowns, expiry with fake clocks, approvals, company changes, company disable, the gate lockout, tenancy, templates and audit), `features/auth/authFlows.test.tsx` (gate UI, login → code, verify page, both company-aware wizards, Access requests tab), `lib/exam/exam.test.ts` (mapping, normalization, scoring, matching, eligibility, preview, simulated OCR), `lib/exam/extract.test.ts` (real .xlsx/.xls/.csv bytes, bad files, PDF routing), `features/exam/examUi.test.tsx` (board controls, the full import flow, the builder's exam toggle), `features/jobs/PipelineBuilder.test.tsx`, `pages/recruiter/{JobForm,KanbanBoard}.test.tsx`, `pages/admin/adminFlows.test.tsx`, `pages/candidate/candidateViews.test.tsx`, `features/auth/LoginForm.test.tsx`, `routes/roleAccess.test.tsx`.
 - **Whole-system:** `test/system.test.ts` runs one hiring lifecycle across every role (a textile company's owner registers → email code → super-admin approves → a recruiter signs up, is matched by website, verifies and is approved by that admin → two jobs with different pipelines → applications with match scores → capacity notice without auto-close → pipeline edit → close request → admin finalize over capacity → candidate outcome → analytics). `test/pages.smoke.test.tsx` renders every page for its role.
 

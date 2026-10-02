@@ -24,11 +24,11 @@ This document is the developer manual for the whole project: what is built, wher
 | Per-job pipelines, vacancies + capacity notice, two-step manual close | ✅ Built (rules in `shared/pipeline.ts`) |
 | AI resume scoring | ✅ Mock heuristic · ⏳ Gemini in the backend |
 | Exam stages + exam result import (Excel/CSV, preview, matching, categories, attempts) | ✅ Built on mock data · PDF text / OCR **simulated** · ⏳ real OCR + persistence in the backend |
-| Tests | ✅ Client: Vitest + React Testing Library — 305 tests (module tests + whole-system test). ✅ Server: `bun test` — 179 tests (incl. normal + edge scenarios for every database table) |
+| Tests | ✅ Client: Vitest + React Testing Library — 320 tests (module tests + whole-system test + the HTTP layer on MSW). ✅ Server: `bun test` — 179 tests (incl. normal + edge scenarios for every database table) |
 | Shared code (`shared/`) | ✅ Types, Zod schemas, pipeline / company-matching / exam / scoring rules and the seed data — one copy used by client and server |
 | Backend — server skeleton (Express 5, env check, error shape, `/api/health` with a database ping) | ✅ Built (phase B1) |
 | Backend — database (Prisma 7, 27 tables on Neon PostgreSQL, enums, constraints, base + demo seeds) | ✅ Built (phase B3) — [docs/architecture.md](docs/architecture.md) §6.1 |
-| Backend — API routes, auth, Backblaze B2 uploads, Gmail SMTP emails, Gemini | ⏳ Planned, one domain per phase — [docs/phases.md](docs/phases.md) (B4–B20). No page calls the server yet |
+| Backend — API routes, auth, Backblaze B2 uploads, Gmail SMTP emails, Gemini | ⏳ Planned, one domain per phase — [docs/phases.md](docs/phases.md) (B5–B20). The client's HTTP layer + MSW fake server are ready (B4); no page calls the server yet |
 | Demo-login removal, password reset, admin transfer | ⏳ Deferred until the backend exists |
 
 All app data is **in memory** and resets on reload — imported exam results included. (In the real backend build, imported results must survive a refresh.)
@@ -389,7 +389,7 @@ cd shared && bun install     # once — both client and server import shared/
 cd ../client
 bun install
 bun run dev         # http://localhost:5173  (HashRouter: /#/jobs)
-bun run test        # Vitest + React Testing Library (305 tests)
+bun run test        # Vitest + React Testing Library (320 tests)
 bun run typecheck   # tsc -b
 bun run build       # tsc -b && vite build
 bun run lint        # also lints shared/

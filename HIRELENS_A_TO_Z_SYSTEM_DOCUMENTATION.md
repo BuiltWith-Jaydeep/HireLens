@@ -138,7 +138,7 @@ flowchart TB
 | **Data Visualization** | Recharts | 3.x | Analytics charts. |
 | **Spreadsheet parsing** | SheetJS (`xlsx`) | 0.20.x (official CDN tarball) | Reads exam exports (.xlsx, .xls, .csv) in the browser; lazy-loaded only when importing exam results. |
 | **Icons** | Lucide React + inline set | Latest | Vector icons. |
-| **Testing** | Vitest + React Testing Library | Vitest 5.x, jsdom | 305 tests: module tests + a whole-system test (`bun run test`). |
+| **Testing** | Vitest + React Testing Library | Vitest 5.x, jsdom | 320 tests: module tests + a whole-system test (`bun run test`). |
 
 ### 2.3 Backend Technology Stack (`server/`) — 🚧 skeleton and database built, routes planned
 | Category | Technology | Package | State · Architectural Justification |
@@ -1366,7 +1366,7 @@ Connecting the React frontend to the live backend requires no changes to UI comp
 │ ✅ B1  Server skeleton (Express 5, env check, error shape, health)           │
 │ ✅ B2  shared/ — types, Zod schemas and rules used by client and server      │
 │ ✅ B3  Database — Prisma schema (27 tables), migration, base + demo seeds    │
-│ ⏳ B4  Client HTTP layer + MSW fake server for the client tests              │
+│ ✅ B4  Client HTTP layer + MSW fake server for the client tests              │
 │ ⏳ B5  Login, sessions (httpOnly JWT), RBAC + company scope                  │
 │ ⏳ B6  Backblaze B2 presigned uploads; candidate profile                     │
 │ ⏳ B7  Real emails (Gmail SMTP), hashed codes, the three signups             │
@@ -1446,7 +1446,7 @@ Log in with the 1-click demo buttons on `/login` (kept until real auth). The app
 ### 11.4 Testing & Checks
 ```bash
 cd client
-bun run test         # Vitest + React Testing Library (305 tests)
+bun run test         # Vitest + React Testing Library (320 tests)
 bun run typecheck    # tsc -b
 bun run build        # tsc -b && vite build
 bun run lint         # also lints shared/

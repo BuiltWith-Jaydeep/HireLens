@@ -16,6 +16,10 @@ export default mergeConfig(
         "../shared/{company,exam,types,validation}/**/*.test.ts",
       ],
       css: false,
+      // The longest form test takes ~5 s when every file runs in parallel.
+      testTimeout: 15_000,
+      // Node's fetch needs an absolute URL; MSW answers it (src/test/msw/server.ts).
+      env: { VITE_API_BASE_URL: "http://localhost/api" },
     },
   })
 );
