@@ -40,9 +40,9 @@ import { OTHER_INDUSTRY_ID } from "@shared/types/index.js";
 import type { OutcomeStageId } from "@shared/types/index.js";
 import { Prisma, type PrismaClient } from "../../src/generated/prisma/client.js";
 import { enums } from "../../src/lib/enums.js";
+import { BCRYPT_COST } from "../../src/lib/password.js";
 
-/** bcrypt cost (phases.md B5). */
-export const BCRYPT_COST = 12;
+export { BCRYPT_COST };
 
 const OUTCOMES = new Set<string>(["rejected", "withdrawn", "declined"]);
 

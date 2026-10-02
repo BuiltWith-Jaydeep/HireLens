@@ -26,7 +26,8 @@ import type {
 } from "@shared/types";
 import { scoreResumeGeneral, UnreadableResumeError } from "@shared/scoring";
 import { ApiError, clone, latency, maybeFail, nextId } from "./client";
-import { audit, capacityOf, findCompany, notify, publicUser, requireAdmin, sendEmail } from "./internal";
+import { http } from "./http";
+import { audit, capacityOf, notify, publicUser, requireAdmin, sendEmail } from "./internal";
 import { db } from "./store";
 
 const visible = (u: User) => !u.deletedAt;
@@ -375,21 +376,13 @@ export async function deleteRecruiter(
 export type AccountStatus = UserStatus | "deleted" | "missing" | "company-disabled";
 
 /**
- * Is this session's account still allowed in? RoleRoute signs the user out
- * for anything but active/invited. (Backend: every request re-checks this in
- * requireAuth, together with tokenVersion.)
+ * GET /api/me/account-status — is this session's account still allowed in?
+ * RoleRoute signs the user out, with the reason, for anything but "active".
+ * The server answers for the cookie's own user (there is no id to pass), and
+ * re-checks the same things on every other request in `requireAuth`.
  */
-export async function getAccountStatus(userId: string): Promise<AccountStatus> {
-  await latency(80, 160);
-  const user = db.users.find((u) => u.id === userId);
-  // "missing": e.g. an account signed up before a page reload reset the
-  // in-memory data — the session must end.
-  if (!user) return "missing";
-  if (user.deletedAt) return "deleted";
-  if ((user.role === "admin" || user.role === "recruiter") && findCompany(user.companyId)?.status === "disabled") {
-    return "company-disabled";
-  }
-  return user.status;
+export async function getAccountStatus(): Promise<AccountStatus> {
+  return (await http.get<{ status: AccountStatus }>("/me/account-status")).status;
 }
 
 function findRecruiter(id: string, companyId: string): User {

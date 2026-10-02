@@ -2,7 +2,7 @@
 
 > How to create every outside account the backend needs, and exactly which value goes
 > into which env variable. Companion to [architecture.md](architecture.md) and [memory.md](memory.md).
-> **Last updated:** 2026-10-02 (B3: §8 database commands and seeds; `DEMO_PASSWORD`, `SUPERADMIN_EMAIL`, `SUPERADMIN_NAME`) · 2026-09-29
+> **Last updated:** 2026-10-03 (B5: §7 the gate's hash moved to the server — `SUPERADMIN_PASSPHRASE_HASH`, `bun run gate:hash`; the client variable is gone) · 2026-10-02 (B3: §8 database commands and seeds; `DEMO_PASSWORD`, `SUPERADMIN_EMAIL`, `SUPERADMIN_NAME`) · 2026-09-29
 
 **Never paste a secret into chat, a commit or a screenshot.** Put values only into
 `server/.env` / `client/.env` (both git-ignored). `*.env.example` files hold names and dummy values only.
@@ -105,18 +105,26 @@ Still to do at deployment (phases.md B19): add `SUPERADMIN_EMAIL`, `SUPERADMIN_N
 ## 7. Hidden super-admin gate (passphrase)
 
 The super-admin logs in only through the gesture on `/login` (docs/signup-and-approval-flow.md §11).
-**Never write the passphrase in a file.** Put only its hash in `client/.env`:
+Since B5 the passphrase is checked **on the server** against a bcrypt hash.
+**Never write the passphrase in a file.** Put only its hash in `server/.env`:
 
 ```bash
-bun -e 'import {createHash} from "node:crypto"; console.log(createHash("sha256").update("YOUR-PASSPHRASE").digest("hex"))'
+cd server
+bun run gate:hash        # asks for the passphrase (12+ characters), prints one line
 ```
 
-Paste the output as `VITE_SUPERADMIN_PASSPHRASE_SHA256=` (set the same in Vercel for the live demo),
-then **restart `bun run dev`** — Vite reads `.env` only at start-up. How to use the gate, step by
-step: [signup-and-approval-flow.md §11.1](signup-and-approval-flow.md).
-Empty = the gate never opens. Because every `VITE_` value ships to the browser, use a long
-passphrase; in phase B8 the check moves to the server with a bcrypt hash in `server/.env`
-(`SUPERADMIN_PASSPHRASE_HASH`) and the client variable is deleted.
+Paste the printed line — `SUPERADMIN_PASSPHRASE_HASH=…` — into `server/.env`, then **restart
+`bun run dev`** in `server/` (the server reads `.env` only at start-up). How to use the gate, step
+by step: [signup-and-approval-flow.md §11.1](signup-and-approval-flow.md).
+
+- Empty or missing = the gate never opens (the app still starts).
+- The value is the bcrypt hash **base64-encoded**. A raw bcrypt hash is full of `$`, which `.env`
+  loaders expand as variables (bun turns it into an empty string), so the script encodes it. A raw
+  hash is also accepted where nothing expands it (Vercel's dashboard).
+- A value that isn't a bcrypt hash stops the server at start-up with a message naming the variable.
+- Production (B19) gets its **own** passphrase and hash, set in Vercel — not the local one.
+- `VITE_SUPERADMIN_PASSPHRASE_SHA256` no longer exists: delete the line from your `client/.env`
+  if it is still there, and from Vercel at B19.
 
 ## 8. Database commands and seeds (from phases.md B3)
 
@@ -131,12 +139,13 @@ All from `server/`, all with **bun**. The Prisma CLI reads the **direct** URL (`
 | `bun run db:seed:base` | base seed only — the one production gets |
 | `bun run db:reset:dev` | empties every table (schema stays). Refuses production |
 | `bun run db:studio` | Prisma Studio (browse the tables) |
-| `bun test` | server tests (179, about 5 minutes) — **they empty and re-seed the Neon `test` branch** (`TEST_DATABASE_URL` + `TEST_DIRECT_URL` in `server/.env`; `test/helpers/env.ts`, preloaded through `bunfig.toml`, swaps them in). Your `dev` data is never touched. Without both variables — or if they equal `DATABASE_URL` / `DIRECT_URL` — the tests refuse to start (owner decision 2026-10-02; before that they wiped `dev`). One file: `bun test test/db.tables.hiring.test.ts`. After a run, `bun run db:reset:dev && bun run db:seed` gives a clean demo world again |
+| `bun run gate:hash` | prints the `SUPERADMIN_PASSPHRASE_HASH=…` line for the hidden gate (§7) |
+| `bun test` | server tests (268, about 9 minutes) — **they empty and re-seed the Neon `test` branch** (`TEST_DATABASE_URL` + `TEST_DIRECT_URL` in `server/.env`; `test/helpers/env.ts`, preloaded through `bunfig.toml`, swaps them in). Your `dev` data is never touched. Without both variables — or if they equal `DATABASE_URL` / `DIRECT_URL` — the tests refuse to start (owner decision 2026-10-02; before that they wiped `dev`). One file: `bun test test/db.tables.hiring.test.ts`. After a run, `bun run db:reset:dev && bun run db:seed` gives a clean demo world again |
 | `bunx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script` | drift check — must print "This is an empty migration" |
 
 **Variables the seeds read** (`server/.env`, git-ignored):
 
-- `DEMO_PASSWORD` — one password for **every demo account** (also Rajesh's temporary password). 8+ characters, a number, a symbol. The demo seed refuses to run without it. To change it: edit the value, then `bun run db:reset:dev && bun run db:seed` (the seed is add-only, so a plain re-seed keeps the old hashes).
+- `DEMO_PASSWORD` — one password for **every demo account** (also Rajesh's temporary password). Since B5 this is what you **type** on `/login` with a demo email (e.g. `amit@hirelens.com`) — the 1-click demo buttons are gone. 8+ characters, a number, a symbol. The demo seed refuses to run without it. To change it: edit the value, then `bun run db:reset:dev && bun run db:seed` (the seed is add-only, so a plain re-seed keeps the old hashes).
 - `SUPERADMIN_EMAIL`, `SUPERADMIN_NAME` — the seeded super-admin (`u-super-1`, no password — the hidden gate is its only door). Optional locally: falls back to `rhea@hirelens.app` / Rhea Menon. Set them to your own inbox before B7. **Required in production** — the base seed refuses without both. Re-running the base seed updates the super-admin's email and name.
 
 **Production safety.** The base seed run with `NODE_ENV=production` writes `PlatformSetting environment = "production"`. The demo seed, `db:reset:dev` and the test helper refuse to run when `NODE_ENV=production` **or** that row exists — so a production URL pasted into a local `.env` can't be wiped or filled with demo data.
@@ -153,7 +162,7 @@ All from `server/`, all with **bun**. The Prisma CLI reads the **direct** URL (`
 |---|---|---|---|
 | server | `PORT`, `NODE_ENV`, `CLIENT_URL` | preset | no |
 | server | `JWT_SECRET` | generated (`bun -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`) | **yes** |
-| server | `JWT_EXPIRES_IN` | preset `1d` | no |
+| server | `JWT_EXPIRES_IN` | preset `1d` — the lifetime of a session (the token and its cookie). A number + `s` / `m` / `h` / `d` | no |
 | server | `DATABASE_URL`, `DIRECT_URL` | Neon §1 | **yes** |
 | server | `S3_ENDPOINT`, `S3_REGION` | B2 §2 step 4 | no |
 | server | `S3_BUCKET` | B2 §2 step 3 | no |
@@ -167,8 +176,7 @@ All from `server/`, all with **bun**. The Prisma CLI reads the **direct** URL (`
 | client | `VITE_API_BASE_URL` | preset `/api` | no (public) |
 | client | `VITE_TURNSTILE_SITE_KEY` | Turnstile §5 (test key preset) | no (public) |
 | client | `VITE_SUPPORT_EMAIL` | the contact shown on /terms and /privacy (placeholder `support@hirelens.app`) | no (public) |
-| client | `VITE_SUPERADMIN_PASSPHRASE_SHA256` | SHA-256 hex of the hidden super-admin passphrase (see §7). **Frontend phase only** — removed in phases.md B8 | public by nature (never the passphrase itself) |
-| server | `SUPERADMIN_PASSPHRASE_HASH` | from B8: bcrypt hash of the passphrase (§7) | **yes** |
+| server | `SUPERADMIN_PASSPHRASE_HASH` | from B5: the hidden gate's bcrypt hash, base64-encoded — printed by `bun run gate:hash` (§7). Empty = the gate never opens | **yes** |
 | server | `CRON_SECRET` | from B7: protects the daily expiry sweep route | **yes** |
 | server | `SUPERADMIN_EMAIL`, `SUPERADMIN_NAME` | from B3: the seeded super-admin (your own inbox — receives "new company waiting" emails). Dev falls back to `rhea@hirelens.app` / Rhea Menon; the production seed refuses to run without them (§8) | no (but personal — keep out of git) |
 | server | `DEMO_PASSWORD` | from B3: the one password of every demo account in dev/tests (§8). You choose it; never set it in Vercel | **yes** |

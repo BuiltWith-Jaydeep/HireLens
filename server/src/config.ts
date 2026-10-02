@@ -4,16 +4,46 @@
 // the seed scripts under prisma/seed/.
 import { z } from "zod";
 
+const BCRYPT_HASH = /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/;
+
+/** "1d", "12h", "30m", "45s" → seconds. */
+function durationSeconds(value: string): number {
+  const unit = { s: 1, m: 60, h: 3600, d: 86400 }[value.slice(-1) as "s" | "m" | "h" | "d"];
+  return Number(value.slice(0, -1)) * unit;
+}
+
+/**
+ * The gate's bcrypt hash. A bcrypt hash is full of `$`, which .env loaders
+ * expand as variables, so the value is stored base64-encoded
+ * (`bun run gate:hash` prints it); a raw hash is accepted too (Vercel).
+ */
+function decodePassphraseHash(value: string): string {
+  if (value.startsWith("$2")) return value;
+  return Buffer.from(value, "base64").toString("utf8");
+}
+
 const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().min(1).max(65535).default(5000),
   // Vercel Preview has no CLIENT_URL — it falls back to the deployment's own URL.
   CLIENT_URL: z.url().optional(),
   VERCEL_URL: z.string().min(1).optional(),
+  // Set by Vercel on every deployment (NODE_ENV is deliberately not set there).
+  VERCEL: z.string().optional(),
   JWT_SECRET: z.string().min(32, "must be at least 32 characters"),
-  JWT_EXPIRES_IN: z.string().min(1).default("1d"),
+  JWT_EXPIRES_IN: z
+    .string()
+    .regex(/^[1-9]\d*[smhd]$/, 'must look like "1d", "12h", "30m" or "45s"')
+    .default("1d"),
   // Neon's POOLED url (many function instances). Migrations use DIRECT_URL (prisma.config.ts).
   DATABASE_URL: z.string().regex(/^postgres(ql)?:\/\//, "must be a postgresql:// connection string"),
+  // Hidden super-admin gate (B5). Empty = the gate never opens.
+  SUPERADMIN_PASSPHRASE_HASH: z
+    .string()
+    .trim()
+    .transform((v) => (v ? decodePassphraseHash(v) : undefined))
+    .refine((v) => v === undefined || BCRYPT_HASH.test(v), "must be the value printed by `bun run gate:hash`")
+    .optional(),
 });
 
 export interface Config {
@@ -24,7 +54,15 @@ export interface Config {
   clientUrl: string;
   jwtSecret: string;
   jwtExpiresIn: string;
+  /** Lifetime of a session (the JWT and its cookie), from JWT_EXPIRES_IN. */
+  sessionTtlSeconds: number;
+  /** The session cookie is HTTPS-only: production, and every Vercel deployment. */
+  secureCookies: boolean;
+  /** Only Vercel's proxy may tell us the caller's IP (it overwrites X-Forwarded-For). */
+  trustProxy: boolean;
   databaseUrl: string;
+  /** bcrypt hash of the hidden gate's passphrase; null = the gate never opens. */
+  superadminPassphraseHash: string | null;
 }
 
 type Env = Record<string, string | undefined>;
@@ -44,6 +82,7 @@ export function loadConfig(env: Env): Config {
     );
   }
   const e = parsed.data;
+  const onVercel = Boolean(e.VERCEL);
   return {
     nodeEnv: e.NODE_ENV,
     isProduction: e.NODE_ENV === "production",
@@ -53,7 +92,11 @@ export function loadConfig(env: Env): Config {
       e.CLIENT_URL ?? (e.VERCEL_URL ? `https://${e.VERCEL_URL}` : "http://localhost:5173"),
     jwtSecret: e.JWT_SECRET,
     jwtExpiresIn: e.JWT_EXPIRES_IN,
+    sessionTtlSeconds: durationSeconds(e.JWT_EXPIRES_IN),
+    secureCookies: e.NODE_ENV === "production" || onVercel,
+    trustProxy: onVercel,
     databaseUrl: e.DATABASE_URL,
+    superadminPassphraseHash: e.SUPERADMIN_PASSPHRASE_HASH ?? null,
   };
 }
 

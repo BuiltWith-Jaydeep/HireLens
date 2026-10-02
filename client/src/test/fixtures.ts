@@ -5,7 +5,7 @@
 import { applyToJob, createJob, getOutbox, type ApiError } from "../lib/api";
 import { buildPipeline, pipelineFromTemplate } from "@shared/pipeline";
 import { mockTemplates } from "@shared/demo/mockPlatform";
-import type { Job, JobInput } from "@shared/types";
+import type { Job, JobInput, User } from "@shared/types";
 
 export function jobInput(
   title: string,
@@ -95,3 +95,38 @@ export function fromTemplate(id: string) {
   if (!t) throw new Error(`no seeded template ${id}`);
   return pipelineFromTemplate(t);
 }
+
+/** One seeded user per role, for tests that need a signed-in session. (The
+ *  super-admin is never among them: it enters only through the hidden gate.) */
+export type DemoRole = Exclude<User["role"], "superadmin">;
+export const DEMO_USERS: Record<DemoRole, User> = {
+  candidate: {
+    id: "u-cand-1",
+    name: "Priya Sharma",
+    email: "priya@example.com",
+    role: "candidate",
+    status: "active",
+    companyId: null,
+    createdAt: "2026-05-02T09:00:00.000Z",
+  },
+  recruiter: {
+    id: "u-rec-1",
+    name: "Amit Verma",
+    email: "amit@hirelens.com",
+    role: "recruiter",
+    status: "active",
+    companyId: "co-1",
+    company: "HireLens Labs",
+    createdAt: "2026-03-11T09:00:00.000Z",
+  },
+  admin: {
+    id: "u-admin-1",
+    name: "Neha Kapoor",
+    email: "neha@hirelens.com",
+    role: "admin",
+    status: "active",
+    companyId: "co-1",
+    company: "HireLens Labs",
+    createdAt: "2026-01-05T09:00:00.000Z",
+  },
+};

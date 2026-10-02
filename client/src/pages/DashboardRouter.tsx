@@ -9,5 +9,8 @@ import { HOME_FOR_ROLE, useSessionStore } from "../stores/sessionStore";
 
 export default function DashboardRouter() {
   const user = useSessionStore((s) => s.user);
+  const hydrated = useSessionStore((s) => s.hydrated);
+  // Wait for the start-up session check, so a refresh doesn't bounce to /login.
+  if (!hydrated) return null;
   return <Navigate to={user ? HOME_FOR_ROLE[user.role] : "/login"} replace />;
 }

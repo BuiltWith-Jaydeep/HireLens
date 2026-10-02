@@ -6,6 +6,7 @@ import { afterAll, afterEach, beforeAll, beforeEach } from "vitest";
 import { cleanup } from "@testing-library/react";
 import { setFailureRate, setLatencyEnabled } from "../lib/api/client";
 import { resetDb } from "../lib/api/store";
+import { setFakeGatePassphrase } from "./fake-server/auth";
 import { setFakeSession } from "./fake-server/session";
 import { server } from "./msw/server";
 
@@ -17,6 +18,7 @@ beforeEach(() => {
   setFailureRate(0);
   resetDb();
   setFakeSession(null);
+  setFakeGatePassphrase(null);
 });
 
 afterEach(() => {

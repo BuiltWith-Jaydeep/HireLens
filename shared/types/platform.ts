@@ -34,7 +34,9 @@ export type AuditAction =
   | "template.created"
   | "template.updated"
   | "template.deleted"
-  | "superadmin.login";
+  | "superadmin.login"
+  | "superadmin.login-failed"
+  | "superadmin.gate-locked";
 
 /** One append-only audit row (S16): who did what, to what, when. Company
  *  admins read their company's rows; super-admins read all rows. Rows never

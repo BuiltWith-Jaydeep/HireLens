@@ -6,8 +6,9 @@
 >
 > **Phase:** the frontend is complete and still runs on mock data — it lives in memory and
 > **resets on every reload**. The backend is being built behind it: the server skeleton and the
-> database (27 tables on Neon) exist, but **no page calls the server yet**; each domain's adapters
-> switch to HTTP from phase B5 on (`docs/phases.md` §3). Rules shared with the server live in
+> database (27 tables on Neon) exist, and since phase B5 **login, the session, an invited
+> recruiter's setup and the hidden gate run on the server** — every other domain's adapters still
+> use the mock and switch to HTTP one phase at a time (`docs/phases.md` §3). Rules shared with the server live in
 > `shared/` (moved out of `client/src` in B2/B3) and are imported as `@shared/…`.
 > **Built against:** `docs/prd.md`, `architecture.md`, `pages-and-dataflow.md`,
 > `rules.md`, `design.md`, and the UML set in `Resources/UML` (with the deviations in §12).
@@ -101,7 +102,6 @@ client/src/
 │   │   ├── mockOcr.ts        SIMULATED PDF text / OCR + parseTextTable (text → rows)
 │   │   └── exam.test.ts, extract.test.ts
 │   ├── gesture/loop.ts     ← Pure "did the pointer draw a circle?" (hidden super-admin gate) + gesture.test.ts
-│   ├── crypto/sha256.ts    ← SHA-256 for the gate (until the check moves to the server in B8)
 │   ├── config.ts           ← Public env values (support email, gate hash)
 │   ├── api/                ← THE ADAPTER BOUNDARY (most important folder)
 │   │   ├── store.ts          In-memory "database", seeded from shared/demo (resetDb for tests)
@@ -157,7 +157,7 @@ client/src/
 │                             useUpdateResume, useRescoreResume, useScoreResume
 │
 ├── stores/                 ← Zustand: UI-ONLY state, never server data
-│   ├── sessionStore.ts       Who is "logged in" (mock auth), DEMO_USERS, HOME_FOR_ROLE
+│   ├── sessionStore.ts       Who is signed in (from GET /api/auth/me — nothing persisted), HOME_FOR_ROLE
 │   └── uiStore.ts            Toasts + mobile nav open state
 │
 ├── components/
@@ -253,7 +253,7 @@ The router is **HashRouter**, so URLs look like `http://localhost:5173/#/jobs`.
 | Route | Page | Notes |
 |---|---|---|
 | `/` | LandingPage | Pre-existing |
-| `/login` | LoginForm | Every account state handled (code, setup, pending, rejected, disabled, company disabled). 1-click demo logins kept. **Hidden super-admin gate** around the logo (LensGate) |
+| `/login` | LoginForm | Every account state handled (code, setup, pending, rejected, disabled, company disabled). On the server since B5; no demo logins. **Hidden super-admin gate** around the logo (LensGate) |
 | `/signup` | RoleSelector | Three cards: candidate · recruiter · company |
 | `/signup/candidate` | CandidateSignupForm | Inline AI resume score preview; ends at the email code |
 | `/signup/recruiter` | RecruiterSignupForm | Matched to a company (website → name → LinkedIn); ends at the email code; company admin approves |
@@ -501,11 +501,11 @@ declared inside `@layer base`, where utilities always win.
 
 ---
 
-## 8. Access control, auth and the demo logins
+## 8. Access control and auth
 
 **Frontend role-gating is UX only — it is NOT security.** `RoleRoute` redirects a user who
-lands on the wrong role's route. Real enforcement is backend RBAC middleware, because
-anyone can call the API directly.
+lands on the wrong role's route. Real enforcement is the server (`server/src/middleware/requireAuth.ts`:
+session, role and company checked on every route), because anyone can call the API directly.
 
 **Score privacy.** Candidate-facing adapters (`getMyApplications`, `getApplication`) pass
 every record through `toCandidateApplication()`, which strips `matchScore`,
@@ -519,14 +519,19 @@ company, approved by its admin) or are created by their admin with a temporary p
 (first login = email code + own password). Every account enters a 6-digit email code before
 it can log in — the codes appear in the **Dev inbox** (bottom-left) in demo mode.
 
-**Demo logins are intentionally KEPT** until the backend has real auth: the 1-click
-Candidate / Recruiter / Admin buttons on `/login` (Priya, Amit, Neha) and seeded emails with
-any password of 6+ characters (e.g. `amit@hirelens.com` / `Password1!`). Their removal is
-deferred to the backend phase ([docs/phases.md](docs/phases.md) B18). The super-admin has no
-demo button: draw a circle around the lens logo on `/login` and enter the passphrase whose
-SHA-256 is in `client/.env`.
+**Login is real since B5.** `signInWithPassword` posts to `/api/auth/login`; the server sets an
+httpOnly session cookie, and a page load restores the session with `GET /api/auth/me`
+(`RoleRoute` shows a small loader meanwhile). There are **no demo logins**: the 1-click buttons
+and the role switcher were removed — log in by typing a demo email (e.g. `amit@hirelens.com`)
+and the `DEMO_PASSWORD` from `server/.env`, with the API server running. The super-admin:
+draw a circle around the lens logo on `/login` and enter the passphrase whose bcrypt hash is
+in `server/.env` (`SUPERADMIN_PASSPHRASE_HASH`). In tests, the same adapters are answered by
+the fake server (`client/src/test/fake-server/auth.ts`), where seeded accounts accept any
+password of 6+ characters.
 
-> ⚠️ **Mock limits:** data (including new accounts) lives in memory and resets on reload.
+> ⚠️ **Mock limits:** data of the still-mocked domains (including accounts created by a signup)
+> lives in memory and resets on reload. Until signups move to the server (B7), an account
+> created by a signup in the app can't log in on the server.
 
 ---
 
@@ -572,7 +577,7 @@ bun run lint
 | Components / pages | `features/exam/examUi.test.tsx` (exam controls, full import flow, builder toggle), `features/jobs/PipelineBuilder.test.tsx`, `pages/recruiter/JobForm.test.tsx`, `pages/recruiter/KanbanBoard.test.tsx`, `pages/admin/adminFlows.test.tsx`, `pages/candidate/candidateViews.test.tsx`, `features/auth/LoginForm.test.tsx`, `features/auth/authFlows.test.tsx`, `routes/roleAccess.test.tsx`, `test/confirmUndo.test.tsx` |
 | Whole system | `test/system.test.ts` (one hiring lifecycle across all roles), `test/pages.smoke.test.tsx` (every page renders for its role) |
 
-**Seeded scenarios worth opening** (log in with the demo buttons):
+**Seeded scenarios worth opening** (log in with a demo email and `DEMO_PASSWORD`):
 1. `/#/recruiter/jobs/job-1/board` — Standard pipeline, room left (1/3).
 2. `/#/recruiter/jobs/job-2/board` — Technical pipeline, 4/5 confirmed.
 3. `/#/recruiter/jobs/job-5/board` — at capacity (3/3), notice already sent, still open.
@@ -607,7 +612,8 @@ by phase, is [docs/phases.md](docs/phases.md) (B0–B20). Where it stands:
 | Gemini (`gemini-3.5-flash-lite`) replaces the heuristic; real PDF text + OCR replaces `lib/exam/mockOcr.ts` | ⏳ B13–B14 |
 | Event emails next to each `notify()` (incl. closing stats to the company's admin) | ⏳ B15 |
 | The mock leaves the app bundle and lives on as the tests' fake server (`client/src/test/fake-server/`) | ⏳ B16 |
-| Password reset/change, admin transfer, demo logins removed, Turnstile, deployment | ⏳ B17–B19 |
+| Login, sessions, RBAC + company scope, invited setup, the server-side gate; demo logins removed | ✅ B5 |
+| Password reset/change, admin transfer, Turnstile, deployment | ⏳ B17–B19 |
 
 Each domain phase swaps that domain's `lib/api/*` function bodies from mock to `fetch()` —
 signatures stay identical. The server enforces the rules by importing the same `shared/` files the
@@ -629,7 +635,7 @@ The UML set in `Resources/UML` (use case, activity, sequence and class diagrams,
 | 6 | Candidate notified on stage change | Same, plus candidates moved because a stage was removed, and applicants rejected at close (with a reason) | Follows #1 and #3 |
 | 7 | Resume scoring not modelled | **AI scoring**: a general score (candidate-visible) and a per-application match score (recruiter/admin only) with a score filter | New requirement |
 | 8 | Guest diagram: no public recruiter signup; admin creates recruiters | **Company-aware recruiter signup** *and* admin creation: a signup is matched to an active or pending company (website → name → LinkedIn page; no match = refused), verified by an email code and approved by **that company's admin**, with impersonation flags; an admin-created recruiter verifies their email and sets their own password at first login | Companies bring their own team; the admin stays in control |
-| 9 | Email verification before login; no demo accounts | **Email verification built** (6-digit code, 10 min, 5 tries, resend after 60 s) for every account; demo emails appear in the Dev inbox (mock). 1-click demo logins kept for candidate/recruiter/admin until the backend — never for the super-admin | S1 — stops email squatting |
+| 9 | Email verification before login; no demo accounts | **Email verification built** (6-digit code, 10 min, 5 tries, resend after 60 s) for every account; signup emails appear in the Dev inbox (mock) until B7. **No demo logins:** the 1-click buttons and the role switcher were removed when login moved to the server (B5) — the dev database's demo accounts log in by typing their password; never one for the super-admin | S1 — stops email squatting |
 | 10 | Save Job, Schedule Interview, Email Candidate, Export, Change Password, Delete Account | Not built yet (Change Password planned in B17) | Out of this phase's scope |
 | 11 | Notifications in-app only | In-app everywhere; signup/approval emails built (mock outbox → real Gmail in B7); event emails in B15 | Approvals need email: the applicant can't log in yet |
 | 12 | No exams and no result import | **Exam stage type** with per-stage config; Excel/CSV import with mapping, matching (ID → email → name), preview and confirm; attempts kept; nothing auto-moves. PDF/OCR simulated until B14 | Campus/exam hiring |

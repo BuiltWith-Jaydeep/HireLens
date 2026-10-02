@@ -13,7 +13,7 @@ This document is the developer manual for the whole project: what is built, wher
 | Area | Status |
 | :--- | :--- |
 | Landing page, intro gate, 404 | ✅ Built |
-| Login, **three signups** (candidate · recruiter · company admin), **email codes**, invited-recruiter setup, forgot password | ✅ Built (mock auth; demo logins kept until real auth; emails shown in the Dev inbox) |
+| Login, **three signups** (candidate · recruiter · company admin), **email codes**, invited-recruiter setup, forgot password | ✅ Built. **On the server since B5:** login, sessions, invited-recruiter setup, the hidden gate (no demo logins). Still mock until B7: the three signups and email verification (emails shown in the Dev inbox) |
 | **Multi-company platform**: companies as tenants, company approval by the HireLens super-admin, recruiter approval by their company admin, impersonation flags, company profile with locked key fields, audit log, hidden super-admin gate | ✅ Built on mock data — [docs/signup-and-approval-flow.md](docs/signup-and-approval-flow.md) |
 | Super-admin portal (overview, requests, companies, industries, pipeline templates, audit log) | ✅ Built on mock data |
 | Terms of Use + Privacy Policy (India, DPDP Act 2023) | ✅ Built |
@@ -24,12 +24,14 @@ This document is the developer manual for the whole project: what is built, wher
 | Per-job pipelines, vacancies + capacity notice, two-step manual close | ✅ Built (rules in `shared/pipeline.ts`) |
 | AI resume scoring | ✅ Mock heuristic · ⏳ Gemini in the backend |
 | Exam stages + exam result import (Excel/CSV, preview, matching, categories, attempts) | ✅ Built on mock data · PDF text / OCR **simulated** · ⏳ real OCR + persistence in the backend |
-| Tests | ✅ Client: Vitest + React Testing Library — 320 tests (module tests + whole-system test + the HTTP layer on MSW). ✅ Server: `bun test` — 179 tests (incl. normal + edge scenarios for every database table) |
+| Tests | ✅ Client: Vitest + React Testing Library — 329 tests (module tests + whole-system test + the HTTP layer and the auth domain on MSW). ✅ Server: `bun test` — 268 tests (normal + edge scenarios for every database table, and the auth routes: every login state, RBAC matrix, company scope) |
 | Shared code (`shared/`) | ✅ Types, Zod schemas, pipeline / company-matching / exam / scoring rules and the seed data — one copy used by client and server |
 | Backend — server skeleton (Express 5, env check, error shape, `/api/health` with a database ping) | ✅ Built (phase B1) |
 | Backend — database (Prisma 7, 27 tables on Neon PostgreSQL, enums, constraints, base + demo seeds) | ✅ Built (phase B3) — [docs/architecture.md](docs/architecture.md) §6.1 |
-| Backend — API routes, auth, Backblaze B2 uploads, Gmail SMTP emails, Gemini | ⏳ Planned, one domain per phase — [docs/phases.md](docs/phases.md) (B5–B20). The client's HTTP layer + MSW fake server are ready (B4); no page calls the server yet |
-| Demo-login removal, password reset, admin transfer | ⏳ Deferred until the backend exists |
+| Backend — auth (login, logout, httpOnly session cookie, RBAC + company scope, rate limit, invited setup, hidden gate) | ✅ Built (phase B5) — [docs/architecture.md](docs/architecture.md) §9.1b |
+| Backend — the other API routes, Backblaze B2 uploads, Gmail SMTP emails, Gemini | ⏳ Planned, one domain per phase — [docs/phases.md](docs/phases.md) (B6–B20) |
+| Demo-login removal | ✅ Done in B5 (buttons and role switcher) |
+| Password reset, admin transfer | ⏳ B17 |
 
 All app data is **in memory** and resets on reload — imported exam results included. (In the real backend build, imported results must survive a refresh.)
 
@@ -161,7 +163,7 @@ Routes are declared in [App.tsx](client/src/App.tsx). App pages sit behind [Role
 | Path | Component | Access | Description |
 | :--- | :--- | :--- | :--- |
 | `/` | [LandingPage](client/src/pages/LandingPage.tsx) | Public | Marketing landing page (intro gate, particle canvas, features deck, team scan, footer CTA) |
-| `/login` | [LoginForm](client/src/features/auth/LoginForm.tsx) | Public | Login for candidates, recruiters and company admins + 1-click demo logins; every account state handled (code needed, setup, pending, rejected, disabled, company disabled); the hidden super-admin gate |
+| `/login` | [LoginForm](client/src/features/auth/LoginForm.tsx) | Public | Login for candidates, recruiters and company admins (on the server since B5; no demo logins); every account state handled (code needed, setup, pending, rejected, disabled, company disabled); the hidden super-admin gate |
 | `/signup` | [RoleSelector](client/src/features/auth/RoleSelector.tsx) | Public | Three cards: candidate · recruiter · company |
 | `/signup/candidate` | [CandidateSignupForm](client/src/features/auth/CandidateSignupForm.tsx) | Public | 3-step candidate wizard with inline AI resume score preview |
 | `/signup/recruiter` | [RecruiterSignupForm](client/src/features/auth/RecruiterSignupForm.tsx) | Public | 3-step recruiter wizard: matched to a company (website → name → LinkedIn), email code, approved by that company's admin |
@@ -257,7 +259,7 @@ All rules live in [shared/pipeline.ts](shared/pipeline.ts) (pure, unit-tested; t
 *   **Notifications** — access requests, close requests and withdrawals, capacity reached, candidates selected, reassignments.
 
 ### Super-admin (amber) — the HireLens platform owner
-*   Reached only through a **hidden gate**: draw a circle around the lens logo on the login page, then enter the passphrase (only its hash is stored, in `client/.env`).
+*   Reached only through a **hidden gate**: draw a circle around the lens logo on the login page, then enter the passphrase (checked on the server; only its bcrypt hash is stored, in `server/.env`).
 *   **Overview** (counts only), **Requests** (new companies + name/website/LinkedIn changes, with warnings), **Companies** (disable with a reason / enable), **Industries**, **Pipeline templates** (global), **Audit log**, **Notifications**. Never sees a company's candidates.
 
 ---
@@ -345,11 +347,11 @@ Two panes: a glass form card on the left and a dark brand banner on the right.
 
 #### E. Login ([LoginForm.tsx](client/src/features/auth/LoginForm.tsx))
 *   Live validation indicators, show/hide password.
-*   **1-click demo logins** (Candidate Priya · Recruiter Amit · Admin Neha) — kept on purpose until real auth exists. No super-admin button (hidden gate only).
+*   **Real login since B5:** the server checks the password (bcrypt) and sets an httpOnly session cookie (1 day); a refresh keeps you signed in; Sign out ends the session on every device; 5 wrong tries lock the email for 15 minutes. **No demo logins** — the 1-click buttons and the role switcher were removed. No super-admin button (hidden gate only).
 *   Pending, rejected, unverified, invited and company-disabled accounts get a message or are routed to the code / setup screen.
-*   Email login accepts the seeded accounts (e.g. `amit@hirelens.com`, `neha@hirelens.com`, `priya@example.com`) with any password of 6+ characters; `user@example.com` / `Password1!` still works as a candidate.
+*   The dev database's demo accounts (e.g. `amit@hirelens.com`, `neha@hirelens.com`, `priya@example.com`) log in with the one `DEMO_PASSWORD` from `server/.env`, typed by hand.
 *   A **disabled or deleted** account is refused with a clear message (checked after the credentials match).
-*   Accounts created in the session (signups, admin-created recruiters) must use their exact password; seeded demo accounts accept any 6+ characters.
+*   Until signups move to the server (B7), an account created by a signup in the app lives only in the browser's memory and can't log in on the server.
 
 #### F. Password Recovery ([ForgotPasswordPage.tsx](client/src/pages/ForgotPasswordPage.tsx))
 *   Zod-validated email; on submit a toast says *"An email with reset instructions has been sent."* (auto-closes after 5 s). No email is actually sent yet.
@@ -389,7 +391,7 @@ cd shared && bun install     # once — both client and server import shared/
 cd ../client
 bun install
 bun run dev         # http://localhost:5173  (HashRouter: /#/jobs)
-bun run test        # Vitest + React Testing Library (320 tests)
+bun run test        # Vitest + React Testing Library (329 tests)
 bun run typecheck   # tsc -b
 bun run build       # tsc -b && vite build
 bun run lint        # also lints shared/
@@ -397,7 +399,7 @@ bun run lint        # also lints shared/
 cd ../server        # needs server/.env — docs/env-setup.md
 bun install         # also generates the Prisma client
 bun run dev         # http://localhost:5000/api/health
-bun test            # 179 tests, ~5 min — they WIPE and re-seed the Neon TEST branch (never dev)
+bun test            # 268 tests, ~9 min — they WIPE and re-seed the Neon TEST branch (never dev)
 bun run typecheck
 ```
 
@@ -448,7 +450,7 @@ The UML set in `Resources/UML` (use case, activity, sequence and class diagrams,
 | 6 | Candidate notified on stage change | Same, plus candidates moved because a stage was removed, and applicants rejected at close (with a reason) | Follows #1 and #3 |
 | 7 | Resume scoring not modelled | **AI scoring**: a general score (candidate-visible) and a per-application match score (recruiter/admin only) with a score filter | New requirement |
 | 8 | Guest diagram: no public recruiter signup; admin creates recruiters | **Company-aware recruiter signup** *and* admin creation: a signup is matched to an active or pending company (website → name → LinkedIn page; no match = refused), verified by an email code and approved by **that company's admin**, with impersonation flags; an admin-created recruiter verifies their email and sets their own password at first login | Companies bring their own team; the admin stays in control |
-| 9 | Email verification before login; no demo accounts | **Email verification built** (6-digit code, 10 min, 5 tries, resend after 60 s) for every account; demo emails appear in the Dev inbox (mock). 1-click demo logins kept for candidate/recruiter/admin until the backend — never for the super-admin | S1 — stops email squatting |
+| 9 | Email verification before login; no demo accounts | **Email verification built** (6-digit code, 10 min, 5 tries, resend after 60 s) for every account; signup emails appear in the Dev inbox (mock) until B7. **No demo logins:** the 1-click buttons and the role switcher were removed when login moved to the server (B5) — the dev database's demo accounts log in by typing their password; never one for the super-admin | S1 — stops email squatting |
 | 10 | Save Job, Schedule Interview, Email Candidate, Export, Change Password, Delete Account | Not built yet (Change Password planned in B17) | Out of this phase's scope |
 | 11 | Notifications in-app only | In-app everywhere; signup/approval emails built (mock outbox → real Gmail in B7); event emails in B15 | Approvals need email: the applicant can't log in yet |
 | 12 | No exams and no result import | **Exam stage type** with per-stage config; Excel/CSV import with mapping, matching (ID → email → name), preview and confirm; attempts kept; nothing auto-moves. PDF/OCR simulated until B14 | Campus/exam hiring |

@@ -3,8 +3,8 @@
 > **Project:** HireLens — a Recruitment Pipeline Tracker
 > **Author / Owner:** Jayadip (MCA Sem 3, GTU) — solo developer
 > **Document status:** Living document — update as scope changes (see [memory.md](memory.md))
-> **Current build phase:** Frontend done on a mock API that behaves like the backend — now a **multi-company platform** (companies, 4 roles, signups with email codes, approvals, super-admin). Outside services set up and tested ([env-setup.md](env-setup.md)). **Backend in progress:** the server skeleton (B1), the shared rules (B2) and the database — 27 tables on Neon with base + demo seeds (B3) — are built; no page talks to the server yet (each domain is switched from B5 on). The plan is [phases.md](phases.md).
-> **Last updated:** 2026-10-02 (status after B3; notices go to the company's admin, not "all admins") · 2026-09-30 (multi-company platform: company admin signup, recruiter signup matched to a company + admin approval, email verification, super-admin, audit log — full spec in [signup-and-approval-flow.md](signup-and-approval-flow.md))
+> **Current build phase:** Frontend done on a mock API that behaves like the backend — now a **multi-company platform** (companies, 4 roles, signups with email codes, approvals, super-admin). Outside services set up and tested ([env-setup.md](env-setup.md)). **Backend in progress:** the server skeleton (B1), the shared rules (B2), the database — 27 tables on Neon with base + demo seeds (B3) — and **auth (B5: login, sessions in an httpOnly cookie, RBAC + company scope, an invited recruiter's setup, the hidden gate)** are built; the other domains still run on the mock and are switched one per phase. The plan is [phases.md](phases.md).
+> **Last updated:** 2026-10-03 (status after B5: real login and sessions) · 2026-10-02 (status after B3; notices go to the company's admin, not "all admins") · 2026-09-30 (multi-company platform: company admin signup, recruiter signup matched to a company + admin approval, email verification, super-admin, audit log — full spec in [signup-and-approval-flow.md](signup-and-approval-flow.md))
 
 ---
 
@@ -235,11 +235,11 @@ A **Kanban board** is the visual version — each stage is a column, each candid
 
 Frontend: React + Vite + TypeScript · Tailwind + shadcn/ui (restyled to glassmorphism) · Zustand (client state) · TanStack Query (server state) · React Hook Form + Zod · @dnd-kit/core (Kanban) · Recharts · React Router.
 
-Backend (in progress — skeleton and database built, routes from B5): Node + Express 5 + TypeScript · Prisma 7 (`@prisma/adapter-pg`) · PostgreSQL 18 (Neon, Singapore) · Custom JWT (httpOnly cookie, 1 day) + bcryptjs · Cloudflare Turnstile (CAPTCHA) · Backblaze B2 (resumes, S3-compatible) · Gmail SMTP (email; Resend once a domain exists).
+Backend (in progress — skeleton, database and auth built; the other routes follow): Node + Express 5 + TypeScript · Prisma 7 (`@prisma/adapter-pg`) · PostgreSQL 18 (Neon, Singapore) · Custom JWT (httpOnly cookie, 1 day) + bcryptjs · Cloudflare Turnstile (CAPTCHA) · Backblaze B2 (resumes, S3-compatible) · Gmail SMTP (email; Resend once a domain exists).
 
 AI (planned): Google Gemini `gemini-3.5-flash-lite` for resume scoring and exam OCR, called only from the backend.
 
-Tooling: **bun** for installs, scripts and local runs (no npm) · Vitest + React Testing Library for the client (320 tests; MSW since B4) · `bun test` + Supertest on the server (179 tests, incl. normal + edge scenarios for every table).
+Tooling: **bun** for installs, scripts and local runs (no npm) · Vitest + React Testing Library for the client (329 tests; MSW since B4) · `bun test` + Supertest on the server (268 tests, incl. normal + edge scenarios for every table and the auth routes).
 
 Hosting: Vercel for frontend **and** backend (Express as Vercel Functions, region Singapore) · Neon (DB) · Backblaze B2 (files) · GitHub (source). Setup: [env-setup.md](env-setup.md).
 
@@ -261,7 +261,7 @@ The UML set in `Resources/UML` (use case, activity, sequence and class diagrams,
 | 6 | Candidate notified on stage change | Same, plus candidates moved because a stage was removed, and applicants rejected at close (with a reason) | Follows #1 and #3 |
 | 7 | Resume scoring not modelled | **AI scoring**: a general score (candidate-visible) and a per-application match score (recruiter/admin only) with a score filter | New requirement |
 | 8 | Guest diagram: no public recruiter signup; admin creates recruiters | **Company-aware recruiter signup** *and* admin creation: a signup is matched to an active or pending company (website → name → LinkedIn page; no match = refused), verified by an email code and approved by **that company's admin**, with impersonation flags; an admin-created recruiter verifies their email and sets their own password at first login | Companies bring their own team; the admin stays in control |
-| 9 | Email verification before login; no demo accounts | **Email verification built** (6-digit code, 10 min, 5 tries, resend after 60 s) for every account; demo emails appear in the Dev inbox (mock). 1-click demo logins kept for candidate/recruiter/admin until the backend — never for the super-admin | S1 — stops email squatting |
+| 9 | Email verification before login; no demo accounts | **Email verification built** (6-digit code, 10 min, 5 tries, resend after 60 s) for every account; signup emails appear in the Dev inbox (mock) until B7. **No demo logins:** the 1-click buttons and the role switcher were removed when login moved to the server (B5) — the dev database's demo accounts log in by typing their password; never one for the super-admin | S1 — stops email squatting |
 | 10 | Save Job, Schedule Interview, Email Candidate, Export, Change Password, Delete Account | Not built yet (Change Password planned in B17) | Out of this phase's scope |
 | 11 | Notifications in-app only | In-app everywhere; signup/approval emails built (mock outbox → real Gmail in B7); event emails in B15 | Approvals need email: the applicant can't log in yet |
 | 12 | No exams and no result import | **Exam stage type** with per-stage config; Excel/CSV import with mapping, matching (ID → email → name), preview and confirm; attempts kept; nothing auto-moves. PDF/OCR simulated until B14 | Campus/exam hiring |

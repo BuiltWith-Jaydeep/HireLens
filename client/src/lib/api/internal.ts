@@ -258,6 +258,11 @@ export function isoIn(msFromNow: number): string {
   return new Date(Date.now() + msFromNow).toISOString();
 }
 
+/** When a rejected email / website may apply again (rejectCooldownHours). */
+export function cooldownEnd(fromIso: string): number {
+  return +new Date(fromIso) + hours(db.settings.rejectCooldownHours);
+}
+
 /** A fresh 6-digit code (backend: crypto.randomInt, stored hashed). */
 function sixDigits(): string {
   return String(Math.floor(Math.random() * 1_000_000)).padStart(6, "0");

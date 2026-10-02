@@ -8,7 +8,7 @@
 > (auth, companies, approvals — the most detailed spec) · [architecture.md](architecture.md) (how) ·
 > [rules.md](rules.md) (do/avoid + UX rules) · [env-setup.md](env-setup.md) (every outside service,
 > already created and tested) · [pages-and-dataflow.md](pages-and-dataflow.md) · [design.md](design.md).
-> **Last updated:** 2026-10-02 (B4 built — "As built" notes under Phases B3 and B4) · 2026-09-30 (re-planned: domain-by-domain switch, uploads early, clean production)
+> **Last updated:** 2026-10-03 (B5 built — "As built" under Phase B5; the gate and invited setup moved into it; demo logins removed) · 2026-10-02 (B4 built — "As built" notes under Phases B3 and B4) · 2026-09-30 (re-planned: domain-by-domain switch, uploads early, clean production)
 
 ---
 
@@ -16,9 +16,9 @@
 
 | Area | State |
 |---|---|
-| Frontend (`client/`) | **Complete on a mock API** that already behaves like the backend must: per-job pipelines, Kanban, exams + import, AI scoring (mock), two-step closing, **multi-company tenancy, company/recruiter/candidate signups with email codes, approvals, super-admin, audit log, pipeline templates in "DB", hidden super-admin gate, Terms/Privacy**. 320 tests (Vitest + RTL; 305 from the frontend phase + 15 for B4) green; typecheck, lint (0 errors), build green. **HTTP layer + MSW fake server ready (B4, 2026-10-02)** — no adapter switched yet. |
+| Frontend (`client/`) | **Complete on a mock API** that already behaves like the backend must: per-job pipelines, Kanban, exams + import, AI scoring (mock), two-step closing, **multi-company tenancy, company/recruiter/candidate signups with email codes, approvals, super-admin, audit log, pipeline templates in "DB", hidden super-admin gate, Terms/Privacy**. 329 tests (Vitest + RTL; 305 from the frontend phase + 15 for B4 + 9 for B5) green; typecheck, lint (0 errors), build green. HTTP layer + MSW fake server (B4). **Login, session, invited setup and the hidden gate run on the server (B5, 2026-10-03)**; every other domain is still on the in-app mock. |
 | Mock "database" | `client/src/lib/api/store.ts` — every key is a table; seeds in `shared/demo/` (`mockData.ts` + `mockPlatform.ts` + `baseData.ts`, shared with the server seeds since B3). Resets on reload. |
-| Backend (`server/`) | **Skeleton (B1) + database (B3, 2026-10-02):** Express 5 app factory, env check, error shape, `validate`, `/api/health` with a DB ping; Prisma 7 schema (27 tables) migrated on Neon `dev`, base + demo seeds, enum mapper, id helper; 179 tests (incl. normal + edge scenarios for every table). No domain routes yet. |
+| Backend (`server/`) | **Skeleton (B1) + database (B3, 2026-10-02):** Express 5 app factory, env check, error shape, `validate`, `/api/health` with a DB ping; Prisma 7 schema (27 tables) migrated on Neon `dev`, base + demo seeds, enum mapper, id helper. **Auth (B5, 2026-10-03):** login, logout, session, RBAC guards + company scope, login rate limit, invited setup, the hidden gate. 268 tests (incl. normal + edge scenarios for every table, and 89 for auth). |
 | Outside services | All created and tested (Neon `production` + `dev` + `test`, Backblaze B2, Gmail SMTP, Resend key, Gemini `gemini-3.5-flash-lite`, Turnstile, Vercel project `hire-lens`) — [env-setup.md](env-setup.md). |
 | Hosting decision | **Vercel for frontend AND backend** (Express as Vercel Functions, `sin1`), Neon Postgres (Singapore), Backblaze B2 (files), Gmail SMTP (email) — architecture.md §1. |
 | Who builds | **Claude, one phase per chat**; the owner reviews and commits after each phase. |
@@ -44,7 +44,7 @@
 | File uploads | **Early** (B6), right after auth, so logos and resumes are real B2 files from the first real signup. No temporary columns. |
 | Production data | **Clean platform:** production gets only the base seed (super-admin, industries, global templates, settings, lookups). The demo world is for Neon `dev` only. |
 | Super-admin identity | Seeded from `SUPERADMIN_EMAIL` + `SUPERADMIN_NAME` (server env). Local dev falls back to `rhea@hirelens.app` / Rhea Menon; production refuses to seed without them. |
-| Demo logins | **Removed everywhere** in B18 (buttons + role switcher). Dev demo accounts keep known passwords in a private note. |
+| Demo logins | **Removed in B5** (2026-10-03, buttons + role switcher — real sessions made both impossible without shipping a password to the browser). Dev demo accounts share `DEMO_PASSWORD` (server/.env), typed by hand. |
 | Security extensions | **S2** (recruiter email domain must match the company website, super-admin override) is built in B17, plus password reset/change and admin transfer. S4, S6, S9, S11, S13 stay "not planned". |
 | Untracked tool files | `.claude/`, `.mcp.json`, `skills-lock.json` → `.gitignore` (B0). |
 
@@ -57,7 +57,7 @@
    with the exact error messages the UI expects. Port the rule, keep the message.
 2. **Pages don't change.** Only adapter internals change (mock → `fetch`). If a page must change,
    the adapter signature was wrong — fix the signature once, everywhere. **Planned exceptions only:**
-   Dev inbox removal (B7), Turnstile widget on public forms (B18), demo-login removal (B18),
+   Dev inbox removal (B7), Turnstile widget on public forms (B18), demo-login removal (done in B5),
    `/forgot-password` + change-password wiring (B17), super-admin lookups/settings pages (B17).
 3. **The server is the only source of truth for security.** Frontend role gating is UX. Every route:
    `requireAuth` → `requireRole` → **company scope** (the actor's `companyId` from the cookie,
@@ -74,7 +74,7 @@
    (signup-and-approval-flow.md §13–§14).
 8. **Secrets stay on the server.** Once the backend exists the only client variables are
    `VITE_API_BASE_URL`, `VITE_TURNSTILE_SITE_KEY`, `VITE_SUPPORT_EMAIL`
-   (`VITE_SUPERADMIN_PASSPHRASE_SHA256` is **deleted** in B8).
+   (`VITE_SUPERADMIN_PASSPHRASE_SHA256` was **deleted** in B5, with the gate's move to the server).
 9. **Green bar before handing a phase back:** client `bun run test`, `bun run typecheck`,
    `bun run lint`, `bun run build`; server `bun test`, `bun run typecheck`.
 10. **Error body shape** (server → client), everywhere: `{ "error": { "message", "action"?, "code"?, "data"? } }`
@@ -115,10 +115,10 @@
 
 | Phase | Client adapters (`client/src/lib/api/`) switched to HTTP | Server routes |
 |---|---|---|
-| B5 | `auth.ts`: `signInWithPassword`, sign-out, session restore · `users.ts`: `getAccountStatus` | `/api/auth/{login,logout,me}`, `/api/me/account-status` |
+| B5 ✅ | `auth.ts`: `signInWithPassword`, `signOutSession`, `getSession`, `completeAccountSetup`, `resendSetupCode`, `unlockSuperAdmin` · `users.ts`: `getAccountStatus` | `/api/auth/{login,logout,me,setup,setup/resend,superadmin}`, `/api/me/account-status` |
 | B6 | `upload.ts` (presigned PUT with real progress) · `users.ts`: `getProfile`, `updateProfile`, `updateResume` (+ interim scoring) | `/api/uploads/*`, `/api/files/*`, `/api/me/profile`, `/api/me/resume` |
-| B7 | `auth.ts`: `registerCandidate`, `registerCompany`, `requestRecruiterAccess`, `sendVerificationCode`, `verifyEmail`, `completeAccountSetup`, `resendSetupCode`, `getSignupOptions`; **`getOutbox` + Dev inbox deleted** | `/api/auth/{signup,company-signup,recruiter-requests,verify-email/send,verify-email,setup,setup/resend}`, `/api/lookups/signup`, `/api/internal/sweep` |
-| B8 | `access.ts`, `companies.ts`, `superadmin.ts`, `templates.ts`, `audit.ts`, `notifications.ts`, `auth.ts`: `unlockSuperAdmin` | `/api/admin/{recruiter-requests,company}`, `/api/super/*`, `/api/templates`, `/api/audit`, `/api/notifications`, `/api/auth/superadmin` |
+| B7 | `auth.ts`: `registerCandidate`, `registerCompany`, `requestRecruiterAccess`, `sendVerificationCode`, `verifyEmail`, `getSignupOptions`; **`getOutbox` + Dev inbox deleted** (setup moved to B5) | `/api/auth/{signup,company-signup,recruiter-requests,verify-email/send,verify-email}`, `/api/lookups/signup`, `/api/internal/sweep` |
+| B8 | `access.ts`, `companies.ts`, `superadmin.ts`, `templates.ts`, `audit.ts`, `notifications.ts` (the gate moved to B5) | `/api/admin/{recruiter-requests,company}`, `/api/super/*`, `/api/templates`, `/api/audit`, `/api/notifications` |
 | B9 | `users.ts`: team functions (`getUsers`, `getRecruiters`, `getRecruiter`, `createRecruiter`, `updateRecruiter`, `resetRecruiterPassword`, `setUserStatus`, `deleteRecruiter`) | `/api/admin/users`, `/api/admin/recruiters/*` |
 | B10 | `jobs.ts` | `/api/jobs/*`, `/api/admin/jobs/*` |
 | B11 | `applications.ts`, `evaluations.ts` | `/api/applications/*`, `/api/jobs/:id/applications`, `/api/evaluations/*` |
@@ -136,6 +136,13 @@ approved for real who then creates a job on the mocked jobs domain). Deleted in 
 only in memory and resets on reload; notices produced by a still-mocked domain don't reach the real
 notifications list (B8+); a user created for real appears in a still-mocked list only after they
 sign in once. Each gap closes when its domain switches. Test a domain's rules in its own phase.
+
+**Gaps between B5 and B7 (login is real, signups are not):** (1) an account created by a signup in
+the dev app lives only in the browser's memory — after verifying its email it is signed out, and it
+can't log in on the server; (2) a login that answers `verify-email` opens `/verify-email`, which still
+runs on the mock and can't finish for a server account (no seeded account is in that state); (3) a
+recruiter created by an admin in the dev app (B9, still mock) exists only in memory. Every account
+that exists in Postgres logs in for real, including an invited one (setup is on the server).
 
 ---
 
@@ -328,7 +335,7 @@ env-setup.md §8). Owner decisions of 2026-10-01 are marked ★.
   database never generates one.
 - ★ **Demo data lives in `shared/demo/`** (one copy for the client mock and the server seed).
   B16 moves it to the fake server together with the rest of the mock.
-- ★ **One `DEMO_PASSWORD`** (server/.env) for every demo account — B5's demo buttons use it.
+- ★ **One `DEMO_PASSWORD`** (server/.env) for every demo account — typed on `/login` since B5 (the demo buttons were removed).
 - ★ **Seeds are add-only**; `db:reset:dev` + `db:seed` gives a pristine demo world.
 - ★ **Production guard** = `NODE_ENV=production` or the `environment = "production"` marker row.
 - ★ **Server tests run on the Neon `test` branch and wipe it** (changed 2026-10-02: they used to wipe `dev`; now `TEST_DATABASE_URL` / `TEST_DIRECT_URL`, swapped in by `test/helpers/env.ts` — `dev` is localhost only) (`test/helpers/db.ts`: call
@@ -424,8 +431,8 @@ login, sign-out and session restore run on the server.
 5. Rate limits (counters in `RateLimit`, per IP + email): login 5 per 15 min, then locked 15 min.
 6. **Switch the client** (§3 row B5): adapters → `http`; `sessionStore` restores the session with
    `GET /api/auth/me` on app start (RoleRoute shows a small loader meanwhile); mock bodies → fake
-   server + MSW handlers. The demo buttons now log in with the demo passwords from the private note
-   (they stay until B18).
+   server + MSW handlers. ~~The demo buttons now log in with the demo passwords from the private note
+   (they stay until B18).~~ Superseded — see "As built": the buttons and the switcher were removed.
 
 **Automated tests (Supertest)**
 - Each login state → its status + `code` (active, unverified → `verify-email`, invited →
@@ -449,6 +456,64 @@ login, sign-out and session restore run on the server.
 
 **Done when:** every seeded state behaves as §8 against Postgres; tests green.
 **Docs to update:** signup-and-approval-flow.md §16 (routes built), architecture.md §9.1b, memory.md.
+
+**As built (2026-10-03) — what later phases must know** (detail: architecture.md §9.1b).
+Owner decisions of 2026-10-03 are marked ★.
+- ★ **Scope grew by two pieces pulled forward:** the **hidden gate on the server** (was B8 item 6) and
+  an **invited recruiter's setup** — `POST /api/auth/setup`, `/setup/resend` and the hashed-code
+  service (was B7 items 2 and 4). Reason: once login is real, anything that still signs in through
+  the mock has no server cookie and is signed out on the first API call. **Not** pulled forward:
+  `verify-email` routes, the three signups, real email (all B7).
+- **Routes:** `POST /api/auth/login` · `POST /api/auth/logout` · `GET /api/auth/me` ·
+  `GET /api/me/account-status` · `POST /api/auth/setup` · `POST /api/auth/setup/resend` ·
+  `POST /api/auth/superadmin`. Login, setup, the gate and `/auth/me` all answer
+  `{ user, company }` (the company feeds `bridgeSession`).
+- **Server layout:** `routes/{auth,me}.ts` (thin) → `services/{login,setup,gate,accountStatus}.ts`
+  (the rules, ported from the mock) → `lib/{session,password,rateLimit,codes,email,audit,accounts,settings}.ts`.
+  `middleware/requireAuth.ts` exports `requireAuth`, `requireRole(...)`, `requireCompanyMember`,
+  `requireCompanyAdmin`, `requireSuperAdmin`, `actorOf(res)` and `assertSameCompany(actor, row.companyId)`.
+  **Every later route:** guard → load the row → `assertSameCompany` (another company = the same 404
+  as a missing id) → Zod. The actor is `actorOf(res)` — never an id from the request.
+- **Session:** cookie `hl_session`, httpOnly, `SameSite=Lax`, `Path=/`, `Secure` in production and on
+  every Vercel deployment (`VERCEL` is set there; `NODE_ENV` is not), lifetime = `JWT_EXPIRES_IN`.
+  JWT HS256 (pinned), `iss`/`aud` checked, payload `{ sub, role, companyId, tv }`. **Only `sub` and
+  `tv` are trusted**: role, company and status are read from the database on every request.
+- ★ **Logout bumps `tokenVersion`** — a copied cookie dies at once, and the user is signed out on
+  every device. Setup completion bumps it too.
+- ★ **Login rate limit:** 5 wrong tries per email in 15 min → that email locked 15 min (unknown
+  emails are counted too); 20 wrong tries per IP in 15 min → that IP locked 15 min. A successful
+  login clears the email counter. `429` + `Retry-After`. Constants in `lib/rateLimit.ts`. The IP is
+  `req.ip`; `trust proxy` is on only behind Vercel, so a hand-written `X-Forwarded-For` is ignored.
+- ★ **Same-origin check** (`middleware/sameOrigin.ts`) on every non-GET `/api` request: a browser's
+  `Origin` must be this site, and a body must be JSON (`415` otherwise). No `cors` package.
+- **`GET /api/me/account-status`** answers `{ status }` — `active`, `disabled`, `invited`, `pending`,
+  `rejected`, `deleted`, `company-disabled` or `missing` — for a genuinely signed cookie, so the
+  person is told why. Everything else (`requireAuth`) answers one `401` that says nothing.
+  ★ The client asks on page load and on **every route change**.
+- **Codes** (`lib/codes.ts`): `crypto.randomInt`, stored as an HMAC keyed with the server secret,
+  TTL / attempts / resend wait from `PlatformSetting`. `issueCode`, `tryIssueCode`, `checkCode`
+  (counts a wrong try), `useCode` (inside the caller's transaction). **B7 reuses these** for
+  `verify-email`. `lib/email.ts → sendEmail` only writes `EmailLog` (status `logged`) today —
+  **B7 puts SMTP behind the same function**. ★ In local development the code is also printed in the
+  server terminal (never in test or production).
+- **Setup ticket:** a random token; only its SHA-256 is stored (`SetupTicket.id`), 30 minutes.
+- **Gate:** `SUPERADMIN_PASSPHRASE_HASH` holds the bcrypt hash **base64-encoded** (a bcrypt hash is
+  full of `$`, which `.env` loaders expand) — `bun run gate:hash` prints the line. Empty = the gate
+  never opens. 3 wrong tries → 5 min (settings), plus 10 wrong tries per IP in 15 min. ★ Audited:
+  `superadmin.login`, `superadmin.login-failed`, `superadmin.gate-locked` (never what was typed).
+  `VITE_SUPERADMIN_PASSPHRASE_SHA256`, `lib/crypto/sha256.ts` and its config getter are deleted.
+- ★ **Demo logins and the role switcher are removed** (was B18). Log in by typing a demo email and
+  `DEMO_PASSWORD`. Tests get their users from `test/fixtures.ts` (`DEMO_USERS`).
+- **Client:** `sessionStore` no longer persists anything — the user comes from `GET /api/auth/me` on
+  page load (`QueryProvider`), `RoleRoute` shows a loader until then. New adapters `getSession()`
+  and `signOutSession()`; `getAccountStatus()` takes no id. The moved mock bodies are in
+  `test/fake-server/auth.ts`; a test sets the fake gate with `setFakeGatePassphrase(…)`.
+- **Not done here (deliberately):** the expiry sweep at login (B7), Turnstile (B18), demo aliases on
+  the server (they exist only in the fake server), "Remember me" (★ stays cosmetic: always 1 day).
+- **A request URL containing a NUL (`%00`) answers 400** for every `/api` route (`routes/index.ts`)
+  — found by the hostile-id test: it reached Postgres and came back as a 500.
+- ★ **The live Vercel site is frozen** on a branch from before B5 (it has no API until B19), so
+  `main` can move on. Unfreeze in B19.
 
 ---
 
@@ -517,14 +582,14 @@ signup function, `verifyEmail`, `completeAccountSetup`, `getSignupOptions`); `in
    Nodemailer over Gmail SMTP; every message written to `EmailLog`; sent **after** the transaction
    commits (`waitUntil` on Vercel); a failed send never fails the request. Simple branded HTML per
    `EmailKind`; links use the hash router (`/#/verify-email?email=…`).
-2. Codes: 6 digits via `crypto.randomInt`, **stored hashed**; TTL, attempts and resend wait from
+2. Codes: the service exists since B5 (`lib/codes.ts` — reuse `issueCode` / `checkCode` / `useCode`): 6 digits via `crypto.randomInt`, **stored hashed**; TTL, attempts and resend wait from
    `PlatformSetting`. `POST /api/auth/verify-email/send` (never reveals whether the email exists) and
    `POST /api/auth/verify-email` (returns `companyPending` like the mock).
 3. `POST /api/auth/signup` (candidate) · `POST /api/auth/company-signup` ·
    `POST /api/auth/recruiter-requests` — matching from `@shared/company` with lookups **read from the
    DB**; `claimEmail` rules; flags computed at creation; audit rows; logo/resume claim (B6); one
    transaction each. `GET /api/lookups/signup` (industries, sizes, designations).
-4. Invited setup: `SetupTicket` (hashed, 30 min); `POST /api/auth/setup/resend`, `POST /api/auth/setup`.
+4. ~~Invited setup~~ — **built in B5** (`services/setup.ts`). Here it only starts sending its code by real email, which comes for free once `sendEmail` sends.
 5. Expiry: `sweepExpired` as a service called on the relevant reads **and** a daily Vercel Cron
    (`vercel.json` → `POST /api/internal/sweep`, header `Authorization: Bearer ${CRON_SECRET}`),
    incl. the cascade that closes join requests of a rejected/expired pending company, and unclaimed
@@ -574,7 +639,7 @@ signup-and-approval-flow.md §9–§12 and §16–§18.
 4. Audit: `GET /api/audit?q=` (company rows for an admin, all rows for the super-admin), written in
    the same transaction as the change; never candidate data.
 5. Notifications: `GET /api/notifications`, mark read / unread / all read (own only).
-6. **Hidden gate on the server:** `POST /api/auth/superadmin` compares the passphrase with a
+6. **Hidden gate on the server — built in B5** (`services/gate.ts`; what remains for B18 is Turnstile). As specified: `POST /api/auth/superadmin` compares the passphrase with a
    **bcrypt** hash in `SUPERADMIN_PASSPHRASE_HASH` (generate with a one-off `bun -e` command, never
    commit, never write the passphrase to a file); `SuperadminGate` counter (3 tries → 5 min); rate
    limit per IP; same silent failure for wrong / locked. Then **delete
@@ -831,7 +896,7 @@ built), rules.md, prd.md, memory.md.
 demo role switcher in `layouts/AppShell.tsx`, env-setup.md §5 (Turnstile).
 
 **Build**
-1. **Remove** the 1-click demo logins and the demo role switcher everywhere (owner decision).
+1. ~~Remove the 1-click demo logins and the demo role switcher~~ — **done in B5**.
 2. Turnstile widget on login, all signups, code send, forgot password and the gate; server verifies
    the token (skipped only when `NODE_ENV=test`).
 3. Rate limits on every public write (signups, code send, gate, login, forgot, guest presign).
@@ -902,10 +967,10 @@ codes, approvals + flags, hidden gate and why the passphrase is only a server-si
 - [x] B4 client `http.ts` + MSW fake server + transition bridge
 
 **Domain by domain (B5–B15)** — each also switches its client adapters
-- [ ] B5 login, sessions, `tokenVersion`, RBAC + company scope
+- [x] B5 login, sessions, `tokenVersion`, RBAC + company scope (+ invited setup and the server-side gate, pulled forward; demo logins removed)
 - [ ] B6 B2 uploads (logos, resumes) + candidate profile
-- [ ] B7 real emails + hashed codes + 3 signups + setup + expiry cron; Dev inbox deleted
-- [ ] B8 approvals, company profile/changes, super-admin, templates, audit, notifications, server-side gate
+- [ ] B7 real emails + 3 signups + verify-email + expiry cron; Dev inbox deleted (hashed codes and setup: done in B5)
+- [ ] B8 approvals, company profile/changes, super-admin, templates, audit, notifications (server-side gate: done in B5)
 - [ ] B9 team management
 - [ ] B10 jobs & pipelines
 - [ ] B11 applications, moves, evaluations
@@ -917,7 +982,7 @@ codes, approvals + flags, hidden gate and why the passphrase is only a server-si
 **Finish (B16–B20)**
 - [ ] B16 in-app mock retired (test-only fake server)
 - [ ] B17 password reset/change, admin transfer, S2, lookups/settings UI
-- [ ] B18 demo logins removed, Turnstile, rate limits, security review
+- [ ] B18 Turnstile, rate limits on every public write, security review (demo logins removed: done in B5)
 - [ ] B19 deployed on Vercel, clean production, smoke-tested live
 - [ ] B20 docs + viva notes
 
@@ -937,7 +1002,7 @@ The UML set in `Resources/UML` (use case, activity, sequence and class diagrams,
 | 6 | Candidate notified on stage change | Same, plus candidates moved because a stage was removed, and applicants rejected at close (with a reason) | Follows #1 and #3 |
 | 7 | Resume scoring not modelled | **AI scoring**: a general score (candidate-visible) and a per-application match score (recruiter/admin only) with a score filter | New requirement |
 | 8 | Guest diagram: no public recruiter signup; admin creates recruiters | **Company-aware recruiter signup** *and* admin creation: a signup is matched to an active or pending company (website → name → LinkedIn page; no match = refused), verified by an email code and approved by **that company's admin**, with impersonation flags; an admin-created recruiter verifies their email and sets their own password at first login | Companies bring their own team; the admin stays in control |
-| 9 | Email verification before login; no demo accounts | **Email verification built** (6-digit code, 10 min, 5 tries, resend after 60 s) for every account; demo emails appear in the Dev inbox (mock). 1-click demo logins kept for candidate/recruiter/admin until the backend — never for the super-admin | S1 — stops email squatting |
+| 9 | Email verification before login; no demo accounts | **Email verification built** (6-digit code, 10 min, 5 tries, resend after 60 s) for every account; signup emails appear in the Dev inbox (mock) until B7. **No demo logins:** the 1-click buttons and the role switcher were removed when login moved to the server (B5) — the dev database's demo accounts log in by typing their password; never one for the super-admin | S1 — stops email squatting |
 | 10 | Save Job, Schedule Interview, Email Candidate, Export, Change Password, Delete Account | Not built yet (Change Password planned in B17) | Out of this phase's scope |
 | 11 | Notifications in-app only | In-app everywhere; signup/approval emails built (mock outbox → real Gmail in B7); event emails in B15 | Approvals need email: the applicant can't log in yet |
 | 12 | No exams and no result import | **Exam stage type** with per-stage config; Excel/CSV import with mapping, matching (ID → email → name), preview and confirm; attempts kept; nothing auto-moves. PDF/OCR simulated until B14 | Campus/exam hiring |

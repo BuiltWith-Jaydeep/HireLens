@@ -1,8 +1,8 @@
+import { fakeAccountStatus } from "../../test/fake-server/auth";
 import { describe, expect, it } from "vitest";
 import {
   createRecruiter,
   deleteRecruiter,
-  getAccountStatus,
   getAllJobs,
   getNotifications,
   getProfile,
@@ -49,25 +49,25 @@ describe("company admin → recruiter management (UML 3.2.6, company-scoped)", (
   it("disabling requires reassigning EVERY non-closed job (drafts too) to an ACTIVE recruiter of the company", async () => {
     // Amit owns published jobs and one draft.
     await expect(setUserStatus(NEHA, "u-rec-1", "disabled")).rejects.toThrow(/Reassign them/);
-    expect(await getAccountStatus("u-rec-1")).toBe("active");
+    expect(await fakeAccountStatus("u-rec-1")).toBe("active");
     await expect(setUserStatus(NEHA, "u-rec-1", "disabled", "u-rec-4")).rejects.toThrow(/active recruiter of your company/); // Farhan: disabled
     await expect(setUserStatus(NEHA, "u-rec-1", "disabled", "u-rec-3")).rejects.toThrow(/active recruiter of your company/); // Rajesh: invited
     await expect(setUserStatus(NEHA, "u-rec-1", "disabled", "u-rec-5")).rejects.toThrow(/active recruiter of your company/); // Sanjay: other company
 
     await setUserStatus(NEHA, "u-rec-1", "disabled", "u-rec-2");
-    expect(await getAccountStatus("u-rec-1")).toBe("disabled");
+    expect(await fakeAccountStatus("u-rec-1")).toBe("disabled");
     expect(await getAllJobs(NEHA, { ownerId: "u-rec-1", status: "published" })).toHaveLength(0);
     expect(await getAllJobs(NEHA, { ownerId: "u-rec-1", status: "draft" })).toHaveLength(0);
     expect((await getAllJobs(NEHA, { ownerId: "u-rec-2", status: "draft" })).length).toBe(1);
     expect((await getNotifications("u-rec-2"))[0].kind).toBe("job-reassigned");
 
     await setUserStatus(NEHA, "u-rec-1", "active");
-    expect(await getAccountStatus("u-rec-1")).toBe("active");
+    expect(await fakeAccountStatus("u-rec-1")).toBe("active");
   });
 
   it("disables a recruiter with no open jobs directly", async () => {
     await setUserStatus(NEHA, "u-rec-3", "disabled");
-    expect(await getAccountStatus("u-rec-3")).toBe("disabled");
+    expect(await fakeAccountStatus("u-rec-3")).toBe("disabled");
   });
 
   it("can't disable an admin or a candidate", async () => {
@@ -82,7 +82,7 @@ describe("company admin → recruiter management (UML 3.2.6, company-scoped)", (
 
     await deleteRecruiter(NEHA, "u-rec-2", "u-rec-1");
     expect((await getUsers(NEHA)).some((u) => u.id === "u-rec-2")).toBe(false);
-    expect(await getAccountStatus("u-rec-2")).toBe("deleted");
+    expect(await fakeAccountStatus("u-rec-2")).toBe("deleted");
     const moved = await getAllJobs(NEHA, { ownerId: "u-rec-1" });
     expect(moved.map((j) => j.id)).toEqual(expect.arrayContaining(["job-3", "job-4"]));
     // History stays with the deleted recruiter.

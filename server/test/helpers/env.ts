@@ -19,3 +19,10 @@ if (pooled === process.env.DATABASE_URL || direct === process.env.DIRECT_URL) {
 
 process.env.DATABASE_URL = pooled;
 process.env.DIRECT_URL = direct;
+
+// The hidden gate's passphrase for the tests (never a real one). Cost 4 keeps
+// the bcrypt comparison fast; the value is base64-encoded like `bun run gate:hash` prints it.
+import bcrypt from "bcryptjs";
+
+export const TEST_GATE_PASSPHRASE = "test gate passphrase 42!";
+process.env.SUPERADMIN_PASSPHRASE_HASH = Buffer.from(bcrypt.hashSync(TEST_GATE_PASSPHRASE, 4), "utf8").toString("base64");

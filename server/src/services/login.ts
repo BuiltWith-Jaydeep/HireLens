@@ -1,0 +1,184 @@
+// POST /api/auth/login — the rules of signup-and-approval-flow.md §8.1, ported
+// from the mock's signInWithPassword (same order, same messages):
+//   1. unknown email, the super-admin and a wrong password all get the SAME
+//      "Invalid credentials" (and take the same time);
+//   2. only after the password matched is the account's state revealed.
+import { createHash, randomBytes } from "node:crypto";
+import type { LoginInput } from "@shared/validation/auth.js";
+import { companyIsDisabled, findLiveUserByEmail, type UserWithCompany } from "../lib/accounts.js";
+import { tryIssueCode } from "../lib/codes.js";
+import { prisma } from "../lib/db.js";
+import { HttpError } from "../lib/errors.js";
+import { verifyPassword } from "../lib/password.js";
+import {
+  clearFailures,
+  limitKey,
+  lockedUntil,
+  LOGIN_EMAIL_RULE,
+  LOGIN_IP_RULE,
+  recordFailure,
+} from "../lib/rateLimit.js";
+import { getSettings } from "../lib/settings.js";
+
+const SETUP_TICKET_MINUTES = 30;
+
+const invalid = () =>
+  new HttpError(401, "Invalid credentials.", "Check your email and password, then try again.");
+
+function tooManyAttempts(until: Date): HttpError {
+  const seconds = Math.max(1, Math.ceil((until.getTime() - Date.now()) / 1000));
+  const minutes = Math.ceil(seconds / 60);
+  const err = new HttpError(
+    429,
+    "Too many failed login attempts.",
+    `Wait ${minutes} minute${minutes === 1 ? "" : "s"}, then try again.`
+  );
+  err.retryAfter = seconds;
+  return err;
+}
+
+/** Dates in messages are written for the people who read them: India. */
+const dateTime = new Intl.DateTimeFormat("en-IN", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+  timeZone: "Asia/Kolkata",
+});
+const formatDateTime = (d: Date) => `${dateTime.format(d)} IST`;
+
+/** The user's newest signup request (not company changes). */
+function latestSignupRequest(userId: string) {
+  return prisma.accessRequest.findFirst({
+    where: { userId, kind: { not: "company_change" } },
+    orderBy: { createdAt: "desc" },
+  });
+}
+
+/** The id a setup ticket is stored under: the hash of the token the browser holds. */
+export function setupTicketId(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+/** Refuse a login with a message that says exactly what to do next. */
+async function refuseForStatus(user: UserWithCompany): Promise<void> {
+  const company = user.company;
+
+  if (user.status === "pending") {
+    const req = await latestSignupRequest(user.id);
+    if (req?.status === "unverified") {
+      await tryIssueCode(user, "verify-email");
+      throw new HttpError(
+        403,
+        "Verify your email to finish signing up.",
+        `We've sent a 6-digit code to ${user.email}.`,
+        "verify-email",
+        { email: user.email }
+      );
+    }
+    throw new HttpError(
+      403,
+      user.role === "admin"
+        ? `Your company registration for ${company?.name ?? "your company"} is waiting for HireLens review.`
+        : `Your request to join ${company?.name ?? "the company"} is waiting for its admin's approval.`,
+      "You'll get an email as soon as it's decided — then log in here.",
+      "pending-approval"
+    );
+  }
+
+  if (user.status === "rejected") {
+    const req = await latestSignupRequest(user.id);
+    const { rejectCooldownHours } = await getSettings();
+    const until = new Date((req?.reviewedAt ?? user.createdAt).getTime() + rejectCooldownHours * 3_600_000);
+    throw new HttpError(
+      403,
+      `Your ${user.role === "admin" ? "company registration" : "request to join"}${company ? ` ${company.name}` : ""} was not approved.${req?.rejectionReason ? ` Reason: ${req.rejectionReason}` : ""}`,
+      until.getTime() > Date.now() ? `You can apply again after ${formatDateTime(until)}.` : "You can sign up again now.",
+      "request-rejected"
+    );
+  }
+
+  if (user.status === "disabled") {
+    throw new HttpError(
+      403,
+      "This account has been disabled, so you can't log in.",
+      user.role === "candidate"
+        ? "Contact HireLens support to have it re-enabled."
+        : "Contact your company's HireLens admin to have it re-enabled."
+    );
+  }
+
+  if (companyIsDisabled(user)) {
+    throw new HttpError(
+      403,
+      `${company!.name}'s HireLens account is disabled, so its team can't log in.`,
+      "Your company's admin can contact HireLens support.",
+      "company-disabled"
+    );
+  }
+}
+
+/**
+ * Checks the credentials and the account's state. Returns the user who may
+ * be signed in; every other outcome is an HttpError.
+ */
+export async function login(input: LoginInput, ip: string): Promise<UserWithCompany> {
+  const emailKey = limitKey.loginEmail(input.email);
+  const ipKey = limitKey.loginIp(ip);
+
+  // A locked email or address is refused before the password is even looked at
+  // — the right password too, until the lock ends.
+  const locked = await lockedUntil([emailKey, ipKey]);
+  if (locked) throw tooManyAttempts(locked);
+
+  const found = await findLiveUserByEmail(input.email);
+  // The super-admin never logs in here: the hidden gate is its only door.
+  const user = found && found.role !== "superadmin" ? found : null;
+  const matches = await verifyPassword(input.password, user?.passwordHash);
+  if (!user || !matches) {
+    // Counted for unknown emails too, so the lockout never shows which exist.
+    await Promise.all([recordFailure(emailKey, LOGIN_EMAIL_RULE), recordFailure(ipKey, LOGIN_IP_RULE)]);
+    throw invalid();
+  }
+  await clearFailures(emailKey);
+
+  // Checked only after the password matched, so an account's state never
+  // leaks to a bad guess.
+  await refuseForStatus(user);
+
+  // An invited recruiter proves their email and picks a password first.
+  if (user.status === "invited") {
+    const token = randomBytes(32).toString("hex");
+    const now = new Date();
+    await prisma.setupTicket.create({
+      data: {
+        id: setupTicketId(token),
+        userId: user.id,
+        createdAt: now,
+        expiresAt: new Date(now.getTime() + SETUP_TICKET_MINUTES * 60_000),
+      },
+    });
+    await tryIssueCode(user, "account-setup");
+    throw new HttpError(
+      403,
+      "Finish setting up your account.",
+      `We've sent a 6-digit code to ${user.email}. Enter it and choose your own password.`,
+      "setup-account",
+      { email: user.email, ticket: token }
+    );
+  }
+
+  if (!user.emailVerifiedAt) {
+    await tryIssueCode(user, "verify-email");
+    throw new HttpError(
+      403,
+      "Verify your email before logging in.",
+      `We've sent a 6-digit code to ${user.email}.`,
+      "verify-email",
+      { email: user.email }
+    );
+  }
+
+  return user;
+}
