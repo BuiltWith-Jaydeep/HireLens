@@ -2,7 +2,7 @@
 
 > How to create every outside account the backend needs, and exactly which value goes
 > into which env variable. Companion to [architecture.md](architecture.md) and [memory.md](memory.md).
-> **Last updated:** 2026-10-03 (B7: `EMAIL_MODE` / `EMAIL_PROVIDER`, `CRON_SECRET`, Turnstile now checked, `GEMINI_API_KEYS` pool) · 2026-10-03 (B6: §2 CORS rule set, the `tmp/` lifecycle rule to add, `db:seed:files`, storage variables now required) · 2026-10-03 (B5: §7 the gate's hash moved to the server — `SUPERADMIN_PASSPHRASE_HASH`, `bun run gate:hash`; the client variable is gone) · 2026-10-02 (B3: §8 database commands and seeds; `DEMO_PASSWORD`, `SUPERADMIN_EMAIL`, `SUPERADMIN_NAME`) · 2026-09-29
+> **Last updated:** 2026-10-03 (B8: no new variable; the daily sweep also clears old read notifications) · 2026-10-03 (B7: `EMAIL_MODE` / `EMAIL_PROVIDER`, `CRON_SECRET`, Turnstile now checked, `GEMINI_API_KEYS` pool) · 2026-10-03 (B6: §2 CORS rule set, the `tmp/` lifecycle rule to add, `db:seed:files`, storage variables now required) · 2026-10-03 (B5: §7 the gate's hash moved to the server — `SUPERADMIN_PASSPHRASE_HASH`, `bun run gate:hash`; the client variable is gone) · 2026-10-02 (B3: §8 database commands and seeds; `DEMO_PASSWORD`, `SUPERADMIN_EMAIL`, `SUPERADMIN_NAME`) · 2026-09-29
 
 **Never paste a secret into chat, a commit or a screenshot.** Put values only into
 `server/.env` / `client/.env` (both git-ignored). `*.env.example` files hold names and dummy values only.
@@ -184,7 +184,7 @@ All from `server/`, all with **bun**. The Prisma CLI reads the **direct** URL (`
 | client | `VITE_TURNSTILE_SITE_KEY` | Turnstile §5 (test key preset) | no (public) |
 | client | `VITE_SUPPORT_EMAIL` | the contact shown on /terms and /privacy (placeholder `support@hirelens.app`) | no (public) |
 | server | `SUPERADMIN_PASSPHRASE_HASH` | from B5: the hidden gate's bcrypt hash, base64-encoded — printed by `bun run gate:hash` (§7). Empty = the gate never opens | **yes** |
-| server | `CRON_SECRET` | B7: protects `/api/internal/sweep` (the daily expiry sweep). 64 random hex characters; empty = the route answers 404 to everyone. Vercel Cron sends it as `Authorization: Bearer …` | **yes** |
+| server | `CRON_SECRET` | B7: protects `/api/internal/sweep` (the daily expiry sweep; since B8 it also deletes read notifications older than 90 days). 64 random hex characters; empty = the route answers 404 to everyone. Vercel Cron sends it as `Authorization: Bearer …` | **yes** |
 | server | `SUPERADMIN_EMAIL`, `SUPERADMIN_NAME` | from B3: the seeded super-admin (your own inbox — receives "new company waiting" emails). Dev falls back to `rhea@hirelens.app` / Rhea Menon; the production seed refuses to run without them (§8) | no (but personal — keep out of git) |
 | server | `DEMO_PASSWORD` | from B3: the one password of every demo account in dev/tests (§8). You choose it; never set it in Vercel | **yes** |
 

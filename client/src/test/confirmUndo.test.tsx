@@ -11,9 +11,9 @@ import ApplicationDetail from "../pages/candidate/ApplicationDetail";
 import NotificationsPage from "../pages/shared/NotificationsPage";
 import DashboardRouter from "../pages/DashboardRouter";
 import { renderApp } from "./render";
-import { getApplications, getNotifications } from "../lib/api";
+import { getApplications } from "../lib/api";
 import { sorted, validatePipeline } from "@shared/pipeline";
-import { GLOBAL_TEMPLATES, fromTemplate } from "./fixtures";
+import { GLOBAL_TEMPLATES, fromTemplate, notificationsOf } from "./fixtures";
 import type { PipelineStage, User } from "@shared/types";
 
 function Harness({ initial, occupancy }: { initial: PipelineStage[]; occupancy?: Record<string, number> }) {
@@ -123,21 +123,21 @@ describe("candidate: application ownership and declining an offer", () => {
       expect(app.stage.kind).toBe("declined");
       expect(app.declineReason).toBe("Accepted another offer");
     });
-    expect((await getNotifications("u-rec-1"))[0].kind).toBe("offer-declined");
+    expect((await notificationsOf("u-rec-1"))[0].kind).toBe("offer-declined");
   });
 });
 
 describe("notifications: mark all read can be undone", () => {
   it("restores exactly the ones that were unread", async () => {
     renderApp(<NotificationsPage />, { as: "recruiter", route: "/recruiter/notifications", path: "/recruiter/notifications" });
-    const before = (await getNotifications("u-rec-1")).filter((n) => !n.read).map((n) => n.id);
+    const before = (await notificationsOf("u-rec-1")).filter((n) => !n.read).map((n) => n.id);
     expect(before.length).toBeGreaterThan(0);
 
     await userEvent.click(await screen.findByRole("button", { name: "Mark all read" }));
-    await waitFor(async () => expect((await getNotifications("u-rec-1")).every((n) => n.read)).toBe(true));
+    await waitFor(async () => expect((await notificationsOf("u-rec-1")).every((n) => n.read)).toBe(true));
     await userEvent.click(await screen.findByRole("button", { name: /Undo/ }));
     await waitFor(async () =>
-      expect((await getNotifications("u-rec-1")).filter((n) => !n.read).map((n) => n.id).sort()).toEqual(
+      expect((await notificationsOf("u-rec-1")).filter((n) => !n.read).map((n) => n.id).sort()).toEqual(
         [...before].sort()
       )
     );

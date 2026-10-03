@@ -18,8 +18,12 @@ interface SessionState {
   /** False until the server has answered "who is signed in?" once. Route
    *  guards wait for it, so a refresh never flashes the login page. */
   hydrated: boolean;
+  /** Why the last session was ended for the user (disabled, expired…), so the
+   *  login page can say it. Null after a login or an ordinary sign-out. */
+  endedNotice: string | null;
   signIn: (user: User) => void;
-  signOut: () => void;
+  /** Pass a notice when the session was ended FOR the user, not by them. */
+  signOut: (notice?: string) => void;
   /** The answer of the start-up session check. Ignored if a login got there first. */
   restore: (user: User | null) => void;
 }
@@ -27,8 +31,9 @@ interface SessionState {
 export const useSessionStore = create<SessionState>()((set) => ({
   user: null,
   hydrated: false,
-  signIn: (user) => set({ user, hydrated: true }),
-  signOut: () => set({ user: null, hydrated: true }),
+  endedNotice: null,
+  signIn: (user) => set({ user, hydrated: true, endedNotice: null }),
+  signOut: (notice) => set({ user: null, hydrated: true, endedNotice: notice ?? null }),
   restore: (user) => set((s) => (s.hydrated ? s : { user, hydrated: true })),
 }));
 

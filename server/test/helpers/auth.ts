@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs";
 import type { Express } from "express";
 import request from "supertest";
 import type { Prisma } from "../../src/generated/prisma/client.js";
-import { SESSION_COOKIE } from "../../src/lib/session.js";
+import { SESSION_COOKIE, signSession } from "../../src/lib/session.js";
 import { mkUser, prisma } from "./factory.js";
 
 /** The one password of every seeded demo account (server/.env). */
@@ -44,6 +44,13 @@ export async function loginAs(app: Express, email: string, password = DEMO_PASSW
   const res = await postLogin(app, email, password);
   if (res.status !== 200) throw new Error(`login as ${email} failed: ${res.status} ${JSON.stringify(res.body)}`);
   return cookieOf(res);
+}
+
+/** A valid session cookie for this user, minted without a login — the only
+ *  way to act as the super-admin in a test that isn't about the gate. */
+export async function sessionCookieOf(userId: string): Promise<string> {
+  const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+  return cookieFor(signSession({ sub: user.id, role: user.role, companyId: user.companyId, tv: user.tokenVersion }));
 }
 
 /** The 6-digit code in the newest email recorded for `to` (EmailLog — nothing is sent). */

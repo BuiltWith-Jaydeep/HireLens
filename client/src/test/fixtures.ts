@@ -4,6 +4,7 @@
 
 import { applyToJob, createJob, type ApiError } from "../lib/api";
 import { db } from "../lib/api/store";
+import { fakeGetNotifications } from "./fake-server/notifications";
 import { buildPipeline, pipelineFromTemplate } from "@shared/pipeline";
 import { mockTemplates } from "@shared/demo/mockPlatform";
 import type { Job, JobInput, User } from "@shared/types";
@@ -71,6 +72,10 @@ export const stageId = (job: Job, name: string) => job.pipeline.find((s) => s.na
 
 /** Every email the fake server "sent", newest first (no email ever leaves a test). */
 export const outbox = () => db.outbox;
+
+/** A user's notifications as their bell would list them — read straight from
+ *  the fake server, for tests that check who was told what. */
+export const notificationsOf = async (userId: string) => fakeGetNotifications(userId);
 
 /** The 6-digit code in the newest email sent to `to`. */
 export async function latestCode(to: string): Promise<string> {

@@ -9,7 +9,9 @@
 //   • a pending company that expires takes its waiting recruiters with it;
 //   • open company changes past expiresAt → expired (the old values stay);
 //   • unverified candidates older than unverifiedTtlHours → account closed;
-//   • (daily run only) uploads nobody claimed → row and file deleted.
+//   • (daily run only) uploads nobody claimed → row and file deleted;
+//   • (daily run only) notifications that were read and are older than
+//     NOTIFICATION_KEEP_DAYS → deleted. An unread one is never deleted.
 import type { AccessRequest } from "../generated/prisma/client.js";
 import type { Db } from "../lib/accounts.js";
 import { audit } from "../lib/audit.js";
@@ -94,10 +96,21 @@ async function sweepUploads(): Promise<number> {
   return stale.length;
 }
 
+/** A read notification is kept this long (counted from when it was written). */
+export const NOTIFICATION_KEEP_DAYS = 90;
+
+async function sweepNotifications(now: Date): Promise<number> {
+  const gone = await prisma.notification.deleteMany({
+    where: { read: true, createdAt: { lt: new Date(now.getTime() - NOTIFICATION_KEEP_DAYS * 86_400_000) } },
+  });
+  return gone.count;
+}
+
 export interface SweepResult {
   requests: number;
   candidates: number;
   uploads: number;
+  notifications: number;
 }
 
 export async function sweepExpired(options: { uploads?: boolean } = {}): Promise<SweepResult> {
@@ -121,5 +134,11 @@ export async function sweepExpired(options: { uploads?: boolean } = {}): Promise
     data: { status: "disabled", deletedAt: now },
   });
 
-  return { requests: due.length, candidates: closed.count, uploads: options.uploads ? await sweepUploads() : 0 };
+  // The daily run (options.uploads) also clears what is no longer needed.
+  return {
+    requests: due.length,
+    candidates: closed.count,
+    uploads: options.uploads ? await sweepUploads() : 0,
+    notifications: options.uploads ? await sweepNotifications(now) : 0,
+  };
 }

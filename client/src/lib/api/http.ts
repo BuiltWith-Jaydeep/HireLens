@@ -52,7 +52,7 @@ function endSession() {
   // Only once, however many requests come back 401 together.
   if (!useSessionStore.getState().user) return;
   goToLogin?.(SESSION_ENDED_NOTICE);
-  useSessionStore.getState().signOut();
+  useSessionStore.getState().signOut(SESSION_ENDED_NOTICE);
 }
 
 async function request<T>(method: string, path: string, body: unknown, options: HttpOptions = {}): Promise<T> {

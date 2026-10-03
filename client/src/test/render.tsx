@@ -24,7 +24,7 @@ interface Options {
 
 export function renderApp(ui: ReactElement, { as = null, route = "/", path = "/", extraPaths = [] }: Options = {}) {
   const user = as == null ? null : typeof as === "string" ? DEMO_USERS[as] : as;
-  useSessionStore.setState({ user, hydrated: true });
+  useSessionStore.setState({ user, hydrated: true, endedNotice: null });
   setFakeSession(user);
 
   const client = new QueryClient({

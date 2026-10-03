@@ -129,7 +129,8 @@ describe("candidate signup", () => {
     expectNoSecrets(done.body);
     const me = await request(app).get("/api/auth/me").set("Cookie", cookieOf(done));
     expect(me.status).toBe(200);
-    expect(await prisma.auditLog.count({ where: { targetId: user!.id, action: "user.email-verified" } })).toBe(1);
+    // A candidate leaves no audit row: the audit log never holds candidate data (B8).
+    expect(await prisma.auditLog.count({ where: { targetId: user!.id } })).toBe(0);
 
     // Nothing left to verify.
     expect((await verify(email, "123456")).status).toBe(404);

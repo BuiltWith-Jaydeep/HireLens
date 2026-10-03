@@ -87,7 +87,8 @@ export interface Company {
   hqCity: string;
   foundedYear: number | null;
   about: string;
-  /** Mock: a data URL. Backend: a B2 object key served through a signed URL. */
+  /** Where the logo is served: /api/files/logos/… (a B2 object behind an
+   *  access check). */
   logoUrl: string | null;
   status: CompanyStatus;
   /** The company's one admin. */
@@ -108,9 +109,26 @@ export interface CompanyView extends Company {
   pendingChangeRequestId: string | null;
 }
 
+/** A row of the super-admin's company list: the company plus counts only. */
+export interface CompanyListItem extends CompanyView {
+  recruiters: number;
+  jobs: { published: number; total: number };
+}
+
+/** The super-admin's overview — counts only, never candidate data. */
+export interface PlatformOverview {
+  companies: Record<CompanyStatus, number>;
+  pendingCompanyRequests: number;
+  pendingChangeRequests: number;
+  users: { candidates: number; recruiters: number; admins: number };
+  jobs: { published: number; total: number };
+}
+
 /** Fields a company admin may save directly. */
 export interface CompanyProfileInput {
-  logoUrl: string | null;
+  /** The key of a logo uploaded (and checked) on the page = the new logo;
+   *  null = remove the logo; left out = keep the current one. */
+  logoKey?: string | null;
   size: CompanySize;
   industryId: string;
   industryOther: string | null;

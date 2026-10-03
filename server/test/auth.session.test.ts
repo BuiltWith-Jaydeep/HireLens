@@ -417,10 +417,30 @@ describe("same-origin check (CSRF)", () => {
 
 describe("nothing leaks and nothing fails open", () => {
   test("the usual suspects don't exist, and unknown routes answer the plain 404", async () => {
-    for (const path of ["/metrics", "/debug", "/graphql", "/.env", "/.git/config", "/api/docs", "/api/users", "/api/admin", "/api/logs"]) {
+    for (const path of ["/metrics", "/debug", "/graphql", "/.env", "/.git/config", "/api/docs", "/api/users", "/api/logs"]) {
       const res = await get(path, session.superadmin);
       expect(res.status).toBe(404);
       expect(res.body).toEqual(NOT_FOUND);
+    }
+  }, T);
+
+  // B8: /api/admin and /api/super are real prefixes now, each behind ONE guard
+  // for everything under it — so a route added later can't be left open. There
+  // is still no index: the right role gets the plain 404, anyone else is
+  // refused before the path is even looked at.
+  test("the guarded prefixes have no index, and refuse the wrong role on any path", async () => {
+    for (const [path, owner, other] of [
+      ["/api/admin", session.admin, session.superadmin],
+      ["/api/super", session.superadmin, session.admin],
+    ] as const) {
+      for (const suffix of ["", "/nope"]) {
+        const mine = await get(path + suffix, owner);
+        expect(mine.status).toBe(404);
+        expect(mine.body).toEqual(NOT_FOUND);
+        expect((await get(path + suffix, other)).status).toBe(403);
+        expect((await get(path + suffix, session.candidate)).status).toBe(403);
+        expect((await get(path + suffix)).status).toBe(401);
+      }
     }
   }, T);
 

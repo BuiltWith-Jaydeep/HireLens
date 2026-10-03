@@ -45,7 +45,7 @@ export function useRecruiterRequests() {
   const adminId = useActorId();
   return useQuery({
     queryKey: qk.recruiterRequests(),
-    queryFn: () => getRecruiterRequests(adminId),
+    queryFn: () => getRecruiterRequests(),
     enabled: Boolean(adminId),
   });
 }
@@ -60,30 +60,27 @@ function useInvalidateTeam() {
 }
 
 export function useApproveRecruiterRequest() {
-  const adminId = useActorId();
   const invalidate = useInvalidateTeam();
-  return useMutation({ mutationFn: (id: string) => approveRecruiterRequest(adminId, id), onSuccess: invalidate });
+  return useMutation({ mutationFn: (id: string) => approveRecruiterRequest(id), onSuccess: invalidate });
 }
 
 export function useRejectRecruiterRequest() {
-  const adminId = useActorId();
   const invalidate = useInvalidateTeam();
   return useMutation({
-    mutationFn: ({ id, reason }: { id: string; reason: string }) => rejectRecruiterRequest(adminId, id, reason),
+    mutationFn: ({ id, reason }: { id: string; reason: string }) => rejectRecruiterRequest(id, reason),
     onSuccess: invalidate,
   });
 }
 
 export function useMyCompany() {
   const adminId = useActorId();
-  return useQuery({ queryKey: qk.myCompany(), queryFn: () => getMyCompany(adminId), enabled: Boolean(adminId) });
+  return useQuery({ queryKey: qk.myCompany(), queryFn: () => getMyCompany(), enabled: Boolean(adminId) });
 }
 
 export function useUpdateCompanyProfile() {
-  const adminId = useActorId();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: CompanyProfileInput) => updateCompanyProfile(adminId, input),
+    mutationFn: (input: CompanyProfileInput) => updateCompanyProfile(input),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: qk.myCompany() });
       qc.invalidateQueries({ queryKey: [qk.audit()[0]] });
@@ -92,10 +89,9 @@ export function useUpdateCompanyProfile() {
 }
 
 export function useRequestCompanyChange() {
-  const adminId = useActorId();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: CompanyKeyFieldsInput) => requestCompanyChange(adminId, input),
+    mutationFn: (input: CompanyKeyFieldsInput) => requestCompanyChange(input),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: qk.myCompany() });
       qc.invalidateQueries({ queryKey: [qk.audit()[0]] });
@@ -109,7 +105,7 @@ export function usePipelineTemplates() {
   const userId = useActorId();
   return useQuery({
     queryKey: qk.templates(userId),
-    queryFn: () => getPipelineTemplates(userId),
+    queryFn: () => getPipelineTemplates(),
     enabled: Boolean(userId),
     staleTime: 60 * 1000,
   });
@@ -121,24 +117,21 @@ function useInvalidateTemplates() {
 }
 
 export function useCreateTemplate() {
-  const userId = useActorId();
   const invalidate = useInvalidateTemplates();
-  return useMutation({ mutationFn: (input: PipelineTemplateInput) => createPipelineTemplate(userId, input), onSuccess: invalidate });
+  return useMutation({ mutationFn: (input: PipelineTemplateInput) => createPipelineTemplate(input), onSuccess: invalidate });
 }
 
 export function useUpdateTemplate() {
-  const userId = useActorId();
   const invalidate = useInvalidateTemplates();
   return useMutation({
-    mutationFn: ({ id, input }: { id: string; input: PipelineTemplateInput }) => updatePipelineTemplate(userId, id, input),
+    mutationFn: ({ id, input }: { id: string; input: PipelineTemplateInput }) => updatePipelineTemplate(id, input),
     onSuccess: invalidate,
   });
 }
 
 export function useDeleteTemplate() {
-  const userId = useActorId();
   const invalidate = useInvalidateTemplates();
-  return useMutation({ mutationFn: (id: string) => deletePipelineTemplate(userId, id), onSuccess: invalidate });
+  return useMutation({ mutationFn: (id: string) => deletePipelineTemplate(id), onSuccess: invalidate });
 }
 
 // ------------------------------------------------------------- audit log ---
@@ -147,7 +140,7 @@ export function useAuditLog(q: string) {
   const userId = useActorId();
   return useQuery({
     queryKey: [...qk.audit(), q],
-    queryFn: () => getAuditLog(userId, q),
+    queryFn: () => getAuditLog(q),
     enabled: Boolean(userId),
     placeholderData: (prev) => prev,
   });
@@ -157,17 +150,17 @@ export function useAuditLog(q: string) {
 
 export function usePlatformOverview() {
   const id = useActorId();
-  return useQuery({ queryKey: qk.platformOverview(), queryFn: () => getPlatformOverview(id), enabled: Boolean(id) });
+  return useQuery({ queryKey: qk.platformOverview(), queryFn: () => getPlatformOverview(), enabled: Boolean(id) });
 }
 
 export function useCompanyRequests() {
   const id = useActorId();
-  return useQuery({ queryKey: qk.companyRequests(), queryFn: () => getCompanyRequests(id), enabled: Boolean(id) });
+  return useQuery({ queryKey: qk.companyRequests(), queryFn: () => getCompanyRequests(), enabled: Boolean(id) });
 }
 
 export function useCompanies() {
   const id = useActorId();
-  return useQuery({ queryKey: qk.companies(), queryFn: () => getCompanies(id), enabled: Boolean(id) });
+  return useQuery({ queryKey: qk.companies(), queryFn: () => getCompanies(), enabled: Boolean(id) });
 }
 
 function useInvalidatePlatform() {
@@ -181,33 +174,30 @@ function useInvalidatePlatform() {
 }
 
 export function useApproveCompanyRequest() {
-  const id = useActorId();
   const invalidate = useInvalidatePlatform();
-  return useMutation({ mutationFn: (requestId: string) => approveCompanyRequest(id, requestId), onSuccess: invalidate });
+  return useMutation({ mutationFn: (requestId: string) => approveCompanyRequest(requestId), onSuccess: invalidate });
 }
 
 export function useRejectCompanyRequest() {
-  const id = useActorId();
   const invalidate = useInvalidatePlatform();
   return useMutation({
-    mutationFn: ({ requestId, reason }: { requestId: string; reason: string }) => rejectCompanyRequest(id, requestId, reason),
+    mutationFn: ({ requestId, reason }: { requestId: string; reason: string }) => rejectCompanyRequest(requestId, reason),
     onSuccess: invalidate,
   });
 }
 
 export function useSetCompanyStatus() {
-  const id = useActorId();
   const invalidate = useInvalidatePlatform();
   return useMutation({
     mutationFn: ({ companyId, status, reason }: { companyId: string; status: "active" | "disabled"; reason?: string }) =>
-      setCompanyStatus(id, companyId, status, reason),
+      setCompanyStatus(companyId, status, reason),
     onSuccess: invalidate,
   });
 }
 
 export function useAllIndustries() {
   const id = useActorId();
-  return useQuery({ queryKey: qk.industries(), queryFn: () => getAllIndustries(id), enabled: Boolean(id) });
+  return useQuery({ queryKey: qk.industries(), queryFn: () => getAllIndustries(), enabled: Boolean(id) });
 }
 
 function useInvalidateIndustries() {
@@ -220,17 +210,15 @@ function useInvalidateIndustries() {
 }
 
 export function useAddIndustry() {
-  const id = useActorId();
   const invalidate = useInvalidateIndustries();
-  return useMutation({ mutationFn: (name: string) => addIndustry(id, name), onSuccess: invalidate });
+  return useMutation({ mutationFn: (name: string) => addIndustry(name), onSuccess: invalidate });
 }
 
 export function useUpdateIndustry() {
-  const id = useActorId();
   const invalidate = useInvalidateIndustries();
   return useMutation({
     mutationFn: ({ industryId, input }: { industryId: string; input: { name?: string; active?: boolean } }) =>
-      updateIndustry(id, industryId, input),
+      updateIndustry(industryId, input),
     onSuccess: invalidate,
   });
 }

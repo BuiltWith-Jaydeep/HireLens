@@ -13,6 +13,23 @@ import {
   fakeSignIn,
   fakeUnlockSuperAdmin,
 } from "./auth";
+import {
+  fakeAddIndustry,
+  fakeApproveCompanyRequest,
+  fakeApproveRecruiterRequest,
+  fakeGetAllIndustries,
+  fakeGetCompanies,
+  fakeGetCompanyRequests,
+  fakeGetMyCompany,
+  fakeGetPlatformOverview,
+  fakeGetRecruiterRequests,
+  fakeRejectCompanyRequest,
+  fakeRejectRecruiterRequest,
+  fakeRequestCompanyChange,
+  fakeSetCompanyStatus,
+  fakeUpdateCompanyProfile,
+  fakeUpdateIndustry,
+} from "./platform";
 import { respond } from "./respond";
 import {
   fakeGetSignupOptions,
@@ -23,6 +40,14 @@ import {
   fakeVerifyEmail,
 } from "./signup";
 import { fakeSession, requireFakeSession, setFakeSession } from "./session";
+import { fakeGetAuditLog } from "./audit";
+import {
+  fakeGetNotifications,
+  fakeMarkAllNotificationsRead,
+  fakeMarkNotificationRead,
+  fakeMarkNotificationsUnread,
+} from "./notifications";
+import { fakeCreateTemplate, fakeDeleteTemplate, fakeGetTemplates, fakeUpdateTemplate } from "./templates";
 import {
   FAKE_STORAGE,
   fakeConfirm,
@@ -139,12 +164,81 @@ export const userHandlers: HttpHandler[] = [
   }),
   http.post(`${API}/me/resume/score`, () => respond(() => fakeRescore(requireFakeSession().id))),
 ];
-export const accessHandlers: HttpHandler[] = []; // B8
-export const companyHandlers: HttpHandler[] = []; // B8
-export const superadminHandlers: HttpHandler[] = []; // B8
-export const templateHandlers: HttpHandler[] = []; // B8
-export const auditHandlers: HttpHandler[] = []; // B8
-export const notificationHandlers: HttpHandler[] = []; // B8
+// B8 — the actor of every route below is the fake session's user (the cookie).
+const me = () => requireFakeSession().id;
+const idOf = (params: Record<string, unknown>) => String(params.id);
+
+export const accessHandlers: HttpHandler[] = [
+  http.get(`${API}/admin/recruiter-requests`, () => respond(() => fakeGetRecruiterRequests(me()))),
+  http.post(`${API}/admin/recruiter-requests/:id/approve`, ({ params }) =>
+    respond(() => fakeApproveRecruiterRequest(me(), idOf(params)))
+  ),
+  http.post(`${API}/admin/recruiter-requests/:id/reject`, async ({ params, request }) => {
+    const { reason } = await bodyOf(request);
+    return respond(() => fakeRejectRecruiterRequest(me(), idOf(params), reason));
+  }),
+];
+export const companyHandlers: HttpHandler[] = [
+  http.get(`${API}/admin/company`, () => respond(() => fakeGetMyCompany(me()))),
+  http.patch(`${API}/admin/company`, async ({ request }) => {
+    const input = await anyBodyOf(request);
+    return respond(() => fakeUpdateCompanyProfile(me(), input as Parameters<typeof fakeUpdateCompanyProfile>[1]));
+  }),
+  http.post(`${API}/admin/company/change-requests`, async ({ request }) => {
+    const input = await anyBodyOf(request);
+    return respond(() => fakeRequestCompanyChange(me(), input), 201);
+  }),
+];
+export const superadminHandlers: HttpHandler[] = [
+  http.get(`${API}/super/overview`, () => respond(() => fakeGetPlatformOverview(me()))),
+  http.get(`${API}/super/requests`, () => respond(() => fakeGetCompanyRequests(me()))),
+  http.post(`${API}/super/requests/:id/approve`, ({ params }) => respond(() => fakeApproveCompanyRequest(me(), idOf(params)))),
+  http.post(`${API}/super/requests/:id/reject`, async ({ params, request }) => {
+    const { reason } = await bodyOf(request);
+    return respond(() => fakeRejectCompanyRequest(me(), idOf(params), reason));
+  }),
+  http.get(`${API}/super/companies`, () => respond(() => fakeGetCompanies(me()))),
+  http.patch(`${API}/super/companies/:id/status`, async ({ params, request }) => {
+    const { status, reason } = await anyBodyOf(request);
+    return respond(() => fakeSetCompanyStatus(me(), idOf(params), status, reason));
+  }),
+  http.get(`${API}/super/industries`, () => respond(() => fakeGetAllIndustries(me()))),
+  http.post(`${API}/super/industries`, async ({ request }) => {
+    const { name } = await bodyOf(request);
+    return respond(() => fakeAddIndustry(me(), name), 201);
+  }),
+  http.patch(`${API}/super/industries/:id`, async ({ params, request }) => {
+    const input = await anyBodyOf(request);
+    return respond(() => fakeUpdateIndustry(me(), idOf(params), input));
+  }),
+];
+export const templateHandlers: HttpHandler[] = [
+  http.get(`${API}/templates`, () => respond(() => fakeGetTemplates(me()))),
+  http.post(`${API}/templates`, async ({ request }) => {
+    const input = await anyBodyOf(request);
+    return respond(() => fakeCreateTemplate(me(), input as Parameters<typeof fakeCreateTemplate>[1]), 201);
+  }),
+  http.patch(`${API}/templates/:id`, async ({ params, request }) => {
+    const input = await anyBodyOf(request);
+    return respond(() => fakeUpdateTemplate(me(), idOf(params), input as Parameters<typeof fakeUpdateTemplate>[2]));
+  }),
+  http.delete(`${API}/templates/:id`, ({ params }) => respond(() => fakeDeleteTemplate(me(), idOf(params)))),
+];
+export const auditHandlers: HttpHandler[] = [
+  http.get(`${API}/audit`, ({ request }) =>
+    respond(() => fakeGetAuditLog(me(), new URL(request.url).searchParams.get("q") ?? ""))
+  ),
+];
+// Every role; each call works on the fake session user's own notifications.
+export const notificationHandlers: HttpHandler[] = [
+  http.get(`${API}/notifications`, () => respond(() => fakeGetNotifications(me()))),
+  http.post(`${API}/notifications/read-all`, () => respond(() => fakeMarkAllNotificationsRead(me()))),
+  http.post(`${API}/notifications/unread`, async ({ request }) => {
+    const { ids } = await anyBodyOf(request);
+    return respond(() => fakeMarkNotificationsUnread(me(), Array.isArray(ids) ? ids : []));
+  }),
+  http.patch(`${API}/notifications/:id/read`, ({ params }) => respond(() => fakeMarkNotificationRead(me(), idOf(params)))),
+];
 export const jobHandlers: HttpHandler[] = []; // B10
 export const applicationHandlers: HttpHandler[] = []; // B11
 export const evaluationHandlers: HttpHandler[] = []; // B11

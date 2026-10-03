@@ -5,9 +5,10 @@ import { describe, expect, it } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http as route } from "msw";
-import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
+import { Link, MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { QueryProvider } from "../app/QueryProvider";
 import { getSession, signInWithPassword, signOutSession } from "../lib/api";
+import { SESSION_ENDED_NOTICE } from "../lib/api/http";
 import { db } from "../lib/api/store";
 import { useSessionStore } from "../stores/sessionStore";
 import { fakeAccountStatus } from "../test/fake-server/auth";
@@ -20,7 +21,7 @@ import { RoleRoute } from "./RoleRoute";
 
 /** The app as index.tsx mounts it: nothing known about the session yet. */
 function renderFresh(route_: string) {
-  useSessionStore.setState({ user: null, hydrated: false });
+  useSessionStore.setState({ user: null, hydrated: false, endedNotice: null });
   return render(
     <MemoryRouter initialEntries={[route_]}>
       <QueryProvider>
@@ -130,5 +131,57 @@ describe("the account is re-checked while signed in (GET /api/me/account-status)
     setFakeSession(null); // e.g. signed out on another device
     await waitFor(() => expect(useSessionStore.getState().user).toBeNull());
     expect(await screen.findByText("at /login")).toBeInTheDocument();
+  });
+});
+
+// B8 — found in the browser: the guard's own redirect to /login replaced the
+// notice the sign-out had navigated with, so the login page said nothing.
+describe("an ended session says why on the login page", () => {
+  const LoginStub = () => {
+    const notice = (useLocation().state as { notice?: string } | null)?.notice;
+    return <p>login says: {notice ?? "nothing"}</p>;
+  };
+  const renderArea = () => {
+    useSessionStore.setState({ user: DEMO_USERS.recruiter, hydrated: true, endedNotice: null });
+    setFakeSession(DEMO_USERS.recruiter);
+    return render(
+      <MemoryRouter initialEntries={["/recruiter"]}>
+        <QueryProvider>
+          <Routes>
+            <Route
+              path="/recruiter"
+              element={
+                <RoleRoute role="recruiter">
+                  <p>recruiter area</p>
+                </RoleRoute>
+              }
+            />
+            <Route path="/login" element={<LoginStub />} />
+          </Routes>
+        </QueryProvider>
+      </MemoryRouter>
+    );
+  };
+
+  it("a company disabled mid-session: its people are told it was the company", async () => {
+    db.companies.find((c) => c.id === DEMO_USERS.recruiter.companyId)!.status = "disabled";
+    renderArea();
+    expect(await screen.findByText(/login says: You've been signed out because your company's HireLens account was disabled/)).toBeInTheDocument();
+    expect(useSessionStore.getState().user).toBeNull();
+  });
+
+  it("a session the server refuses (401) gets the general notice — never a bare login page", async () => {
+    renderArea();
+    setFakeSession(null);
+    expect(await screen.findByText(`login says: ${SESSION_ENDED_NOTICE}`)).toBeInTheDocument();
+  });
+
+  it("an ordinary sign-out and the next login leave no notice behind", () => {
+    useSessionStore.getState().signOut("Your session has ended — please sign in again.");
+    expect(useSessionStore.getState().endedNotice).toMatch(/session has ended/);
+    useSessionStore.getState().signIn(DEMO_USERS.recruiter);
+    expect(useSessionStore.getState().endedNotice).toBeNull();
+    useSessionStore.getState().signOut();
+    expect(useSessionStore.getState().endedNotice).toBeNull();
   });
 });

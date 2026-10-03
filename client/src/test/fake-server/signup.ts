@@ -475,13 +475,16 @@ export async function fakeVerifyEmail(email: string, code: string): Promise<Veri
   consumeCode(user, "verify-email", code);
   const now = new Date().toISOString();
   user.emailVerifiedAt = now;
-  audit(user, {
-    companyId: user.companyId ?? null,
-    action: "user.email-verified",
-    targetType: "user",
-    targetId: user.id,
-    summary: `Verified ${user.email}.`,
-  });
+  // The audit log never holds candidate data (the super-admin reads every row).
+  if (user.role !== "candidate") {
+    audit(user, {
+      companyId: user.companyId ?? null,
+      action: "user.email-verified",
+      targetType: "user",
+      targetId: user.id,
+      summary: `Verified ${user.email}.`,
+    });
+  }
 
   const req = latestSignupRequest(user.id);
   if (user.status !== "pending" || !req || req.status !== "unverified") {

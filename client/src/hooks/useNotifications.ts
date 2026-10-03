@@ -1,5 +1,6 @@
 // Notification hooks. Mark-as-read is optimistic so the unread badge updates
-// instantly (pages-and-dataflow.md §9).
+// instantly (pages-and-dataflow.md §9). The list is the signed-in user's own
+// (the server reads the cookie); `userId` only keys the cache per user.
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -11,11 +12,15 @@ import {
 import type { AppNotification } from "@shared/types";
 import { qk } from "./queryKeys";
 
+/** The bell asks the server for new notices this often (owner decision, B8). */
+export const NOTIFICATIONS_REFETCH_MS = 60_000;
+
 export function useNotifications(userId: string | undefined) {
   return useQuery({
     queryKey: qk.notifications(userId ?? ""),
-    queryFn: () => getNotifications(userId as string),
+    queryFn: () => getNotifications(),
     enabled: Boolean(userId),
+    refetchInterval: NOTIFICATIONS_REFETCH_MS,
   });
 }
 
@@ -40,13 +45,18 @@ export function useMarkNotificationRead(userId: string) {
     onError: (_e, _v, ctx) => {
       if (ctx?.previous) qc.setQueryData(qk.notifications(userId), ctx.previous);
     },
+    // Re-read what the server saved: a refetch that was already on its way
+    // when the row was clicked must not bring the old "unread" back.
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: qk.notifications(userId) });
+    },
   });
 }
 
 export function useMarkAllRead(userId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () => markAllNotificationsRead(userId),
+    mutationFn: () => markAllNotificationsRead(),
     onMutate: async () => {
       await qc.cancelQueries({ queryKey: qk.notifications(userId) });
       const previous = qc.getQueryData<AppNotification[]>(qk.notifications(userId));
@@ -68,7 +78,7 @@ export function useMarkAllRead(userId: string) {
 export function useMarkUnread(userId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (ids: string[]) => markNotificationsUnread(userId, ids),
+    mutationFn: (ids: string[]) => markNotificationsUnread(ids),
     onSettled: () => {
       qc.invalidateQueries({ queryKey: qk.notifications(userId) });
     },

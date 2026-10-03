@@ -7,13 +7,9 @@
 
 import { describe, expect, it } from "vitest";
 import {
-  approveCompanyRequest,
-  approveRecruiterRequest,
   createJob,
   finalizeJobClose,
   getAllJobs,
-  getCompanyRequests,
-  getRecruiterRequests,
   registerCompany,
   requestRecruiterAccess,
   signInWithPassword,
@@ -23,14 +19,21 @@ import {
   getJobPipelineAnalytics,
   getJobs,
   getMyApplications,
-  getNotifications,
   getOrgAnalytics,
   requestJobClose,
   updateApplicationStage,
   updateJob,
 } from "../lib/api";
+import * as api from "../lib/api";
 import { FINAL_STAGE_ID, normalizeOrder, sorted } from "@shared/pipeline";
-import { applyMany, jobInput, latestCode, stageId, STAGES_A, STAGES_B } from "./fixtures";
+import { applyMany, jobInput, latestCode, notificationsOf, stageId, STAGES_A, STAGES_B } from "./fixtures";
+import { withActor } from "./withActor";
+
+// Switched to HTTP in B8: the actor is the session, so each call names who acts.
+const approveCompanyRequest = withActor(api.approveCompanyRequest);
+const approveRecruiterRequest = withActor(api.approveRecruiterRequest);
+const getCompanyRequests = withActor(api.getCompanyRequests);
+const getRecruiterRequests = withActor(api.getRecruiterRequests);
 
 describe("HireLens end to end (frontend phase)", () => {
   it("runs the full hiring lifecycle with per-job pipelines and manual closing", async () => {
@@ -99,7 +102,7 @@ describe("HireLens end to end (frontend phase)", () => {
     const appsA = await applyMany(jobA, 4);
     await applyMany(jobB, 2);
     expect((await getApplications(jobA.id)).every((a) => typeof a.matchScore === "number")).toBe(true);
-    expect((await getNotifications(raj.id)).filter((n) => n.kind === "new-applicant")).toHaveLength(6);
+    expect((await notificationsOf(raj.id)).filter((n) => n.kind === "new-applicant")).toHaveLength(6);
 
     // 4. Kanban: move three candidates on Job A through Exam to Selected.
     const exam = stageId(jobA, "Exam");
@@ -113,7 +116,7 @@ describe("HireLens end to end (frontend phase)", () => {
     // 5. Capacity: reached at 2, exceeded at 3 — the job stays open; one notice each.
     expect((await getJob(jobA.id)).status).toBe("published");
     const capNotes = (uid: string) =>
-      getNotifications(uid).then((ns) => ns.filter((n) => n.kind === "capacity-reached" && n.jobId === jobA.id));
+      notificationsOf(uid).then((ns) => ns.filter((n) => n.kind === "capacity-reached" && n.jobId === jobA.id));
     expect(await capNotes(raj.id)).toHaveLength(1);
     expect(await capNotes(kiran.id)).toHaveLength(1);
     // Another company's admin never hears about Loomcraft's jobs.
@@ -128,7 +131,7 @@ describe("HireLens end to end (frontend phase)", () => {
     // 7. Raj requests the close (manual). The job leaves the board; admins are asked.
     await requestJobClose(jobA.id, raj.id);
     expect((await getJobs()).some((j) => j.id === jobA.id)).toBe(false);
-    expect((await getNotifications(kiran.id))[0].kind).toBe("close-requested");
+    expect((await notificationsOf(kiran.id))[0].kind).toBe("close-requested");
 
     // 8. Admin finalizes: over capacity (3/2) → must keep exactly 2.
     const [keep1, keep2, extra, open] = appsA;
@@ -139,13 +142,13 @@ describe("HireLens end to end (frontend phase)", () => {
     expect(finalBoard.filter((a) => a.stage.kind === "final").map((a) => a.id).sort()).toEqual([keep1.id, keep2.id].sort());
     expect(finalBoard.find((a) => a.id === extra.id)!.rejectionReason).toBe("The position has been filled.");
     expect(finalBoard.find((a) => a.id === open.id)!.rejectionReason).toBe("This position has been closed.");
-    expect((await getNotifications(raj.id))[0].kind).toBe("job-closed");
+    expect((await notificationsOf(raj.id))[0].kind).toBe("job-closed");
 
     // 9. The candidate sees their outcome — and no scores.
     const mine = (await getMyApplications(extra.candidateId)).find((a) => a.jobId === jobA.id)!;
     expect(mine.stage.kind).toBe("rejected");
     expect(mine.matchScore).toBeUndefined();
-    expect((await getNotifications(extra.candidateId))[0].kind).toBe("job-closed");
+    expect((await notificationsOf(extra.candidateId))[0].kind).toBe("job-closed");
 
     // 10. Analytics agree with the board.
     const jobStats = await getJobPipelineAnalytics(jobA.id, raj.id);

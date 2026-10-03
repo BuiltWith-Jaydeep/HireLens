@@ -5,7 +5,7 @@
 > are grouped by priority — **Must → Should → May → Might.** The last section is a
 > real-life data-flow walkthrough with concrete scenarios.
 > Companion to [prd.md](prd.md), [rules.md](rules.md), [design.md](design.md).
-> **Last updated:** 2026-10-03 (B7: signups and verify-email on the server, real email, Turnstile on the signup forms) · 2026-10-03 (B6: real uploads with server checks, the "upload anyway?" warning, preview and download) · 2026-10-03 (B5: the login page runs on the server; demo logins and the role switcher removed) · 2026-10-02 (paths after the move to `shared/`; Backblaze B2 and Gmail SMTP instead of R2 and Resend; notices go to the company's admin) · 2026-09-30 (multi-company: signups with email codes, company/recruiter approvals, super-admin pages, company profile, audit log, legal pages — rules in [signup-and-approval-flow.md](signup-and-approval-flow.md))
+> **Last updated:** 2026-10-03 (B8: approvals, company profile, super-admin pages, templates, audit log and notifications read and write the server; the bell refreshes every 60 s) · 2026-10-03 (B7: signups and verify-email on the server, real email, Turnstile on the signup forms) · 2026-10-03 (B6: real uploads with server checks, the "upload anyway?" warning, preview and download) · 2026-10-03 (B5: the login page runs on the server; demo logins and the role switcher removed) · 2026-10-02 (paths after the move to `shared/`; Backblaze B2 and Gmail SMTP instead of R2 and Resend; notices go to the company's admin) · 2026-09-30 (multi-company: signups with email codes, company/recruiter approvals, super-admin pages, company profile, audit log, legal pages — rules in [signup-and-approval-flow.md](signup-and-approval-flow.md))
 
 **Legend**
 - **Access:** 🌐 Public · 🧑 Candidate · 🧑‍💼 Recruiter · 🛡️ Company admin · 👑 Super-admin (HireLens)
@@ -118,6 +118,7 @@
   - **Empty = achievement:** "You're all caught up 🎉" with a calm illustration/animation — a *good* empty state, not "no data" (Rule 5).
   - Loading skeleton; error retry.
   - Mark-as-read is optimistic (badge updates instantly).
+- **On the server since B8** (`/api/notifications`): each person sees only their own; read / unread is saved in the database, so a refresh, another tab or another device shows the same state. The bell and the page show the **newest 100** and ask the server again every **60 seconds**; after a mark-as-read the list is re-read, so the badge can't jump back. **Mark all read** marks those 100, with an **Undo** toast that restores exactly them. Read notices older than 90 days are removed by the daily sweep. Until B9–B11 only approval and company notices are produced for real — hiring notices (stage change, new applicant, close request…) come with their own phases.
 
 ### 10. Recruiter Dashboard — 🧑‍💼 Recruiter
 - **Purpose:** recruiter home — their jobs + activity.
@@ -180,19 +181,22 @@
 - **Finalize close modal:** shows what will happen — N applicants in open stages will be rejected ("This position has been closed.") and notified. If **confirmed > vacancies** the admin must choose: **Keep all** or **Pick exactly `vacancies`** (list with score filter + sort; the confirm button stays disabled until exactly that many are ticked). Unpicked confirmed candidates get "The position has been filled." The owner is notified. There is no reopen.
 
 ### 15d. Company profile — 🛡️ Admin (`/admin/company`)
-- Header (logo, name, industry · size · city, status). **Verified details** card (name, website, LinkedIn) with **Request a change** (modal; one open request; banner "Waiting for HireLens…" while pending). **Profile** card: logo, industry (+Other), size, city, founded, about (count) → Save profile (Reset). All states handled.
+- Header (logo, name, industry · size · city, status). **Verified details** card (name, website, LinkedIn) with **Request a change** (modal; one open request; banner "Waiting for HireLens…" while pending). **Profile** card: logo, industry (+Other), size, city, founded, about (count) → Save profile (Reset). All states handled. **On the server since B8:** the logo picker uploads and checks the file first (B6); **Save profile** sends its key and the server attaches it (or removes the logo). A change request shows the server's own refusals (nothing changed, not a web address, the website belongs to another company, one already waiting).
 
 ### 15e. Audit log — 🛡️ Admin (`/admin/audit`) and 👑 (`/super/audit`)
 - Searchable list: when · summary · actor + role badge · action code. Admin: own company only; super-admin: all. Empty: "No actions recorded yet".
+- **On the server since B8** (`GET /api/audit?q=`): the newest 200 rows; the search box is sent as `q` and matches the summary, the actor's name or the action code, ignoring case. Rows from still-mocked screens (creating / editing / deleting recruiters, reassigning jobs — B9) are not in it yet.
 
 ### 15f. Super-admin — 👑 (`/super/*`, amber accent, reached only through the hidden gate)
 - **Overview:** waiting-requests banner, tiles (active / waiting / disabled companies, published jobs), people by role — counts only.
 - **Requests:** company registrations (with the company profile) and name/website/LinkedIn changes (from → to), with flags; approve / reject with a reason. Oldest first.
 - **Companies:** cards with status, website, industry · size · city, admin, recruiter and job counts; Disable (reason, emailed) / Enable; search + status filter.
 - **Industries:** add, rename, hide/offer again. **Pipeline templates:** global templates (stages one per line, exam stages as checkboxes, live preview); default can't be deleted. **Notifications**.
+- **On the server since B8** (`/api/super/*`, `/api/templates`): approve / reject answer "already decided" if someone else (or the expiry) got there first; disabling a company signs its team out at once and emails the recruiters whose requests were waiting; enabling leaves the admin a notice. The Templates page lists **global templates only** — a company's own templates are never shown to the super-admin.
 
 ### 15c. Admin Notifications — 🛡️ Admin (`/admin/notifications`)
 - **Access requests**, close requests (and withdrawals of them), capacity reached, candidate selected (final stage), jobs reassigned — only for the admin's own company.
+- **Real since B8:** a recruiter asked to join · the company was approved (+ "N recruiters are waiting") · a name / website / LinkedIn change was approved or rejected · the company was enabled again. The hiring ones follow with B9–B11.
 
 ### 16. 404 / Not Found — 🌐 Public
 - **Purpose:** graceful dead-end recovery.
@@ -321,6 +325,8 @@ UI-only state (modal open, selected filter, dragged card, current mock user) liv
 3. **Effect 2 (email, phases.md B15):** the same event also emails her (Gmail SMTP now; Resend once a domain is verified) — one backend event handler, two side effects. (Not sent while the domain runs on the mock.)
 
 **Why it matters:** this is where "Notifications" as a module lives — it has no UI of its own to *create* alerts; it's driven by events from other modules (mainly stage changes).
+
+**As built (B8):** the list, the badge and mark-as-read run on the server (`GET /api/notifications`, `PATCH …/:id/read`, `POST …/read-all`, `POST …/unread`). Stage changes are still produced by the in-app mock until B11, so this scenario's notice is not in Priya's real bell yet; the events that are already real are the approval ones — e.g. Scenario "company signup": Rhea's bell shows the new registration, Kiran's shows the approval.
 
 ---
 
@@ -453,7 +459,7 @@ The UML set in `Resources/UML` (use case, activity, sequence and class diagrams,
 | 8 | Guest diagram: no public recruiter signup; admin creates recruiters | **Company-aware recruiter signup** *and* admin creation: a signup is matched to an active or pending company (website → name → LinkedIn page; no match = refused), verified by an email code and approved by **that company's admin**, with impersonation flags; an admin-created recruiter verifies their email and sets their own password at first login | Companies bring their own team; the admin stays in control |
 | 9 | Email verification before login; no demo accounts | **Email verification built** (6-digit code, 10 min, 5 tries, resend after 60 s) for every account; the code arrives by real email since B7 (Gmail SMTP; at most 5 codes an hour to one inbox). **No demo logins:** the 1-click buttons and the role switcher were removed when login moved to the server (B5) — the dev database's demo accounts log in by typing their password; never one for the super-admin | S1 — stops email squatting |
 | 10 | Save Job, Schedule Interview, Email Candidate, Export, Change Password, Delete Account | Not built yet (Change Password planned in B17) | Out of this phase's scope |
-| 11 | Notifications in-app only | In-app everywhere; signup emails are real since B7 (Gmail SMTP, branded HTML); approval emails follow with B8; event emails in B15 | Approvals need email: the applicant can't log in yet |
+| 11 | Notifications in-app only | In-app everywhere; signup emails are real since B7 (Gmail SMTP, branded HTML); approval, rejection and company-disabled emails since B8; event emails in B15 | Approvals need email: the applicant can't log in yet |
 | 12 | No exams and no result import | **Exam stage type** with per-stage config; Excel/CSV import with mapping, matching (ID → email → name), preview and confirm; attempts kept; nothing auto-moves. PDF/OCR simulated until B14 | Campus/exam hiring |
 | 13 | Delete recruiter reassigns active jobs; disable not modelled | Disabling **or** deleting a recruiter is blocked until every non-closed job (published, closing **and draft**) is reassigned to another **active recruiter of the same company** | Nothing is left with someone who can't log in |
 | 14 | One organisation; one seeded admin | **Multi-company platform** for companies of any field: each company has exactly one admin (CEO/owner) who registers it publicly (`/signup/company`, one company per website); every admin read/write is scoped to their company; candidates are global | HireLens serves many companies |

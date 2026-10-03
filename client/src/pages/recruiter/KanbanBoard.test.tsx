@@ -3,8 +3,8 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import KanbanBoard from "./KanbanBoard";
 import { renderApp } from "../../test/render";
-import { applyMany, createJobs } from "../../test/fixtures";
-import { getApplications, getJob, getNotifications } from "../../lib/api";
+import { applyMany, createJobs, notificationsOf } from "../../test/fixtures";
+import { getApplications, getJob } from "../../lib/api";
 import { UNDO_MS } from "../../stores/uiStore";
 
 afterEach(() => {
@@ -74,7 +74,7 @@ describe("dynamic Kanban", () => {
     vi.advanceTimersByTime(UNDO_MS);
 
     await waitFor(async () => {
-      const notes = await getNotifications("u-rec-1");
+      const notes = await notificationsOf("u-rec-1");
       expect(notes.some((n) => n.kind === "capacity-reached" && n.jobId === "job-2")).toBe(true);
     });
     expect((await getJob("job-2")).status).toBe("published");
@@ -93,7 +93,7 @@ describe("dynamic Kanban", () => {
     expect(await screen.findByText("Move undone")).toBeInTheDocument();
     const meera = (await getApplications("job-2")).find((a) => a.candidateName === "Meera Joshi")!;
     expect(meera.stage.kind).toBe("active");
-    expect((await getNotifications(meera.candidateId)).some((n) => /not taken forward/.test(n.message))).toBe(false);
+    expect((await notificationsOf(meera.candidateId)).some((n) => /not taken forward/.test(n.message))).toBe(false);
   });
 
   it("leaving the board saves moves still inside their undo window", async () => {

@@ -4,16 +4,14 @@
 //   candidate, or an existing user who had to re-verify → signed in
 //   company or recruiter signup → the request becomes PENDING and its
 //   reviewers are told (in-app + email)
-import type { NotificationKind } from "@shared/types/index.js";
-import type { Db, UserWithCompany } from "../lib/accounts.js";
+import type { UserWithCompany } from "../lib/accounts.js";
 import { findLiveUserByEmail, findUserById } from "../lib/accounts.js";
 import { audit } from "../lib/audit.js";
 import { checkCode, resendSeconds, tryIssueCode, useCode } from "../lib/codes.js";
 import { prisma } from "../lib/db.js";
 import { sendEmail } from "../lib/email.js";
-import { enums } from "../lib/enums.js";
 import { HttpError } from "../lib/errors.js";
-import { newId } from "../lib/ids.js";
+import { notify } from "../lib/notify.js";
 import { CODE_IP_RULE, limitKey, spend } from "../lib/rateLimit.js";
 import { getSettings } from "../lib/settings.js";
 import { formatDateTime, latestSignupRequest } from "./login.js";
@@ -50,11 +48,6 @@ export type VerifyResult =
   | { outcome: "signed-in"; user: UserWithCompany }
   | { outcome: "awaiting-approval"; reviewer: "hirelens" | "company-admin"; companyName: string; companyPending?: boolean };
 
-function notify(tx: Db, userId: string, kind: NotificationKind, message: string, href: string) {
-  return tx.notification.create({
-    data: { id: newId("notification"), userId, kind: enums.notificationKind.toDb(kind), message, href },
-  });
-}
 
 /** POST /api/auth/verify-email */
 export async function verifyEmail(email: string, entered: string): Promise<VerifyResult> {
@@ -83,13 +76,17 @@ export async function verifyEmail(email: string, entered: string): Promise<Verif
       throw new HttpError(400, "There's no active code for this email.", "Ask for a new code.");
     }
     await tx.user.update({ where: { id: user.id }, data: { emailVerifiedAt: now } });
-    await audit(tx, user, {
-      companyId: user.companyId,
-      action: "user.email-verified",
-      targetType: "user",
-      targetId: user.id,
-      summary: `Verified ${user.email}.`,
-    });
+    // The audit log never holds candidate data — and the super-admin reads
+    // every row — so a candidate's verification leaves none (owner decision).
+    if (user.role !== "candidate") {
+      await audit(tx, user, {
+        companyId: user.companyId,
+        action: "user.email-verified",
+        targetType: "user",
+        targetId: user.id,
+        summary: `Verified ${user.email}.`,
+      });
+    }
     if (!awaiting || !company) return;
 
     const moved = await tx.accessRequest.updateMany({

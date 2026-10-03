@@ -1,0 +1,86 @@
+// /api/super — the HireLens super-admin's screens (phases.md B8): company
+// reviews, companies, industries and platform counts. Super-admin only; no
+// route here returns a company's candidates, resumes, scores or notes.
+// Route table: docs/signup-and-approval-flow.md §16.
+import { Router, type Request, type Response } from "express";
+import {
+  companyStatusSchema,
+  idParamSchema,
+  industryCreateSchema,
+  industryUpdateSchema,
+  rejectSchema,
+  type CompanyStatusBody,
+  type IndustryUpdateBody,
+} from "@shared/validation/platform.js";
+import { actorOf, requireSuperAdmin } from "../middleware/requireAuth.js";
+import { validate } from "../middleware/validate.js";
+import {
+  addIndustry,
+  approveCompanyRequest,
+  getPlatformOverview,
+  listCompanies,
+  listCompanyRequests,
+  listIndustries,
+  rejectCompanyRequest,
+  setCompanyStatus,
+  updateIndustry,
+} from "../services/superadmin.js";
+
+export const superRouter = Router();
+superRouter.use(requireSuperAdmin);
+
+const idOf = (req: Request) => (req.params as { id: string }).id;
+
+superRouter.get("/overview", async (_req: Request, res: Response) => {
+  res.json(await getPlatformOverview());
+});
+
+// ------------------------------------- company registrations and changes ---
+
+superRouter.get("/requests", async (_req: Request, res: Response) => {
+  res.json(await listCompanyRequests());
+});
+
+superRouter.post("/requests/:id/approve", validate({ params: idParamSchema }), async (req: Request, res: Response) => {
+  res.json(await approveCompanyRequest(actorOf(res), idOf(req)));
+});
+
+superRouter.post(
+  "/requests/:id/reject",
+  validate({ params: idParamSchema, body: rejectSchema }),
+  async (req: Request, res: Response) => {
+    res.json(await rejectCompanyRequest(actorOf(res), idOf(req), (req.body as { reason: string }).reason));
+  }
+);
+
+// -------------------------------------------------------------- companies ---
+
+superRouter.get("/companies", async (_req: Request, res: Response) => {
+  res.json(await listCompanies());
+});
+
+superRouter.patch(
+  "/companies/:id/status",
+  validate({ params: idParamSchema, body: companyStatusSchema }),
+  async (req: Request, res: Response) => {
+    res.json(await setCompanyStatus(actorOf(res), idOf(req), req.body as CompanyStatusBody));
+  }
+);
+
+// ------------------------------------------------------------ industries ---
+
+superRouter.get("/industries", async (_req: Request, res: Response) => {
+  res.json(await listIndustries());
+});
+
+superRouter.post("/industries", validate({ body: industryCreateSchema }), async (req: Request, res: Response) => {
+  res.status(201).json(await addIndustry(actorOf(res), (req.body as { name: string }).name));
+});
+
+superRouter.patch(
+  "/industries/:id",
+  validate({ params: idParamSchema, body: industryUpdateSchema }),
+  async (req: Request, res: Response) => {
+    res.json(await updateIndustry(actorOf(res), idOf(req), req.body as IndustryUpdateBody));
+  }
+);

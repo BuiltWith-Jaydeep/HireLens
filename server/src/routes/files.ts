@@ -5,7 +5,7 @@
 //     can be shown as a message instead of a blank tab).
 // ?download=1 saves a resume instead of showing it.
 import { Router, type Request, type Response } from "express";
-import { actorOf, requireAuth } from "../middleware/requireAuth.js";
+import { actorOf, actorOrNull, optionalAuth, requireAuth } from "../middleware/requireAuth.js";
 import { logoLink, resumeLink } from "../services/files.js";
 
 export const filesRouter = Router();
@@ -25,6 +25,6 @@ filesRouter.get("/resumes/*rest", requireAuth, async (req: Request, res: Respons
   answer(req, res, await resumeLink(actorOf(res), keyOf(req, "resumes"), req.query.download === "1"));
 });
 
-filesRouter.get("/logos/*rest", async (req: Request, res: Response) => {
-  answer(req, res, await logoLink(keyOf(req, "logos")));
+filesRouter.get("/logos/*rest", optionalAuth, async (req: Request, res: Response) => {
+  answer(req, res, await logoLink(keyOf(req, "logos"), actorOrNull(res)));
 });

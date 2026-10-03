@@ -104,6 +104,19 @@ export const requireCompanyAdmin: RequestHandler[] = [...requireRole("admin"), i
 /** The HireLens super-admin — every /api/super/* route. */
 export const requireSuperAdmin: RequestHandler[] = requireRole("superadmin");
 
+/** These roles inside an ACTIVE company, or the super-admin (who has none). */
+const companyRolesOrSuperAdmin = (...roles: Role[]): RequestHandler[] => [
+  ...requireRole(...roles, "superadmin"),
+  (req, res, next) => (actorOf(res).role === "superadmin" ? next() : inActiveCompany(req, res, next)),
+];
+
+/** /api/templates — a company's admin and recruiters (their company's and the
+ *  global templates) and the super-admin (the global ones). */
+export const requireCompanyMemberOrSuperAdmin: RequestHandler[] = companyRolesOrSuperAdmin("admin", "recruiter");
+
+/** /api/audit — a company's admin (own company) and the super-admin (all). */
+export const requireCompanyAdminOrSuperAdmin: RequestHandler[] = companyRolesOrSuperAdmin("admin");
+
 /**
  * Company scope (phases.md §1 rule 4): a company-owned row must belong to the
  * ACTOR's company. Another company's row answers the same 404 as a missing
