@@ -1,16 +1,15 @@
 // Multi-company onboarding, approvals and RBAC — adapter-level tests (the
 // same rules the backend must enforce; docs/signup-and-approval-flow.md).
 
+import { fakeAccountStatus, setFakeGatePassphrase } from "../../test/fake-server/auth";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { latestCode, refusal } from "../../test/fixtures";
-import { sha256Hex } from "../crypto/sha256";
 import {
   applyToJob,
   approveCompanyRequest,
   approveRecruiterRequest,
   createPipelineTemplate,
   deletePipelineTemplate,
-  getAccountStatus,
   getAuditLog,
   getCompanyRequests,
   getJob,
@@ -249,7 +248,7 @@ describe("expiry (unverified 24 h, unreviewed 5 days)", () => {
     vi.setSystemTime(Date.now() + 6 * 24 * HOUR);
     expect(await getRecruiterRequests(NEHA)).toEqual([]);
     expect((await getOutbox()).some((m) => m.to === "nikhil@hirelens.com" && m.kind === "request-expired")).toBe(true);
-    expect(await getAccountStatus("u-rec-7")).toBe("deleted");
+    expect(await fakeAccountStatus("u-rec-7")).toBe("deleted");
   });
 
   it("codes expire and resends are rate-limited", async () => {
@@ -312,7 +311,7 @@ describe("super-admin disables a company", () => {
       applyToJob({ jobId: "job-9", candidateId: "u-cand-1", candidateName: "Priya", candidateEmail: "priya@example.com", resumeFileName: "p.pdf", resumeSizeBytes: 300000 })
     ).rejects.toThrow(/no longer accepting/);
     expect((await refusal(signInWithPassword("sanjay@threadline.in", "Password1!"))).code).toBe("company-disabled");
-    expect(await getAccountStatus("u-rec-5")).toBe("company-disabled");
+    expect(await fakeAccountStatus("u-rec-5")).toBe("company-disabled");
     await expect(requestRecruiterAccess(recruiter("pooja@threadline.in"))).rejects.toThrow(/couldn't find/);
 
     await setCompanyStatus(SUPER, "co-2", "active");
@@ -330,10 +329,8 @@ describe("super-admin disables a company", () => {
 // ------------------------------------------------------ hidden super gate ---
 
 describe("hidden super-admin gate", () => {
-  const hash = sha256Hex("Correct Horse 42!");
-
-  it("opens only with the passphrase whose hash is in the env", async () => {
-    vi.stubEnv("VITE_SUPERADMIN_PASSPHRASE_SHA256", hash);
+  it("opens only with the passphrase the server knows", async () => {
+    setFakeGatePassphrase("Correct Horse 42!");
     await expect(unlockSuperAdmin("wrong")).rejects.toThrow("Not available.");
     expect(await unlockSuperAdmin("Correct Horse 42!")).toMatchObject({ id: SUPER, role: "superadmin" });
     expect((await getAuditLog(SUPER))[0].action).toBe("superadmin.login");
@@ -341,15 +338,15 @@ describe("hidden super-admin gate", () => {
 
   it("goes quiet after 3 wrong tries — even for the right passphrase — then reopens", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    vi.stubEnv("VITE_SUPERADMIN_PASSPHRASE_SHA256", hash);
+    setFakeGatePassphrase("Correct Horse 42!");
     for (let i = 0; i < 3; i++) await expect(unlockSuperAdmin("nope")).rejects.toThrow("Not available.");
     await expect(unlockSuperAdmin("Correct Horse 42!")).rejects.toThrow("Not available.");
     vi.setSystemTime(Date.now() + 6 * 60000);
     await expect(unlockSuperAdmin("Correct Horse 42!")).resolves.toMatchObject({ id: SUPER });
   });
 
-  it("never opens when no hash is configured", async () => {
-    vi.stubEnv("VITE_SUPERADMIN_PASSPHRASE_SHA256", "");
+  it("never opens when no passphrase is configured", async () => {
+    setFakeGatePassphrase(null);
     await expect(unlockSuperAdmin("")).rejects.toThrow("Not available.");
   });
 });

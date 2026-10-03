@@ -1,3 +1,7 @@
+import type { ResumeWarning } from "../validation/upload.js";
+
+export type { ResumeWarning };
+
 // Core user identity + role model.
 // Written BEFORE any page that consumes it (rules.md Part A: "Types first").
 // These interfaces are the draft of the future Prisma schema (architecture.md §6).
@@ -79,6 +83,9 @@ export interface ResumeFile {
   /** 2–3 short, actionable suggestions. */
   generalFeedback?: string[] | null;
   scoredAt?: string | null;
+  /** Set when the upload checks had a doubt the candidate chose to ignore;
+   *  shown as a badge to the candidate, recruiter and admin. */
+  warning?: ResumeWarning | null;
 }
 
 /** Result of the (future Gemini) general resume scoring call. */

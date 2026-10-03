@@ -2,6 +2,7 @@
 // login → email code, the verify page, both company-aware signup wizards and
 // the admin's Access requests tab.
 
+import { fakeAccountStatus, setFakeGatePassphrase } from "../../test/fake-server/auth";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -11,9 +12,8 @@ import CompanySignupForm from "./CompanySignupForm";
 import VerifyEmailPage from "../../pages/VerifyEmailPage";
 import Recruiters from "../../pages/admin/Recruiters";
 import { renderApp } from "../../test/render";
-import { sha256Hex } from "../../lib/crypto/sha256";
 import { latestCode } from "../../test/fixtures";
-import { getAccountStatus, registerCandidate } from "../../lib/api";
+import { registerCandidate } from "../../lib/api";
 import { useSessionStore } from "../../stores/sessionStore";
 import { COMPANY_SIZE_LABEL, COMPANY_SIZES } from "@shared/types";
 
@@ -47,7 +47,7 @@ describe("hidden super-admin gate on the login page", () => {
   });
 
   it("a wrong passphrase makes the field quietly disappear — nothing else happens", async () => {
-    vi.stubEnv("VITE_SUPERADMIN_PASSPHRASE_SHA256", sha256Hex("right one"));
+    setFakeGatePassphrase("right one");
     login();
     await drawLoop();
     await userEvent.type(await screen.findByLabelText("Passphrase"), "wrong{Enter}");
@@ -57,7 +57,7 @@ describe("hidden super-admin gate on the login page", () => {
   });
 
   it("the right passphrase opens the super-admin panel", async () => {
-    vi.stubEnv("VITE_SUPERADMIN_PASSPHRASE_SHA256", sha256Hex("right one"));
+    setFakeGatePassphrase("right one");
     login();
     await drawLoop();
     await userEvent.type(await screen.findByLabelText("Passphrase"), "right one{Enter}");
@@ -65,7 +65,7 @@ describe("hidden super-admin gate on the login page", () => {
     expect(useSessionStore.getState().user?.role).toBe("superadmin");
   });
 
-  it("the demo buttons never include the super-admin", () => {
+  it("nothing on the page offers a super-admin login", () => {
     login();
     expect(screen.queryByRole("button", { name: /super/i })).toBeNull();
   });
@@ -206,7 +206,7 @@ describe("admin → Access requests tab", () => {
     await userEvent.click(within(card).getByRole("button", { name: "Approve" }));
     const dialog = await screen.findByRole("dialog", { name: "Approve Nikhil Rao?" });
     await userEvent.click(within(dialog).getByRole("button", { name: "Approve" }));
-    await waitFor(async () => expect(await getAccountStatus("u-rec-7")).toBe("active"));
+    await waitFor(async () => expect(await fakeAccountStatus("u-rec-7")).toBe("active"));
   });
 
   it("shows the impersonation warnings, and rejecting needs a reason", async () => {
@@ -220,6 +220,6 @@ describe("admin → Access requests tab", () => {
     await userEvent.type(within(dialog).getByRole("textbox"), "We don't know this person.");
     expect(go).toBeEnabled();
     await userEvent.click(go);
-    await waitFor(async () => expect(await getAccountStatus("u-rec-8")).toBe("rejected"));
+    await waitFor(async () => expect(await fakeAccountStatus("u-rec-8")).toBe("rejected"));
   });
 });

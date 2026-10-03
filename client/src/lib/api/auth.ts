@@ -1,5 +1,4 @@
-// Auth endpoints — frontend-phase mock of the real login / signup / email
-// verification. Full flow: docs/signup-and-approval-flow.md.
+// Auth endpoints. Full flow: docs/signup-and-approval-flow.md.
 //
 //   Candidate  signup → 6-digit email code → signed in.
 //   Company    signup (the CEO/owner) → email code → a HireLens super-admin
@@ -10,15 +9,15 @@
 //              has approved it) → the recruiter can log in.
 //   Invited    recruiter (created by their admin) → first login with the
 //              temporary password → email code + own password → active.
-//   Super-admin: never through this form — only the hidden passphrase gate.
+//   Super-admin: never through the login form — only the hidden passphrase gate.
 //
-// Every signup is refused when the email already has an account (any role).
-// Reads and writes the LIVE in-memory tables, so every approval, edit or new
-// account applies at once.
+// ON THE SERVER since phases.md B5: login, logout, the session, an invited
+// recruiter's setup and the hidden gate (the functions that call `http`). The
+// session is an httpOnly cookie the server sets — this file never sees it.
 //
-// Passwords: accounts created in this session must use their exact password;
-// seeded demo accounts accept any password of 6+ characters.
-// TODO(backend): bcrypt hashes, httpOnly JWT cookie, rate limits + Turnstile.
+// STILL ON THE IN-APP MOCK until B7: the three signups and email
+// verification. They read and write the in-memory tables, so an account they
+// create exists only in this browser tab and cannot log in on the server yet.
 
 import type {
   AccessRequest,
@@ -35,15 +34,17 @@ import {
 } from "@shared/types";
 import { companyRequestFlags, matchCompany, recruiterRequestFlags } from "@shared/company/matching";
 import { companyNameKey, linkedInKey, normalizeWebsite, parseWebUrl, websiteKey } from "@shared/company/normalize";
-import { sha256Hex } from "../crypto/sha256";
-import { superadminPassphraseHash } from "../config";
 import { scoreResumeGeneral } from "@shared/scoring";
 import { formatDateTime } from "../utils/format";
+import { passwordProblem } from "@shared/validation/auth";
 import { ApiError, clone, latency, maybeFail, nextId } from "./client";
+import { http } from "./http";
+import { bridgeSession } from "./transition";
 import {
   audit,
   companyAdmins,
   consumeCode,
+  cooldownEnd,
   findCompany,
   isoIn,
   issueCode,
@@ -51,156 +52,61 @@ import {
   ms,
   notify,
   publicUser,
-  resendWait,
   sendEmail,
   superAdmins,
   sweepExpired,
 } from "./internal";
 import { db } from "./store";
 
-/** Older demo emails still accepted by the login form. */
-const DEMO_ALIASES: Record<string, string> = {
-  "recruiter@hirelens.com": "u-rec-1",
-  "recruiter@example.com": "u-rec-1",
-  "admin@hirelens.com": "u-admin-1",
-  "admin@example.com": "u-admin-1",
-  "candidate@hirelens.com": "u-cand-1",
-  "candidate@example.com": "u-cand-1",
-  "user@example.com": "u-cand-1",
-};
-
-const invalid = () =>
-  new ApiError(
-    "Invalid credentials.",
-    401,
-    "Check your email and password, or use one of the demo logins (e.g. amit@hirelens.com / Password1!)."
-  );
 
 const first = (name: string) => name.split(" ")[0];
 
 /** The same password rule every signup form shows (8+, a number, a symbol). */
-export function passwordProblem(password: string): string | null {
-  if (password.length < 8) return "Use at least 8 characters.";
-  if (!/[0-9]/.test(password)) return "Add at least one number.";
-  if (!/[^A-Za-z0-9]/.test(password)) return "Add at least one symbol.";
-  return null;
-}
+export { passwordProblem };
 
 function assertPassword(password: string) {
   const problem = passwordProblem(password);
   if (problem) throw new ApiError(`That password is too weak. ${problem}`, 400, "Choose a stronger password.");
 }
 
-// ----------------------------------------------------------------- login ---
+// --------------------------------------------- session (on the server) ---
 
-/** Refuse a login with a message that says exactly what to do next. */
-function refuseForStatus(user: User): void {
-  const company = findCompany(user.companyId);
-  const req = latestSignupRequest(user.id);
-
-  if (user.status === "pending") {
-    if (req?.status === "unverified") {
-      tryIssue(user, "verify-email");
-      throw new ApiError(
-        "Verify your email to finish signing up.",
-        403,
-        `We've sent a 6-digit code to ${user.email}.`,
-        { code: "verify-email", data: { email: user.email } }
-      );
-    }
-    throw new ApiError(
-      user.role === "admin"
-        ? `Your company registration for ${company?.name ?? "your company"} is waiting for HireLens review.`
-        : `Your request to join ${company?.name ?? "the company"} is waiting for its admin's approval.`,
-      403,
-      "You'll get an email as soon as it's decided — then log in here.",
-      { code: "pending-approval" }
-    );
-  }
-
-  if (user.status === "rejected") {
-    const until = cooldownEnd(req?.reviewedAt ?? user.createdAt);
-    throw new ApiError(
-      `Your ${user.role === "admin" ? "company registration" : "request to join"}${company ? ` ${company.name}` : ""} was not approved.${req?.rejectionReason ? ` Reason: ${req.rejectionReason}` : ""}`,
-      403,
-      until > Date.now()
-        ? `You can apply again after ${formatDateTime(new Date(until).toISOString())}.`
-        : "You can sign up again now.",
-      { code: "request-rejected" }
-    );
-  }
-
-  if (user.status === "disabled") {
-    throw new ApiError(
-      "This account has been disabled, so you can't log in.",
-      403,
-      user.role === "candidate" ? "Contact HireLens support to have it re-enabled." : "Contact your company's HireLens admin to have it re-enabled."
-    );
-  }
-
-  if ((user.role === "admin" || user.role === "recruiter") && company?.status === "disabled") {
-    throw new ApiError(
-      `${company.name}'s HireLens account is disabled, so its team can't log in.`,
-      403,
-      "Your company's admin can contact HireLens support.",
-      { code: "company-disabled" }
-    );
-  }
+/** What login, setup, the gate and /auth/me answer. */
+interface SessionBody {
+  user: User;
+  company: Company | null;
 }
 
-/** Send a code if the cooldown allows; a code already on its way is fine. */
-function tryIssue(user: User, purpose: "verify-email" | "account-setup") {
-  if (resendWait(user.id, purpose) === 0) issueCode(user, purpose);
+/** Still-mocked domains must recognise the signed-in user (transition.ts). */
+function startSession({ user, company }: SessionBody): User {
+  bridgeSession(user, company);
+  return user;
 }
 
-/** POST /api/auth/login */
+/** POST /api/auth/login — every account state has its own answer (an
+ *  `ApiError` with a `code`), revealed only after the password matched. */
 export async function signInWithPassword(email: string, password: string): Promise<User> {
-  await latency(380, 520);
-  sweepExpired();
-  const norm = email.trim().toLowerCase();
-  const aliasId = DEMO_ALIASES[norm];
-  const user = db.users.find((u) => !u.deletedAt && (aliasId ? u.id === aliasId : u.email.toLowerCase() === norm));
-  // The super-admin never logs in here: same answer as a wrong password.
-  if (!user || user.role === "superadmin") throw invalid();
+  return startSession(await http.post<SessionBody>("/auth/login", { email, password }, { auth: false }));
+}
 
-  const stored = db.passwords[user.id];
-  if (stored != null ? password !== stored : password.length < 6) throw invalid();
-
-  // Checked only after the password matched, so an account's state never
-  // leaks to a bad guess (UML 3.2.2).
-  refuseForStatus(user);
-
-  // An invited recruiter proves their email and picks a password first.
-  if (user.status === "invited") {
-    const ticket = nextId("setup");
-    db.setupTickets[ticket] = { userId: user.id, expiresAt: isoIn(ms.minutes(30)) };
-    tryIssue(user, "account-setup");
-    throw new ApiError(
-      "Finish setting up your account.",
-      403,
-      `We've sent a 6-digit code to ${user.email}. Enter it and choose your own password.`,
-      { code: "setup-account", data: { email: user.email, ticket } }
-    );
+/** GET /api/auth/me — the signed-in user, or null when there is no session
+ *  (called once when the app starts). */
+export async function getSession(): Promise<User | null> {
+  try {
+    return startSession(await http.get<SessionBody>("/auth/me", { auth: false }));
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 401) return null;
+    throw err;
   }
+}
 
-  if (!user.emailVerifiedAt) {
-    tryIssue(user, "verify-email");
-    throw new ApiError(
-      "Verify your email before logging in.",
-      403,
-      `We've sent a 6-digit code to ${user.email}.`,
-      { code: "verify-email", data: { email: user.email } }
-    );
-  }
-
-  return publicUser(user);
+/** POST /api/auth/logout — ends the session on the server (on every device). */
+export async function signOutSession(): Promise<void> {
+  await http.post("/auth/logout", undefined, { auth: false });
 }
 
 // ---------------------------------------------------------- email in use ---
 
-function cooldownEnd(fromIso: string): number {
-  return +new Date(fromIso) + ms.hours(db.settings.rejectCooldownHours);
-}
 
 /**
  * One email = one account, across every role (A6). A rejected signup frees
@@ -742,84 +648,27 @@ export async function verifyEmail(email: string, code: string): Promise<VerifyOu
 
 // ------------------------------------------------ invited first-login setup ---
 
-function ticketUser(ticket: string): User {
-  const t = db.setupTickets[ticket];
-  const user = t && db.users.find((u) => u.id === t.userId && !u.deletedAt);
-  if (!t || !user || +new Date(t.expiresAt) < Date.now() || user.status !== "invited") {
-    throw new ApiError("This setup link has expired.", 400, "Log in again with your temporary password to get a new code.");
-  }
-  return user;
-}
-
 /** POST /api/auth/setup/resend */
 export async function resendSetupCode(ticket: string): Promise<{ resendIn: number }> {
-  await latency(300, 600);
-  issueCode(ticketUser(ticket), "account-setup");
-  return { resendIn: db.settings.otpResendSeconds };
+  return http.post<{ resendIn: number }>("/auth/setup/resend", { ticket }, { auth: false });
 }
 
 /** POST /api/auth/setup — an invited recruiter's first login: the emailed
  *  code proves the address, the new password replaces the temporary one. */
 export async function completeAccountSetup(input: { ticket: string; code: string; password: string }): Promise<User> {
-  await latency(420, 760);
-  const user = ticketUser(input.ticket);
-  assertPassword(input.password);
-  if (input.password === db.passwords[user.id]) {
-    throw new ApiError("Choose a new password — not the temporary one.", 400, "Pick something only you know.");
-  }
-  consumeCode(user, "account-setup", input.code);
-  db.passwords[user.id] = input.password;
-  user.status = "active";
-  user.emailVerifiedAt = new Date().toISOString();
-  delete db.setupTickets[input.ticket];
-  audit(user, {
-    companyId: user.companyId ?? null,
-    action: "user.setup-completed",
-    targetType: "user",
-    targetId: user.id,
-    summary: `${user.name} verified ${user.email} and set their own password.`,
-  });
-  return publicUser(user);
+  return startSession(await http.post<SessionBody>("/auth/setup", input, { auth: false }));
 }
 
 // --------------------------------------------------- hidden super-admin ---
 
 /**
- * POST /api/auth/superadmin — the hidden gate on the login page. Frontend
- * phase: compares SHA-256(passphrase) with VITE_SUPERADMIN_PASSPHRASE_SHA256
- * (client/.env). Backend phase: bcrypt hash in server/.env, rate-limited in
- * Postgres, Turnstile. Every failure looks the same, and after
- * `superadminMaxAttempts` failures the gate stays shut for
- * `superadminLockMinutes` — even for the right passphrase.
+ * POST /api/auth/superadmin — the hidden gate on the login page. The server
+ * compares the passphrase with a bcrypt hash from its own environment. Every
+ * failure looks the same, and after `superadminMaxAttempts` failures the gate
+ * stays shut for `superadminLockMinutes` — even for the right passphrase.
  */
 export async function unlockSuperAdmin(passphrase: string): Promise<User> {
-  await latency(500, 800);
-  const gate = db.superadminGate;
-  const nope = () => new ApiError("Not available.", 401);
-  if (gate.lockedUntil && +new Date(gate.lockedUntil) > Date.now()) throw nope();
-
-  const expected = superadminPassphraseHash();
-  const ok = expected.length === 64 && timingSafeEqual(sha256Hex(passphrase), expected);
-  const user = superAdmins()[0];
-  if (!ok || !user) {
-    gate.failures += 1;
-    if (gate.failures >= db.settings.superadminMaxAttempts) {
-      gate.lockedUntil = isoIn(ms.minutes(db.settings.superadminLockMinutes));
-      gate.failures = 0;
-    }
-    throw nope();
-  }
-  gate.failures = 0;
-  gate.lockedUntil = null;
-  audit(user, { companyId: null, action: "superadmin.login", targetType: "session", targetId: user.id, summary: "Opened the super-admin panel." });
-  return publicUser(user);
-}
-
-function timingSafeEqual(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
+  return startSession(await http.post<SessionBody>("/auth/superadmin", { passphrase }, { auth: false }));
 }
 
 // --------------------------------------------------------- signup lookups ---

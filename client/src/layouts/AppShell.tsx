@@ -12,7 +12,8 @@
 
 import { useEffect } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { DEMO_ROLES, HOME_FOR_ROLE, useSessionStore, type DemoRole } from "../stores/sessionStore";
+import { signOutSession } from "../lib/api";
+import { HOME_FOR_ROLE, useSessionStore } from "../stores/sessionStore";
 import { useUiStore } from "../stores/uiStore";
 import { useNotifications } from "../hooks/useNotifications";
 import { NAV, ROLE_TAGLINE, type NavItem } from "../components/shared/navConfig";
@@ -29,7 +30,6 @@ interface AppShellProps {
 export function AppShell({ role }: AppShellProps) {
   const user = useSessionStore((s) => s.user);
   const signOut = useSessionStore((s) => s.signOut);
-  const switchRole = useSessionStore((s) => s.switchRole);
   const navigate = useNavigate();
   const location = useLocation();
   const drawerOpen = useUiStore((s) => s.mobileNavOpen);
@@ -55,14 +55,10 @@ export function AppShell({ role }: AppShellProps) {
   }, [drawerOpen]);
 
   const handleSignOut = () => {
+    // End the session on the server too (it clears the cookie); the UI doesn't wait.
+    void signOutSession().catch(() => {});
     signOut();
     navigate("/");
-  };
-
-  const handleRoleChange = (newRole: DemoRole) => {
-    if (newRole === role) return;
-    switchRole(newRole);
-    navigate(HOME_FOR_ROLE[newRole]);
   };
 
   const primary = items.filter((i) => !i.secondary).slice(0, 4);
@@ -154,33 +150,6 @@ export function AppShell({ role }: AppShellProps) {
               </button>
             </div>
 
-            {/* Mobile Drawer Role Switcher (demo only; never for the super-admin) */}
-            {role !== "superadmin" && (
-            <div className="px-3 py-2 border-b border-[var(--glass-border-soft)]">
-              <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">Switch Role</p>
-              <div className="grid grid-cols-3 gap-1 rounded-xl bg-black/5 p-1">
-                {DEMO_ROLES.map((r) => (
-                  <button
-                    key={r}
-                    type="button"
-                    onClick={() => {
-                      handleRoleChange(r);
-                      setDrawerOpen(false);
-                    }}
-                    className={cn(
-                      "rounded-lg py-1 text-[11px] font-semibold transition-all capitalize",
-                      r === role
-                        ? "bg-[var(--role)] text-white shadow-sm"
-                        : "text-[var(--ink-2)] hover:bg-white/60 hover:text-[var(--ink)]"
-                    )}
-                  >
-                    {r}
-                  </button>
-                ))}
-              </div>
-            </div>
-            )}
-
             <nav className="hl-scroll flex-1 overflow-y-auto p-3">
               <ul className="flex flex-col gap-1">
                 {items.map((item) => (
@@ -234,29 +203,6 @@ export function AppShell({ role }: AppShellProps) {
           </div>
 
           <div className="flex-1" />
-
-          {/* Quick Role Switcher in Top Navigation Bar (demo only; hidden for the
-              super-admin, who can't be reached from here either) */}
-          {role !== "superadmin" && (
-          <div className="flex items-center gap-1 rounded-xl border border-[var(--glass-border-soft)] bg-white/50 p-1 backdrop-blur-md">
-            {DEMO_ROLES.map((r) => (
-              <button
-                key={r}
-                type="button"
-                onClick={() => handleRoleChange(r)}
-                className={cn(
-                  "rounded-lg px-2 sm:px-2.5 py-1 text-[11px] font-semibold transition-all capitalize cursor-pointer",
-                  r === role
-                    ? "bg-[var(--role)] text-white shadow-sm"
-                    : "text-[var(--ink-2)] hover:bg-white/60 hover:text-[var(--ink)]"
-                )}
-                title={`Switch session to ${ROLE_LABEL[r]}`}
-              >
-                {r}
-              </button>
-            ))}
-          </div>
-          )}
 
           <NotificationBell />
 

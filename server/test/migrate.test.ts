@@ -63,7 +63,7 @@ describe("migrations", () => {
         const checks = await c.query(
           `SELECT count(*)::int AS n FROM pg_constraint WHERE contype = 'c' AND connamespace = 'public'::regnamespace`
         );
-        expect(checks.rows[0].n).toBe(64);
+        expect(checks.rows[0].n).toBe(67);
         const partial = await c.query(
           `SELECT count(*)::int AS n FROM pg_indexes WHERE schemaname = 'public' AND indexdef LIKE '%WHERE%'`
         );

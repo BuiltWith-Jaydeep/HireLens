@@ -10,7 +10,6 @@ import AuthLayout from "../features/auth/AuthLayout";
 import { OTP_LENGTH, OtpInput } from "../features/auth/OtpInput";
 import { humanizeError } from "../components/ui/humanizeError";
 import { completeAccountSetup, passwordProblem, resendSetupCode } from "../lib/api";
-import { IS_MOCK_API } from "../lib/config";
 import { HOME_FOR_ROLE, useSessionStore } from "../stores/sessionStore";
 
 const RULES = [
@@ -162,9 +161,9 @@ export default function SetupAccountPage() {
         >
           {busy ? "Saving…" : "Finish setup"}
         </button>
-        {IS_MOCK_API && (
+        {import.meta.env.DEV && (
           <p className="text-left text-[11px] text-neutral-500">
-            Demo mode: read the code in the <strong className="text-neutral-300">Dev inbox</strong> (bottom-left).
+            Local development: no email is sent yet — the code is printed in the <strong className="text-neutral-300">server terminal</strong>.
           </p>
         )}
       </form>

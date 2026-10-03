@@ -1,0 +1,30 @@
+// /api/files/<key> — the only way to a stored file (phases.md B6). After the
+// access check it answers with a link that works for one minute:
+//   • a 302 to it (an <img>, a plain link), or
+//   • { url } when asked with ?as=json (the app opens it itself, so a refusal
+//     can be shown as a message instead of a blank tab).
+// ?download=1 saves a resume instead of showing it.
+import { Router, type Request, type Response } from "express";
+import { actorOf, requireAuth } from "../middleware/requireAuth.js";
+import { logoLink, resumeLink } from "../services/files.js";
+
+export const filesRouter = Router();
+
+/** The object key: the URL below /api/files, exactly as stored. */
+function keyOf(req: Request, folder: string): string {
+  const rest = (req.params as { rest?: string[] | string }).rest;
+  return `${folder}/${Array.isArray(rest) ? rest.join("/") : (rest ?? "")}`;
+}
+
+function answer(req: Request, res: Response, url: string): void {
+  if (req.query.as === "json") res.json({ url });
+  else res.redirect(302, url);
+}
+
+filesRouter.get("/resumes/*rest", requireAuth, async (req: Request, res: Response) => {
+  answer(req, res, await resumeLink(actorOf(res), keyOf(req, "resumes"), req.query.download === "1"));
+});
+
+filesRouter.get("/logos/*rest", async (req: Request, res: Response) => {
+  answer(req, res, await logoLink(keyOf(req, "logos")));
+});

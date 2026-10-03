@@ -22,6 +22,8 @@ export class HttpError extends Error {
   action: string | undefined;
   code: ErrorCode | undefined;
   data: Record<string, string> | undefined;
+  /** Seconds until the caller may try again — sent as the Retry-After header (429). */
+  retryAfter: number | undefined;
 
   constructor(
     status: number,
@@ -78,6 +80,7 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
     res.status(500).json({ error: { message: GENERIC_MESSAGE } });
     return;
   }
+  if (known.retryAfter !== undefined) res.setHeader("Retry-After", String(known.retryAfter));
   res.status(known.status).json({
     error: {
       message: known.message,

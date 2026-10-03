@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
+import { getSession } from "../lib/api";
 import { setSessionEndedHandler } from "../lib/api/http";
 import { useSessionStore } from "../stores/sessionStore";
 
@@ -28,7 +29,7 @@ export function QueryProvider({ children }: { children: ReactNode }) {
       })
   );
 
-  // A different signed-in user (sign out, sign in, demo role switch) must
+  // A different signed-in user (sign out, sign in) must
   // never see the previous user's cached data.
   const userId = useSessionStore((s) => s.user?.id ?? null);
   const lastUserId = useRef(userId);
@@ -38,6 +39,13 @@ export function QueryProvider({ children }: { children: ReactNode }) {
       lastUserId.current = userId;
     }
   }, [userId, client]);
+
+  // Once per page load: ask the server who is signed in (the cookie can't be
+  // read from here). A server that can't be reached counts as signed out.
+  const restore = useSessionStore((s) => s.restore);
+  useEffect(() => {
+    getSession().then(restore, () => restore(null));
+  }, [restore]);
 
   // A 401 from the server ends the session: http.ts signs out, this shows why.
   const navigate = useNavigate();

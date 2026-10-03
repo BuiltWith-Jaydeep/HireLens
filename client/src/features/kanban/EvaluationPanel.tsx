@@ -28,7 +28,6 @@ import {
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
-  DownloadIcon,
   FileTextIcon,
   MailIcon,
   SparklesIcon,
@@ -42,6 +41,7 @@ import {
 import { formatDateTime, formatFileSize } from "../../lib/utils/format";
 import type { Application, ExamResult, Job } from "@shared/types";
 import { ExamResultsSection } from "../exam/ExamResultsSection";
+import { ResumeActions, ResumeWarningBadge } from "../upload/StoredResume";
 import { DECLINED_STAGE_ID, NOTE_MAX_LENGTH, REJECTED_STAGE_ID } from "@shared/types";
 
 interface EvaluationPanelProps {
@@ -212,20 +212,9 @@ export function EvaluationPanel({
                 <p className="text-xs text-[var(--ink-muted)]">
                   {formatFileSize(app.resume.sizeBytes)}
                 </p>
+                <ResumeWarningBadge resume={app.resume} />
               </div>
-              <Button
-                size="sm"
-                variant="secondary"
-                leftIcon={<DownloadIcon size={15} />}
-                onClick={() =>
-                  toast.info(
-                    "Resume download is a backend feature",
-                    "In the backend phase this opens a presigned Cloudflare R2 link."
-                  )
-                }
-              >
-                Download
-              </Button>
+              <ResumeActions resume={app.resume} />
             </div>
           ) : (
             <p className="text-sm text-[var(--ink-muted)]">

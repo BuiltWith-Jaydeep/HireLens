@@ -1,0 +1,73 @@
+// The session: a signed JWT in an httpOnly cookie (phases.md B5).
+//
+// The token only says WHO is asking and which `tokenVersion` it was issued
+// for. Role, company and status are read from the database on every request
+// (middleware/requireAuth.ts) — a claim in the token is never trusted alone.
+import type { CookieOptions, Request, Response } from "express";
+import jwt from "jsonwebtoken";
+import type { Role } from "@shared/types/index.js";
+import { config } from "../config.js";
+
+export const SESSION_COOKIE = "hl_session";
+
+const ISSUER = "hirelens";
+const AUDIENCE = "hirelens-web";
+// Pinned: the token's own header never chooses the algorithm ("alg: none").
+const ALGORITHM = "HS256" as const;
+
+export interface SessionClaims {
+  /** User id. */
+  sub: string;
+  role: Role;
+  companyId: string | null;
+  /** The user's tokenVersion when the session was issued. */
+  tv: number;
+}
+
+export function signSession(claims: SessionClaims): string {
+  const { sub, ...rest } = claims;
+  return jwt.sign(rest, config.jwtSecret, {
+    algorithm: ALGORITHM,
+    subject: sub,
+    issuer: ISSUER,
+    audience: AUDIENCE,
+    expiresIn: config.sessionTtlSeconds,
+  });
+}
+
+/** The claims of a genuine token, or null for anything else (never throws). */
+export function readSession(token: unknown, options: { ignoreExpiration?: boolean } = {}): SessionClaims | null {
+  if (typeof token !== "string" || token === "") return null;
+  try {
+    const payload = jwt.verify(token, config.jwtSecret, {
+      algorithms: [ALGORITHM],
+      issuer: ISSUER,
+      audience: AUDIENCE,
+      ignoreExpiration: options.ignoreExpiration === true,
+    });
+    if (typeof payload === "string") return null;
+    const { sub, tv } = payload as { sub?: unknown; tv?: unknown };
+    if (typeof sub !== "string" || sub === "" || typeof tv !== "number" || !Number.isInteger(tv)) return null;
+    const { role, companyId } = payload as { role: Role; companyId: string | null };
+    return { sub, role, companyId: companyId ?? null, tv };
+  } catch {
+    return null;
+  }
+}
+
+export function sessionFromRequest(req: Request, options?: { ignoreExpiration?: boolean }): SessionClaims | null {
+  return readSession((req.cookies as Record<string, unknown> | undefined)?.[SESSION_COOKIE], options);
+}
+
+/** One definition, so the cookie is cleared with the attributes it was set with. */
+function cookieOptions(): CookieOptions {
+  return { httpOnly: true, sameSite: "lax", secure: config.secureCookies, path: "/" };
+}
+
+export function setSessionCookie(res: Response, claims: SessionClaims): void {
+  res.cookie(SESSION_COOKIE, signSession(claims), { ...cookieOptions(), maxAge: config.sessionTtlSeconds * 1000 });
+}
+
+export function clearSessionCookie(res: Response): void {
+  res.clearCookie(SESSION_COOKIE, cookieOptions());
+}

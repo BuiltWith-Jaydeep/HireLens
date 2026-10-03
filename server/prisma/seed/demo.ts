@@ -40,9 +40,9 @@ import { OTHER_INDUSTRY_ID } from "@shared/types/index.js";
 import type { OutcomeStageId } from "@shared/types/index.js";
 import { Prisma, type PrismaClient } from "../../src/generated/prisma/client.js";
 import { enums } from "../../src/lib/enums.js";
+import { BCRYPT_COST } from "../../src/lib/password.js";
 
-/** bcrypt cost (phases.md B5). */
-export const BCRYPT_COST = 12;
+export { BCRYPT_COST };
 
 const OUTCOMES = new Set<string>(["rejected", "withdrawn", "declined"]);
 
@@ -148,7 +148,7 @@ export async function seedDemo(prisma: PrismaClient, opts: { passwordHash: strin
                   {
                     id: applicationResumeId(a.id),
                     candidateId: a.candidateId,
-                    key: `resumes/${a.candidateId}/${a.id}.pdf`,
+                    key: a.resume.key,
                     fileName: a.resume.fileName,
                     sizeBytes: a.resume.sizeBytes,
                     uploadedAt: date(a.resume.uploadedAt),
@@ -162,7 +162,7 @@ export async function seedDemo(prisma: PrismaClient, opts: { passwordHash: strin
                   {
                     id: profileResumeId(p.userId),
                     candidateId: p.userId,
-                    key: `resumes/${p.userId}/profile.pdf`,
+                    key: p.resume.key,
                     fileName: p.resume.fileName,
                     sizeBytes: p.resume.sizeBytes,
                     uploadedAt: date(p.resume.uploadedAt),

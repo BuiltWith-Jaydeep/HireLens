@@ -1,3 +1,4 @@
+import { fakeAccountStatus } from "../../test/fake-server/auth";
 import { describe, expect, it } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -5,7 +6,7 @@ import AdminJobDetail from "./AdminJobDetail";
 import Recruiters from "./Recruiters";
 import RecruiterDetail from "./RecruiterDetail";
 import { renderApp } from "../../test/render";
-import { getAccountStatus, getApplications, getJob, getRecruiters } from "../../lib/api";
+import { getApplications, getJob, getRecruiters } from "../../lib/api";
 
 describe("admin: final close with over-capacity decision", () => {
   it("requires choosing exactly the vacancies before closing, then closes", async () => {
@@ -78,10 +79,10 @@ describe("admin: recruiter management", () => {
     expect(go).toBeDisabled();
     await userEvent.selectOptions(within(confirm).getByRole("combobox"), "u-rec-2");
     await userEvent.click(go);
-    await waitFor(async () => expect(await getAccountStatus("u-rec-1")).toBe("disabled"));
+    await waitFor(async () => expect(await fakeAccountStatus("u-rec-1")).toBe("disabled"));
     await userEvent.click(await screen.findByRole("button", { name: "Enable account" }));
     await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Enable account" }));
-    await waitFor(async () => expect(await getAccountStatus("u-rec-1")).toBe("active"));
+    await waitFor(async () => expect(await fakeAccountStatus("u-rec-1")).toBe("active"));
   });
 
   it("delete requires reassigning active jobs", async () => {
@@ -98,6 +99,6 @@ describe("admin: recruiter management", () => {
     await userEvent.selectOptions(within(dialog).getByRole("combobox"), "u-rec-1");
     await userEvent.click(go);
     expect(await screen.findByText("at /admin/recruiters")).toBeInTheDocument();
-    expect(await getAccountStatus("u-rec-2")).toBe("deleted");
+    expect(await fakeAccountStatus("u-rec-2")).toBe("deleted");
   });
 });

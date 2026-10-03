@@ -1,0 +1,85 @@
+// Rate-limit / lockout counters in Postgres (the RateLimit table). Vercel
+// functions share no memory, so a counter kept in the process would reset on
+// every cold start and never be seen by the next instance.
+import type { Request } from "express";
+import { prisma } from "./db.js";
+
+export interface LimitRule {
+  /** Failures allowed inside one window. Reaching it locks the key. */
+  limit: number;
+  windowMs: number;
+  lockMs: number;
+}
+
+const MINUTE = 60_000;
+
+/** phases.md B5: 5 wrong logins for one email in 15 min → locked 15 min. */
+export const LOGIN_EMAIL_RULE: LimitRule = { limit: 5, windowMs: 15 * MINUTE, lockMs: 15 * MINUTE };
+/** One address guessing across many emails (owner decision 2026-10-03). */
+export const LOGIN_IP_RULE: LimitRule = { limit: 20, windowMs: 15 * MINUTE, lockMs: 15 * MINUTE };
+/** The hidden gate, per address — on top of its own global 3-tries lock. */
+export const GATE_IP_RULE: LimitRule = { limit: 10, windowMs: 15 * MINUTE, lockMs: 15 * MINUTE };
+
+/** Uploads asked for by one address without an account (signup) — B6. */
+export const UPLOAD_GUEST_RULE: LimitRule = { limit: 20, windowMs: 15 * MINUTE, lockMs: 15 * MINUTE };
+/** Uploads asked for by one signed-in user. */
+export const UPLOAD_USER_RULE: LimitRule = { limit: 60, windowMs: 15 * MINUTE, lockMs: 15 * MINUTE };
+
+export const limitKey = {
+  loginEmail: (email: string) => `login:email:${email}`,
+  loginIp: (ip: string) => `login:ip:${ip}`,
+  gateIp: (ip: string) => `gate:ip:${ip}`,
+  uploadIp: (ip: string) => `upload:ip:${ip}`,
+  uploadUser: (userId: string) => `upload:user:${userId}`,
+};
+
+/** The caller's address. `trust proxy` is on only behind Vercel (app.ts), so a
+ *  hand-written X-Forwarded-For can't pick its own counter. */
+export function clientIp(req: Request): string {
+  return req.ip ?? req.socket.remoteAddress ?? "unknown";
+}
+
+/** When the lock on any of these keys ends, or null if none is locked. */
+export async function lockedUntil(keys: string[]): Promise<Date | null> {
+  const rows = await prisma.rateLimit.findMany({
+    where: { key: { in: keys }, lockedUntil: { gt: new Date() } },
+    select: { lockedUntil: true },
+  });
+  let latest: Date | null = null;
+  for (const row of rows) {
+    if (row.lockedUntil && (!latest || row.lockedUntil > latest)) latest = row.lockedUntil;
+  }
+  return latest;
+}
+
+/**
+ * Count one failure. One atomic statement, so simultaneous requests can't
+ * slip past the limit: a stale window restarts at 1, and the failure that
+ * reaches the limit locks the key and restarts the count.
+ */
+export async function recordFailure(key: string, rule: LimitRule): Promise<void> {
+  const now = new Date();
+  const staleBefore = new Date(now.getTime() - rule.windowMs);
+  const lockUntil = new Date(now.getTime() + rule.lockMs);
+  await prisma.$executeRaw`
+    INSERT INTO "RateLimit" AS r ("key", "count", "windowStart", "lockedUntil", "updatedAt")
+    VALUES (${key}, 1, ${now}::timestamptz, NULL, ${now}::timestamptz)
+    ON CONFLICT ("key") DO UPDATE SET
+      "count" = CASE
+        WHEN (CASE WHEN r."windowStart" <= ${staleBefore}::timestamptz THEN 1 ELSE r."count" + 1 END) >= ${rule.limit}::int THEN 0
+        WHEN r."windowStart" <= ${staleBefore}::timestamptz THEN 1
+        ELSE r."count" + 1 END,
+      "windowStart" = CASE
+        WHEN r."windowStart" <= ${staleBefore}::timestamptz THEN ${now}::timestamptz
+        WHEN r."count" + 1 >= ${rule.limit}::int THEN ${now}::timestamptz
+        ELSE r."windowStart" END,
+      "lockedUntil" = CASE
+        WHEN (CASE WHEN r."windowStart" <= ${staleBefore}::timestamptz THEN 1 ELSE r."count" + 1 END) >= ${rule.limit}::int THEN ${lockUntil}::timestamptz
+        ELSE r."lockedUntil" END,
+      "updatedAt" = ${now}::timestamptz`;
+}
+
+/** Forget a key's failures (a successful login). A running lock is left alone. */
+export async function clearFailures(key: string): Promise<void> {
+  await prisma.rateLimit.updateMany({ where: { key }, data: { count: 0 } });
+}

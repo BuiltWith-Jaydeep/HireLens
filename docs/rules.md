@@ -4,7 +4,7 @@
 > Part A = engineering do/avoid. Part B = the UI/UX rules (loading, empty, error,
 > forms, etc.) — follow these on **every** page. Companion to [prd.md](prd.md),
 > [architecture.md](architecture.md), [design.md](design.md).
-> **Last updated:** 2026-10-02 (B3: database rules for the server; every file path now names the real location) · 2026-09-30 (multi-company rules — see [signup-and-approval-flow.md](signup-and-approval-flow.md))
+> **Last updated:** 2026-10-03 (B6: upload rules) · 2026-10-03 (B5: server auth rules — guards, company scope, sessions, the gate's hash) · 2026-10-02 (B3: database rules for the server; every file path now names the real location) · 2026-09-30 (multi-company rules — see [signup-and-approval-flow.md](signup-and-approval-flow.md))
 
 ---
 
@@ -18,7 +18,7 @@
 - **Validate with Zod**; the schemas live in `shared/validation/` so the server validates with the very same ones. Whole numbers need `.int()` — Prisma silently cuts a fraction instead of refusing it.
 - **Rules used by both sides live in `shared/`** (types, Zod schemas, `pipeline.ts`, `scoring.ts`, `company/`, `exam/`) and are imported as `@shared/…` — never copied. Inside `shared/`: no React, no DOM, no Node-only APIs, relative imports end in `.js`, and the code must pass the server's strict type checks.
 - **Seed data has one home: `shared/demo/`.** `baseData.ts` (settings, lookups, industries, global templates — every environment) and `mockData.ts` / `mockPlatform.ts` (the demo world — dev and tests only) feed both the client mock and the server seeds. Never copy a seed row into `server/` or `client/`.
-- **The database is the last line of defence, not the first.** It refuses what can never be right (64 CHECK constraints, unique indexes, composite foreign keys — architecture.md §6.1), but a refusal there surfaces as a generic 500. Every route validates first (Zod) and answers a human message; a `P2003` / `P2039` in the log means a route let something through.
+- **The database is the last line of defence, not the first.** It refuses what can never be right (67 CHECK constraints, unique indexes, composite foreign keys — architecture.md §6.1), but a refusal there surfaces as a generic 500. Every route validates first (Zod) and answers a human message; a `P2003` / `P2039` in the log means a route let something through.
 - **Every table has normal + edge-case tests** (`server/test/db.tables.*.test.ts`). A new table or constraint gets its tests in the same change — the suite fails if a table exists that the list doesn't name.
 - **Server database rules (from B3):** every enum value crosses `server/src/lib/enums.ts` (the database stores `full-time`, Prisma's TypeScript says `full_time`); every new row's id comes from `newId()` in `server/src/lib/ids.ts`; nothing derived is stored; rows are never hard-deleted. A schema change = edit `schema.prisma` → `bun run db:migrate` (the owner runs it — it is interactive) → hand-write any CHECK constraint into that migration's SQL → `bunx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script` must print an empty migration. Don't use `IN (…)` in a partial index condition (Postgres rewrites it and Prisma reports drift).
 - **Server tests run on the Neon `test` branch and wipe it** — never on `dev` (your localhost data) or `production`; `bun test` refuses to start without `TEST_DATABASE_URL` / `TEST_DIRECT_URL`. Seeds, reset and tests refuse a production database.
@@ -27,6 +27,10 @@
 - **Every account proves its email with a code before it can log in** — candidates, recruiters, admins, invited recruiters (at first login), and anyone whose email was changed.
 - **One email = one account**, whatever the role — refuse with a clear, role-aware message.
 - **Tenancy in every company-scoped adapter/route:** resolve the actor first (`requireAdmin`, `requireSuperAdmin`, `requireCompanyMember`), then filter by the actor's company. Another company's id = the same 404 as a missing one. Company notices go to `companyAdmins(companyId)`, never to "all admins".
+- **Every server route is guarded in this order (B5):** `requireAuth` (or `requireRole` / `requireCompanyMember` / `requireCompanyAdmin` / `requireSuperAdmin`) → load the row → `assertSameCompany(actor, row.companyId)` → Zod. The actor is `actorOf(res)`. Every new route gets a "no session → 401, wrong role → 403, another company → 404" test. A guard that errors must refuse — never let the request through.
+- **The session token is trusted for two things only:** who (`sub`) and which `tokenVersion`. Role, company and status are read from the database on each request. Anything that should end a user's sessions bumps `tokenVersion`.
+- **Uploads (B6):** a file never passes through the API — presign, PUT to B2, confirm. The browser's checks are UX; the server re-checks at presign and decides on the **content** (first bytes, opens, not encrypted, no scripts or attachments, page count). A refused file is deleted at once. A *doubt* (scan, not a resume, several people) is a warning the person may override, never a silent refusal — until B13, where the AI's "not a resume" refuses and deletes. Nothing under `tmp/` is ever served; every file is reached through `/api/files` (access check, 60-second link). One limit table: `shared/validation/upload.ts`.
+- **Server answers never carry secrets:** build users and companies with `lib/accounts.ts` (no password hash, no `tokenVersion`); store codes and tickets only as hashes; never log a password, code, token, cookie or request body.
 - **The actor and their company come from the session** (the JWT cookie in the backend), never from a form field. A job's company is the recruiter's company; the form's Company field is read-only and ignored (S12).
 - **Name, website and LinkedIn of a company change only through a super-admin-approved request.** Everything else on the profile the company admin saves directly.
 - **Flags inform, humans decide.** Matching/impersonation flags (`shared/company/matching.ts`) are shown to the reviewer; they never approve, reject or block by themselves.
@@ -49,10 +53,11 @@
 - ❌ **No "choose your role" dropdown at signup** — that's a privilege-escalation bug. The role comes from *which* signup page was used; a recruiter's company comes from matching. (See [prd.md](prd.md) §3.)
 - ❌ **Never let a recruiter create or change a company.** No match = refuse ("ask your company's admin to register it first"). What a recruiter typed about the company is shown to the admin, never saved onto the company.
 - ❌ **Never show another company's data to an admin**, and never give the super-admin candidate data (resumes, scores, notes, boards) — counts only.
-- ❌ **Never put the super-admin passphrase in code, docs or git.** Frontend phase: only its SHA-256 in the git-ignored `client/.env`; backend: a bcrypt hash in `server/.env`. The super-admin is never on the demo buttons or the role switcher, and the normal login refuses it with "Invalid credentials".
+- ❌ **Never put the super-admin passphrase in code, docs or git.** Only its bcrypt hash exists, in the git-ignored `server/.env` (`SUPERADMIN_PASSPHRASE_HASH`, made with `bun run gate:hash`) — nothing about it is in the client. The super-admin has no login shortcut anywhere, and the normal login refuses it with "Invalid credentials".
 - ❌ **Never reveal whether an email exists** from "send code" / forgot-password answers, and never reveal an account's status before its password matched.
 - ❌ **Never trust the frontend for security.** Hiding a button ≠ protection; RBAC **and company scope** are enforced on the backend. Anyone can call the API with Postman.
-- ❌ **Never store the JWT in `localStorage`** (XSS can steal it). Use an httpOnly cookie (backend phase).
+- ❌ **Never store the JWT in `localStorage`** (XSS can steal it). It lives in an httpOnly cookie the browser code can't read (B5); the client keeps nothing about the session in browser storage.
+- ❌ **Never put a password in the client** — no demo-login button, no `VITE_` variable holding one. Demo accounts log in by typing `DEMO_PASSWORD`.
 - ❌ **Never dump raw backend/DB errors on screen** (bad UX + security leak). See Rule 9.
 - ❌ **No silent failures** — a button that does nothing / a screen that doesn't change is the worst error (Rule 9).
 - ❌ **No blocking full-page spinner** while everything loads — sections load independently (Rules 1, 2).
@@ -62,6 +67,7 @@
 - ❌ **Don't hand-roll HTML5 drag events** for Kanban — use `@dnd-kit/core`.
 - ❌ **Never show AI match scores, recruiter scores or notes to a candidate.** Candidate-facing adapters strip them (`toCandidateApplication`). The candidate sees only their own *general* resume score.
 - ❌ **Never let the AI decide.** Scores inform the recruiter; they never move, reject or hide a candidate automatically.
+- ❌ **Never serve an uploaded file as-is from our own origin or trust its name or type.** Resumes are always served as `application/pdf` from B2 with our own Content-Disposition; logos are always our re-encoded WebP; SVG, GIF and anything over 4000 px are refused.
 - ❌ **Never put `GEMINI_API_KEY` (or any secret) in the client** — AI calls go through the backend only.
 - ❌ **No auto-close of jobs**, and no "reopen" — see [prd.md](prd.md) §5 and §12.
 
@@ -229,7 +235,7 @@ The UML set in `Resources/UML` (use case, activity, sequence and class diagrams,
 | 6 | Candidate notified on stage change | Same, plus candidates moved because a stage was removed, and applicants rejected at close (with a reason) | Follows #1 and #3 |
 | 7 | Resume scoring not modelled | **AI scoring**: a general score (candidate-visible) and a per-application match score (recruiter/admin only) with a score filter | New requirement |
 | 8 | Guest diagram: no public recruiter signup; admin creates recruiters | **Company-aware recruiter signup** *and* admin creation: a signup is matched to an active or pending company (website → name → LinkedIn page; no match = refused), verified by an email code and approved by **that company's admin**, with impersonation flags; an admin-created recruiter verifies their email and sets their own password at first login | Companies bring their own team; the admin stays in control |
-| 9 | Email verification before login; no demo accounts | **Email verification built** (6-digit code, 10 min, 5 tries, resend after 60 s) for every account; demo emails appear in the Dev inbox (mock). 1-click demo logins kept for candidate/recruiter/admin until the backend — never for the super-admin | S1 — stops email squatting |
+| 9 | Email verification before login; no demo accounts | **Email verification built** (6-digit code, 10 min, 5 tries, resend after 60 s) for every account; signup emails appear in the Dev inbox (mock) until B7. **No demo logins:** the 1-click buttons and the role switcher were removed when login moved to the server (B5) — the dev database's demo accounts log in by typing their password; never one for the super-admin | S1 — stops email squatting |
 | 10 | Save Job, Schedule Interview, Email Candidate, Export, Change Password, Delete Account | Not built yet (Change Password planned in B17) | Out of this phase's scope |
 | 11 | Notifications in-app only | In-app everywhere; signup/approval emails built (mock outbox → real Gmail in B7); event emails in B15 | Approvals need email: the applicant can't log in yet |
 | 12 | No exams and no result import | **Exam stage type** with per-stage config; Excel/CSV import with mapping, matching (ID → email → name), preview and confirm; attempts kept; nothing auto-moves. PDF/OCR simulated until B14 | Campus/exam hiring |

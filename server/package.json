@@ -15,10 +15,14 @@
     "db:deploy:test": "bun test/helpers/deployTest.ts",
     "db:seed": "bun prisma/seed/index.ts",
     "db:seed:base": "bun prisma/seed/index.ts --base",
+    "db:seed:files": "bun prisma/seed/files.ts",
     "db:reset:dev": "bun prisma/seed/reset.ts",
-    "db:studio": "prisma studio"
+    "db:studio": "prisma studio",
+    "gate:hash": "bun scripts/gateHash.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1146.0",
+    "@aws-sdk/s3-request-presigner": "^3.1146.0",
     "@prisma/adapter-pg": "^7.10.0",
     "@prisma/client": "^7.10.0",
     "bcryptjs": "^3.0.3",
@@ -26,6 +30,9 @@
     "express": "^5.2.1",
     "helmet": "^8.2.0",
     "jsonwebtoken": "^9.0.3",
+    "pdf-lib": "^1.17.1",
+    "sharp": "^0.35.5",
+    "unpdf": "^1.8.1",
     "zod": "^4.6.5"
   },
   "devDependencies": {

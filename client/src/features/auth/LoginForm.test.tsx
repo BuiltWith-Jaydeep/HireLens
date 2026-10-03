@@ -19,7 +19,7 @@ async function submit(email: string, password = "Password1!") {
   await userEvent.click(screen.getByRole("button", { name: "Log In" }));
 }
 
-describe("normal login still works (demo login intentionally kept for now)", () => {
+describe("login with email + password", () => {
   it("logs a recruiter in with email + password", async () => {
     login();
     await submit("amit@hirelens.com");
@@ -41,8 +41,9 @@ describe("normal login still works (demo login intentionally kept for now)", () 
     expect(await screen.findByText("at /recruiter")).toBeInTheDocument();
   });
 
-  it("still offers the one-click demo logins (removal deferred until the backend)", () => {
+  it("offers no one-click demo logins — every login types a real password", () => {
     login();
-    expect(screen.getByText("Quick 1-Click Demo Logins")).toBeInTheDocument();
+    expect(screen.queryByText(/demo/i)).toBeNull();
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).not.toEqual(expect.arrayContaining([expect.stringMatching(/Candidate|Recruiter|Admin/)]));
   });
 });

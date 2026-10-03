@@ -1,8 +1,10 @@
+import { fakeAccountStatus } from "../../test/fake-server/auth";
+import { setFakeSession } from "../../test/fake-server/session";
+import { db } from "./store";
 import { describe, expect, it } from "vitest";
 import {
   createRecruiter,
   deleteRecruiter,
-  getAccountStatus,
   getAllJobs,
   getNotifications,
   getProfile,
@@ -14,6 +16,8 @@ import {
   setUserStatus,
   updateRecruiter,
   updateResume,
+  uploadResume,
+  acceptUpload,
 } from "./index";
 
 const input = { name: "Raj Patel", email: "raj@hirelens.com", designation: "Recruiter", phone: "9876543210" };
@@ -49,25 +53,25 @@ describe("company admin → recruiter management (UML 3.2.6, company-scoped)", (
   it("disabling requires reassigning EVERY non-closed job (drafts too) to an ACTIVE recruiter of the company", async () => {
     // Amit owns published jobs and one draft.
     await expect(setUserStatus(NEHA, "u-rec-1", "disabled")).rejects.toThrow(/Reassign them/);
-    expect(await getAccountStatus("u-rec-1")).toBe("active");
+    expect(await fakeAccountStatus("u-rec-1")).toBe("active");
     await expect(setUserStatus(NEHA, "u-rec-1", "disabled", "u-rec-4")).rejects.toThrow(/active recruiter of your company/); // Farhan: disabled
     await expect(setUserStatus(NEHA, "u-rec-1", "disabled", "u-rec-3")).rejects.toThrow(/active recruiter of your company/); // Rajesh: invited
     await expect(setUserStatus(NEHA, "u-rec-1", "disabled", "u-rec-5")).rejects.toThrow(/active recruiter of your company/); // Sanjay: other company
 
     await setUserStatus(NEHA, "u-rec-1", "disabled", "u-rec-2");
-    expect(await getAccountStatus("u-rec-1")).toBe("disabled");
+    expect(await fakeAccountStatus("u-rec-1")).toBe("disabled");
     expect(await getAllJobs(NEHA, { ownerId: "u-rec-1", status: "published" })).toHaveLength(0);
     expect(await getAllJobs(NEHA, { ownerId: "u-rec-1", status: "draft" })).toHaveLength(0);
     expect((await getAllJobs(NEHA, { ownerId: "u-rec-2", status: "draft" })).length).toBe(1);
     expect((await getNotifications("u-rec-2"))[0].kind).toBe("job-reassigned");
 
     await setUserStatus(NEHA, "u-rec-1", "active");
-    expect(await getAccountStatus("u-rec-1")).toBe("active");
+    expect(await fakeAccountStatus("u-rec-1")).toBe("active");
   });
 
   it("disables a recruiter with no open jobs directly", async () => {
     await setUserStatus(NEHA, "u-rec-3", "disabled");
-    expect(await getAccountStatus("u-rec-3")).toBe("disabled");
+    expect(await fakeAccountStatus("u-rec-3")).toBe("disabled");
   });
 
   it("can't disable an admin or a candidate", async () => {
@@ -82,7 +86,7 @@ describe("company admin → recruiter management (UML 3.2.6, company-scoped)", (
 
     await deleteRecruiter(NEHA, "u-rec-2", "u-rec-1");
     expect((await getUsers(NEHA)).some((u) => u.id === "u-rec-2")).toBe(false);
-    expect(await getAccountStatus("u-rec-2")).toBe("deleted");
+    expect(await fakeAccountStatus("u-rec-2")).toBe("deleted");
     const moved = await getAllJobs(NEHA, { ownerId: "u-rec-1" });
     expect(moved.map((j) => j.id)).toEqual(expect.arrayContaining(["job-3", "job-4"]));
     // History stays with the deleted recruiter.
@@ -136,26 +140,35 @@ describe("an admin sees and touches only their own company", () => {
   });
 });
 
-describe("general resume score", () => {
+describe("general resume score (B6: through the upload flow and the fake server)", () => {
+  const pdf = (name: string, size: number) => new File([new Uint8Array(size)], name, { type: "application/pdf" });
+  async function uploaded(name: string, size: number) {
+    const outcome = await uploadResume(pdf(name, size), () => {});
+    const file = outcome.status === "ok" ? outcome.file : await acceptUpload(outcome.key);
+    return file;
+  }
+
   it("scores and stores on upload, and re-scores on replace", async () => {
-    const first = await updateResume("u-cand-2", { fileName: "rohan-v1.pdf", sizeBytes: 250000 });
+    setFakeSession(db.users.find((u) => u.id === "u-cand-2")!);
+    const first = await updateResume("u-cand-2", await uploaded("rohan-v1.pdf", 250000));
     expect(first.generalScore).toBeTypeOf("number");
     expect(first.generalFeedback!.length).toBeGreaterThanOrEqual(2);
-    const stored = await getProfile("u-cand-2");
+    const stored = await getProfile();
     expect(stored.resume?.generalScore).toBe(first.generalScore);
 
-    const second = await updateResume("u-cand-2", { fileName: "rohan-v2-final.pdf", sizeBytes: 310000 });
-    expect((await getProfile("u-cand-2")).resume?.fileName).toBe("rohan-v2-final.pdf");
+    const second = await updateResume("u-cand-2", await uploaded("rohan-v2-final.pdf", 310000));
+    expect((await getProfile()).resume?.fileName).toBe("rohan-v2-final.pdf");
     expect(second.scoredAt).toBeTruthy();
   });
 
-  it("an unreadable PDF is saved unscored with a clear error, and can be retried", async () => {
-    await expect(updateResume("u-cand-3", { fileName: "scan.pdf", sizeBytes: 1200 })).rejects.toThrow(
-      /couldn't read any text/
-    );
-    const p = await getProfile("u-cand-3");
-    expect(p.resume?.fileName).toBe("scan.pdf");
-    expect(p.resume?.generalScore).toBeNull();
-    await expect(rescoreResume("u-cand-3")).rejects.toThrow(/couldn't read/);
+  it("a scanned PDF is kept only after 'upload anyway' — stored unscored with its warning; re-scoring says why", async () => {
+    setFakeSession(db.users.find((u) => u.id === "u-cand-3")!);
+    const outcome = await uploadResume(pdf("scan.pdf", 1200), () => {});
+    expect(outcome).toMatchObject({ status: "warning", warning: "scanned" });
+    const saved = await updateResume("u-cand-3", await uploaded("scan.pdf", 1200));
+    expect(saved).toMatchObject({ fileName: "scan.pdf", generalScore: null, warning: "scanned" });
+    const p = await getProfile();
+    expect(p.resume?.warning).toBe("scanned");
+    await expect(rescoreResume()).rejects.toThrow(/couldn't read/);
   });
 });

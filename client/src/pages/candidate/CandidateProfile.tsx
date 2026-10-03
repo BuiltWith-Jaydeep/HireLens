@@ -4,6 +4,9 @@
 // forgiving phone formatting · 12 upload progress bar for the resume.
 // Every upload/replace re-runs the general AI resume score (score + 2–3
 // tips), which is stored with the resume and shown in the Resume panel.
+// B6: the file goes to storage for real and the server checks it — a refused
+// file shows why, a doubtful one asks "upload anyway?" (useFileUpload), and
+// the resume on file can be previewed and downloaded.
 
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -33,8 +36,10 @@ import {
   profileSchema,
   type ProfileFormValues,
 } from "@shared/validation/formSchemas";
-import { ApiError, uploadResume, validateResume } from "../../lib/api";
+import { ApiError, RESUME_ACCEPT, validateResume } from "../../lib/api";
 import { ResumeScoreCard } from "../../features/ai/ResumeScoreCard";
+import { ResumeActions, ResumeWarningBadge } from "../../features/upload/StoredResume";
+import { useFileUpload } from "../../features/upload/useFileUpload";
 import { formatFileSize, formatPhone, normalizePhone, timeAgo } from "../../lib/utils/format";
 
 export default function CandidateProfile() {
@@ -54,6 +59,7 @@ export default function CandidateProfile() {
   const [progress, setProgress] = useState(0);
   const [fileError, setFileError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const { upload, warningModal } = useFileUpload("resume");
 
   const {
     register,
@@ -139,24 +145,28 @@ export default function CandidateProfile() {
     setScoreError(null);
     setUploading(true);
     setProgress(0);
-    let uploaded: { fileName: string; sizeBytes: number };
+    let uploaded: Awaited<ReturnType<typeof upload>>;
     try {
-      uploaded = await uploadResume(file, setProgress);
+      uploaded = await upload(file, setProgress);
     } catch (err) {
+      // Refused by the server's checks (not a PDF, damaged, password…): say why, inline.
       const { message, action } = humanizeError(err);
-      toast.error(message, action);
+      setFileError(`${message} ${action ?? ""}`.trim());
       setUploading(false);
       setProgress(0);
       return;
     }
     setUploading(false);
     setProgress(0);
+    if (!uploaded) return; // they chose another file at the warning
     try {
       // Saves the file, then scores it (loading state = saveResume.isPending).
       const saved = await saveResume.mutateAsync(uploaded);
       toast.success(
         "Resume updated",
-        `${uploaded.fileName} is on file — AI score ${saved.generalScore}/100.`
+        saved.generalScore == null
+          ? `${uploaded.fileName} is on file — it couldn't be scored.`
+          : `${uploaded.fileName} is on file — AI score ${saved.generalScore}/100.`
       );
     } catch (err) {
       showScoreError(err);
@@ -373,6 +383,7 @@ export default function CandidateProfile() {
                         {formatFileSize(profile.resume.sizeBytes)} · uploaded{" "}
                         {timeAgo(profile.resume.uploadedAt)}
                       </p>
+                      <ResumeWarningBadge resume={profile.resume} />
                     </div>
                   </div>
                 ) : (
@@ -391,8 +402,10 @@ export default function CandidateProfile() {
                   </div>
                 )}
 
+                {profile.resume && !uploading && <ResumeActions resume={profile.resume} />}
+
                 {uploading && (
-                  <Progress value={progress} label="Uploading resume" />
+                  <Progress value={progress} label={progress < 100 ? "Uploading resume" : "Checking your file"} />
                 )}
 
                 {(profile.resume || saveResume.isPending || scoreError) && (
@@ -426,7 +439,7 @@ export default function CandidateProfile() {
                 <input
                   ref={fileRef}
                   type="file"
-                  accept="application/pdf,.pdf"
+                  accept={RESUME_ACCEPT}
                   className="sr-only"
                   onChange={(e) => {
                     handleResume(e.target.files?.[0]);
@@ -435,7 +448,7 @@ export default function CandidateProfile() {
                   }}
                 />
                 <p className="text-center text-xs text-[var(--ink-muted)]">
-                  PDF only, up to 5 MB · analyzed on every upload
+                  PDF only, up to 5 MB and 5 pages · analyzed on every upload
                 </p>
               </Card>
             </Section>
@@ -456,6 +469,7 @@ export default function CandidateProfile() {
         confirmLabel="Replace resume"
         cancelLabel="Keep current"
       />
+      {warningModal}
     </div>
   );
 }

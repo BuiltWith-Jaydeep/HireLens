@@ -1,10 +1,11 @@
+import { fakeAccountStatus } from "../../test/fake-server/auth";
+import { setFakeSession } from "../../test/fake-server/session";
 import { describe, expect, it } from "vitest";
 import { latestCode, refusal } from "../../test/fixtures";
 import {
   completeAccountSetup,
   createRecruiter,
   deleteRecruiter,
-  getAccountStatus,
   getJob,
   getProfile,
   registerCandidate,
@@ -72,7 +73,7 @@ describe("login reads the live accounts", () => {
 
     // A reset sends them back to setup with a new temporary password.
     const { temporaryPassword: next } = await resetRecruiterPassword("u-admin-1", user.id);
-    expect(await getAccountStatus(user.id)).toBe("invited");
+    expect(await fakeAccountStatus(user.id)).toBe("invited");
     expect((await refusal(signInWithPassword("raj@hirelens.com", next))).code).toBe("setup-account");
   });
 
@@ -102,7 +103,8 @@ describe("candidate signup: account → email code → signed in", () => {
     if (outcome.outcome !== "signed-in") throw new Error("expected sign-in");
     expect(outcome.user).toMatchObject({ role: "candidate", status: "active", name: "Neel Shah" });
 
-    const profile = await getProfile(outcome.user.id);
+    setFakeSession(outcome.user); // the profile is read on the (fake) server for the signed-in user
+    const profile = await getProfile();
     expect(profile).toMatchObject({ headline: "Frontend Developer", location: "Surat", skills: ["React", "TypeScript"] });
     expect(profile.resume?.generalScore).toBeTypeOf("number");
 
@@ -137,7 +139,7 @@ describe("candidate signup: account → email code → signed in", () => {
   });
 
   it("an account that no longer exists (reset after a reload) is reported as missing", async () => {
-    expect(await getAccountStatus("u-cand-does-not-exist")).toBe("missing");
+    expect(await fakeAccountStatus("u-cand-does-not-exist")).toBe("missing");
   });
 });
 

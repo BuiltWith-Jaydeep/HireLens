@@ -108,7 +108,7 @@ describe("error shape", () => {
 });
 
 describe("config", () => {
-  const good = { JWT_SECRET: "x".repeat(48), DATABASE_URL: "postgresql://u:p@localhost/db" };
+  const good = { JWT_SECRET: "x".repeat(48), DATABASE_URL: "postgresql://u:p@localhost/db", S3_ENDPOINT: "https://s3.eu-central-003.backblazeb2.com", S3_REGION: "eu-central-003", S3_BUCKET: "b", S3_ACCESS_KEY_ID: "k", S3_SECRET_ACCESS_KEY: "s" };
 
   test("defaults for everything optional", () => {
     const config = loadConfig(good);

@@ -5,5 +5,5 @@
     "paths": { "@shared/*": ["../../shared/*"] },
     "types": ["node", "bun"]
   },
-  "include": ["."]
+  "include": [".", "../scripts"]
 }

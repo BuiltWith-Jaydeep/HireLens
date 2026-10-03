@@ -122,6 +122,13 @@ enum UploadKind {
   logo
 }
 
+/// A doubt the upload checks had, which the candidate chose to ignore (B6).
+enum ResumeWarning {
+  scanned
+  not_resume     @map("not-resume")
+  several_people @map("several-people")
+}
+
 enum JobType {
   full_time  @map("full-time")
   part_time  @map("part-time")
@@ -314,6 +321,10 @@ model Resume {
   generalScore    Int?
   generalFeedback String[]  @default([])
   scoredAt        DateTime? @db.Timestamptz(3)
+  /// SHA-256 of the file as it was uploaded: the same file twice is stored once.
+  sha256          String?
+  /// Shown as a badge to the candidate, recruiter and admin. Empty = no doubt.
+  warning         ResumeWarning?
 
   candidate    User              @relation(fields: [candidateId], references: [id], onDelete: Restrict)
   profile      CandidateProfile?
@@ -322,6 +333,7 @@ model Resume {
   /// Lets a profile / application prove the resume belongs to the same candidate.
   @@unique([id, candidateId])
   @@index([candidateId])
+  @@index([candidateId, sha256])
 }
 
 // ===================================================== signup & security ===
@@ -413,6 +425,11 @@ model Upload {
   kind        UploadKind
   contentType String
   sizeBytes   Int
+  /// The name the person's file had (shown later; never part of the key).
+  fileName    String
+  /// SHA-256 of the file as it was uploaded — set when confirmed.
+  sha256      String?
+  warning     ResumeWarning?
   /// Null for a public signup's tmp/ upload.
   ownerId     String?
   confirmedAt DateTime?  @db.Timestamptz(3)

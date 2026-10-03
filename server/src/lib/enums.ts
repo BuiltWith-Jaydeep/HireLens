@@ -22,6 +22,7 @@ import type {
   MatchedBy,
   NotificationKind,
   OutcomeStageId,
+  ResumeWarning,
   Role,
   StageKind,
   StageType,
@@ -113,6 +114,11 @@ const auditTargetType = {
 const emailStatus = { logged: "logged", queued: "queued", sent: "sent", failed: "failed" } as const satisfies Record<EmailStatus, Db.EmailStatus>;
 const templateScope = { global: "global", company: "company" } as const satisfies Record<TemplateScope, Db.TemplateScope>;
 const uploadKind = { resume: "resume", logo: "logo" } as const satisfies Record<UploadKind, Db.UploadKind>;
+const resumeWarning = {
+  scanned: "scanned",
+  "not-resume": "not_resume",
+  "several-people": "several_people",
+} as const satisfies Record<ResumeWarning, Db.ResumeWarning>;
 const jobType = {
   "full-time": "full_time",
   "part-time": "part_time",
@@ -162,6 +168,7 @@ export const enumMapsCoverPrisma: {
   emailStatus: Covers<typeof emailStatus, Db.EmailStatus>;
   templateScope: Covers<typeof templateScope, Db.TemplateScope>;
   uploadKind: Covers<typeof uploadKind, Db.UploadKind>;
+  resumeWarning: Covers<typeof resumeWarning, Db.ResumeWarning>;
   jobType: Covers<typeof jobType, Db.JobType>;
   jobStatus: Covers<typeof jobStatus, Db.JobStatus>;
   stageType: Covers<typeof stageType, Db.StageType>;
@@ -184,6 +191,7 @@ export const enumMapsCoverPrisma: {
   emailStatus: true,
   templateScope: true,
   uploadKind: true,
+  resumeWarning: true,
   jobType: true,
   jobStatus: true,
   stageType: true,
@@ -208,6 +216,7 @@ export const enums = {
   emailStatus: enumMap<EmailStatus, Db.EmailStatus>(emailStatus),
   templateScope: enumMap<TemplateScope, Db.TemplateScope>(templateScope),
   uploadKind: enumMap<UploadKind, Db.UploadKind>(uploadKind),
+  resumeWarning: enumMap<ResumeWarning, Db.ResumeWarning>(resumeWarning),
   jobType: enumMap<JobType, Db.JobType>(jobType),
   jobStatus: enumMap<JobStatus, Db.JobStatus>(jobStatus),
   stageType: enumMap<StageType, Db.StageType>(stageType),

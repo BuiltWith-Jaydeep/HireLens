@@ -3,10 +3,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { http as route, HttpResponse } from "msw";
 import { API, server } from "../../test/msw/server";
-import { refusal } from "../../test/fixtures";
+import { DEMO_USERS, refusal } from "../../test/fixtures";
 import { respond } from "../../test/fake-server/respond";
 import { requireFakeSession, setFakeSession } from "../../test/fake-server/session";
-import { DEMO_USERS, useSessionStore } from "../../stores/sessionStore";
+import { useSessionStore } from "../../stores/sessionStore";
 import { ApiError } from "./client";
 import { http, NETWORK_ERROR_MESSAGE, SESSION_ENDED_NOTICE, setSessionEndedHandler } from "./http";
 

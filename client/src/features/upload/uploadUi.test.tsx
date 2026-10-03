@@ -1,0 +1,125 @@
+// B6 — the upload flows on screen: the candidate profile (upload, warning,
+// refusal, preview / download, badge), the apply modal's warning, and the
+// recruiter's resume actions. Through MSW → the fake server.
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import CandidateProfile from "../../pages/candidate/CandidateProfile";
+import { ApplyModal } from "../apply/ApplyModal";
+import { EvaluationPanel } from "../kanban/EvaluationPanel";
+import { renderApp } from "../../test/render";
+import { db } from "../../lib/api/store";
+import { getApplications } from "../../lib/api";
+
+const pdf = (name: string, size: number, type = "application/pdf") => new File([new Uint8Array(size)], name, { type });
+
+afterEach(() => vi.restoreAllMocks());
+
+/** Priya already has a resume, so a new one asks "Replace your resume?" first. */
+async function confirmReplace(user: ReturnType<typeof userEvent.setup>) {
+  const ask = await screen.findByRole("dialog", { name: "Replace your resume?" });
+  await user.click(within(ask).getByRole("button", { name: "Replace resume" }));
+}
+
+async function openProfile() {
+  renderApp(<CandidateProfile />, { as: "candidate", route: "/app/profile", path: "/app/profile" });
+  await screen.findByText("priya-resume.pdf");
+  return document.querySelector<HTMLInputElement>('input[type="file"]')!;
+}
+
+describe("candidate profile — resume", () => {
+  it("the resume on file can be previewed and downloaded", async () => {
+    const user = userEvent.setup();
+    await openProfile();
+    const tab = { location: { replace: vi.fn() }, close: vi.fn() };
+    vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
+    await user.click(screen.getByRole("button", { name: "Preview priya-resume.pdf" }));
+    await waitFor(() => expect(tab.location.replace).toHaveBeenCalledWith(expect.stringContaining("resumes/u-cand-1/profile.pdf")));
+
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    await user.click(screen.getByRole("button", { name: "Download priya-resume.pdf" }));
+    await waitFor(() => expect(click).toHaveBeenCalledTimes(1));
+  });
+
+  it("a wrong type is refused inline before anything is sent", async () => {
+    const user = userEvent.setup({ applyAccept: false });
+    const input = await openProfile();
+    await user.upload(input, pdf("cv.docx", 2000, "application/msword"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("That file isn't a PDF.");
+  });
+
+  it("a doubtful file asks first; 'Upload anyway' stores it with its badge and no score", async () => {
+    const user = userEvent.setup();
+    const input = await openProfile();
+    await user.upload(input, pdf("scan.pdf", 1200));
+    await confirmReplace(user);
+    const dialog = await screen.findByRole("dialog", { name: "Upload this file anyway?" });
+    expect(within(dialog).getByText(/can't read the text in this PDF/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Upload anyway" }));
+
+    expect(await screen.findByText("scan.pdf")).toBeInTheDocument();
+    expect(screen.getByText("Scanned — text unreadable")).toBeInTheDocument();
+    expect(screen.getByText(/couldn't read any text in this PDF, so it has no AI score/)).toBeInTheDocument();
+    expect(db.profiles.find((p) => p.userId === "u-cand-1")?.resume?.warning).toBe("scanned");
+  });
+
+  it("'Choose another file' at the warning keeps the current resume", async () => {
+    const user = userEvent.setup();
+    const input = await openProfile();
+    await user.upload(input, pdf("scan.pdf", 1200));
+    await confirmReplace(user);
+    const dialog = await screen.findByRole("dialog", { name: "Upload this file anyway?" });
+    await user.click(within(dialog).getByRole("button", { name: "Choose another file" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(screen.getByText("priya-resume.pdf")).toBeInTheDocument();
+    expect(db.profiles.find((p) => p.userId === "u-cand-1")?.resume?.fileName).toBe("priya-resume.pdf");
+  });
+
+  it("a file the server refuses shows why, inline, and nothing changes", async () => {
+    const user = userEvent.setup();
+    const input = await openProfile();
+    await user.upload(input, pdf("refuse-me.pdf", 4000));
+    await confirmReplace(user);
+    expect(await screen.findByRole("alert")).toHaveTextContent("This PDF is damaged and can't be opened. Export your resume again");
+    expect(db.profiles.find((p) => p.userId === "u-cand-1")?.resume?.fileName).toBe("priya-resume.pdf");
+  });
+
+  it("a good file replaces the resume and is scored", async () => {
+    const user = userEvent.setup();
+    const input = await openProfile();
+    await user.upload(input, pdf("priya-2026.pdf", 300_000));
+    await confirmReplace(user);
+    expect(await screen.findByText("priya-2026.pdf")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText("AI resume score")).toBeInTheDocument());
+    expect(screen.queryByText("Scanned — text unreadable")).not.toBeInTheDocument();
+  });
+});
+
+describe("apply modal", () => {
+  it("cancelling the warning returns to the form without applying", async () => {
+    const user = userEvent.setup();
+    const job = db.jobs.find((j) => j.id === "job-3")!;
+    const before = db.applications.length;
+    renderApp(<ApplyModal job={job} open onClose={() => {}} />, { as: "candidate" });
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+    await user.upload(input, pdf("scan.pdf", 1200));
+    await user.click(screen.getByRole("button", { name: "Submit application" }));
+    const dialog = await screen.findByRole("dialog", { name: "Upload this file anyway?" });
+    await user.click(within(dialog).getByRole("button", { name: "Choose another file" }));
+    expect(await screen.findByText("Attach your resume to continue.")).toBeInTheDocument();
+    expect(db.applications.length).toBe(before);
+  });
+});
+
+describe("recruiter — evaluation panel", () => {
+  it("shows Preview and Download for the applicant's resume, and its warning badge", async () => {
+    const listed = (await getApplications("job-1", { id: "u-rec-1" })).find((a) => a.id === "app-1")!;
+    const app = { ...listed, resume: { ...listed.resume!, warning: "not-resume" as const } };
+    const job = db.jobs.find((j) => j.id === app.jobId)!;
+    renderApp(<EvaluationPanel app={app} job={job} open onClose={() => {}} readOnly />, { as: "recruiter" });
+    expect(await screen.findByRole("button", { name: `Preview ${app.resume.fileName}` })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: `Download ${app.resume.fileName}` })).toBeInTheDocument();
+    expect(screen.getByText("May not be a resume")).toBeInTheDocument();
+    expect(screen.queryByText(/backend feature/)).not.toBeInTheDocument();
+  });
+});

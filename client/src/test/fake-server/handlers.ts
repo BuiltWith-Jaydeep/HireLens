@@ -1,13 +1,111 @@
 // The fake server's routes, one list per domain (phases.md §3). Each list is
 // filled in the phase that switches that domain to HTTP: the handler calls the
-// existing mock function with requireFakeSession() as the actor and answers
-// through respond(). Empty until B5 — nothing is switched yet.
+// mock function with requireFakeSession() as the actor and answers through
+// respond().
 
-import type { HttpHandler } from "msw";
+import { http, HttpResponse, type HttpHandler } from "msw";
+import { API } from "./api";
+import {
+  fakeAccountStatus,
+  fakeCompleteSetup,
+  fakeCurrentUser,
+  fakeResendSetupCode,
+  fakeSignIn,
+  fakeUnlockSuperAdmin,
+} from "./auth";
+import { respond } from "./respond";
+import { fakeSession, requireFakeSession, setFakeSession } from "./session";
+import {
+  FAKE_STORAGE,
+  fakeConfirm,
+  fakeDiscard,
+  fakeFileUrl,
+  fakeGetProfile,
+  fakePresign,
+  fakeRescore,
+  fakeSetResume,
+  fakeUpdateProfile,
+} from "./uploads";
 
-export const authHandlers: HttpHandler[] = []; // B5, B7, B8
-export const uploadHandlers: HttpHandler[] = []; // B6
-export const userHandlers: HttpHandler[] = []; // B5, B6, B9, B13
+type Body = Record<string, string>;
+const STORAGE_CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "PUT, GET, HEAD",
+  "Access-Control-Allow-Headers": "content-type",
+};
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type AnyBody = Record<string, any>;
+const bodyOf = async (request: Request) => ((await request.json().catch(() => ({}))) ?? {}) as Body;
+const anyBodyOf = async (request: Request) => ((await request.json().catch(() => ({}))) ?? {}) as AnyBody;
+
+/** Like the real server: a session starts, and the answer is { user, company }. */
+function startSession(user: ReturnType<typeof fakeSignIn>) {
+  setFakeSession(user);
+  return { user, company: null };
+}
+
+// B5 (login, logout, session, invited setup, the gate) · B7 · B8
+export const authHandlers: HttpHandler[] = [
+  http.post(`${API}/auth/login`, async ({ request }) => {
+    const { email, password } = await bodyOf(request);
+    return respond(() => startSession(fakeSignIn(email, password)));
+  }),
+  http.post(`${API}/auth/logout`, () => {
+    setFakeSession(null);
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.get(`${API}/auth/me`, () => respond(() => ({ user: fakeCurrentUser(requireFakeSession().id), company: null }))),
+  http.post(`${API}/auth/setup/resend`, async ({ request }) => {
+    const { ticket } = await bodyOf(request);
+    return respond(() => fakeResendSetupCode(ticket));
+  }),
+  http.post(`${API}/auth/setup`, async ({ request }) => {
+    const { ticket, code, password } = await bodyOf(request);
+    return respond(() => startSession(fakeCompleteSetup({ ticket, code, password })));
+  }),
+  http.post(`${API}/auth/superadmin`, async ({ request }) => {
+    const { passphrase } = await bodyOf(request);
+    return respond(() => startSession(fakeUnlockSuperAdmin(passphrase)));
+  }),
+];
+// B6 — uploads (guests too), the bucket's presigned PUT, and stored files.
+export const uploadHandlers: HttpHandler[] = [
+  http.post(`${API}/uploads/presign`, async ({ request }) => {
+    const body = await anyBodyOf(request);
+    return respond(() => fakePresign(fakeSession()?.id ?? null, body));
+  }),
+  // The bucket is another origin: the browser asks first (CORS), like with B2.
+  http.options(`${FAKE_STORAGE}/put/*`, () => new HttpResponse(null, { status: 200, headers: STORAGE_CORS })),
+  http.put(`${FAKE_STORAGE}/put/*`, () => new HttpResponse(null, { status: 200, headers: STORAGE_CORS })),
+  http.post(`${API}/uploads/confirm`, async ({ request }) => {
+    const { key, acceptWarning } = await anyBodyOf(request);
+    return respond(() => fakeConfirm(fakeSession()?.id ?? null, key, acceptWarning));
+  }),
+  http.post(`${API}/uploads/discard`, async ({ request }) => {
+    const { key } = await bodyOf(request);
+    fakeDiscard(fakeSession()?.id ?? null, key);
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.get(`${API}/files/*`, ({ request }) => {
+    const url = new URL(request.url);
+    const key = decodeURIComponent(url.pathname.replace(/^\/api\/files\//, ""));
+    return respond(() => fakeFileUrl(requireFakeSession().id, key, url.searchParams.get("download") === "1"));
+  }),
+];
+// B5 (account status) · B6 · B9 · B13
+export const userHandlers: HttpHandler[] = [
+  http.get(`${API}/me/account-status`, () => respond(() => ({ status: fakeAccountStatus(requireFakeSession().id) }))),
+  http.get(`${API}/me/profile`, () => respond(() => fakeGetProfile(requireFakeSession().id))),
+  http.patch(`${API}/me/profile`, async ({ request }) => {
+    const input = await anyBodyOf(request);
+    return respond(() => fakeUpdateProfile(requireFakeSession().id, input as Parameters<typeof fakeUpdateProfile>[1]));
+  }),
+  http.put(`${API}/me/resume`, async ({ request }) => {
+    const { key } = await bodyOf(request);
+    return respond(() => fakeSetResume(requireFakeSession().id, key));
+  }),
+  http.post(`${API}/me/resume/score`, () => respond(() => fakeRescore(requireFakeSession().id))),
+];
 export const accessHandlers: HttpHandler[] = []; // B8
 export const companyHandlers: HttpHandler[] = []; // B8
 export const superadminHandlers: HttpHandler[] = []; // B8

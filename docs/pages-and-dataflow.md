@@ -5,7 +5,7 @@
 > are grouped by priority — **Must → Should → May → Might.** The last section is a
 > real-life data-flow walkthrough with concrete scenarios.
 > Companion to [prd.md](prd.md), [rules.md](rules.md), [design.md](design.md).
-> **Last updated:** 2026-10-02 (paths after the move to `shared/`; Backblaze B2 and Gmail SMTP instead of R2 and Resend; notices go to the company's admin) · 2026-09-30 (multi-company: signups with email codes, company/recruiter approvals, super-admin pages, company profile, audit log, legal pages — rules in [signup-and-approval-flow.md](signup-and-approval-flow.md))
+> **Last updated:** 2026-10-03 (B6: real uploads with server checks, the "upload anyway?" warning, preview and download) · 2026-10-03 (B5: the login page runs on the server; demo logins and the role switcher removed) · 2026-10-02 (paths after the move to `shared/`; Backblaze B2 and Gmail SMTP instead of R2 and Resend; notices go to the company's admin) · 2026-09-30 (multi-company: signups with email codes, company/recruiter approvals, super-admin pages, company profile, audit log, legal pages — rules in [signup-and-approval-flow.md](signup-and-approval-flow.md))
 
 **Legend**
 - **Access:** 🌐 Public · 🧑 Candidate · 🧑‍💼 Recruiter · 🛡️ Company admin · 👑 Super-admin (HireLens)
@@ -53,7 +53,8 @@
   - Wrong credentials → human inline error ("Email or password is incorrect", not a raw error) with a clear next step (Rule 9). Never a silent failure.
   - On success, route to the correct role dashboard.
   - A **disabled or deleted** account is refused after the credentials match: "This account has been disabled… contact your HireLens admin."
-  - The **1-click demo logins** (Candidate / Recruiter / Admin) are kept for now — removal is deferred until the backend has real auth. There is **no** super-admin button.
+  - **No demo logins** (removed in B5 — a 1-click button would need a password inside the browser bundle, and the role switcher can't change a server session). Demo accounts of the dev database log in by typing their email and the demo password. There is **no** super-admin button.
+  - **On the server since B5:** the password is checked against a bcrypt hash; a success sets an httpOnly session cookie (1 day); a refresh restores the session with `GET /api/auth/me` (a small loader meanwhile); 5 wrong tries lock the email for 15 minutes ("Too many failed login attempts."); Sign out ends the session on every device.
   - **Next steps, not errors:** an unverified account is sent to `/verify-email` (a code is emailed); an invited recruiter to `/setup-account`; a pending signup is told whose approval it waits for; a rejected one gets the reason and when it may retry; a disabled company's people are told their company is disabled.
   - **Hidden super-admin gate:** tracing a full circle around the HireLens lens logo (hover, no click) draws a glowing trail and reveals a tiny passphrase field under the logo. Right → `/super`; wrong / Escape / click away / 20 s idle → the field dissolves silently; 3 wrong → quiet for 5 minutes. Nothing on the page hints at it.
 
@@ -72,7 +73,7 @@
 - Six digit boxes (typing, Backspace, paste "123456"), auto-submit, "Send a new code in 42s" countdown, "Wrong email?", demo note pointing to the **Dev inbox**. Outcome: signed in (candidate) or "Email verified — your request is with HireLens / your company's admin" panel. Wrong code → "That code isn't right. 4 tries left."
 
 ### 5e. Set up your account — 🌐 Public (`/setup-account`)
-- Invited recruiter's first login: code + new password (checklist, confirm, can't reuse the temporary one) → signed in as an active recruiter.
+- Invited recruiter's first login: code + new password (checklist, confirm, can't reuse the temporary one) → signed in as an active recruiter. On the server since B5; until real email (B7) the code is in the server's `EmailLog` and, in local development, printed in the server terminal.
 
 ### 5f. Terms of Use & Privacy Policy — 🌐 Public (`/terms`, `/privacy`)
 - Inside the public layout (glass navbar + footer links). Title, last-updated date, contents list with in-page jumps, numbered plain-language sections. Indian law; the privacy page follows the DPDP Act 2023; contact address from `VITE_SUPPORT_EMAIL`. Linked from every signup wizard's terms checkbox (opens in a new tab), the landing footer and the public footer.
@@ -98,6 +99,7 @@
 - **Design:** glass-strong modal; progress bar in role/brand accent.
 - **UX/states (Rules 7, 10, 12):**
   - **File validation before upload:** PDF only, max 5 MB — clear inline error if wrong ("Please upload a PDF under 5 MB").
+  - **Since B6 the file really goes to Backblaze B2** and the server checks it: refused (not a real PDF, damaged, password-protected, scripts, more than 5 pages, empty) → the reason inline; doubtful (a scan, doesn't look like a resume, several people) → **"Upload this file anyway?"** with *Upload anyway* / *Choose another file*. The application itself is still on the mock until B11.
   - **Progress bar** during upload (you know how far along — Rule 12), not a bare spinner.
   - On success → confirmation + the new application appears (optimistic add is fine).
   - On failure → human error + retry (Rule 9); never silent.
@@ -152,7 +154,7 @@
 - **UX/states:** file errors inline (wrong type, empty, too large, renamed, damaged, password-protected, no data); simulated PDF/OCR shows a warning banner; per-row reasons are in plain words.
 
 ### 13. Candidate Evaluation Panel — 🧑‍💼 Recruiter
-- **Purpose:** score + note a candidate, and see the AI match.
+- **Purpose:** score + note a candidate, and see the AI match. The resume has **Preview** and **Download** (since B6, through the access-checked `/api/files`) and shows its warning badge if the candidate kept a doubtful file.
 - **Structure:** opens as a modal from a card → candidate info + resume → **AI match** (score, verdict, 2–3 feedback bullets; computed once at application) → **stage actions** (allowed moves only) → numeric **score** (1–10) + **note** → save; history of prior evaluations tagged with the stage name. **Exam results** (only when the job has exam stages): one block per exam stage with the latest attempt (marks, %, category, pass/fail, source file row) and earlier attempts below. Read-only for admins and on closed jobs.
 - **UX/states:** inline validation on score range; char count on note if capped; save shows success; error → human message + retry. Resume view has its own loading/error (Rule 1).
 
@@ -205,7 +207,7 @@
 - A **stepper of the job's real stages** ("Stage 2 of 5") + a dated **timeline**; rejection reason when rejected; **Withdraw** (confirm) while in an open stage. **No scores, match scores or notes.** Loading/empty/error handled.
 
 ### 18. Candidate Profile / Resume — 🧑 Candidate
-- Manage profile (name, email — prefilled) + current resume (view/replace). Forgiving formatting (Rule 7.6); upload progress (Rule 12).
+- Manage profile (name, email — prefilled) + current resume (**Preview** in a new tab, **Download**, Replace). Forgiving formatting (Rule 7.6); upload progress (Rule 12). On the server since B6: a refused file shows why inline; a doubtful one asks "Upload this file anyway?"; a kept doubtful file shows its badge ("Scanned — text unreadable", "May not be a resume", "May hold several resumes") and a scan has no score.
 - **AI resume score card:** after every upload/replace, "Analyzing your resume…" (labor illusion, Rule 11) → score ring 0–100 + verdict + 2–3 tips; stored with the resume; **Retry analysis** on a retryable error — an unreadable PDF is not retryable.
 
 ### 19. Recruiter Analytics — 🧑‍💼 Recruiter
@@ -277,7 +279,7 @@ UI-only state (modal open, selected filter, dragged card, current mock user) liv
 2. She clicks a card → **Job Detail** → `getJob(id)` → the job renders. She clicks **Apply**.
 3. (Logged out → she's sent to **Login/Signup** first, then returned to the job.)
 4. **Apply Flow** modal: she picks a PDF. Frontend **validates type + size** before doing anything (Rule 7 / file validation).
-5. Upload runs with a **progress bar** (Rule 12). In the real backend (phases.md B6) this is a presigned-URL upload straight to Backblaze B2; now it's a mock progress simulation.
+5. Upload runs with a **progress bar** (Rule 12): a presigned-URL PUT straight to Backblaze B2 (since B6), then the server checks the file (a refusal or the "upload anyway?" question comes back here).
 6. On finish → `applyToJob({ jobId, resume })` → creates an **Application** record with `stage = "applied"`. TanStack Query **optimistically** adds it so her dashboard updates instantly; rolls back + shows a human error if it fails (Rule 9).
 7. Her **My Applications** / **Candidate Dashboard** now shows the application with an "Applied" badge.
 
@@ -449,7 +451,7 @@ The UML set in `Resources/UML` (use case, activity, sequence and class diagrams,
 | 6 | Candidate notified on stage change | Same, plus candidates moved because a stage was removed, and applicants rejected at close (with a reason) | Follows #1 and #3 |
 | 7 | Resume scoring not modelled | **AI scoring**: a general score (candidate-visible) and a per-application match score (recruiter/admin only) with a score filter | New requirement |
 | 8 | Guest diagram: no public recruiter signup; admin creates recruiters | **Company-aware recruiter signup** *and* admin creation: a signup is matched to an active or pending company (website → name → LinkedIn page; no match = refused), verified by an email code and approved by **that company's admin**, with impersonation flags; an admin-created recruiter verifies their email and sets their own password at first login | Companies bring their own team; the admin stays in control |
-| 9 | Email verification before login; no demo accounts | **Email verification built** (6-digit code, 10 min, 5 tries, resend after 60 s) for every account; demo emails appear in the Dev inbox (mock). 1-click demo logins kept for candidate/recruiter/admin until the backend — never for the super-admin | S1 — stops email squatting |
+| 9 | Email verification before login; no demo accounts | **Email verification built** (6-digit code, 10 min, 5 tries, resend after 60 s) for every account; signup emails appear in the Dev inbox (mock) until B7. **No demo logins:** the 1-click buttons and the role switcher were removed when login moved to the server (B5) — the dev database's demo accounts log in by typing their password; never one for the super-admin | S1 — stops email squatting |
 | 10 | Save Job, Schedule Interview, Email Candidate, Export, Change Password, Delete Account | Not built yet (Change Password planned in B17) | Out of this phase's scope |
 | 11 | Notifications in-app only | In-app everywhere; signup/approval emails built (mock outbox → real Gmail in B7); event emails in B15 | Approvals need email: the applicant can't log in yet |
 | 12 | No exams and no result import | **Exam stage type** with per-stage config; Excel/CSV import with mapping, matching (ID → email → name), preview and confirm; attempts kept; nothing auto-moves. PDF/OCR simulated until B14 | Campus/exam hiring |

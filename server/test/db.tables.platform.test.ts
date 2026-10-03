@@ -371,6 +371,7 @@ describe("the database as a whole", () => {
       ["EmailStatus", enums.emailStatus.values],
       ["TemplateScope", enums.templateScope.values],
       ["UploadKind", enums.uploadKind.values],
+      ["ResumeWarning", enums.resumeWarning.values],
       ["JobType", enums.jobType.values],
       ["JobStatus", enums.jobStatus.values],
       ["StageType", enums.stageType.values],
@@ -384,12 +385,12 @@ describe("the database as a whole", () => {
     for (const [name, values] of pairs) expect(db[name], name).toEqual([...values]);
   }, T);
 
-  test("64 CHECK constraints and 7 partial unique indexes are in place", async () => {
+  test("67 CHECK constraints and 7 partial unique indexes are in place", async () => {
     const [checks] = await prisma.$queryRaw<{ n: number }[]>`
       SELECT count(*)::int AS n FROM pg_constraint WHERE contype = 'c' AND connamespace = 'public'::regnamespace`;
     const [partial] = await prisma.$queryRaw<{ n: number }[]>`
       SELECT count(*)::int AS n FROM pg_indexes WHERE schemaname = 'public' AND indexdef LIKE '%WHERE%'`;
-    expect([checks?.n, partial?.n]).toEqual([64, 7]);
+    expect([checks?.n, partial?.n]).toEqual([67, 7]);
   }, T);
 
   test("dates keep their exact instant across time zones", async () => {

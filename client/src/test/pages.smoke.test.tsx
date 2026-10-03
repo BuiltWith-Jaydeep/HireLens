@@ -7,7 +7,7 @@ import { screen } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { renderApp } from "./render";
 import type { User } from "@shared/types";
-import type { DemoRole } from "../stores/sessionStore";
+import type { DemoRole } from "./fixtures";
 
 import CandidateDashboard from "../pages/candidate/CandidateDashboard";
 import MyApplications from "../pages/candidate/MyApplications";

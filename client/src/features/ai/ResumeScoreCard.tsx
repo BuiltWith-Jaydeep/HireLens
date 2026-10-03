@@ -51,6 +51,23 @@ export function ResumeScoreCard({ resume, analyzing, error, onRetry }: ResumeSco
 
   if (!resume) return null;
 
+  // Kept although we couldn't read it (the candidate chose "upload anyway").
+  if (resume.warning === "scanned" && resume.generalScore == null) {
+    return (
+      <div className="glass-subtle flex flex-col gap-2 rounded-xl p-4">
+        <p className="flex items-start gap-2 text-sm font-medium text-[var(--ink)]">
+          <span className="mt-0.5 shrink-0" style={{ color: "var(--warning)" }}>
+            <WarningIcon size={15} aria-hidden />
+          </span>
+          We couldn't read any text in this PDF, so it has no AI score.
+        </p>
+        <p className="text-xs text-[var(--ink-2)]">
+          It looks like a scan or a photo. Export your resume from Word or Google Docs as a PDF and upload that for a score.
+        </p>
+      </div>
+    );
+  }
+
   if (resume.generalScore == null) {
     return (
       <div className="glass-subtle flex flex-col gap-2 rounded-xl p-4">

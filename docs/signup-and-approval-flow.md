@@ -7,8 +7,10 @@
 > [pages-and-dataflow.md](pages-and-dataflow.md), [phases.md](phases.md).
 > **Status:** built in the frontend + mock API (every rule is enforced by the mock adapters exactly
 > as the backend must enforce it; tests in §22). **The tables behind it exist since B3** (§15 — as
-> built in [architecture.md §6.1](architecture.md)); the routes are Phases B5–B8 in [phases.md](phases.md) (S2 in B17).
-> **Last updated:** 2026-10-02 (§15 as built, §21/§22 paths after the move to `shared/`) · 2026-09-30
+> built in [architecture.md §6.1](architecture.md)). **On the server since B5 (2026-10-03):** login, logout, the session, RBAC + company
+> scope, an invited recruiter's setup and the hidden gate (§8, §5, §11, §16). Signups, email verification and approvals follow in
+> B7–B8 of [phases.md](phases.md) (S2 in B17).
+> **Last updated:** 2026-10-03 (B5: login, sessions, setup and the gate on the server; demo logins removed) · 2026-10-02 (§15 as built, §21/§22 paths after the move to `shared/`) · 2026-09-30
 
 ---
 
@@ -112,7 +114,7 @@ Same 3-card design as the other wizards (dark gradient, dot stepper, sliding gla
 | Card | Fields | Rules |
 |---|---|---|
 | **1 · You** | Full name · Work email · Mobile · Password · Designation | Name: letters of any language + `' ’ - .` (D'Souza ✓). Mobile: Indian 10-digit (6–9 first). Password: 8+, a number, a symbol (live checklist). Designation ∈ Founder / Co-founder / CEO / Owner / Managing Director / Director |
-| **2 · Company** | Logo (optional) · Company name · Industry · Company size · Head-office city · Year founded (optional) | Logo PNG/JPG/WebP ≤ 1 MB. Industry from the **Industry table** + "Other (type it)". Size ∈ `1-10 · 11-50 · 51-200 · 201-500 · 501-1000 · 1000+` (non-overlapping). Founded 1800…this year |
+| **2 · Company** | Logo (optional) · Company name · Industry · Company size · Head-office city · Year founded (optional) | Logo PNG/JPG/WebP ≤ 1 MB — since B6 uploaded to B2 and checked by the server when picked (a real image, ≤ 4000 px; stored as a WebP ≤ 512 px); the signup claims it from B7. Industry from the **Industry table** + "Other (type it)". Size ∈ `1-10 · 11-50 · 51-200 · 201-500 · 501-1000 · 1000+` (non-overlapping). Founded 1800…this year |
 | **3 · Web presence** | Website (required) · LinkedIn (required) · About (required) · Terms | Website: any form (`acme.com` is fine). LinkedIn: company page **or** personal profile (both accepted for now). About: 50–1,000 characters. Terms + Privacy links open `/terms`, `/privacy` |
 
 **Server steps** (`registerCompany` → `POST /api/auth/company-signup`):
@@ -227,7 +229,7 @@ Admin → Recruiters → **Create recruiter** (name, email, designation, mobile 
 it is always the admin's own). → status `invited`, a temporary password shown **once**, an email
 ("ask your admin for the temporary password"; the password is never emailed), audit.
 
-**First login** (decision: yes, they verify too): temporary password → the API refuses with
+**First login** (decision: yes, they verify too — **on the server since B5**; until real email in B7 the code is written to `EmailLog` and, in local development, printed in the server terminal): temporary password → the API refuses with
 `setup-account` + a 30-minute setup ticket and emails a code → `/setup-account`: code + **own
 password** (not the temporary one) → `active`, `emailVerifiedAt` set, audit, signed in.
 **Reset password** puts them back to `invited` (setup again). Matching doesn't apply to this path.
@@ -236,7 +238,7 @@ password** (not the temporary one) → `active`, `emailVerifiedAt` set, audit, s
 
 ## 6. Flow D — Candidate signup `/signup/candidate` (unchanged wizard)
 
-Wizard as before (name fix: `D'Souza` now accepted). Submit → account (`active`,
+Wizard as before (name fix: `D'Souza` now accepted). The resume is **PDF only** (B6 — the picker used to offer .doc/.docx), uploaded to B2 and checked by the server when picked, with the same "upload anyway?" warnings as the profile; the signup claims it from B7. Submit → account (`active`,
 `emailVerifiedAt = null`) + profile + scored resume → **code** → `/verify-email` → **signed in**.
 Login before the code → routed to `/verify-email`. Unverified for 24 h → removed, email freed.
 
@@ -252,7 +254,7 @@ Login before the code → routed to `/verify-email`. Unverified for 24 h → rem
 | Resend | after `otpResendSeconds` = **60** (button counts down) |
 | Purposes | `verify-email` (signups, re-verification after an email change) · `account-setup` (invited first login) |
 | Probing | `POST /verify-email/send` answers the same whether or not the email exists |
-| Backend | store only a **hash** of the code; rate-limit per IP + email in Postgres; Turnstile on send |
+| Backend | store only a **hash** of the code (built in B5: `server/src/lib/codes.ts`, used by invited setup; `verify-email` routes in B7); rate-limit per IP + email in Postgres; Turnstile on send |
 | Frontend phase | no email leaves the browser — the **Dev inbox** (bottom-left, mock mode only) shows every email the backend would send, codes copyable. **Deleted in phases.md B7** (owner decision: real emails only, also locally) |
 
 The page (`/verify-email`) auto-submits when 6 digits are typed or pasted; "Wrong email?" lets the
@@ -265,7 +267,7 @@ person retype it; the result is either **signed in** (candidates, re-verificatio
 
 ### 8.1 Order of checks
 
-1. Sweep expiries. Find the non-deleted user by email (demo aliases still work).
+1. Sweep expiries (server: from B7). Find the non-deleted user by email (the demo aliases exist only in the client tests' fake server). **Server:** a locked email or address is refused first — 5 wrong tries per email in 15 min lock it for 15 min, 20 per IP likewise (`429`, the right password too).
 2. **Super-admin → "Invalid credentials"** (same as a wrong password — the hidden gate is its only door).
 3. Wrong password → "Invalid credentials" (same message as unknown email).
 4. **Only now** (so status never leaks to a bad guess) — the account's state:
@@ -283,9 +285,13 @@ person retype it; the result is either **signed in** (candidates, re-verificatio
 
 ### 8.2 Sessions end when things change
 
-`RoleRoute` re-checks the account (`getAccountStatus`) and signs out with a plain reason for:
-`missing` (demo reset), `deleted`, `disabled`, `invited` (password reset), `pending`, `rejected`,
-`company-disabled`. Backend: the same checks in `requireAuth` + a `tokenVersion` bump.
+`RoleRoute` re-checks the account (`GET /api/me/account-status`) on page load and on **every route
+change**, and signs out with a plain reason for: `missing`, `deleted`, `disabled`, `invited` (password
+reset), `pending`, `rejected`, `company-disabled`. Every other route runs the same checks in
+`requireAuth` on each request (one silent `401`), so the change bites on the next call — not after the
+cookie expires. A `tokenVersion` bump (logout, setup, and from B8/B9 disable / delete / password reset /
+company disable) refuses every cookie issued before it. **Sign out bumps it** (owner decision
+2026-10-03): the cookie is dead on the server at once, and the user is signed out on every device.
 
 ### 8.3 One email, one account (`claimEmail`, decision A6)
 
@@ -337,16 +343,16 @@ it back. Pending/rejected companies can't be disabled (review them instead).
   - After **3 wrong tries** the gate stays shut for **5 minutes**, silently, even for the right
     passphrase (`superadminMaxAttempts`, `superadminLockMinutes`).
 
-### 11.1 Step by step — reaching `/super` (frontend phase)
+### 11.1 Step by step — reaching `/super`
 
 There is no link or button to `/super`; `RoleRoute` bounces anyone who isn't a signed-in
 super-admin. The only way in:
 
-1. **One-time setup:** put the SHA-256 of your passphrase in `client/.env` as
-   `VITE_SUPERADMIN_PASSPHRASE_SHA256` ([env-setup.md §7](env-setup.md)). The passphrase itself is
-   never written in any file — you keep it in your head / password manager.
-2. **Start (or restart) the dev server:** `cd client && bun run dev`. Vite reads `.env` only at
-   start-up, so restart after any change to it.
+1. **One-time setup:** in `server/` run `bun run gate:hash`, type your passphrase, and paste the
+   printed line (`SUPERADMIN_PASSPHRASE_HASH=…`) into `server/.env` ([env-setup.md §7](env-setup.md)).
+   The passphrase itself is never written in any file — you keep it in your head / password manager.
+2. **Start (or restart) both servers:** `cd server && bun run dev`, and `cd client && bun run dev`.
+   The server reads `.env` only at start-up, so restart it after any change.
 3. Open `http://localhost:5173/#/login`.
 4. **Hover — don't click — a full circle around the lens logo** at the top of the card:
    - keep the pointer **24–120 px from the logo's centre** (not hugging the logo, not far away);
@@ -364,18 +370,20 @@ super-admin. The only way in:
 | No trail, no field | Circle too small, too big, too slow, or reversed half-way — draw a bigger, steady loop in one go |
 | Field vanished after typing | Wrong passphrase (silent by design) — draw the circle again |
 | Field vanished while thinking | Escape, a click elsewhere, or 20 s idle closes it |
-| Right passphrase keeps failing | 3 wrong tries → locked 5 min (silent). The mock keeps the lock in memory, so a page reload clears it; the backend (B8) keeps it in Postgres |
-| Never works at all | `VITE_SUPERADMIN_PASSPHRASE_SHA256` missing/empty in `client/.env` (empty = the gate never opens), or the dev server wasn't restarted after editing `.env` |
-| Works locally, not on Vercel | Add the same variable in Vercel → Project → Settings → Environment Variables, then redeploy |
+| Right passphrase keeps failing | 3 wrong tries → locked 5 min (silent). The lock is a row in Postgres, so a reload or a server restart doesn't clear it. 10 wrong tries from one address in 15 min also lock that address for 15 min |
+| Never works at all | `SUPERADMIN_PASSPHRASE_HASH` missing/empty in `server/.env` (empty = the gate never opens), the server wasn't restarted after editing `.env`, or the API server isn't running |
+| Server won't start: "SUPERADMIN_PASSPHRASE_HASH: must be the value printed by `bun run gate:hash`" | The value isn't a bcrypt hash — paste the whole line the script printed (it is base64, because a raw bcrypt hash is full of `$`) |
+| Works locally, not on Vercel | From B19: add the same variable in Vercel → Project → Settings → Environment Variables, then redeploy |
 
 The super-admin **cannot** use the email/password form (refused as "Invalid credentials") and is
-never on the demo buttons or the role switcher. Sign out as usual from the account menu.
-- **Passphrase storage:** never in code, docs or git. `client/.env` (git-ignored) holds only
-  `VITE_SUPERADMIN_PASSPHRASE_SHA256` — the SHA-256 of the passphrase. ⚠ Anything in a `VITE_`
-  variable ships to every browser, so in the frontend phase the hash is public (brute-forceable
-  for a weak passphrase). **Backend phase:** the check moves to `POST /api/auth/superadmin`, compared
-  against a **bcrypt** hash in `server/.env` (`SUPERADMIN_PASSPHRASE_HASH`), rate-limited in Postgres,
-  Turnstile-protected, and the client variable is deleted. Production (Vercel) needs its own value.
+has no shortcut anywhere (the demo buttons and the role switcher were removed in B5). Sign out as usual from the account menu.
+- **Passphrase storage:** never in code, docs or git. **Since B5 the check is on the server:**
+  `POST /api/auth/superadmin` compares the passphrase with a **bcrypt** hash (cost 12) held in
+  `server/.env` as `SUPERADMIN_PASSPHRASE_HASH` (git-ignored; base64-encoded by `bun run gate:hash`).
+  Nothing about it reaches the browser: `VITE_SUPERADMIN_PASSPHRASE_SHA256` and the browser-side
+  SHA-256 are deleted. The lock counter is one row in Postgres; one address is also limited to 10
+  wrong tries per 15 minutes; a success, every wrong try and every lock are written to the audit log
+  (never what was typed). Turnstile is added in B18. Production (Vercel) needs its own value.
 - **Powers** (decision: govern, not snoop): review company registrations and key-field changes,
   disable/enable companies, manage industries and global pipeline templates, read the full audit
   log and platform counts. **Never** a company's candidates, resumes, scores, notes or boards.
@@ -492,9 +500,12 @@ Notification    kind + "access-requested"
 | `registerCompany` | `POST /api/auth/company-signup` | public (Turnstile) |
 | `requestRecruiterAccess` | `POST /api/auth/recruiter-requests` | public (Turnstile) |
 | `sendVerificationCode` · `verifyEmail` | `POST /api/auth/verify-email/send` · `POST /api/auth/verify-email` | public |
-| `signInWithPassword` | `POST /api/auth/login` | public |
-| `resendSetupCode` · `completeAccountSetup` | `POST /api/auth/setup/resend` · `POST /api/auth/setup` | setup ticket |
-| `unlockSuperAdmin` | `POST /api/auth/superadmin` | public, rate-limited |
+| `signInWithPassword` ✅ B5 | `POST /api/auth/login` | public, rate-limited |
+| `signOutSession` ✅ B5 | `POST /api/auth/logout` | public (never errors on "not signed in") |
+| `getSession` ✅ B5 | `GET /api/auth/me` | signed in |
+| `getAccountStatus` ✅ B5 | `GET /api/me/account-status` | the cookie's own user |
+| `resendSetupCode` · `completeAccountSetup` ✅ B5 | `POST /api/auth/setup/resend` · `POST /api/auth/setup` | setup ticket |
+| `unlockSuperAdmin` ✅ B5 | `POST /api/auth/superadmin` | public, rate-limited |
 | `getSignupOptions` | `GET /api/lookups/signup` | public |
 | `getRecruiterRequests` · `approveRecruiterRequest` · `rejectRecruiterRequest` | `GET /api/admin/recruiter-requests` · `POST …/:id/approve` · `POST …/:id/reject` | company admin |
 | `getMyCompany` · `updateCompanyProfile` · `requestCompanyChange` | `GET/PATCH /api/admin/company` · `POST /api/admin/company/change-requests` | company admin |
@@ -506,7 +517,9 @@ Notification    kind + "access-requested"
 
 **Actor rule:** in the mock, admin/super endpoints take the acting user's id as their first argument
 (hooks pass the signed-in user). The backend reads the actor **from the JWT cookie** and ignores any id
-in the request — the signatures stay, the parameter just becomes unused.
+in the request — the signatures stay, the parameter just becomes unused. (As built, B5:
+`middleware/requireAuth.ts` — `actorOf(res)` is the actor, `assertSameCompany(actor, row.companyId)`
+answers another company's row with the same 404 as a missing one.)
 
 ---
 
@@ -534,7 +547,8 @@ in the request — the signatures stay, the parameter just becomes unused.
 `company.registered/approved/rejected/disabled/enabled/profile-updated/change-requested/change-approved/change-rejected`,
 `recruiter.requested/approved/rejected/created/updated/password-reset/deleted`,
 `user.disabled/enabled/email-verified/setup-completed`, `jobs.reassigned`, `request.expired`,
-`industry.added/updated`, `template.created/updated/deleted`, `superadmin.login`.
+`industry.added/updated`, `template.created/updated/deleted`, `superadmin.login`,
+`superadmin.login-failed`, `superadmin.gate-locked` (the last two: server only, since B5).
 Pages: `/admin/audit` (own company), `/super/audit` (all). Searchable. Never contains candidate data.
 
 ---
@@ -609,7 +623,7 @@ Pages: `/admin/audit` (own company), `/super/audit` (all). Searchable. Never con
 | "Verified" badge | Not needed |
 | Disable recruiter | Blocked until all non-closed jobs (incl. drafts) are reassigned to an **active** same-company recruiter |
 | One email, one account | Enforced with a clear message |
-| Demo logins | Kept until the backend (never for the super-admin) |
+| Demo logins | Kept until the backend → **removed in B5** (2026-10-03), with the role switcher; never one for the super-admin |
 | Security picks | **S1 built** (email code), **S12 built**, **S14 built**, **S16 built**; **S2 not now** (flag only) → **planned for phases.md B17** (decided 2026-09-30, with a super-admin exemption for companies without their own email domain); D4 not an issue |
 | Candidates | Email verification too; otherwise unchanged |
 | Industry | DB list + Other |
@@ -628,7 +642,8 @@ Pages: `/admin/audit` (own company), `/super/audit` (all). Searchable. Never con
 | Matching & flags (pure) | `shared/company/{normalize,matching}.ts` |
 | Name rule | `shared/validation/names.ts` |
 | Tables, constraints, seeds | `server/prisma/schema.prisma`, `server/prisma/migrations/`, `server/prisma/seed/{base,demo}.ts` |
-| Hidden-gate gesture (pure) | `client/src/lib/gesture/loop.ts`; SHA-256: `client/src/lib/crypto/sha256.ts`; env: `client/src/lib/config.ts` |
+| Hidden-gate gesture (pure) | `client/src/lib/gesture/loop.ts`; the passphrase check: `server/src/services/gate.ts` |
+| Auth on the server (B5) | `server/src/routes/{auth,me}.ts`, `services/{login,setup,gate,accountStatus}.ts`, `middleware/{requireAuth,sameOrigin}.ts`, `lib/{session,password,rateLimit,codes,email,audit,accounts}.ts`; shared rules `shared/validation/auth.ts` |
 | Adapters | `client/src/lib/api/{auth,access,companies,superadmin,templates,audit,users,jobs,applications,analytics}.ts`; helpers `internal.ts` (tenancy, codes, audit, email, expiry), `views.ts` |
 | Seed | `shared/demo/baseData.ts` (settings, lookups, industries, global templates — every environment), `shared/demo/mockPlatform.ts` (companies, requests, company template, audit), `shared/demo/mockData.ts` (people, jobs) — one copy for the client mock and the server seeds |
 | Hooks | `client/src/hooks/usePlatform.ts` (+ actor ids in `useUsers`, `useJobs`, `useAnalytics`, `useApplications`) |
@@ -648,7 +663,11 @@ fake clocks, change requests, company disable, hidden gate + lockout, tenancy, t
 (gate UI, login→code, verify page, wizards, Access requests tab) · `test/system.test.ts` (end to end:
 CEO signup → super-admin → recruiter signup → admin approval → hiring → close) · `test/pages.smoke.test.tsx`.
 
-Server (`server/test/…`, since B3 — the tables only; the routes get their tests in B5–B8):
+Server routes (B5): `auth.login.test.ts` (every login state, identical answers for bad credentials, cookie flags, rate limit and lockout) ·
+`auth.session.test.ts` (forged / stale tokens, sessions ending mid-way, account status, logout, the RBAC matrix, company scope / IDOR, same-origin check) ·
+`auth.setup.test.ts` (invited first login end to end, codes, resend, tickets, races) · `auth.gate.test.ts` (the hidden gate, lock, audit).
+
+Server tables (`server/test/…`, since B3):
 `db.tables.accounts.test.ts` (User, Company, AccessRequest, VerificationCode, SetupTicket,
 SuperadminGate, RateLimit — normal and edge scenarios incl. simultaneous signups) ·
 `db.schema.test.ts` (one live account per email, one live company per website, one open change
@@ -656,7 +675,7 @@ request) · `seed.guard.test.ts`.
 
 ## 23. Not built yet
 
-Real email and the API routes on the real database (the tables exist since B3 — phases.md B5–B8), **S2** domain rule (flag only today — B17), admin transfer (B17), Turnstile
+Real email, the signup / verify-email / approval routes on the real database (login, sessions, invited setup and the gate are on the server since B5 — the rest is phases.md B7–B8), **S2** domain rule (flag only today — B17), admin transfer (B17), Turnstile
 (B18), password reset/change (B17), super-admin UI for the matching lookups and settings (B17) —
 all scheduled in [phases.md](phases.md). **Not planned** (owner, 2026-09-30): S4/S13 colleague
 vouching/notices, S6 DNS proof, S9 job reports, S11 re-verification.

@@ -4,7 +4,6 @@
 import { setupServer } from "msw/node";
 import { handlers } from "../fake-server/handlers";
 
-/** Same value as `test.env.VITE_API_BASE_URL` in vitest.config.ts. */
-export const API = "http://localhost/api";
+export { API } from "../fake-server/api";
 
 export const server = setupServer(...handlers);

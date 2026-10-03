@@ -1,0 +1,197 @@
+// Uploads (phases.md B6): the browser sends a file straight to storage, the
+// server then reads it once to check it and keep the smallest faithful copy.
+//
+//   presign  → an Upload row + a URL the bucket accepts ONE exact file on
+//   (browser PUTs the bytes to storage)
+//   confirm  → first bytes, content, compression; a refused file is deleted
+//   claim    → whoever owns the result (a profile now; signups and company
+//              profiles from B7/B8) copies it to its final key
+//
+// Every upload lands under tmp/ first. Nothing under tmp/ is ever served.
+import { createHash, randomBytes } from "node:crypto";
+import {
+  MAX_LOGO_BYTES,
+  MAX_RESUME_BYTES,
+  RESUME_WARNING_QUESTION,
+  declaredType,
+  displayFileName,
+  type ConfirmResult,
+  type ConfirmUploadInput,
+  type PresignInput,
+  type PresignResult,
+} from "@shared/validation/upload.js";
+import type { Upload } from "../generated/prisma/client.js";
+import { prisma } from "../lib/db.js";
+import { enums, type UploadKind } from "../lib/enums.js";
+import { HttpError } from "../lib/errors.js";
+import { inspectLogo } from "../lib/files/logoImage.js";
+import { inspectResume } from "../lib/files/resumePdf.js";
+import {
+  UPLOAD_GUEST_RULE,
+  UPLOAD_USER_RULE,
+  limitKey,
+  lockedUntil,
+  recordFailure,
+} from "../lib/rateLimit.js";
+import { storage } from "../lib/storage.js";
+import type { Actor } from "../middleware/requireAuth.js";
+
+/** An upload nobody claimed is swept after this (the daily sweep arrives in B7). */
+const UPLOAD_TTL_MS = 24 * 60 * 60 * 1000;
+
+const MAX_BYTES: Record<UploadKind, number> = { resume: MAX_RESUME_BYTES, logo: MAX_LOGO_BYTES };
+
+const ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyz";
+/** 32 random characters (about 160 bits): a key can't be guessed. */
+export function randomKeyPart(length = 32): string {
+  let out = "";
+  while (out.length < length) {
+    for (const byte of randomBytes(length)) {
+      if (byte < 252 && out.length < length) out += ALPHABET[byte % 36];
+    }
+  }
+  return out;
+}
+
+export const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
+
+/** A resume is always served as a PDF, so its name says so too ("cv" → "cv.pdf"). */
+export function storedName(kind: UploadKind, fileName: string): string {
+  const name = displayFileName(fileName);
+  return kind === "resume" && !/\.pdf$/i.test(name) ? `${name}.pdf` : name;
+}
+
+const notFound = () => new HttpError(404, "We couldn't find that upload.", "Choose the file again.");
+
+async function countUpload(actor: Actor | null, ip: string): Promise<void> {
+  const key = actor ? limitKey.uploadUser(actor.id) : limitKey.uploadIp(ip);
+  const until = await lockedUntil([key]);
+  if (until) {
+    const error = new HttpError(429, "Too many uploads in a short time.", "Wait a few minutes and try again.");
+    error.retryAfter = Math.max(1, Math.ceil((until.getTime() - Date.now()) / 1000));
+    throw error;
+  }
+  await recordFailure(key, actor ? UPLOAD_USER_RULE : UPLOAD_GUEST_RULE);
+}
+
+/** POST /api/uploads/presign — the input was already checked by presignSchema. */
+export async function presignUpload(input: PresignInput, actor: Actor | null, ip: string): Promise<PresignResult> {
+  await countUpload(actor, ip);
+  const key = `tmp/${randomKeyPart()}`;
+  const contentType = declaredType(input.kind, { name: input.fileName, type: input.contentType });
+  await prisma.upload.create({
+    data: {
+      key,
+      kind: enums.uploadKind.toDb(input.kind),
+      contentType,
+      sizeBytes: input.size,
+      fileName: storedName(input.kind, input.fileName),
+      ownerId: actor?.id ?? null,
+      expiresAt: new Date(Date.now() + UPLOAD_TTL_MS),
+    },
+  });
+  const { url, headers } = await storage().presignPut(key, { contentType, size: input.size });
+  return { key, uploadUrl: url, headers };
+}
+
+/**
+ * The upload this caller may act on. A signed-in user's upload is theirs
+ * alone; a guest's upload (signup) is held by its unguessable key.
+ */
+async function findUpload(key: string, actor: Actor | null): Promise<Upload> {
+  const row = await prisma.upload.findUnique({ where: { key } });
+  if (!row || row.claimedAt || row.expiresAt <= new Date()) throw notFound();
+  if (row.ownerId !== null && row.ownerId !== actor?.id) throw notFound();
+  return row;
+}
+
+async function removeUpload(key: string): Promise<void> {
+  await storage().delete(key);
+  await prisma.upload.deleteMany({ where: { key, claimedAt: null } });
+}
+
+function confirmed(row: Upload): ConfirmResult {
+  return {
+    status: "ok",
+    key: row.key,
+    fileName: row.fileName,
+    sizeBytes: row.sizeBytes,
+    warning: row.warning ? enums.resumeWarning.fromDb(row.warning) : null,
+  };
+}
+
+/** POST /api/uploads/confirm */
+export async function confirmUpload(input: ConfirmUploadInput, actor: Actor | null): Promise<ConfirmResult> {
+  const row = await findUpload(input.key, actor);
+  if (row.confirmedAt) return confirmed(row);
+
+  const kind = enums.uploadKind.fromDb(row.kind);
+  const stored = await storage().head(row.key);
+  if (!stored) {
+    throw new HttpError(400, "The file didn't finish uploading.", "Choose the file and try again.");
+  }
+  // The bucket only accepts the size that was presigned; this is the second lock.
+  if (stored.size > MAX_BYTES[kind]) {
+    await removeUpload(row.key);
+    throw new HttpError(400, "That file is too large.", "Choose a smaller file.");
+  }
+  const original = await storage().get(row.key, MAX_BYTES[kind]);
+  if (!original) throw new HttpError(400, "The file didn't finish uploading.", "Choose the file and try again.");
+
+  const result = kind === "resume" ? await inspectResume(original) : await inspectLogo(original);
+  if (!result.ok) {
+    // A refused file is never kept.
+    await removeUpload(row.key);
+    throw new HttpError(422, result.message, result.action);
+  }
+
+  const warning = "warning" in result ? result.warning : null;
+  if (warning && !input.acceptWarning) {
+    // Kept only until the person answers; cancelling discards it.
+    return { status: "warning", key: row.key, warning, message: RESUME_WARNING_QUESTION[warning] };
+  }
+
+  const contentType = "contentType" in result ? result.contentType : row.contentType;
+  if (result.bytes !== original) await storage().put(row.key, result.bytes, contentType);
+  const saved = await prisma.upload.update({
+    where: { key: row.key },
+    data: {
+      confirmedAt: new Date(),
+      sizeBytes: result.bytes.length,
+      // Of the file as it was uploaded: the same file is recognised again whatever compression does.
+      sha256: sha256(original),
+      contentType,
+      warning: warning ? enums.resumeWarning.toDb(warning) : null,
+    },
+  });
+  return confirmed(saved);
+}
+
+/** POST /api/uploads/discard — the person cancelled; the file goes at once. */
+export async function discardUpload(key: string, actor: Actor | null): Promise<void> {
+  const row = await prisma.upload.findUnique({ where: { key } });
+  // Already gone, claimed, or someone else's: nothing to do, and nothing to reveal.
+  if (!row || row.claimedAt || (row.ownerId !== null && row.ownerId !== actor?.id)) return;
+  await removeUpload(key);
+}
+
+/**
+ * A checked upload of `kind` that `ownerId` may now attach to something.
+ * The caller copies it to its final key and marks it claimed in ITS transaction.
+ */
+export async function confirmedUpload(key: string, kind: UploadKind, ownerId: string | null): Promise<Upload> {
+  const row = await prisma.upload.findUnique({ where: { key } });
+  if (
+    !row ||
+    row.claimedAt ||
+    row.expiresAt <= new Date() ||
+    row.ownerId !== ownerId ||
+    enums.uploadKind.fromDb(row.kind) !== kind
+  ) {
+    throw notFound();
+  }
+  if (!row.confirmedAt || !row.sha256) {
+    throw new HttpError(400, "That file hasn't been checked yet.", "Upload it again.");
+  }
+  return row;
+}

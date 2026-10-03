@@ -774,7 +774,7 @@ export const mockApplications: ApplicationRecord[] = applicationSeeds.map((s) =>
     stageId: s.stage,
     rejectionReason: s.reason ?? null,
     resume: {
-      key: `resumes/${s.candidateId}.pdf`,
+      key: `resumes/${s.candidateId}/${s.id}.pdf`,
       fileName: `${first}-resume.pdf`,
       sizeBytes: 380000 + (s.days % 7) * 42000,
       uploadedAt: daysAgo(s.days),
@@ -1015,7 +1015,7 @@ export const mockProfiles: CandidateProfile[] = [
     linkedIn: "https://linkedin.com/in/priyasharma",
     portfolio: "https://priya.dev",
     resume: {
-      key: "resumes/u-cand-1.pdf",
+      key: "resumes/u-cand-1/profile.pdf",
       ...priyaResume,
       uploadedAt: daysAgo(14),
       generalScore: priyaScore.score,
