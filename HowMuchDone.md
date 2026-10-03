@@ -12,7 +12,7 @@ This document is the developer manual for the whole project: what is built, wher
 
 | Area | Status |
 | :--- | :--- |
-| Landing page, intro gate, 404 | ✅ Built |
+| Landing page, intro gate, About / Contact / Help, 404 | ✅ Built |
 | Login, **three signups** (candidate · recruiter · company admin), **email codes**, invited-recruiter setup, forgot password | ✅ Built. **On the server since B5:** login, sessions, invited-recruiter setup, the hidden gate (no demo logins). **On the server since B7:** the three signups and email verification (real emails, Turnstile, per-inbox limits) |
 | **Multi-company platform**: companies as tenants, company approval by the HireLens super-admin, recruiter approval by their company admin, impersonation flags, company profile with locked key fields, audit log, hidden super-admin gate | ✅ Built on mock data — [docs/signup-and-approval-flow.md](docs/signup-and-approval-flow.md) |
 | Super-admin portal (overview, requests, companies, industries, pipeline templates, audit log) | ✅ Built on mock data |
@@ -85,7 +85,8 @@ PROJECT/
 │   │   ├── app/QueryProvider.tsx     # TanStack Query client
 │   │   ├── assets/
 │   │   ├── components/
-│   │   │   ├── features/ footer/ hero/ intro/ section4/ team/ work/   # Landing sections
+│   │   │   ├── intro/ landing/                # Intro gate and the landing sections
+│   │   │   ├── site/                          # Shared public navbar, footer, page transitions
 │   │   │   ├── shared/               # navConfig, NotificationBell, JobCard
 │   │   │   └── ui/                   # Design system: Button, Card, Badge, Modal, DataTable,
 │   │   │                             #   StateWrapper, EmptyState, ErrorState, Banner, CapacityMeter …
@@ -163,7 +164,8 @@ Routes are declared in [App.tsx](client/src/App.tsx). App pages sit behind [Role
 
 | Path | Component | Access | Description |
 | :--- | :--- | :--- | :--- |
-| `/` | [LandingPage](client/src/pages/LandingPage.tsx) | Public | Marketing landing page (intro gate, particle canvas, features deck, team scan, footer CTA) |
+| `/` | [LandingPage](client/src/pages/LandingPage.tsx) | Public | Marketing landing page (intro gate, camera pixel-grid hero, timeline, role stories, signup doors, team, signatures) |
+| `/about`, `/contact`, `/help` | [pages/public](client/src/pages/public/) | Public | What HireLens is, how to reach the team (Instagram, GitHub), and an FAQ |
 | `/login` | [LoginForm](client/src/features/auth/LoginForm.tsx) | Public | Login for candidates, recruiters and company admins (on the server since B5; no demo logins); every account state handled (code needed, setup, pending, rejected, disabled, company disabled); the hidden super-admin gate |
 | `/signup` | [RoleSelector](client/src/features/auth/RoleSelector.tsx) | Public | Three cards: candidate · recruiter · company |
 | `/signup/candidate` | [CandidateSignupForm](client/src/features/auth/CandidateSignupForm.tsx) | Public | 3-step candidate wizard with inline AI resume score preview |
@@ -279,46 +281,39 @@ All rules live in [shared/pipeline.ts](shared/pipeline.ts) (pure, unit-tested; t
 The landing page and the auth screens use a **dark** theme; the app portals use the light glass theme (scoped to `.hl-app`), so the two never clash.
 
 #### A. The Animated Intro ([IntroGate.tsx](client/src/components/intro/IntroGate.tsx), [intro.css](client/src/components/intro/intro.css), [introSound.ts](client/src/components/intro/introSound.ts))
-*   **Behavior:** Plays once per tab session on `/` (`sessionStorage` key `hirelens_intro_seen`). Both "Watch Intro" buttons replay it.
+*   **Behavior:** Plays once per tab session on `/` (`sessionStorage` key `hirelens_intro_seen`). The hero's "Watch intro" button and the navbar menu replay it.
 *   **Sequence (~6s, no video):** cyan circuit traces draw in → the owl mark (inline SVG traced from the logo) draws and fills → a glass panel forms → **HIRELENS** and **PRECISION TALENT** rise letter by letter (masked windows onto `noBgColor.png`, the image the navbar already loads) → *"Hiring, brought into focus."* → the loading counter's **"100%"** travels to the centre and zooms, revealing the page through its digits while the hero rises in.
 *   **Implementation:** CSS keyframes on transform/opacity; `IntroGate` only toggles phase classes. The wordmark phase waits for the logo to decode, and the handoff waits for fonts and page `load`, up to a 2.5s cap; the intro never covers the page for longer than 10s.
 *   **Controls:** Skip (also `Esc`) and an optional synthesised sound (Web Audio, off by default).
-*   **While it plays:** the hero canvas loop is paused and the feature-card videos stay at `preload="none"`; both resume once the intro hands off.
+*   **While it plays:** the hero canvas loop is paused; it resumes once the intro hands off.
 *   **Reduced motion:** a still brand card that fades in, holds, and crossfades to the page. On low-power devices it plays with fewer traces and no backdrop blur.
 
-#### B. Hero Section & Cyber Data Grid Canvas ([HeroSection.tsx](client/src/components/hero/HeroSection.tsx) & [HeroCanvas.tsx](client/src/components/hero/HeroCanvas.tsx))
-*   **Design:** Glowing radial blobs, a transparent header, and bold typography: *"Ditch the spreadsheets. Hire faster."*
-*   **The Particle Canvas:** Behind the text sits an HTML5 `<canvas>` rendering a network of nodes:
-    *   **The Grid System:** A matrix of static intersections spaced by `50px` plus floating "drifter" nodes (`CONFIG.particleCount = 150`).
-    *   **Physics (Cursor Repulsion):** When nodes fall within the mouse radius (`CONFIG.mouseRadius = 180`), the canvas computes the distance vector $\vec{d}$ between the cursor and the node and repels the node along it, with a force inversely proportional to the distance:
-        $$\vec{f}_{\text{repel}} = \frac{\text{strength}}{|\vec{d}|} \cdot \hat{d}$$
-        Nodes return to their anchors once the cursor leaves.
-    *   **Lines & Connections:** For every pair of nodes closer than `CONFIG.connectionDistance = 90`, a line is drawn with opacity mapped to the distance:
-        $$\text{Opacity} = 1.0 - \left( \frac{\text{Distance}}{\text{Threshold}} \right)$$
-    *   **Data Packets:** Random nodes display labels (like `PKT_42`, `SYS_OK`, `0.8412`) to mimic streaming analytics.
+#### B. Navbar and page changes ([SiteNav.tsx](client/src/components/site/SiteNav.tsx), [navigation.ts](client/src/components/site/navigation.ts))
+*   A fixed pill (Menu, logo, Sign in, Get started) that widens and drops a three-part menu panel. A line in the pill shows scroll progress and a tag under it names the section on screen.
+*   The app uses `HashRouter`, so sections are reached by scrolling, never by `#` links. Page changes use the View Transitions API with a plain navigate as the fallback.
+*   The same navbar is used on `/about`, `/contact`, `/help`, the job board and the legal pages. On the job board a signed-in user still gets the bell and "My dashboard".
 
-#### C. Swipeable 3D Features Stack & Grid ([FeaturesSection.tsx](client/src/components/features/FeaturesSection.tsx) & [FeatureCard.tsx](client/src/components/features/FeatureCard.tsx))
-*   **Mechanic:** Six core value propositions (e.g. *"Post a job in minutes"*, *"See every candidate in one board"*).
-*   **Stack Mode:** Cards are stacked in a 3D deck (`perspective: 1200px`, `transformStyle: preserve-3d`). Dragging the top card left or right discards it and brings the next one up (`activeIdx`).
-*   **Grid Mode:** Once all cards are swiped out, the layout becomes a responsive 3-column grid; clicking a card returns to the stack.
-*   **Media:** Each card plays a looped video (`/videos/feture-card/{1-6}feture-card.mp4`).
+#### C. Camera pixel-grid hero ([Hero.tsx](client/src/components/landing/Hero.tsx) & [LensGrid.tsx](client/src/components/landing/LensGrid.tsx))
+*   **Design:** the headline *"Ditch the spreadsheets. Hire faster."* over a canvas of square cells tinted with the logo gradient.
+*   **Idle:** a slow wave field; cells brighten and lift under the pointer.
+*   **Camera (opt-in):** "Turn on your lens" asks for the camera. Each cell takes the brightness of that part of the picture and lifts where the picture changes. Nothing is recorded or sent; the stream stops on scroll-away or tab switch.
+*   **Performance:** fixed buffers, a pre-built colour table, camera sampling capped at 30 fps, runs only while visible.
 
-#### D. The 3D Particle Face Mesh Scanner ([TeamSection.tsx](client/src/components/team/TeamSection.tsx))
-*   **3D-to-2D projection** without Three.js:
-    *   A $32 \times 32$ grid represents a spatial mesh; depth ($z$) is shaped into facial features:
-        $$z = f(\text{noseSize}, \text{jawWidth}, \text{eyeDepth}, \text{cheekBones}, \dots)$$
-    *   **Rotation** around the Y-axis:
-        $$x' = x_3 \cos(\theta) - z_3 \sin(\theta)$$
-        $$z' = x_3 \sin(\theta) + z_3 \cos(\theta)$$
-    *   **Perspective projection** to canvas coordinates:
-        $$\text{projX} = \text{centerX} + \frac{x' \cdot \text{focus}}{z' + \text{cameraOffset}}$$
-        $$\text{projY} = \text{centerY} + \frac{y_3 \cdot \text{focus}}{z' + \text{cameraOffset}}$$
-    *   The glowing green head rotates on hover and morphs to the selected team member (Jaydeep Prajapati, Harshil Lalluvadiya, Het Pagi).
-*   **Scramble text:** the `ScrambleText` component resolves random glyphs (`0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ#$@&%*+?_`) into readable text character by character.
+#### D. Statement, timeline, stories and doors
+*   [Statement.tsx](client/src/components/landing/Statement.tsx): one sentence that lights up word by word with the scroll.
+*   [HowItWorks.tsx](client/src/components/landing/HowItWorks.tsx): six steps of a hire, each with the old way, the HireLens way and a coded mini-screen; sticky titles and a beam that follows the scroll.
+*   [Stories.tsx](client/src/components/landing/Stories.tsx): five role stories in a draggable row; hover reveals a real screenshot (`public/photoes/stories/`). Written from product behaviour, not customer quotes.
+*   [RoleDoors.tsx](client/src/components/landing/RoleDoors.tsx): three doors to the candidate, recruiter and company signup pages.
 
-#### E. Footer CTA & Rolling Hover Grid ([FooterCTA.tsx](client/src/components/section4/FooterCTA.tsx) & [Footer.tsx](client/src/components/footer/Footer.tsx))
-*   Canvas grids of rotating shapes (circles, crosses, squares, triangles) that react to the scroll position, speeding up and scaling as they enter the viewport.
-*   The headline *"Let's work together!"* uses a letter-roll hover animation.
+#### E. Team and signatures ([Team.tsx](client/src/components/landing/Team.tsx), [teamPortrait.ts](client/src/components/landing/teamPortrait.ts), [SignOff.tsx](client/src/components/landing/SignOff.tsx))
+*   Each cut-out photo (`public/photoes/team/`) becomes about 11,000 WebGL points; switching member blends every point into the next face. Raw WebGL, no Three.js. If WebGL is unavailable the photo itself is shown.
+*   A round cursor steers previous/next, an 8-second bar auto-advances, and names resolve through a scramble effect (Jaydeep Prajapati, Het Pagi, Harshil Lalluvadiya).
+*   The three names are then drawn as signatures from paths pre-generated from the Lastoria font ([signaturePaths.ts](client/src/components/landing/signaturePaths.ts)).
+
+#### F. Footer ([SiteFooter.tsx](client/src/components/site/SiteFooter.tsx), [VectorWordmark.tsx](client/src/components/site/VectorWordmark.tsx))
+*   Links only to pages that exist (landing sections, job board, About, Help, Contact, sign in, the three signups, terms, privacy), plus Instagram and GitHub.
+*   The giant "hirelens" turns into a dotted outline inside a disc around the cursor.
+*   A crosshair click effect ([ClickEffects.tsx](client/src/components/site/ClickEffects.tsx)) fires on the landing page only.
 
 ---
 

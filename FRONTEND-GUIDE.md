@@ -216,12 +216,13 @@ client/src/
 ├── layouts/
 │   ├── AppShell.tsx        ← The responsive shell (sidebar/rail/drawer/tab bar)
 │   ├── RoleLayouts.tsx       CandidateLayout / RecruiterLayout / AdminLayout / SuperAdminLayout
-│   └── PublicAppLayout.tsx   Navbar + footer for the public job board and the legal pages
+│   ├── PublicAppLayout.tsx   Shared site navbar + footer around the public job board and the legal pages
+│   └── MarketingLayout.tsx   Shared site navbar + footer around /about, /contact, /help (dark)
 │
 ├── routes/RoleRoute.tsx    ← Route guards (UX only — real RBAC is backend)
 │
 ├── pages/                  ← One thin component per page
-│   ├── public/    PublicJobList, JobDetail
+│   ├── public/    PublicJobList, JobDetail, AboutPage, ContactPage, HelpPage
 │   ├── candidate/ CandidateDashboard, MyApplications, ApplicationDetail, CandidateProfile
 │   ├── recruiter/ RecruiterDashboard, ManageJobs, JobForm, KanbanBoard, RecruiterAnalytics
 │   ├── admin/     AdminDashboard, AdminJobs, AdminJobDetail, Recruiters, RecruiterDetail,
@@ -251,7 +252,8 @@ The router is **HashRouter**, so URLs look like `http://localhost:5173/#/jobs`.
 
 | Route | Page | Notes |
 |---|---|---|
-| `/` | LandingPage | Pre-existing |
+| `/` | LandingPage | Intro gate, then the sections in `components/landing/` under the shared navbar and footer (`components/site/`) |
+| `/about`, `/contact`, `/help` | AboutPage, ContactPage, HelpPage | Public information pages in the dark MarketingLayout (shared navbar and footer) |
 | `/login` | LoginForm | Every account state handled (code, setup, pending, rejected, disabled, company disabled). On the server since B5; no demo logins. **Hidden super-admin gate** around the logo (LensGate) |
 | `/signup` | RoleSelector | Three cards: candidate · recruiter · company |
 | `/signup/candidate` | CandidateSignupForm | Inline AI resume score preview; ends at the email code |
@@ -259,7 +261,7 @@ The router is **HashRouter**, so URLs look like `http://localhost:5173/#/jobs`.
 | `/signup/company` | CompanySignupForm | CEO registers the company; ends at the email code; HireLens approves |
 | `/verify-email` | VerifyEmailPage | 6-digit code (real email since B7) |
 | `/setup-account` | SetupAccountPage | Invited recruiter's first login: code + own password |
-| `/terms`, `/privacy` | TermsPage, PrivacyPage | Legal pages inside the public layout |
+| `/terms`, `/privacy` | TermsPage, PrivacyPage | Legal pages inside the public layout (shared site navbar and footer) |
 | `/forgot-password` | ForgotPasswordPage | Pre-existing |
 | `/dashboard` | DashboardRouter | Post-login entry; picks the role home |
 | `/jobs` | PublicJobList | Search + filters + card grid (published jobs only) |
