@@ -5,13 +5,18 @@
 //   12 — PROGRESS BAR during upload (we know how far along), not a spinner.
 //   9  — failure shows what/why/action and never fails silently.
 //   duplicate application to the same job is prevented by the adapter.
-// B6: the resume is uploaded to storage for real and checked by the server
-// (refused → why; doubtful → "upload anyway?"). The application itself is
-// still on the mock until B11, so it keeps only the file's name and size.
+// B6: an uploaded resume goes to storage for real and is checked by the server
+// (refused → why; doubtful → "upload anyway?").
+// B11: the candidate applies with the resume on their profile, or uploads a
+// different one for this application only (owner decision 2026-10-03). A
+// candidate with no resume on file uploads one, and it is saved to the profile.
 
 import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { useApplyToJob } from "../../hooks/useApplications";
+import { useProfile } from "../../hooks/useUsers";
+import { qk } from "../../hooks/queryKeys";
 import { useSessionStore } from "../../stores/sessionStore";
 import { toast } from "../../stores/uiStore";
 import { humanizeError } from "../../components/ui";
@@ -31,11 +36,19 @@ interface ApplyModalProps {
 }
 
 type Phase = "form" | "uploading" | "done";
+/** Which resume goes with the application. */
+type Source = "profile" | "upload";
 
 export function ApplyModal({ job, open, onClose }: ApplyModalProps) {
   const user = useSessionStore((s) => s.user);
   const navigate = useNavigate();
   const apply = useApplyToJob();
+  const qc = useQueryClient();
+  const profile = useProfile(open ? user?.id : undefined);
+  const profileResume = profile.data?.resume ?? null;
+  // Until they choose: the profile's resume when there is one.
+  const [chosen, setChosen] = useState<Source | null>(null);
+  const source: Source = profileResume ? (chosen ?? "profile") : "upload";
 
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
@@ -48,7 +61,8 @@ export function ApplyModal({ job, open, onClose }: ApplyModalProps) {
 
   const noteTooLong = coverNote.length > COVER_NOTE_MAX;
   // Rule 7.1: submit stays disabled until valid, and we say what's missing.
-  const canSubmit = Boolean(file) && !fileError && !noteTooLong;
+  const resumeReady = source === "profile" ? !profile.isLoading : Boolean(file) && !fileError;
+  const canSubmit = resumeReady && !noteTooLong;
 
   const reset = () => {
     setFile(null);
@@ -56,6 +70,7 @@ export function ApplyModal({ job, open, onClose }: ApplyModalProps) {
     setCoverNote("");
     setPhase("form");
     setProgress(0);
+    setChosen(null);
   };
 
   const handleClose = () => {
@@ -67,7 +82,7 @@ export function ApplyModal({ job, open, onClose }: ApplyModalProps) {
   // A chosen resume or typed cover note would be lost on close — ask first.
   const [confirmClose, setConfirmClose] = useState(false);
   const requestClose = () => {
-    if (phase === "form" && (file || coverNote.trim())) setConfirmClose(true);
+    if (phase === "form" && ((source === "upload" && file) || coverNote.trim())) setConfirmClose(true);
     else handleClose();
   };
 
@@ -84,29 +99,28 @@ export function ApplyModal({ job, open, onClose }: ApplyModalProps) {
   };
 
   const handleSubmit = async () => {
-    if (!file || !user) return;
+    if (!user || !canSubmit) return;
 
     setPhase("uploading");
     setProgress(0);
 
     try {
-      const uploaded = await upload(file, setProgress);
-      if (!uploaded) {
-        // They chose another file at the warning.
-        setPhase("form");
-        setProgress(0);
-        setFile(null);
-        return;
+      let resumeKey: string | undefined;
+      if (source === "upload") {
+        if (!file) return;
+        const uploaded = await upload(file, setProgress);
+        if (!uploaded) {
+          // They chose another file at the warning.
+          setPhase("form");
+          setProgress(0);
+          setFile(null);
+          return;
+        }
+        resumeKey = uploaded.key;
       }
-      await apply.mutateAsync({
-        jobId: job.id,
-        candidateId: user.id,
-        candidateName: user.name,
-        candidateEmail: user.email,
-        coverNote: coverNote.trim() || undefined,
-        resumeFileName: uploaded.fileName,
-        resumeSizeBytes: uploaded.sizeBytes,
-      });
+      await apply.mutateAsync({ jobId: job.id, coverNote: coverNote.trim() || undefined, resumeKey });
+      // A first resume is saved to the profile too.
+      qc.invalidateQueries({ queryKey: qk.profile(user.id) });
       setPhase("done");
     } catch (err) {
       setPhase("form");
@@ -193,7 +207,42 @@ export function ApplyModal({ job, open, onClose }: ApplyModalProps) {
             Resume <span style={{ color: "var(--danger)" }}>*</span>
           </p>
 
-          {!file ? (
+          {profileResume && (
+            <div role="radiogroup" aria-label="Which resume to send" className="mb-3 flex flex-col gap-2">
+              {(
+                [
+                  ["profile", "Use the resume on my profile", `${profileResume.fileName} · ${formatFileSize(profileResume.sizeBytes)}`],
+                  ["upload", "Upload a different resume", "Used for this application only — your profile keeps its resume."],
+                ] as const
+              ).map(([value, label, detail]) => (
+                <label
+                  key={value}
+                  className={cn(
+                    "glass-subtle flex cursor-pointer items-start gap-3 p-3 transition-colors",
+                    source === value && "ring-2 ring-[var(--role)]"
+                  )}
+                >
+                  <input
+                    type="radio"
+                    name="resume-source"
+                    className="mt-1"
+                    checked={source === value}
+                    disabled={phase === "uploading"}
+                    onChange={() => {
+                      setChosen(value);
+                      setFileError(null);
+                    }}
+                  />
+                  <span className="min-w-0">
+                    <span className="block text-sm font-medium text-[var(--ink)]">{label}</span>
+                    <span className="block truncate text-xs text-[var(--ink-muted)]">{detail}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          )}
+
+          {source === "profile" ? null : !file ? (
             <div
               onDragOver={(e) => {
                 e.preventDefault();
@@ -280,7 +329,11 @@ export function ApplyModal({ job, open, onClose }: ApplyModalProps) {
             </p>
           )}
 
-          {phase === "uploading" && (
+          {source === "upload" && !profileResume && !profile.isLoading && (
+            <p className="mt-1.5 text-xs text-[var(--ink-muted)]">It will also be saved to your profile for next time.</p>
+          )}
+
+          {phase === "uploading" && source === "upload" && (
             <Progress
               className="mt-3"
               value={progress}
@@ -304,7 +357,7 @@ export function ApplyModal({ job, open, onClose }: ApplyModalProps) {
         {/* Rule 7.1: make it obvious WHY submit is disabled. */}
         {!canSubmit && (
           <p className="text-xs text-[var(--ink-muted)]">
-            {!file
+            {!resumeReady
               ? "Attach your resume to continue."
               : "Fix the highlighted field to continue."}
           </p>

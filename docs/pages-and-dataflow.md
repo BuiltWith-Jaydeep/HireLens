@@ -35,6 +35,7 @@
   - **Empty (search/filter no match):** "No jobs match 'X'. Did you mean '…'? / Clear filters." (Rule 4).
   - **Error:** inline "Couldn't load jobs — Retry" (Rules 6/9).
   - Each section (search vs grid) degrades independently (Rule 1).
+  - **On the server since B10** (`GET /api/jobs`): **24 jobs a page with numbered pages** (Previous · 1 … 4 5 6 … 12 · Next), the page in the URL (`/jobs?page=2`) so it can be shared and Back works; search, location and type run on the server over every job (the search box waits 300 ms); "did you mean" comes from the server; a page past the end goes to the last one.
 
 ### 3. Job Detail — 🌐 Public (apply requires 🧑 login)
 - **Purpose:** full job info + entry to apply.
@@ -95,11 +96,11 @@
 
 ### 7. Apply Flow (modal or page) — 🧑 Candidate
 - **Purpose:** apply to a job with a resume.
-- **Structure:** job title header → resume upload (drag/drop or picker) → **upload progress bar** → optional cover note → "Submit application".
+- **Structure:** job title header → **which resume** (since B11: *Use the resume on my profile*, preselected · *Upload a different resume* — used for this application only; a candidate with no resume on file just uploads one, and it is saved to the profile) → resume upload (drag/drop or picker) with its **upload progress bar** → optional cover note → "Submit application".
 - **Design:** glass-strong modal; progress bar in role/brand accent.
 - **UX/states (Rules 7, 10, 12):**
   - **File validation before upload:** PDF only, max 5 MB — clear inline error if wrong ("Please upload a PDF under 5 MB").
-  - **Since B6 the file really goes to Backblaze B2** and the server checks it: refused (not a real PDF, damaged, password-protected, scripts, more than 5 pages, empty) → the reason inline; doubtful (a scan, doesn't look like a resume, several people) → **"Upload this file anyway?"** with *Upload anyway* / *Choose another file*. The application itself is still on the mock until B11.
+  - **Since B6 the file really goes to Backblaze B2** and the server checks it: refused (not a real PDF, damaged, password-protected, scripts, more than 5 pages, empty) → the reason inline; doubtful (a scan, doesn't look like a resume, several people) → **"Upload this file anyway?"** with *Upload anyway* / *Choose another file*. **On the server since B11** (`POST /api/applications`): one application per job for good (also after a withdrawal), at most 10 a day, only to a published job.
   - **Progress bar** during upload (you know how far along — Rule 12), not a bare spinner.
   - On success → confirmation + the new application appears (optimistic add is fine).
   - On failure → human error + retry (Rule 9); never silent.
@@ -169,11 +170,11 @@
 - **Purpose:** the company's hiring team — created here, or approved here after they sign up.
 - **Access requests tab** (`?tab=requests`, count in the tab): one card per verified request — name, designation, email (✓ verified), mobile, website and LinkedIn they typed, the company they typed, "Matched by website / name / LinkedIn", expiry, and the **flags** (⚠ same name / mobile / LinkedIn as a colleague, Gmail address, found by name only, shared host…; ℹ info). **Approve** (confirm repeats the warnings) / **Reject** (reason 5–300 chars, required, emailed; closing with typed text asks "Discard?"). Empty state: "No one is waiting".
 - **Structure:** recruiter table (name, email, company, status, active jobs) → **Create recruiter** (name, email, company, designation, phone) → a **temporary password is shown once** (copy button) → per-recruiter actions: **Edit**, **Reset password** (new temp password shown once), **Disable / Enable**, **Delete**. Detail page: profile, status, their jobs, the same actions.
-- **Rules:** Create has **no Company field** (always the admin's company). A disabled recruiter can't log in. **Disable and delete** are blocked until every non-closed job (published, closing **and draft**) is moved to another **active** recruiter of the company (only those are offered; the receiver is notified). Closed jobs stay as history. Reset password → invited again (email code + own password at next login).
+- **Rules:** Create has **no Company field** (always the admin's company). A disabled recruiter can't log in. **Disable and delete** are blocked until every non-closed job (published, closing **and draft**) is moved to another **active** recruiter of the company (only those are offered; the receiver is notified). Closed jobs stay as history. Reset password → invited again (email code + own password at next login). **On the server since B9:** the temporary password is shown once (HireLens keeps only a hash and never emails it) and works for 7 days; a reset or a disable signs the recruiter out at once and emails them; pending signups are not on this page (Access requests).
 - **UX/states:** inline validation; human error on duplicate email; confirm modals; list loading/empty/error. (Admins are never created here.)
 
 ### 15a. User Management — 🛡️ Admin (`/admin/users`) — own company only
-- All users (candidates + recruiters + admins) with search and role/status filters; disable / enable (admins can't be disabled here). Also has a **Create recruiter** button (same form + one-time temporary password as the Recruiters page); recruiter rows open the recruiter's page.
+- All users (candidates + recruiters + admins) with search and role/status filters; disable / enable (admins can't be disabled here). Also has a **Create recruiter** button (same form + one-time temporary password as the Recruiters page); recruiter rows open the recruiter's page. **On the server since B9:** the whole team plus the **newest 200** candidates who applied to the company's jobs; a candidate row shows name, email, status and joined date only; a signup that hasn't verified its email yet is not listed.
 
 ### 15b. Jobs + Job detail — 🛡️ Admin (`/admin/jobs`, `/admin/jobs/:id`)
 - **Jobs:** every job in the org, any status, with owner, applicants and capacity; search + status/owner filters; *closing* jobs flagged.
@@ -185,7 +186,7 @@
 
 ### 15e. Audit log — 🛡️ Admin (`/admin/audit`) and 👑 (`/super/audit`)
 - Searchable list: when · summary · actor + role badge · action code. Admin: own company only; super-admin: all. Empty: "No actions recorded yet".
-- **On the server since B8** (`GET /api/audit?q=`): the newest 200 rows; the search box is sent as `q` and matches the summary, the actor's name or the action code, ignoring case. Rows from still-mocked screens (creating / editing / deleting recruiters, reassigning jobs — B9) are not in it yet.
+- **On the server since B8** (`GET /api/audit?q=`): the newest 200 rows; the search box is sent as `q` and matches the summary, the actor's name or the action code, ignoring case. Since B9 it also holds creating / editing / resetting / disabling / deleting recruiters and job reassignments.
 
 ### 15f. Super-admin — 👑 (`/super/*`, amber accent, reached only through the hidden gate)
 - **Overview:** waiting-requests banner, tiles (active / waiting / disabled companies, published jobs), people by role — counts only.
@@ -196,7 +197,7 @@
 
 ### 15c. Admin Notifications — 🛡️ Admin (`/admin/notifications`)
 - **Access requests**, close requests (and withdrawals of them), capacity reached, candidate selected (final stage), jobs reassigned — only for the admin's own company.
-- **Real since B8:** a recruiter asked to join · the company was approved (+ "N recruiters are waiting") · a name / website / LinkedIn change was approved or rejected · the company was enabled again. The hiring ones follow with B9–B11.
+- **Real since B8:** a recruiter asked to join · the company was approved (+ "N recruiters are waiting") · a name / website / LinkedIn change was approved or rejected · the company was enabled again. **Since B9:** jobs reassigned to a recruiter. The other hiring ones follow with B10–B11.
 
 ### 16. 404 / Not Found — 🌐 Public
 - **Purpose:** graceful dead-end recovery.
@@ -326,7 +327,7 @@ UI-only state (modal open, selected filter, dragged card, current mock user) liv
 
 **Why it matters:** this is where "Notifications" as a module lives — it has no UI of its own to *create* alerts; it's driven by events from other modules (mainly stage changes).
 
-**As built (B8):** the list, the badge and mark-as-read run on the server (`GET /api/notifications`, `PATCH …/:id/read`, `POST …/read-all`, `POST …/unread`). Stage changes are still produced by the in-app mock until B11, so this scenario's notice is not in Priya's real bell yet; the events that are already real are the approval ones — e.g. Scenario "company signup": Rhea's bell shows the new registration, Kiran's shows the approval.
+**As built (B8):** the list, the badge and mark-as-read run on the server (`GET /api/notifications`, `PATCH …/:id/read`, `POST …/read-all`, `POST …/unread`). Since B11 a stage change is written by the server too, so this scenario's notice is in Priya's real bell; so are the approval ones — e.g. Scenario "company signup": Rhea's bell shows the new registration, Kiran's shows the approval.
 
 ---
 

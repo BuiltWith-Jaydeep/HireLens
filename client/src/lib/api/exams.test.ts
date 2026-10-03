@@ -7,15 +7,10 @@
 import { describe, expect, it } from "vitest";
 import {
   commitExamImport,
-  createJob,
-  getApplications,
   getExamImports,
   getExamResults,
-  getJob,
-  requestJobClose,
-  updateJob,
 } from "./index";
-import { finalizeJobClose } from "./jobs";
+import { createJob, finalizeJobClose, getApplications, getJob, requestJobClose, updateJob } from "../../test/hiring";
 import { buildPipeline } from "@shared/pipeline";
 import { jobInput } from "../../test/fixtures";
 import type { ExamImportInput, ExamImportRowInput } from "@shared/types";

@@ -10,7 +10,6 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useAddEvaluation, useEvaluations } from "../../hooks/useEvaluations";
-import { useSessionStore } from "../../stores/sessionStore";
 import { toast } from "../../stores/uiStore";
 import {
   Avatar,
@@ -67,13 +66,8 @@ export function EvaluationPanel({
   examResults = [],
 }: EvaluationPanelProps) {
   const jobId = job.id;
-  const user = useSessionStore((s) => s.user);
   const history = useEvaluations(app?.id);
-  const addEvaluation = useAddEvaluation(
-    user?.id ?? "",
-    user?.name ?? "",
-    jobId
-  );
+  const addEvaluation = useAddEvaluation(jobId);
 
   const {
     register,
@@ -102,8 +96,6 @@ export function EvaluationPanel({
         applicationId: app.id,
         score: values.score,
         note: values.note,
-        stageId: app.stageId,
-        stageName: app.stage.name,
       });
       toast.success(
         "Evaluation saved",

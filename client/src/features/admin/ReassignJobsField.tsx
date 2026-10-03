@@ -21,7 +21,8 @@ export function ReassignJobsField({ recruiter, others, value, onChange, what }: 
       <p className="glass-subtle p-3 text-sm text-[var(--ink)]">
         No other active recruiter at your company can receive the jobs. Approve,
         create or enable another recruiter first (an invited recruiter must log
-        in and finish setup before they can take jobs over).
+        in and finish setup before they can take jobs over). To lock this
+        person out right now, use Reset password — it signs them out at once.
       </p>
     );
   }

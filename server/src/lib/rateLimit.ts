@@ -2,6 +2,7 @@
 // functions share no memory, so a counter kept in the process would reset on
 // every cold start and never be seen by the next instance.
 import type { Request } from "express";
+import { RECRUITER_CREATES_PER_HOUR } from "@shared/validation/platform.js";
 import { prisma } from "./db.js";
 import type { HttpError } from "./errors.js";
 
@@ -39,7 +40,12 @@ export const SIGNUP_IP_RULE: LimitRule = { limit: 10, windowMs: HOUR, lockMs: HO
 /** "Send me a code" asked by one address. */
 export const CODE_IP_RULE: LimitRule = { limit: 20, windowMs: HOUR, lockMs: HOUR };
 
+/** Recruiter accounts one admin creates — each sends an email to an address the
+ *  admin typed (B9, owner decision 2026-10-03). */
+export const RECRUITER_CREATE_RULE: LimitRule = { limit: RECRUITER_CREATES_PER_HOUR, windowMs: HOUR, lockMs: HOUR };
+
 export const limitKey = {
+  recruiterCreate: (adminId: string) => `recruiter-create:user:${adminId}`,
   loginEmail: (email: string) => `login:email:${email}`,
   loginIp: (ip: string) => `login:ip:${ip}`,
   gateIp: (ip: string) => `gate:ip:${ip}`,

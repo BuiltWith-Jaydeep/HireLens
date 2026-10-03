@@ -5,11 +5,6 @@ import { fakeAccountStatus, setFakeGatePassphrase } from "../../test/fake-server
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { latestCode, notificationsOf, outbox, refusal } from "../../test/fixtures";
 import {
-  applyToJob,
-  getJob,
-  getJobOverview,
-  getJobs,
-  getApplications,
   registerCandidate,
   registerCompany,
   requestRecruiterAccess,
@@ -22,6 +17,7 @@ import {
 } from "./index";
 import * as api from "./index";
 import { withActor } from "../../test/withActor";
+import { applyToJob, getApplications, getJob, getJobOverview, getJobs } from "../../test/hiring";
 
 // Switched to HTTP in B8: the actor is the session, so each call names who acts.
 const approveCompanyRequest = withActor(api.approveCompanyRequest);

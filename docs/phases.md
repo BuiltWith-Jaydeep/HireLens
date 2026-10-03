@@ -8,17 +8,17 @@
 > (auth, companies, approvals — the most detailed spec) · [architecture.md](architecture.md) (how) ·
 > [rules.md](rules.md) (do/avoid + UX rules) · [env-setup.md](env-setup.md) (every outside service,
 > already created and tested) · [pages-and-dataflow.md](pages-and-dataflow.md) · [design.md](design.md).
-> **Last updated:** 2026-10-03 (B8 built — "As built" under Phase B8: recruiter approvals, company profile and change requests, the super-admin screens, templates, the audit log and notifications on the server; the bell asks every 60 s) · 2026-10-03 (B7 built — "As built" under Phase B7: real email with HTML templates, the three signups, verify-email, the sweep, Turnstile and email limits pulled forward from B18; the Gemini key pool noted under B13) · 2026-10-03 (B6 built — "As built" under Phase B6: uploads, checks, compression, preview/download) · 2026-10-03 (B5 built — "As built" under Phase B5; the gate and invited setup moved into it; demo logins removed) · 2026-10-02 (B4 built — "As built" notes under Phases B3 and B4) · 2026-09-30 (re-planned: domain-by-domain switch, uploads early, clean production)
+> **Last updated:** 2026-10-03 (B10 + B11 built together — "As built" under Phases B10 and B11: jobs, pipelines, applications, moves and evaluations on the server; the job board is paged; apply uses the profile's resume or another file; the AI plan under B13) · 2026-10-03 (B9 built — "As built" under Phase B9: the admin's team management on the server; a temporary password works 7 days; emails on disable and reset) · 2026-10-03 (B8 built — "As built" under Phase B8: recruiter approvals, company profile and change requests, the super-admin screens, templates, the audit log and notifications on the server; the bell asks every 60 s) · 2026-10-03 (B7 built — "As built" under Phase B7: real email with HTML templates, the three signups, verify-email, the sweep, Turnstile and email limits pulled forward from B18; the Gemini key pool noted under B13) · 2026-10-03 (B6 built — "As built" under Phase B6: uploads, checks, compression, preview/download) · 2026-10-03 (B5 built — "As built" under Phase B5; the gate and invited setup moved into it; demo logins removed) · 2026-10-02 (B4 built — "As built" notes under Phases B3 and B4) · 2026-09-30 (re-planned: domain-by-domain switch, uploads early, clean production)
 
 ---
 
-## 0. Where the project stands (2026-10-03, after B8)
+## 0. Where the project stands (2026-10-03, after B11)
 
 | Area | State |
 |---|---|
-| Frontend (`client/`) | **Complete on a mock API** that already behaves like the backend must: per-job pipelines, Kanban, exams + import, AI scoring (mock), two-step closing, **multi-company tenancy, company/recruiter/candidate signups with email codes, approvals, super-admin, audit log, pipeline templates in "DB", hidden super-admin gate, Terms/Privacy**. 361 tests (Vitest + RTL; 305 from the frontend phase + 15 for B4 + 9 for B5 + 22 for B6 + 10 for B8) green; typecheck, lint (0 errors), build green. HTTP layer + MSW fake server (B4). **Login, session, invited setup and the hidden gate run on the server (B5, 2026-10-03); file uploads, the candidate profile and resume, preview/download (B6, 2026-10-03); the three signups and email verification (B7, 2026-10-03 — the Dev inbox is deleted); recruiter approvals, the company profile and its change requests, every super-admin screen, pipeline templates, the audit log and notifications (B8, 2026-10-03)**; team management, jobs, applications, evaluations, analytics and exams are still on the in-app mock. |
+| Frontend (`client/`) | **Complete on a mock API** that already behaves like the backend must: per-job pipelines, Kanban, exams + import, AI scoring (mock), two-step closing, **multi-company tenancy, company/recruiter/candidate signups with email codes, approvals, super-admin, audit log, pipeline templates in "DB", hidden super-admin gate, Terms/Privacy**. 382 tests (Vitest + RTL; 305 from the frontend phase + 15 for B4 + 9 for B5 + 22 for B6 + 10 for B8 + 5 for B9 + 16 for B10 / B11) green; typecheck, lint (0 errors), build green. HTTP layer + MSW fake server (B4). **Login, session, invited setup and the hidden gate run on the server (B5, 2026-10-03); file uploads, the candidate profile and resume, preview/download (B6, 2026-10-03); the three signups and email verification (B7, 2026-10-03 — the Dev inbox is deleted); recruiter approvals, the company profile and its change requests, every super-admin screen, pipeline templates, the audit log and notifications (B8, 2026-10-03); the company admin's team management (B9, 2026-10-03)**; jobs, applications, evaluations, analytics and exams are still on the in-app mock. |
 | Mock "database" | `client/src/lib/api/store.ts` — every key is a table; seeds in `shared/demo/` (`mockData.ts` + `mockPlatform.ts` + `baseData.ts`, shared with the server seeds since B3). Resets on reload. |
-| Backend (`server/`) | **Skeleton (B1) + database (B3, 2026-10-02):** Express 5 app factory, env check, error shape, `validate`, `/api/health` with a DB ping; Prisma 7 schema (27 tables) migrated on Neon `dev`, base + demo seeds, enum mapper, id helper. **Auth (B5, 2026-10-03):** login, logout, session, RBAC guards + company scope, login rate limit, invited setup, the hidden gate. **Files (B6, 2026-10-03):** presigned uploads to Backblaze B2, the content checks (PDF / image), compression, the candidate profile and resume, access-checked file links. **Signups (B7, 2026-10-03):** real email (Gmail SMTP, HTML templates, sent after the response), the three signups, email verification, the expiry sweep, Turnstile and per-inbox / per-IP email limits. **Platform screens (B8, 2026-10-03):** `/api/admin/{recruiter-requests,company}`, `/api/super/*`, `/api/templates`, `/api/audit`, `/api/notifications` — approvals, company changes, disable / enable, industries, templates, the audit log and each user's own notifications, with their emails, notices and audit rows in one transaction. 473 tests (incl. normal + edge scenarios for every table, the auth routes, the files, 25 for signups, 47 for the B8 screens). |
+| Backend (`server/`) | **Skeleton (B1) + database (B3, 2026-10-02):** Express 5 app factory, env check, error shape, `validate`, `/api/health` with a DB ping; Prisma 7 schema (27 tables) migrated on Neon `dev`, base + demo seeds, enum mapper, id helper. **Auth (B5, 2026-10-03):** login, logout, session, RBAC guards + company scope, login rate limit, invited setup, the hidden gate. **Files (B6, 2026-10-03):** presigned uploads to Backblaze B2, the content checks (PDF / image), compression, the candidate profile and resume, access-checked file links. **Signups (B7, 2026-10-03):** real email (Gmail SMTP, HTML templates, sent after the response), the three signups, email verification, the expiry sweep, Turnstile and per-inbox / per-IP email limits. **Hiring (B10 + B11, 2026-10-03):** `/api/jobs/*`, `/api/admin/jobs/*`, `/api/applications/*`, `/api/evaluations` — the paged public board, per-job pipelines with stage moves, the two-step close, applying (profile resume or another file, 10 a day), the Kanban moves with a row lock per job, evaluations. **Platform screens (B8, 2026-10-03):** `/api/admin/{recruiter-requests,company}`, `/api/super/*`, `/api/templates`, `/api/audit`, `/api/notifications` — approvals, company changes, disable / enable, industries, templates, the audit log and each user's own notifications, with their emails, notices and audit rows in one transaction. **Team (B9, 2026-10-03):** `/api/admin/users`, `/api/admin/recruiters/*` — create (temporary password shown once, valid 7 days), edit, reset, disable / enable and delete with reassignment of every non-closed job. 547 tests (incl. normal + edge scenarios for every table, the auth routes, the files, 25 for signups, 47 for the B8 screens, 22 for the team, 27 for jobs, 25 for applications and evaluations). |
 | Outside services | All created and tested (Neon `production` + `dev` + `test`, Backblaze B2, Gmail SMTP, Resend key, Gemini `gemini-3.5-flash-lite`, Turnstile, Vercel project `hire-lens`) — [env-setup.md](env-setup.md). |
 | Hosting decision | **Vercel for frontend AND backend** (Express as Vercel Functions, `sin1`), Neon Postgres (Singapore), Backblaze B2 (files), Gmail SMTP (email) — architecture.md §1. |
 | Who builds | **Claude, one phase per chat**; the owner reviews and commits after each phase. |
@@ -119,9 +119,9 @@
 | B6 ✅ | `upload.ts` (presigned PUT with real progress, `acceptUpload`, `discardUpload`, `getFileUrl`, `openStoredFile`) · `users.ts`: `getProfile`, `updateProfile`, `updateResume`, `rescoreResume` (+ interim scoring) | `/api/uploads/*`, `/api/files/*`, `/api/me/profile`, `/api/me/resume` |
 | B7 ✅ | `auth.ts`: `registerCandidate`, `registerCompany`, `requestRecruiterAccess`, `sendVerificationCode`, `verifyEmail`, `getSignupOptions`; **`getOutbox` + Dev inbox deleted** (setup moved to B5) | `/api/auth/{signup,company-signup,recruiter-requests,verify-email/send,verify-email}`, `/api/lookups/signup`, `/api/internal/sweep` |
 | B8 ✅ | `access.ts`, `companies.ts`, `superadmin.ts`, `templates.ts`, `audit.ts`, `notifications.ts` — every function lost its actor argument (the gate moved to B5); `views.ts` deleted | `/api/admin/{recruiter-requests,company}`, `/api/super/*`, `/api/templates`, `/api/audit`, `/api/notifications` |
-| B9 | `users.ts`: team functions (`getUsers`, `getRecruiters`, `getRecruiter`, `createRecruiter`, `updateRecruiter`, `resetRecruiterPassword`, `setUserStatus`, `deleteRecruiter`) | `/api/admin/users`, `/api/admin/recruiters/*` |
-| B10 | `jobs.ts` | `/api/jobs/*`, `/api/admin/jobs/*` |
-| B11 | `applications.ts`, `evaluations.ts` | `/api/applications/*`, `/api/jobs/:id/applications`, `/api/evaluations/*` |
+| B9 ✅ | `users.ts`: team functions (`getUsers`, `getRecruiters`, `getRecruiter`, `createRecruiter`, `updateRecruiter`, `resetRecruiterPassword`, `setUserStatus`, `deleteRecruiter`) — no actor argument | `/api/admin/users`, `/api/admin/recruiters/*` |
+| B10 ✅ | `jobs.ts` — no actor argument; `getJobs` answers one page | `/api/jobs/*`, `/api/admin/jobs/*` |
+| B11 ✅ | `applications.ts`, `evaluations.ts` — no actor argument; `applyToJob({ jobId, coverNote?, resumeKey? })`, `updateApplicationStage(…, { fromStageId })` | `/api/applications/*`, `/api/jobs/:id/applications`, `/api/evaluations` |
 | B12 | `analytics.ts` | `/api/analytics/*` |
 | B13 | `users.ts`: `scoreResume`, `rescoreResume` (Gemini replaces the interim heuristic) | `/api/resumes/*` |
 | B14 | `exams.ts` (+ `client/src/lib/exam/mockOcr.ts` replaced by a server call) | `/api/jobs/:id/exam-*` |
@@ -137,13 +137,26 @@ only in memory and resets on reload; notices produced by a still-mocked domain d
 notifications list (B8+); a user created for real appears in a still-mocked list only after they
 sign in once. Each gap closes when its domain switches. Test a domain's rules in its own phase.
 
-**Gaps between B6 and the claiming phases (uploads are real, three of their owners are not):** the
+**Gaps between B6 and the claiming phases (uploads are real, three of their owners are not)** — the apply modal's part is closed by B11 (an application claims its upload): the
 apply modal, the candidate signup and both logo pickers upload to B2 and get the server's checks and
 messages now (owner decision), but their domain is still mocked, so nothing claims the upload: it
 stays under `tmp/` until the daily sweep (B7) or the bucket's lifecycle rule removes it. An
 application made in the dev app keeps a mock resume key, so its Preview/Download says "This file is
 no longer available" (demo applications open fine: `db:seed:files`). A logo picked on the company
 profile or in company signup shows its local preview only (claimed in B7/B8).
+
+**Gaps after B11 (jobs, applications and evaluations are real; analytics and exams are not)** — owner accepted, 2026-10-03:
+(1) **Analytics (B12) still read the in-app mock:** the recruiter's and the company's analytics show the demo seed's numbers, not what the server holds.
+(2) **Exam results and imports (B14) still read the in-app mock:** an exam import works only on the seeded demo jobs (their ids are the same in both), its results vanish on reload, and a job created on the server answers "We couldn't find that job" at import. The server does refuse removing an exam stage that has results or an import batch in Postgres.
+(3) **The mocked analytics' job-owner lists** know a recruiter only as the mock last saw them.
+Closed by B10 + B11: gaps (1)–(3) of the B9 list, gaps (1) and (4) of the B8 list (hiring notices reach the bell; a disabled company's jobs leave the board), and the "nothing claims the upload" gap of the apply modal.
+
+**Gaps after B9 (the team is real; jobs and applications are not) — closed by B10 + B11, kept for history:**
+(1) **Job counts on a recruiter's card come from Postgres, the "Their jobs" list from the in-app mock** — they agree only for untouched seed data.
+(2) **A reassignment moves the Postgres jobs only:** the receiver gets a real notice, but the mocked `/recruiter/jobs` and `/admin/jobs` still show the old owner until B10.
+(3) **A job created in the dev app lives in memory**, so the server lets its owner be disabled without a reassignment.
+(4) **A recruiter created, disabled or deleted for real** shows in the mocked analytics and job-owner filter as the mock last knew them (a new one appears there after signing in once).
+Closed by B9: gaps (2) and (3) of the B8 list below.
 
 **Gaps after B8 (approvals, templates, audit and notifications are real; team, jobs and applications are not):**
 (1) **The bell shows only what the server wrote** — approvals, company changes, "company enabled again". A notice produced by a still-mocked domain (new applicant, stage change, close request, jobs reassigned…) is written to the browser's memory, which the bell no longer reads; each kind appears for real when its domain switches (B9–B11). The seeded demo notices are in Postgres and do show.
@@ -915,7 +928,7 @@ parts with a review stop between ★; the gate (item 6) was already built in B5.
 
 **Automated tests:** every rule in `users.test.ts` ported; cross-company attempts → 404; reassign to
 a disabled/invited/other-company recruiter → 400; disable without reassignment while owning jobs →
-400; temporary password never returned twice.
+409 (as the mock); temporary password never returned twice.
 **Manual scenarios**
 | Scenario | Steps | Expected |
 |---|---|---|
@@ -923,7 +936,71 @@ a disabled/invited/other-company recruiter → 400; disable without reassignment
 | Disable with jobs | disable Amit | blocked until his jobs are reassigned to an active colleague; then signed out |
 | Other company | as Ritu open Neha's recruiter URL | not found |
 
-**Done when:** tests green; team screens on the server. **Docs to update:** architecture.md §9.2, memory.md.
+**Done when:** tests green; team screens on the server. **Docs to update:** architecture.md §9.1b / §9.2,
+signup-and-approval-flow.md, pages-and-dataflow.md, prd.md, rules.md, memory.md.
+
+**As built (2026-10-03) — what later phases must know** (detail: architecture.md §9.1b,
+signup-and-approval-flow.md §5, §10, §16–§18). Owner decisions of 2026-10-03 are marked ★.
+- **Routes (8),** all under the `/api/admin` guard (`requireCompanyAdmin`): `GET /api/admin/users` ·
+  `PATCH /api/admin/users/:id/status` · `GET` / `POST /api/admin/recruiters` · `GET` / `PATCH` /
+  `DELETE /api/admin/recruiters/:id` · `POST /api/admin/recruiters/:id/reset-password`.
+  `routes/admin.ts` → `services/team.ts`; body shapes in `shared/validation/platform.ts`
+  (`recruiterInputSchema`, `userStatusSchema`, `reassignQuerySchema`).
+- **The team = recruiters who are `active`, `invited` or `disabled`.** A pending or rejected signup
+  lives in Access requests and answers `404` on every recruiter route (the mock let an admin edit,
+  reset or delete one by URL). Another company's recruiter = the same `404` as a missing one.
+- **The temporary password** is made on the server (`crypto.randomInt`), stored only as a bcrypt
+  hash, answered **once** (Create and Reset) and written to no log, email, notice or audit row.
+  ★ It is **shown once to the admin**, who passes it on. ★ It **works for 7 days**
+  (`TEMP_PASSWORD_DAYS`; new column `User.tempPasswordIssuedAt`, cleared when setup finishes): after
+  that the login answers `403` "Your temporary password has expired." — only after the password
+  matched — and the admin resets it. Null (an account from before B9) = no expiry.
+- ★ **Create with an email somebody holds:** a rejected or never-verified signup is closed and the
+  admin's account is created (no 24-hour wait for the admin); a verified request waiting to join the
+  **same** company answers `409` "…already has a request to join your company" (approve it instead);
+  any other live account answers `409` "already registered" / "candidate account".
+- ★ **At most 20 creates an hour per admin** (`RECRUITER_CREATES_PER_HOUR`, `429` + `Retry-After`) —
+  each create emails an address the admin typed.
+- **Reset password:** new hash, `invited`, `tokenVersion` + 1 (signed out everywhere), **setup
+  tickets deleted and unused codes retired** (a ticket from the old temporary password died only
+  after 30 minutes before). ★ A reset on a **disabled** account stays disabled, and enabling it then
+  gives `invited` — never `active` with a password the admin knows.
+- **Edit:** a changed email clears `emailVerifiedAt` (verified at the next login) and retires codes
+  and tickets sent to the old address. ★ The session is **not** ended and nobody is emailed (as the mock).
+- **Disable / delete:** the status flips first, then every non-closed job (published, closing,
+  draft) moves to the receiver — one transaction. The receiver must be another **active recruiter of
+  the same company**, re-checked and held inside the transaction; no receiver → `409`
+  "… still owns N jobs. Reassign them before …" (**409, as the mock** — this file said 400), a
+  wrong receiver → `400`. `tokenVersion` + 1. Delete is a soft delete (`deletedAt`, status
+  `disabled`); the email is free again. A second click on Disable / Enable changes and logs nothing.
+  ★ **The block stays** when the company has no other active recruiter (the "no receiver" text now
+  says Reset password locks the person out at once).
+- **`PATCH …/users/:id/status` checks the company before the role:** another company's admin or
+  recruiter, and a candidate who never applied to this company, answer `404`; the admin's own
+  account `403`; a candidate who applied here `403`; a pending signup `409`.
+- ★ **User management list:** the whole team + the **newest 200 candidates** who applied to the
+  company's jobs (`USERS_CANDIDATE_PAGE`); a candidate row carries **id, name, email, role, status,
+  joined date only**; a signup that never verified its email is left out.
+- **Who is told what (B9):** the receiver of reassigned jobs — in-app `job-reassigned` (at most 5
+  titles, then "and N more") · a new recruiter — email `recruiter-invited` · ★ a disabled recruiter —
+  email `account-disabled` · ★ a reset recruiter — email `password-reset` (not while disabled).
+  Nothing on edit, enable or delete. New `EmailKind`s: `account-disabled`, `password-reset`.
+- **Audit rows:** `recruiter.created/updated/password-reset/deleted`, `user.disabled/enabled`,
+  `jobs.reassigned` — each in the transaction of its change.
+- **Client.** The eight team adapters in `users.ts` are HTTP and take **no actor argument**; mock
+  bodies → `test/fake-server/team.ts` (+ `teamHandlers`); `RecruiterSummary`, `CreateRecruiterInput`,
+  `RecruiterWithPassword` moved to `shared/types/user.ts`; `assertEmailFree` is gone. Copy changed on
+  two screens (rule 2): `TempPasswordModal` (7 days, never emailed) and `ReassignJobsField` (the
+  Reset-password hint).
+- **Migration** `20261003180000_b9_temp_password` (hand-written, deployed to dev + test): the
+  column; existing invited accounts start their 7 days at the migration.
+- **Tests:** `server/test/team.test.ts` (22); client `lib/api/users.test.ts` (+5). One browser pass
+  on the dev servers (headless Edge, emails in log mode): create → temporary password shown once →
+  first login with code → reset signs the recruiter out → disable refused at login → delete;
+  Amit's disable dialog offers only Sara; another company's admin gets "not found".
+- **For B10:** a job must never be owned by a recruiter who is not active — create / update must
+  re-check the owner inside its own transaction (B9 flips the status first, then reassigns).
+  Reassigned jobs are Postgres rows; the mocked jobs screens don't show the move until B10.
 
 ---
 
@@ -955,6 +1032,57 @@ notices, exam guard, close request → finalize over capacity (both modes), anot
 
 **Done when:** tests green. **Docs to update:** architecture.md §9.2 ("as built"), memory.md.
 
+**As built (2026-10-03, with B11 in one chat) — what later phases must know** (detail: architecture.md §9.2).
+Owner decisions of 2026-10-03 are marked ★.
+- **Routes (11).** Public — `GET /api/jobs?q=&location=&type=&page=` · `GET /api/jobs/locations` ·
+  `GET /api/jobs/:id` (behind `optionalAuth`). The company's people — `GET /api/jobs/mine` ·
+  `POST /api/jobs` · `PATCH /api/jobs/:id` `{ input, stageMoves }` · `PATCH` / `DELETE
+  /api/jobs/:id/close-request`. Admin — `GET /api/admin/jobs?q=&status=&ownerId=` ·
+  `GET /api/admin/jobs/:id` · `PATCH /api/admin/jobs/:id/close` `{ choice }`.
+- **Layout:** `routes/jobs.ts` + a block in `routes/admin.ts` → `services/jobs.ts` →
+  `services/hiring.ts` (shared with B11: `toApiJob`, `lockJob`, `moveApplication`, `syncCapacity`,
+  `companyAdminIds`); body shapes in `shared/validation/jobs.ts`. `lib/notify.ts` takes an optional
+  `jobId` and has `notifyMany`.
+- ★ **The public board is paged:** 24 jobs a page (`JOBS_PAGE_SIZE`), numbered pages, the page in the
+  URL (`/#/jobs?page=2`); the answer is `{ items, total, page, pageSize, suggestion }`. Search,
+  location and type run on the server over every job; "did you mean" is the server's too
+  (`shared/suggest.ts`, the newest 500 public jobs as its word list). The search box waits 300 ms
+  before asking. **Planned page change** (rule 2): `pages/public/PublicJobList.tsx` +
+  `components/ui/Pagination.tsx`.
+- ★ **Only the owner recruiter edits a job** (the mock checked nothing): a colleague and the company's
+  admin get `403` "Only the job's owner can edit it."; another company's job is the `404` of a
+  missing one. The same for the close request.
+- ★ **A job in "closing" is locked** (`409` "…waiting for its close…"): the board still works, the
+  form doesn't — the recruiter withdraws the request to edit. A closed job is `409` as before.
+- **A draft needs only its title; a published job must pass the whole form** (`jobSchema`, the
+  form's own messages) — at create, at Publish and on every later edit. The mock let a title-only
+  draft be published.
+- **The company is the recruiter's own** (the form's `company` is dropped). A job answer's `company`
+  is the company row's name. Stage ids come from the browser and are checked (`[A-Za-z0-9_-]`,
+  unique, `applied` first, `final` last — `validatePipeline`).
+- **One job, one change at a time:** every write that touches a job, its stages or its applications
+  takes the job's row lock first (`SELECT … FOR UPDATE`; an application takes it shared). An edit, a
+  move and a close of the same job never interleave; a second close finds the job closed (`409`).
+- **For B9's rule:** create and edit re-check, inside the transaction, that the owner is still an
+  active recruiter of the company (the row is held, so a disable at the same moment waits and then
+  sees the job).
+- **Stage removal:** stages are updated / created, the applicants of each removed stage are moved
+  (one `updateMany`, one timeline row and one notice each), then the removed rows are deleted — one
+  transaction. An exam stage with results **or an import batch** can't be removed or made normal.
+- **Final close:** rejects in bulk (`updateMany` + `createMany`), 30-second transaction.
+- ★ **Audit rows:** `job.published`, `job.close-requested`, `job.close-withdrawn`, `job.closed` —
+  counts only, never a candidate.
+- **Who is told what (B10)** — as the mock, in-app only (emails: B15): stage removed → each moved
+  candidate · close requested / withdrawn → the company's admin · job closed → the owner and every
+  rejected candidate · vacancies changed across the capacity → the owner and the company's admin.
+- **Client.** `jobs.ts` is HTTP, no actor argument; `getJobs` answers a page. Mock bodies →
+  `test/fake-server/jobs.ts` (+ `jobHandlers`). Tests of the hiring domain use `test/hiring.ts`
+  (the old shapes: it names who acts for one call and puts the page's session back).
+- **No schema change, no migration.** The database's own checks matter: `closeRequestedAt` is set
+  exactly while a job is closing, `closedAt` exactly when closed.
+- **Tests:** `server/test/jobs.test.ts` (27); client `lib/api/jobs.test.ts` (+4),
+  `pages/public/jobBoard.test.tsx` (5).
+
 ---
 
 ## Phase B11 — Applications, moves, evaluations (+ switch) · L
@@ -985,6 +1113,64 @@ per crossing; notices only to the right company; evaluations visibility.
 
 **Done when:** tests green. **Docs to update:** architecture.md §9.2, memory.md.
 
+**As built (2026-10-03, with B10 in one chat) — what later phases must know** (detail: architecture.md §9.2).
+Owner decisions of 2026-10-03 are marked ★.
+- **Routes (10).** `GET /api/jobs/:id/applications` (the board) · `GET /api/applications` (a
+  recruiter's own jobs) · `GET /api/applications/mine` · `GET /api/applications/:id` (candidate) ·
+  `POST /api/applications` · `PATCH /api/applications/:id/stage` `{ stageId, fromStageId?, reason? }` ·
+  `PATCH …/:id/decline` · `PATCH …/:id/withdraw` · `GET /api/applications/:id/evaluations` ·
+  `POST /api/evaluations`. Layout: `routes/{jobs,applications}.ts` →
+  `services/{applications,evaluations,hiring}.ts`.
+- ★ **Apply: the profile's resume or another file.** `POST /api/applications { jobId, coverNote?,
+  resumeKey? }`: with `resumeKey` (a checked upload) that file goes with **this application only**
+  — it becomes the profile's resume only when the profile has none; without it the resume on the
+  profile is used (`400` "Attach your resume to continue." when there is none). The same file again
+  is stored once (`Resume.sha256`). **Planned page change:** `features/apply/ApplyModal.tsx` (two
+  choices, the profile one preselected). The candidate, their name and email come from the session.
+- ★ **One application per job, for good** — also after a withdrawal (`409`).
+- ★ **At most 10 applications a day** per candidate (`APPLICATIONS_PER_DAY`, the `RateLimit` table,
+  key `apply:user:<id>`; the 11th answers `429` with `Retry-After`).
+- **Match score:** the interim heuristic (`scoreJobMatch`) once, at apply — until B13. Never in a
+  candidate's answer (`toCandidate` strips `matchScore`, `matchFeedback`, `latestScore`).
+- **Only the job's owner moves a card** (the mock checked nothing): the admin and a colleague get
+  `403` "Only the job's owner can move candidates."; another company the `404`.
+- **Moved meanwhile → 409.** The board sends the stage it showed the card in (`fromStageId`); a
+  card that is somewhere else now (another tab, the candidate withdrew, a close) answers `409`
+  "This candidate was moved by someone else." **Adapter signature changed** (rule 2):
+  `updateApplicationStage(id, stageId, { reason?, fromStageId? })`; `KanbanBoard.tsx` passes it for
+  the drag, the delayed (10-second undo) save and the save on leaving the board.
+- **Capacity notice once per crossing:** counted under the job's row lock, so two moves at the same
+  instant can't both send it.
+- ★ **The board loads every applicant** (no paging) in a fixed number of queries — the job, the
+  applications with their candidate / resume / timeline, and one `DISTINCT ON` query for the newest
+  evaluation score. Measured on the Neon `test` branch: 1,000 applicants in about 600–830 ms.
+  Known limit: a job with many thousands of applicants needs paging per column later.
+- **Evaluations:** the owner writes, the owner and the company's admin read; the writer and the
+  stage snapshot are the server's (the body's are ignored); ★ **none after the job is closed**
+  (`409`); score 1–10 whole numbers, note ≤ 500.
+- **The resume of an application** is opened through `/api/files` by the job's owner and the
+  company's admin (B6's rule, now with real applications). An application's `resume` carries the
+  file and its badge, no scores.
+- **Who is told what (B11)** — as the mock, one notice per event, in-app only: applies → the
+  candidate and the owner · moved / rejected → the candidate · reaches the final stage → also the
+  company's admin · capacity crossed → the owner and the admin · candidate declines → the owner and
+  the admin · recruiter marks declined → the candidate and the admin · withdraws → the owner ·
+  evaluation → nobody.
+- **Client.** `applications.ts` and `evaluations.ts` are HTTP, no actor argument; `ApplyInput` is
+  `{ jobId, coverNote?, resumeKey? }`. Mock bodies → `test/fake-server/applications.ts`.
+- **No schema change, no migration.**
+- **Tests:** `server/test/applications.test.ts` (25); client `lib/api/applications.test.ts` (+4),
+  `features/upload/uploadUi.test.tsx` (+3). One browser pass on the dev servers for B10 + B11
+  (headless Edge, emails in log mode): the board from the server and a search, a job created,
+  Priya applying with her profile resume (the modal's two choices), no score in her answer, a
+  second apply refused, the owner's board, two moves from one stale stage (200 then 409), one
+  capacity notice, the closing lock, the admin's close in the UI, the three audit rows, an
+  evaluation refused after the close, the admin's notices still there after a refresh. It left one
+  closed job ("Browser Pass Role …") with one application in the dev database.
+- **Still open after B11** (flagged to the owner, not built): drafts can't be deleted; candidates get
+  no email on a move or a close until B15; a confirmed move is lost if the browser is closed inside
+  its 10-second undo.
+
 ---
 
 ## Phase B12 — Analytics (company-scoped) (+ switch) · M
@@ -1014,15 +1200,57 @@ AI flags as not a resume is **refused and thrown away** (deleted from B2, never 
 rule-based check only warns ("upload anyway?") and badges the file. Text extraction already exists
 since B6 (`unpdf`, `server/src/lib/files/resumePdf.ts → pdfText`) — reuse it instead of `pdf-parse`.
 **Owner decision (2026-10-03, B7): a pool of Gemini keys.** `GEMINI_API_KEYS` (server/.env, and Vercel by hand) holds several keys, comma-separated, in the order to try them; the least trusted account's key is last. Build the failover here: call with the first key; on `429` / quota, `401` / `403` (refused key) or a `5xx`, move to the next key for that request; remember a key that just failed for a few minutes so it isn't tried first again; never log a key; `GEMINI_API_KEY` (single) stays accepted as a pool of one. Tests: first key 429 → second answers; every key failing → the "Scoring is busy" answer; a key never appears in a log or an error.
-**Build:** `pdf-parse` → Gemini `GEMINI_MODEL`, strict JSON, Zod, clamp 0–100, 2–3 bullets; retry once
-on 429; never blocks upload/apply (score stays empty and can be re-run); the prompt treats the resume
-as data (no instructions followed). Signup preview reads the tmp file from B2. Match score at apply.
+**Owner decision (2026-10-03, AI plan): free tier only, 7–10 keys, four AI features in priority order.**
+The pool is for surviving a failed key, not for volume (limits are per Google project; one key per
+account). Billing stays off.
+
+| # | Feature | Phase | Gemini calls |
+|---|---|---|---|
+| 1 | **General resume score** + feedback + "is this a resume?" — one answer | B13 | 1 per **new** resume file |
+| 2 | **Match score** + feedback at apply | B13 | 1 per application |
+| 3 | **Recruiter help:** a 3-line summary, strengths and gaps of the candidate for this job | B13 | **0 — returned by the same call as #2 and stored with it** |
+| 4 | **OCR (Gemini vision) — a fallback only:** used when a PDF has **no text of its own** | B13 (scanned resumes) · B14 (scanned exam result PDFs) | 1 per scanned file / page |
+
+- **#3 is free because #2 is stored.** The match call's JSON carries `{ score, feedback, summary, strengths, gaps }`;
+  all of it is saved on the `Application` once, at apply, and never recomputed when a screen opens.
+  New `Application` columns for the summary, strengths and gaps → one migration in B13.
+  Shown **in the candidate panel** (the recruiter opens a card; the company admin reads it too) —
+  a planned page change. **Never sent to the candidate**, like the match score.
+- **#4 is a fallback, never the first step.** Always read the PDF's own text first (`pdfText`, free).
+  Only a file with no text goes to Gemini vision. So a **scanned resume is scored too** (it keeps its
+  `scanned` badge; before this decision it was stored unscored), and B14 uses the same rule for exam
+  result PDFs. If vision fails or is held back, the resume stays unscored and can be re-run.
+- **Never ask twice.** `Resume.sha256` (B6): the same file uploaded again reuses the stored score and
+  feedback — no call. Every AI answer is stored; nothing is recomputed on a read.
+- **How each key is handled.** `GEMINI_API_KEYS` in order; each key's state (resting until when) is kept
+  in the database (the `RateLimit` table, e.g. key `gemini:key:<position>` — functions share no memory;
+  no new table):
+
+  | What happens | What the server does |
+  |---|---|
+  | Normal | use the first key that is not resting |
+  | `429`, per-minute limit | rest that key for the wait Google states (about a minute), try the next |
+  | `429`, daily limit | rest that key until the daily reset, try the next |
+  | `401` / `403` (key refused) | switch the key off, log a warning with its **position** (never the key), try the next |
+  | `5xx` | a short rest, try the next |
+  | three keys failed for one request | stop: "Scoring is busy — try again"; the score stays empty and can be re-run |
+
+- **Priority when keys are low** (most of the pool resting): only #1 and #2 (with #3 inside it) run;
+  #4 is held back, so uploading and applying never break.
+
+**Build:** text from `pdfText` (B6) → Gemini `GEMINI_MODEL`, strict JSON, Zod, clamp 0–100, 2–3 bullets; the
+key pool above; never blocks upload/apply (score stays empty and can be re-run); the prompt treats the resume
+as data (no instructions followed). Signup preview reads the tmp file from B2. Match score **with the
+recruiter summary** at apply (#2 + #3). Scanned resume → vision fallback (#4).
 **Switch the client** (§3 row B13). The heuristic stays only in the fake server.
-**Automated tests** (AI module mocked): valid JSON → stored; invalid JSON → retry/empty score; 429 →
-one retry then "Scoring is busy — try again"; scanned PDF → 422 message; match score never returned
-to the candidate.
-**Manual scenarios:** upload a real resume → score + bullets; upload a scanned PDF → "couldn't read
-any text"; re-run a missing score.
+**Automated tests** (AI module mocked): valid JSON → stored; invalid JSON → retry/empty score; the key
+pool (see above: first key 429 → second answers; refused key switched off; three failures → "Scoring is
+busy — try again"; a key never in a log); the same file again → no call; scanned PDF → vision is called,
+a PDF with text → vision is **not** called; pool low → vision held back, score empty; match score,
+summary, strengths and gaps never returned to the candidate.
+**Manual scenarios:** upload a real resume → score + bullets; upload the same file again → instant, no
+new call; upload a scanned PDF → scored through the fallback, badge kept; apply → the recruiter's panel
+shows the match score with the summary, strengths and gaps; re-run a missing score.
 **Done when:** tests green; a real score locally. **Docs to update:** architecture.md §9.1 ("as built"), memory.md.
 
 ---
@@ -1036,7 +1264,9 @@ any text"; re-run a missing score.
 
 **Build:** `ExamImport`/`ExamResult` rows (all-or-nothing, attempts kept); server re-validation with
 the shared code; `POST /api/exam-text { key }` → text via `pdf-parse`, scanned pages via Gemini vision
-(file from B2) with the OCR banner flag; `mockOcr.ts` replaced by that call.
+(file from B2) with the OCR banner flag; `mockOcr.ts` replaced by that call. **Vision is a fallback
+only** (owner decision 2026-10-03, the AI plan under Phase B13, feature #4): a page with its own text
+never goes to Gemini; it uses B13's key pool and is held back when the pool is low.
 **Switch the client** (§3 row B14).
 **Automated tests:** every rule in `exams.test.ts` ported; the confirmed rows re-checked (wrong job,
 ineligible stage, duplicates, marks out of range) → whole import refused; results never in candidate
@@ -1198,9 +1428,9 @@ codes, approvals + flags, hidden gate and why the passphrase is only a server-si
 - [x] B6 B2 uploads (logos, resumes) + candidate profile (+ content checks, warnings, compression, preview/download)
 - [x] B7 real emails (HTML templates) + 3 signups + verify-email + expiry sweep; Dev inbox deleted; Turnstile + email limits on signups and "send code" (pulled forward from B18)
 - [x] B8 approvals, company profile/changes, super-admin, templates (≤ 20 per company), audit, notifications (60 s bell, newest 100, read ones deleted after 90 days) (server-side gate: done in B5)
-- [ ] B9 team management
-- [ ] B10 jobs & pipelines
-- [ ] B11 applications, moves, evaluations
+- [x] B9 team management (temporary password shown once, valid 7 days; reassignment on disable / delete; emails on disable and reset)
+- [x] B10 jobs & pipelines (paged public board, owner-only edits, closing locks the job's details, job audit rows)
+- [x] B11 applications, moves, evaluations (profile resume or another file, 10 applications a day, "moved meanwhile" → 409, no evaluation after a close)
 - [ ] B12 analytics
 - [ ] B13 Gemini scoring
 - [ ] B14 exams + OCR

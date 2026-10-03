@@ -36,8 +36,8 @@ export default function ManageJobs() {
   const navigate = useNavigate();
   const jobs = useRecruiterJobs(user?.id);
   const apps = useRecruiterApplications(user?.id);
-  const requestClose = useRequestJobClose(user?.id ?? "");
-  const cancelClose = useCancelJobClose(user?.id ?? "");
+  const requestClose = useRequestJobClose();
+  const cancelClose = useCancelJobClose();
 
   const [closing, setClosing] = useState<Job | null>(null);
 

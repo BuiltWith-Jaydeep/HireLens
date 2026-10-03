@@ -1,16 +1,7 @@
 import { describe, expect, it } from "vitest";
-import {
-  cancelJobCloseRequest,
-  finalizeJobClose,
-  getAllJobs,
-  getApplications,
-  getJob,
-  getJobs,
-  requestJobClose,
-  updateApplicationStage,
-  updateJob,
-  createJob,
-} from "./index";
+import * as api from "./index";
+import { withActor } from "../../test/withActor";
+import { cancelJobCloseRequest, createJob, finalizeJobClose, getAllJobs, getApplications, getJob, getJobs, requestJobClose, updateApplicationStage, updateJob } from "../../test/hiring";
 import { applyMany, createJobs, jobInput, notificationsOf, stageId, STAGES_A } from "../../test/fixtures";
 import { FINAL_STAGE_ID, buildPipeline, newStageId, normalizeOrder, sorted } from "@shared/pipeline";
 
@@ -195,5 +186,38 @@ describe("vacancies", () => {
 
   it("buildPipeline is reusable for the fixtures", () => {
     expect(buildPipeline(STAGES_A)).toHaveLength(3);
+  });
+});
+
+describe("who may change a job (on the server since B10)", () => {
+  it("only the owner recruiter edits — a colleague, the admin and another company are refused", async () => {
+    const { a } = await createJobs("u-rec-1");
+    const edit = withActor(api.updateJob);
+    await expect(edit("u-rec-2", a.id, { title: "Hijacked" })).rejects.toThrow(/Only the job's owner can edit it/);
+    await expect(edit("u-admin-1", a.id, { title: "Hijacked" })).rejects.toThrow(/Only the job's owner can edit it/);
+    await expect(edit("u-admin-2", a.id, { title: "Hijacked" })).rejects.toThrow(/couldn't find/);
+    expect((await getJob(a.id)).title).toBe("Job A");
+  });
+
+  it("a job waiting for its close is locked until the request is withdrawn", async () => {
+    const { a } = await createJobs();
+    await requestJobClose(a.id, "u-rec-1");
+    await expect(updateJob(a.id, { vacancies: 9 })).rejects.toThrow(/waiting for its close/);
+    await cancelJobCloseRequest(a.id, "u-rec-1");
+    expect((await updateJob(a.id, { vacancies: 9 })).vacancies).toBe(9);
+  });
+
+  it("a draft with only a title can't be published until the form is complete", async () => {
+    const draft = await createJob(jobInput("Thin draft", STAGES_A, { status: "draft", description: "" }), "u-rec-1");
+    await expect(updateJob(draft.id, { status: "published" })).rejects.toThrow(/at least 40 characters/);
+    expect((await getJob(draft.id, { id: "u-rec-1" })).status).toBe("draft");
+  });
+
+  it("the board answers one page with its total", async () => {
+    const page = await api.getJobs({ page: 1 });
+    expect(page.items.length).toBe(page.total);
+    expect(page.pageSize).toBe(api.JOBS_PAGE_SIZE);
+    expect((await api.getJobs({ page: 5 })).items).toEqual([]);
+    expect((await api.getJobs({ q: "enginer" })).suggestion).toBe("engineer");
   });
 });

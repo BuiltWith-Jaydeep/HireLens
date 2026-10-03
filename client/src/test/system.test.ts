@@ -7,27 +7,18 @@
 
 import { describe, expect, it } from "vitest";
 import {
-  createJob,
-  finalizeJobClose,
-  getAllJobs,
   registerCompany,
   requestRecruiterAccess,
   signInWithPassword,
   verifyEmail,
-  getApplications,
-  getJob,
   getJobPipelineAnalytics,
-  getJobs,
-  getMyApplications,
   getOrgAnalytics,
-  requestJobClose,
-  updateApplicationStage,
-  updateJob,
 } from "../lib/api";
 import * as api from "../lib/api";
 import { FINAL_STAGE_ID, normalizeOrder, sorted } from "@shared/pipeline";
 import { applyMany, jobInput, latestCode, notificationsOf, stageId, STAGES_A, STAGES_B } from "./fixtures";
 import { withActor } from "./withActor";
+import { createJob, finalizeJobClose, getAllJobs, getApplications, getJob, getJobs, getMyApplications, requestJobClose, updateApplicationStage, updateJob } from "./hiring";
 
 // Switched to HTTP in B8: the actor is the session, so each call names who acts.
 const approveCompanyRequest = withActor(api.approveCompanyRequest);

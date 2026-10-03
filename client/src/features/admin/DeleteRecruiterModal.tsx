@@ -1,6 +1,6 @@
 // Delete (soft) a recruiter — UML 3.2.6. Blocked while they own active
 // (published or closing) or draft jobs, unless those move to another active
-// or invited recruiter, who is notified. Closed jobs stay for history.
+// recruiter of the company, who is notified. Closed jobs stay for history.
 
 import { useState } from "react";
 import { useDeleteRecruiter } from "../../hooks/useUsers";

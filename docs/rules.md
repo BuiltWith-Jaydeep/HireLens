@@ -43,6 +43,7 @@
 - **Audit every approval, rejection, account change and company change** (`audit(tx, actor.user, …)` from `server/src/lib/audit.ts`, in the transaction of the change; `internal.audit` in the still-mocked domains). Audit rows never hold candidate data — so **a candidate's own actions (e.g. verifying their email) are not audited** (B8, owner decision): the super-admin reads every row.
 - **Data is data:** industries, pipeline templates, platform settings (TTLs, cooldowns, limits) and the matching word-lists live in tables — never as constants in a component.
 - **Disabling or deleting a recruiter** requires reassigning every non-closed job (drafts too) to another **active recruiter of the same company**.
+- **A temporary password** is made on the server, stored only as a bcrypt hash, shown **once** to the admin, never emailed or logged, and stops working after 7 days. Anything that changes who may log in (reset, disable, delete, email change) also deletes the user's setup tickets and retires their codes.
 - **Seed realistic demo data** so no screen looks empty in a viva.
 - **Optimistic UI for the Kanban drag** (update instantly, roll back on failure).
 - **Pipeline rules live in one place** — `shared/pipeline.ts` (pure, unit-tested in `client/src/lib/pipeline.test.ts`). The mock adapters enforce them today and the API routes will import the same file; the UI uses the same functions to explain a move *before* it is attempted. Never hard-code a stage list: every job has its own pipeline.

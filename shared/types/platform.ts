@@ -28,6 +28,10 @@ export type AuditAction =
   | "user.email-verified"
   | "user.setup-completed"
   | "jobs.reassigned"
+  | "job.published"
+  | "job.close-requested"
+  | "job.close-withdrawn"
+  | "job.closed"
   | "request.expired"
   | "industry.added"
   | "industry.updated"
@@ -66,6 +70,8 @@ export type EmailKind =
   | "request-expired"
   | "access-requested"
   | "recruiter-invited"
+  | "account-disabled"
+  | "password-reset"
   | "company-disabled"
   | "company-change-decided";
 

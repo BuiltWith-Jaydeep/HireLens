@@ -6,7 +6,11 @@ import AdminJobDetail from "./AdminJobDetail";
 import Recruiters from "./Recruiters";
 import RecruiterDetail from "./RecruiterDetail";
 import { renderApp } from "../../test/render";
-import { getApplications, getJob, getRecruiters } from "../../lib/api";
+import * as api from "../../lib/api";
+import { getApplications, getJob } from "../../test/hiring";
+import { withActor } from "../../test/withActor";
+
+const getRecruiters = withActor(api.getRecruiters);
 
 describe("admin: final close with over-capacity decision", () => {
   it("requires choosing exactly the vacancies before closing, then closes", async () => {

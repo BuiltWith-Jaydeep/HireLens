@@ -92,6 +92,8 @@ export async function seedDemo(prisma: PrismaClient, opts: { passwordHash: strin
           designation: u.designation ?? null,
           linkedIn: u.linkedIn ?? null,
           emailVerifiedAt: dateOrNull(u.emailVerifiedAt),
+          // An invited recruiter's temporary password (DEMO_PASSWORD) counts from the seeding.
+          tempPasswordIssuedAt: u.status === "invited" ? new Date() : null,
           deletedAt: dateOrNull(u.deletedAt),
           createdAt: date(u.createdAt),
         })),

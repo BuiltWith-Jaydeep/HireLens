@@ -246,7 +246,7 @@ function JobFormBody({
 }) {
   const user = useSessionStore((s) => s.user);
   const navigate = useNavigate();
-  const createJob = useCreateJob(user?.id ?? "");
+  const createJob = useCreateJob();
   const updateJob = useUpdateJob();
 
   const [minText, setMinText] = useState(job?.salaryMin != null ? String(job.salaryMin) : "");

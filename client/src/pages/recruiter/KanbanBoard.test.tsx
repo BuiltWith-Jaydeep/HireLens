@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import KanbanBoard from "./KanbanBoard";
 import { renderApp } from "../../test/render";
 import { applyMany, createJobs, notificationsOf } from "../../test/fixtures";
-import { getApplications, getJob } from "../../lib/api";
+import { getApplications, getJob } from "../../test/hiring";
 import { UNDO_MS } from "../../stores/uiStore";
 
 afterEach(() => {

@@ -2,7 +2,8 @@
 //   Job A: Applied → Exam → Selected
 //   Job B: Applied → Technical Interview → Coding Round → HR Interview → Selected
 
-import { applyToJob, createJob, type ApiError } from "../lib/api";
+import type { ApiError } from "../lib/api";
+import { applyToJob, createJob } from "./hiring";
 import { db } from "../lib/api/store";
 import { fakeGetNotifications } from "./fake-server/notifications";
 import { buildPipeline, pipelineFromTemplate } from "@shared/pipeline";

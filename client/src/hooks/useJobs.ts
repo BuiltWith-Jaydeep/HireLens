@@ -21,22 +21,24 @@ import type { JobInput, StageMoves } from "@shared/types";
 import { invalidateHiring, qk } from "./queryKeys";
 import { useSessionStore } from "../stores/sessionStore";
 
+/** One page of the public board (filters and the page number are part of the key). */
 export function useJobs(filters: JobFilters = {}) {
   return useQuery({
     queryKey: qk.jobs(filters),
     queryFn: () => getJobs(filters),
-    // Keep the previous grid on screen while a new filter loads, so the page
-    // doesn't flash a skeleton on every keystroke (rules.md Rule 2).
+    // Keep the previous grid on screen while a new filter or page loads, so the
+    // page doesn't flash a skeleton on every keystroke (rules.md Rule 2).
     placeholderData: (prev) => prev,
   });
 }
 
 /** One job, as the signed-in user may see it (drafts: owner/admin only). */
 export function useJob(id: string | undefined) {
-  const user = useSessionStore((s) => s.user);
+  // The answer depends on who asks, so the key carries the viewer.
+  const viewerId = useSessionStore((s) => s.user?.id);
   return useQuery({
-    queryKey: qk.job(id ?? ""),
-    queryFn: () => getJob(id as string, user),
+    queryKey: [...qk.job(id ?? ""), viewerId ?? ""],
+    queryFn: () => getJob(id as string),
     enabled: Boolean(id),
   });
 }
@@ -52,7 +54,7 @@ export function useJobLocations() {
 export function useRecruiterJobs(recruiterId: string | undefined) {
   return useQuery({
     queryKey: qk.recruiterJobs(recruiterId ?? ""),
-    queryFn: () => getRecruiterJobs(recruiterId as string),
+    queryFn: () => getRecruiterJobs(),
     enabled: Boolean(recruiterId),
   });
 }
@@ -62,7 +64,7 @@ export function useAllJobs(filters: AdminJobFilters = {}) {
   const adminId = useSessionStore((s) => s.user?.id);
   return useQuery({
     queryKey: [...qk.adminJobs(filters), adminId ?? ""],
-    queryFn: () => getAllJobs(adminId as string, filters),
+    queryFn: () => getAllJobs(filters),
     enabled: Boolean(adminId),
     placeholderData: (prev) => prev,
   });
@@ -72,15 +74,15 @@ export function useJobOverview(id: string | undefined) {
   const adminId = useSessionStore((s) => s.user?.id);
   return useQuery({
     queryKey: qk.jobOverview(id ?? ""),
-    queryFn: () => getJobOverview(id as string, adminId as string),
+    queryFn: () => getJobOverview(id as string),
     enabled: Boolean(id && adminId),
   });
 }
 
-export function useCreateJob(recruiterId: string) {
+export function useCreateJob() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: JobInput) => createJob(input, recruiterId),
+    mutationFn: (input: JobInput) => createJob(input),
     onSuccess: () => invalidateHiring(qc),
   });
 }
@@ -102,28 +104,28 @@ export function useUpdateJob() {
 }
 
 /** Owner recruiter: ask an admin to close the job. */
-export function useRequestJobClose(recruiterId: string) {
+export function useRequestJobClose() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => requestJobClose(id, recruiterId),
+    mutationFn: (id: string) => requestJobClose(id),
     onSuccess: () => invalidateHiring(qc),
   });
 }
 
-export function useCancelJobClose(recruiterId: string) {
+export function useCancelJobClose() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => cancelJobCloseRequest(id, recruiterId),
+    mutationFn: (id: string) => cancelJobCloseRequest(id),
     onSuccess: () => invalidateHiring(qc),
   });
 }
 
 /** Admin: the final close. */
-export function useFinalizeJobClose(adminId: string) {
+export function useFinalizeJobClose() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, choice }: { id: string; choice: CloseChoice | null }) =>
-      finalizeJobClose(id, adminId, choice),
+      finalizeJobClose(id, choice),
     onSuccess: () => invalidateHiring(qc),
   });
 }

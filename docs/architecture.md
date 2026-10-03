@@ -102,7 +102,7 @@ export async function getJobs(): Promise<Job[]> {
 
 Components and TanStack Query hooks call `getJobs()` and never care whether it's mock or real. When the backend lands, you change the *inside* of `getJobs()` only. This is the **repository / adapter pattern** — standard, not a shortcut.
 
-### 3.1 The real transport and the fake server (phases.md B4; switched so far: auth B5, uploads + profile B6, signups B7, approvals / company / super-admin / templates / audit / notifications B8)
+### 3.1 The real transport and the fake server (phases.md B4; switched so far: auth B5, uploads + profile B6, signups B7, approvals / company / super-admin / templates / audit / notifications B8, team management B9)
 
 - **`client/src/lib/api/http.ts`** — the one place that calls `fetch`. `http.get/post/put/patch/delete(path, …)`:
   base `VITE_API_BASE_URL` (default `/api`), `credentials: "include"` (the session is an httpOnly cookie), JSON in and out.
@@ -335,7 +335,7 @@ PROJECT/
 ```
 User            { id, name, email, passwordHash, role: 'candidate'|'recruiter'|'admin'|'superadmin',
                   status: 'active'|'invited'|'pending'|'rejected'|'disabled', companyId?, phone?,
-                  designation?, linkedIn?, emailVerifiedAt?, tokenVersion, deletedAt?, createdAt }
+                  designation?, linkedIn?, emailVerifiedAt?, tempPasswordIssuedAt? (B9), tokenVersion, deletedAt?, createdAt }
 Company         { id, name, nameKey, website, domainKey (unique among pending/active/disabled), sharedHost,
                   linkedInUrl, linkedInKey?, industryId, industryOther?, size, hqCity, foundedYear?, about,
                   logoKey?, status: 'pending'|'active'|'rejected'|'disabled', adminUserId (unique),
@@ -505,7 +505,7 @@ The frontend already calls these through the adapter (`scoreResume`, `updateResu
 | **General score** (0–100 + 2–3 feedback bullets), judged on the resume alone | `POST /api/resumes/score-general` (the PDF is first uploaded to B2 via a presigned URL; the request carries only its key — Vercel caps request bodies at 4.5 MB) | The candidate | On every resume upload/replace (stored on the Resume); inline in the signup wizard (preview only, not stored) |
 | **Match score** (0–100 + feedback) of the resume against one job's title, requirements and responsibilities | Computed inside `POST /api/applications` | Recruiter + admin only — **never** returned to the candidate | Once, at submission |
 
-- **Text extraction:** built in B6 with `unpdf` (`server/src/lib/files/resumePdf.ts → pdfText`) — reuse it. Empty text (scanned PDF) → the upload already carries the `scanned` warning and is stored unscored; re-scoring answers `422` "We couldn't read any text in this PDF." (The mock — now the client tests' fake server — treats files under 3 KB as a scan.)
+- **Text extraction:** built in B6 with `unpdf` (`server/src/lib/files/resumePdf.ts → pdfText`) — reuse it. Empty text (scanned PDF) → the upload already carries the `scanned` warning and is stored unscored; re-scoring answers `422` "We couldn't read any text in this PDF." (The mock — now the client tests' fake server — treats files under 3 KB as a scan.) **Owner decision 2026-10-03 (the AI plan, phases.md B13):** from B13 a PDF with no text of its own goes to Gemini vision as a fallback, so a scanned resume is scored too and keeps its badge.
 - **Is it a resume?** (owner decision 2026-10-03) Gemini also judges whether the text is a resume. A file the AI flags as **not a resume is refused and deleted** (never stored). Until then (B6) the rule-based check only warns and badges the file.
 - **Model:** `gemini-3.5-flash-lite` (from `GEMINI_MODEL`; tested 2026-09-29 with a response schema), prompt asks for strict JSON `{ "score": number, "feedback": string[] }`; validate with Zod, clamp to 0–100, keep 2–3 bullets.
 - **Rate limit:** on HTTP 429 retry **once** after a short back-off, then fail with a retryable error ("Scoring is busy — try again"). A scoring failure never blocks the upload or the application; the score is simply missing and can be re-run.
@@ -534,6 +534,10 @@ The frontend already calls these through the adapter (`scoreResume`, `updateResu
 | `POST /api/admin/recruiter-requests/:id/approve` · `…/reject` (B8) | 〃 | the request · `400` reason not 5–300 characters · `404` missing **or another company's** · `409` already decided / expired |
 | `GET` · `PATCH /api/admin/company` (B8) | 〃 | the actor's company with display names and its open change · `400` the form's own message (industry, city, about 50–1,000, founding year, logo upload) |
 | `POST /api/admin/company/change-requests` (B8) | 〃 | `201` the company with `pendingChange` · `400` nothing changed / not a web address / not a LinkedIn link · `409` a change is already waiting, or the website belongs to another company |
+| `GET /api/admin/users` (B9) | 〃 | the company's admin and recruiters + the newest 200 candidates who applied to its jobs (a candidate: id, name, email, role, status, joined date only) |
+| `PATCH /api/admin/users/:id/status` `{ status, reassignToId? }` (B9) | 〃 | the user · `400` wrong receiver · `403` the admin's own account, or a candidate who applied here · `404` missing, another company's, a candidate who never applied here · `409` open jobs and no receiver, or a pending signup |
+| `GET` · `POST /api/admin/recruiters` (B9) | 〃 · create: 20 an hour per admin | the team (active / invited / disabled) with job counts · `201 { user, temporaryPassword }` — the only time the password is answered · `400` the form's rules · `409` email taken, or already asking to join · `429` |
+| `GET` · `PATCH` · `DELETE /api/admin/recruiters/:id` (`?reassignTo=`) · `POST …/:id/reset-password` (B9) | 〃 | the recruiter · the user · `204` · `{ temporaryPassword }` · `404` missing, another company's, or a pending / rejected signup · `409` open jobs and no receiver · `400` wrong receiver |
 | `GET /api/super/overview` (B8) | `requireSuperAdmin` (the whole `/api/super` prefix) | counts only: companies by status, pending requests, users by role, jobs |
 | `GET /api/super/requests` · `POST …/:id/approve` · `…/reject` (B8) | 〃 | company registrations and company changes, oldest first · the request · `400` reason · `404` · `409` already decided / expired / the website was taken meanwhile |
 | `GET /api/super/companies` · `PATCH /api/super/companies/:id/status` (B8) | 〃 | every company that isn't rejected, with recruiter and job **counts** · the company · `400` no reason for a disable · `404` · `409` not an approved company |
@@ -550,32 +554,45 @@ The frontend already calls these through the adapter (`scoreResume`, `updateResu
 - **Every write** passes `middleware/sameOrigin.ts`: a browser's `Origin` must be this site and a body must be JSON. Every `/api` answer is `Cache-Control: no-store`; a URL containing a NUL answers `400`.
 - **B8 routers carry one guard for the whole prefix** (`router.use(guard)` in `routes/{admin,super,templates,audit,notifications}.ts`): a route added later can't be left open; a wrong role gets `403` on any path under the prefix, the right role the plain `404` on an unknown one. The company of an admin route is always the actor's own (`services/views.ts → companyIdOf`).
 - **One event, one transaction (B8):** the change, its `Notification` (`lib/notify.ts`), its `EmailLog` row (`lib/email.ts`) and its `AuditLog` row (`lib/audit.ts`) are written together or not at all; a request decided twice at once is settled by a conditional `updateMany` (count ≠ 1 → `409`).
+- **Temporary passwords (B9, `services/team.ts`):** made with `crypto.randomInt`, stored only as a bcrypt hash, answered once to the admin, in no log / email / audit row; valid `TEMP_PASSWORD_DAYS` = 7 days (`User.tempPasswordIssuedAt`), then the login answers `403` "Your temporary password has expired." A reset, disable, delete or email change deletes the user's setup tickets and retires their unused codes; reset / disable / delete bump `tokenVersion`.
+- **Reassignment (B9):** disabling or deleting a recruiter flips the status, then moves every non-closed job to another active recruiter of the same company (re-checked inside the transaction), writes the receiver's notice and the audit rows — all or nothing.
 - **Nothing secret leaves the server:** `lib/accounts.ts` builds every user/company answer field by field (no password hash, no `tokenVersion`); codes and setup tickets are stored only as hashes; the request log has the method, path, status, time and id — never a body, cookie or header.
 
 Full route table, rules and error codes: [signup-and-approval-flow.md](signup-and-approval-flow.md) §16. In short:
 `POST /api/auth/{signup, company-signup, recruiter-requests, verify-email/send, verify-email, login, logout, setup, setup/resend, superadmin}`,
 `GET /api/auth/me`, `GET /api/lookups/signup`, `/api/admin/recruiter-requests(/:id/approve|reject)`,
 `GET|PATCH /api/admin/company`, `POST /api/admin/company/change-requests`, `/api/super/{overview,requests,companies,industries}`,
-`/api/templates`, `GET /api/audit`, `/api/notifications`. Every `/api/admin/*` route is **scoped to the actor's company**. Still on the in-app mock: the team routes (`/api/admin/users`, `/api/admin/recruiters/*` — B9).
+`/api/templates`, `GET /api/audit`, `/api/notifications`. Every `/api/admin/*` route is **scoped to the actor's company**. The team routes (`/api/admin/users`, `/api/admin/recruiters/*`) are on the server since B9.
 
 ### 9.2 Job lifecycle endpoints (mirrors the mock adapters)
 
-```
-POST   /api/jobs                           create (status draft | published) with pipeline + vacancies
-PATCH  /api/jobs/:id                       edit; body may carry stageMoves { removedStageId: targetStageId }
-PATCH  /api/jobs/:id/close-request         owner → status "closing"; the company's admin notified
-DELETE /api/jobs/:id/close-request         owner withdraws → "published"; the company's admin notified
-PATCH  /api/admin/jobs/:id/close           company admin finalize (own company's job); body { mode: "keep-all" } or { mode: "select", keepIds[] }
-                                            (choice required only when confirmed > vacancies)
-GET    /api/admin/jobs, /api/admin/jobs/:id
-POST   /api/admin/recruiters               → { user, temporaryPassword }  (shown once)
-PATCH  /api/admin/recruiters/:id           edit;  POST …/:id/reset-password
-PATCH  /api/admin/users/:id/status         active | disabled
-DELETE /api/admin/recruiters/:id?reassignTo=… soft delete; required reassignment of every non-closed job (incl. drafts)
-                                            to an ACTIVE recruiter of the same company (same rule for disabling)
-PATCH  /api/applications/:id/stage         move rules enforced server-side; capacity notice once per crossing
-PATCH  /api/applications/:id/withdraw      candidate; record kept as Withdrawn
-```
+**As built (B10 jobs, B11 applications and evaluations — 2026-10-03).** Notes for later phases: phases.md, "As built" under Phases B10 and B11.
+
+| Route | Guard | Answers |
+|---|---|---|
+| `GET /api/jobs?q=&location=&type=&page=` | public | one page of the board — `{ items, total, page, pageSize: 24, suggestion }`; published jobs of active companies only, newest first · `400` page below 1 |
+| `GET /api/jobs/locations` | public | the distinct locations of the public jobs |
+| `GET /api/jobs/:id` | public (`optionalAuth`) | the job · `404` missing, a draft for anyone but its owner and its company's admin, a job of a company that isn't active for anyone but its own people |
+| `GET /api/jobs/mine` | `requireCompanyMember` | the signed-in recruiter's jobs, every status |
+| `POST /api/jobs` | 〃 | `201` the job (company = the recruiter's own; a draft needs only its title) · `400` the form's or the pipeline's own message · `403` not a recruiter |
+| `PATCH /api/jobs/:id` `{ input, stageMoves }` | 〃 | the job · `403` not its owner · `404` another company's · `409` closed, waiting for its close, a removed stage that still holds candidates, an exam stage with results |
+| `PATCH` · `DELETE /api/jobs/:id/close-request` | 〃 | the job (`closing` / back to `published`) · `403` not its owner · `409` wrong status |
+| `GET /api/jobs/:id/applications` | 〃 | the board — the owner recruiter or the company's admin · `404` anyone else |
+| `GET /api/admin/jobs?q=&status=&ownerId=` · `GET /api/admin/jobs/:id` | `requireCompanyAdmin` | the company's jobs with `ownerName`, `applicants`, `capacity`; the ones waiting for a close first · `404` another company's |
+| `PATCH /api/admin/jobs/:id/close` `{ choice }` | 〃 | the closed job · `400` over capacity without (or with a wrong) choice · `404` · `409` a draft, or already closed |
+| `GET /api/applications` | `requireCompanyMember` | every application of the recruiter's own jobs |
+| `GET /api/applications/mine` · `GET /api/applications/:id` | candidate | the candidate's own, without scores · `404` somebody else's |
+| `POST /api/applications` `{ jobId, coverNote?, resumeKey? }` | candidate | `201` the application · `400` no resume · `404` not their upload · `409` already applied, or the job isn't open · `429` the 11th of the day |
+| `PATCH /api/applications/:id/stage` `{ stageId, fromStageId?, reason? }` | `requireCompanyMember` | the application · `400` the move rule that was broken · `403` not the job's owner · `404` · `409` moved meanwhile |
+| `PATCH /api/applications/:id/decline` · `…/withdraw` | candidate | the application · `404` somebody else's · `409` not possible any more |
+| `GET /api/applications/:id/evaluations` | `requireCompanyMember` | newest first — the owner or the company's admin · `404` anyone else |
+| `POST /api/evaluations` `{ applicationId, score, note }` | 〃 | `201` the evaluation (writer and stage set by the server) · `400` score not 1–10 · `403` not the owner · `409` the job is closed |
+
+- **One job, one change at a time:** every write to a job, its stages or its applications first takes the job's row lock (`services/hiring.ts → lockJob`; an application takes it shared), so an edit, a move and a close never interleave and the capacity notice is counted once.
+- **Privacy:** candidate answers are built by `toCandidate` — no `matchScore`, `matchFeedback` or `latestScore`; evaluations have no candidate route at all.
+- **The board** is read in a fixed number of queries whatever its size (about 600–830 ms for 1,000 applicants on the Neon `test` branch).
+
+The team routes (`/api/admin/users`, `/api/admin/recruiters/*`, B9) are in §9.1b.
 
 ### 9.3 Exam results (mirrors `lib/api/exams.ts`)
 
@@ -646,13 +663,14 @@ bun run lint
 ```
 
 - **Exam test files:** `Resources/Testing Docs/OCR test/` holds 40 generated exam exports (normal files, variant headers, ambiguous/unmatched/wrong-job rows, bad values, broken files, PDFs) with a README of the expected preview for each — see §9.3.
-- **Server tests (`cd server && bun test`, 473 tests)** run against the Neon **`test`** branch (`TEST_DATABASE_URL` / `TEST_DIRECT_URL`; `test/helpers/env.ts` is preloaded by `server/bunfig.toml` and refuses to run without them or when they equal the dev URLs — the `dev` branch, your localhost data, is never touched): `test/helpers/db.ts` empties every table and re-seeds base + demo before a DB test file — so a test run **wipes whatever you created by hand in dev** (owner decision). A full run takes about 14 minutes (every query crosses to Singapore).
+- **Server tests (`cd server && bun test`, 495 tests)** run against the Neon **`test`** branch (`TEST_DATABASE_URL` / `TEST_DIRECT_URL`; `test/helpers/env.ts` is preloaded by `server/bunfig.toml` and refuses to run without them or when they equal the dev URLs — the `dev` branch, your localhost data, is never touched): `test/helpers/db.ts` empties every table and re-seeds base + demo before a DB test file — so a test run **wipes whatever you created by hand in dev** (owner decision). A full run takes about 14 minutes (every query crosses to Singapore).
   - `db.tables.accounts|hiring|platform.test.ts` — **every one of the 27 tables, normal and edge scenarios** (126 tests): each changes one thing on a valid row and checks the database accepts or refuses it by constraint name; plus unicode/long text, JSON and array round-trips, exact timestamps, simultaneous requests, transactions that must leave nothing behind, and checks on the whole database (table list, every foreign key `RESTRICT`, enum labels = the mapper, 67 CHECKs, 7 partial indexes). `test/helpers/factory.ts` makes the valid rows.
   - **Auth routes (B5, 89 tests):** `auth.login.test.ts` (every login state and its `code`, identical answers and timing for bad credentials, wrong JSON types, cookie flags, the rate limit and lockout incl. `X-Forwarded-For` rotation and simultaneous tries), `auth.session.test.ts` (forged / `alg: none` / expired / stale tokens, sessions ending when the account changes, account status, logout, the **RBAC matrix** — every guard × every role — and **company scope / IDOR** on probe routes mounted for the test, the same-origin check), `auth.setup.test.ts` (an invited recruiter's first login end to end: codes, attempts, expiry, resend, tickets, simultaneous finishes), `auth.gate.test.ts` (the hidden gate, its lock, the audit rows). `test/helpers/auth.ts` has `loginAs`, `mkLoginUser`, `latestCode`.
   - `db.schema.test.ts` (the seeded world, seed-twice, the main rules), `seed.guard.test.ts` (the refusals), `migrate.test.ts` (migrates a throw-away database from zero, then drops it), `enums.test.ts`, `ids.test.ts`, `health.test.ts`, `errors.test.ts`, `shared.test.ts`.
   - **Uploads (B6, 132 tests):** `files.rules.test.ts` (every generated test file — `Resources/Testing Docs/Resume` and `…/Logo`, small ones copied to `test/fixtures/uploads/` — against the browser/presign rules and the content checks; compression keeps text and pages; logos re-encoded; download names), `uploads.test.ts` (presign, confirm, warnings, discard, ownership, rate limit, the profile and resume routes incl. replace / keep-for-application / duplicates / races, the file access matrix, logos), `storage.b2.test.ts` (one real round trip to Backblaze under `test/`: signed size and type, read, copy, delete, download headers, CORS). The other files use the in-memory bucket of `test/helpers/fakeStorage.ts`.
   - **Signups (B7, 25 tests):** `signup.test.ts` — the three signups (rows, flags, claims of the guest upload, every refusal, simultaneous signups), one email one account, codes (attempts, expiry, resend), "send code" answering the same for every email, the per-inbox and per-IP limits, the sending path with a fake mail server (masked codes, a failing server, the daily budget), the email template's escaping, Turnstile's verdicts, the lookups route and the sweep (cron secret, cascade, uploads). `setEmailTransport(fake)` + `emailsSettled()` from `lib/email.ts`.
   - **Platform screens (B8, 47 tests):** `approvals.test.ts` (30) — who may call what (no session `401`, wrong role `403`), recruiter requests (own company only, another company's = the same `404`, approve → the recruiter logs in, reject → reason, email and cooldown, approve and reject at the same moment, expiry), the company profile and its logo (claimed from the admin's own upload only), name / website / LinkedIn changes (one at a time, re-checked at approval, two at once), company registrations (approve, reject with the waiting colleagues closed), the company list and overview as counts only, disable / enable (team signed out, waiting recruiters told), logos of a company that isn't live, industries. `templates.audit.notifications.test.ts` (17) — templates (who sees which, creator or admin, the same `404` for another company and for the super-admin, names, the limit of 20, the default), the audit log (company scope, search incl. `%` and `_`, the 200 cap), notifications (own rows only, read state still there on the next load, somebody else's id = `404`, the newest 100, mark-all and Undo, the "enabled again" notice, the 90-day clean-up). `sessionCookieOf(userId)` in `test/helpers/auth.ts` mints a session without a login — the only way to act as the super-admin outside the gate tests.
+  - **Team management (B9, 22 tests):** `team.test.ts` — who may call what; another company's recruiter and a pending signup = `404`; the lists (job counts, a candidate's fields, no unverified signup); create (own company whatever the body says, the password only as a hash and in no email / audit row, first login → setup, a held email, the 20-an-hour limit, the 7-day expiry); edit (email change → verify again); reset (signed out, old ticket dead, reset while disabled → invited); disable / enable (every wrong receiver, jobs moved, notice, email, audit, a second click); delete (closed jobs stay, the email is free again, a disable and a delete at once).
   - In bun, never `await expect(promise).rejects…` on a promise that waits for the database — it hangs; use `refused()` from `test/helpers/factory.ts`.
 - `src/test/setup.ts` resets the in-memory store and turns simulated latency off before every test, so tests are fast and independent. Since B4 it also starts **MSW** (`src/test/msw/server.ts`, an unhandled request fails the test), clears the fake server's session and removes per-test handlers after each test. Client total: **361 tests** (the 305 from the frontend phase + 10 for B8: `pages/admin/companyProfile.test.tsx` — the logo as a checked upload, the rules that came with the switch, no candidate in the audit log; the sign-out reason cases in `routes/session.test.tsx`; own-only notifications in `lib/api/platform.test.ts` + 15 for B4 + 9 for B5: `routes/session.test.tsx` — session restore, the loader, the re-check on route change, sign-out + 22 for B6: `lib/api/upload.test.ts` — validation, presign → PUT → confirm, warnings, refusals, links; `features/upload/uploadUi.test.tsx` — the profile's upload / warning / refusal / preview / download, the apply modal's warning, the recruiter's resume actions). `testTimeout` is 15 s (the longest form test takes ~5 s when all files run in parallel).
 - **HTTP layer (B4):** `lib/api/http.test.ts` (success JSON incl. the `GET /api/health` proof, cookie + body + query, 204, error body → `ApiError` with `action`/`code`/`data`, non-JSON error, network failure, 401 ends the session once, a public call's 401 doesn't, an unhandled request fails, the fake server's `respond` + session) and `lib/api/transition.test.ts` (no-op under tests; upsert of user + company in dev mode). A test adds a route for itself with `server.use(http.get(`${API}/…`, …))`.

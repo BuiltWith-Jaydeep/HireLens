@@ -9,7 +9,6 @@
 
 import { useMemo, useState } from "react";
 import { useFinalizeJobClose } from "../../hooks/useJobs";
-import { useSessionStore } from "../../stores/sessionStore";
 import { toast } from "../../stores/uiStore";
 import {
   Avatar,
@@ -36,8 +35,7 @@ interface FinalizeCloseModalProps {
 }
 
 export function FinalizeCloseModal({ job, apps, onClose, onDone }: FinalizeCloseModalProps) {
-  const user = useSessionStore((s) => s.user);
-  const finalize = useFinalizeJobClose(user?.id ?? "");
+  const finalize = useFinalizeJobClose();
 
   const confirmed = apps.filter((a) => a.stageId === FINAL_STAGE_ID);
   const open = apps.filter((a) => a.stage.kind === "applied" || a.stage.kind === "active");

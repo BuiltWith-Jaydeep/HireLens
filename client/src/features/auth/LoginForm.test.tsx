@@ -4,7 +4,10 @@ import userEvent from "@testing-library/user-event";
 import LoginForm from "./LoginForm";
 import { renderApp } from "../../test/render";
 import { useSessionStore } from "../../stores/sessionStore";
-import { setUserStatus } from "../../lib/api";
+import * as api from "../../lib/api";
+import { withActor } from "../../test/withActor";
+
+const setUserStatus = withActor(api.setUserStatus);
 
 const login = () =>
   renderApp(<LoginForm />, {

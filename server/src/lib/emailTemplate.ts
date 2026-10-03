@@ -41,6 +41,8 @@ const LOOKS: Record<EmailKind, Look> = {
   "request-expired": { eyebrow: "Expired", headline: "Your request has expired", accent: "#fbbf24", glyph: "&#8987;" },
   "access-requested": { eyebrow: "Needs your review", headline: "Someone is waiting for you", accent: "#fbbf24", glyph: "&#9679;" },
   "recruiter-invited": { eyebrow: "You're invited", headline: "Your account is ready", accent: "#a78bfa", glyph: "&#9733;" },
+  "account-disabled": { eyebrow: "Account notice", headline: "Your account was disabled", accent: "#fb7185", glyph: "&#33;" },
+  "password-reset": { eyebrow: "Password reset", headline: "Your password was reset", accent: "#a78bfa", glyph: "&#9733;" },
   "company-disabled": { eyebrow: "Account notice", headline: "A change to your company's account", accent: "#fb7185", glyph: "&#33;" },
   "company-change-decided": { eyebrow: "Company details", headline: "Your change request was decided", accent: "#38bdf8", glyph: "&#10003;" },
 };

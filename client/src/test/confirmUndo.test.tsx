@@ -11,7 +11,7 @@ import ApplicationDetail from "../pages/candidate/ApplicationDetail";
 import NotificationsPage from "../pages/shared/NotificationsPage";
 import DashboardRouter from "../pages/DashboardRouter";
 import { renderApp } from "./render";
-import { getApplications } from "../lib/api";
+import { getApplications } from "./hiring";
 import { sorted, validatePipeline } from "@shared/pipeline";
 import { GLOBAL_TEMPLATES, fromTemplate, notificationsOf } from "./fixtures";
 import type { PipelineStage, User } from "@shared/types";
