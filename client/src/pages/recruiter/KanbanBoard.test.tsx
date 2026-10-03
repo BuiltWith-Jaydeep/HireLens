@@ -3,13 +3,28 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import KanbanBoard from "./KanbanBoard";
 import { renderApp } from "../../test/render";
-import { applyMany, createJobs, notificationsOf } from "../../test/fixtures";
+import { applyMany, createJobs, notificationsOf, CANDIDATES } from "../../test/fixtures";
 import { getApplications, getJob } from "../../test/hiring";
 import { UNDO_MS } from "../../stores/uiStore";
+import { NOTIFICATIONS_REFETCH_MS, useNotifications } from "../../hooks/useNotifications";
+import { useSessionStore } from "../../stores/sessionStore";
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
+
+/** The board with the navbar's bell beside it, as in the app shell. */
+function BoardWithBell() {
+  const userId = useSessionStore((s) => s.user?.id);
+  const bell = useNotifications(userId);
+  return (
+    <>
+      <output data-testid="bell">{bell.data ? "ready" : "loading"}</output>
+      <KanbanBoard />
+    </>
+  );
+}
 
 const board = (route: string) =>
   renderApp(<KanbanBoard />, { as: "recruiter", route, path: "/recruiter/jobs/:id/board" });
@@ -110,6 +125,59 @@ describe("dynamic Kanban", () => {
       const meera = (await getApplications("job-2")).find((a) => a.candidateName === "Meera Joshi")!;
       expect(meera.stage.kind).toBe("rejected");
     });
+  });
+
+  it("closing the tab saves a move still inside its undo window, with the typed reason", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    board("/recruiter/jobs/job-2/board");
+    const boardEl = await screen.findByLabelText("Pipeline board");
+    await userEvent.click(within(boardEl).getByRole("button", { name: "Meera Joshi Applied 11 days ago" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Reject" }));
+    const dialog = await screen.findByRole("dialog", { name: /Reject Meera Joshi/ });
+    await userEvent.type(within(dialog).getByLabelText(/Reason/), "The role needs more backend experience.");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Reject candidate" }));
+    await screen.findByRole("button", { name: /Undo/ });
+
+    window.dispatchEvent(new Event("pagehide"));
+    await waitFor(async () => {
+      const meera = (await getApplications("job-2")).find((a) => a.candidateName === "Meera Joshi")!;
+      expect(meera.stage.kind).toBe("rejected");
+      expect(meera.rejectionReason).toBe("The role needs more backend experience.");
+    });
+    // Sent so that it outlives the page.
+    expect(fetchSpy.mock.calls.some(([, init]) => init?.keepalive === true)).toBe(true);
+  });
+
+  it("rejecting without a reason keeps the standard message", async () => {
+    const view = board("/recruiter/jobs/job-2/board");
+    const boardEl = await screen.findByLabelText("Pipeline board");
+    await userEvent.click(within(boardEl).getByRole("button", { name: "Meera Joshi Applied 11 days ago" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Reject" }));
+    const dialog = await screen.findByRole("dialog", { name: /Reject Meera Joshi/ });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Reject candidate" }));
+    await screen.findByRole("button", { name: /Undo/ });
+
+    view.unmount();
+    await waitFor(async () => {
+      const meera = (await getApplications("job-2")).find((a) => a.candidateName === "Meera Joshi")!;
+      expect(meera.rejectionReason).toBe("Not selected for this role.");
+    });
+  });
+
+  it("a new notice on the bell's poll brings the open board up to date", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { a } = await createJobs();
+    renderApp(<BoardWithBell />, { as: "recruiter", route: `/recruiter/jobs/${a.id}/board`, path: "/recruiter/jobs/:id/board" });
+    expect(await screen.findByText("No one's applied to this job yet")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId("bell")).toHaveTextContent("ready"));
+
+    // Somebody else acts: a candidate applies, the owner gets a notice.
+    await applyMany(a, 1);
+    expect(screen.getByText("No one's applied to this job yet")).toBeInTheDocument();
+    vi.advanceTimersByTime(NOTIFICATIONS_REFETCH_MS);
+
+    const boardEl = await screen.findByLabelText("Pipeline board");
+    expect((await within(boardEl).findAllByText(CANDIDATES[0][1])).length).toBeGreaterThan(0);
   });
 
   it("refuses to open another recruiter's board", async () => {

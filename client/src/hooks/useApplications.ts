@@ -17,13 +17,16 @@ import type { Application, Job } from "@shared/types";
 import { invalidateHiring, qk } from "./queryKeys";
 import { useSessionStore } from "../stores/sessionStore";
 
-/** A job's board — readable by its owner recruiter or its company's admin. */
+/** A job's board — readable by its owner recruiter or its company's admin.
+ *  Like every list here, it is read again when the tab gets focus back and the
+ *  data is older than the stale time — somebody else may have moved a card. */
 export function useApplications(jobId: string | undefined) {
   const viewerId = useSessionStore((s) => s.user?.id);
   return useQuery({
     queryKey: qk.applications(jobId ?? ""),
     queryFn: () => getApplications(jobId as string),
     enabled: Boolean(jobId && viewerId),
+    refetchOnWindowFocus: true,
   });
 }
 
@@ -32,6 +35,7 @@ export function useMyApplications(candidateId: string | undefined) {
     queryKey: qk.myApplications(candidateId ?? ""),
     queryFn: () => getMyApplications(),
     enabled: Boolean(candidateId),
+    refetchOnWindowFocus: true,
   });
 }
 
@@ -41,6 +45,7 @@ export function useApplication(id: string | undefined, candidateId: string | und
     queryKey: qk.application(id ?? ""),
     queryFn: () => getApplication(id as string),
     enabled: Boolean(id && candidateId),
+    refetchOnWindowFocus: true,
   });
 }
 
@@ -49,6 +54,7 @@ export function useRecruiterApplications(recruiterId: string | undefined) {
     queryKey: qk.recruiterApplications(recruiterId ?? ""),
     queryFn: () => getRecruiterApplications(),
     enabled: Boolean(recruiterId),
+    refetchOnWindowFocus: true,
   });
 }
 

@@ -591,6 +591,9 @@ Full route table, rules and error codes: [signup-and-approval-flow.md](signup-an
 - **One job, one change at a time:** every write to a job, its stages or its applications first takes the job's row lock (`services/hiring.ts → lockJob`; an application takes it shared), so an edit, a move and a close never interleave and the capacity notice is counted once.
 - **Privacy:** candidate answers are built by `toCandidate` — no `matchScore`, `matchFeedback` or `latestScore`; evaluations have no candidate route at all.
 - **The board** is read in a fixed number of queries whatever its size (about 600–830 ms for 1,000 applicants on the Neon `test` branch).
+- **A move's `reason`** is used for Offer declined (≤ 300) and, since the B11 hardening, for Rejected (≤ 300, `REJECTION_REASON_MAX`; trimmed and cut on the server; empty → "Not selected for this role."). The candidate, the owner and the company's admin read it as `rejectionReason`.
+- **The daily apply limit counts only applications that were saved:** one that fails after it was counted is given back (`lib/rateLimit.ts → refund`).
+- **Keeping other screens current (client):** there is no push. The bell polls every 60 s; a notice that wasn't in the last answer invalidates every hiring query (`invalidateHiringScreens`), and the application queries refetch on window focus once older than 30 s. A confirmed move still inside its 10-second undo is sent with `keepalive` when the tab closes or reloads (`pagehide`).
 
 The team routes (`/api/admin/users`, `/api/admin/recruiters/*`, B9) are in §9.1b.
 

@@ -49,26 +49,39 @@ export const qk = {
  * capacity, notifications, dashboards and analytics for every role — refresh
  * all of them so no screen shows a stale count.
  */
+const HIRING_KEYS = [
+  "job",
+  "jobs",
+  "recruiter-jobs",
+  "admin-jobs",
+  "job-overview",
+  "applications",
+  "my-applications",
+  "application",
+  "recruiter-applications",
+  "notifications",
+  "recruiter-analytics",
+  "job-analytics",
+  "org-analytics",
+  "recruiters",
+  "recruiter",
+  "exam-results",
+  "exam-imports",
+];
+
 export function invalidateHiring(qc: QueryClient) {
-  for (const key of [
-    "job",
-    "jobs",
-    "recruiter-jobs",
-    "admin-jobs",
-    "job-overview",
-    "applications",
-    "my-applications",
-    "application",
-    "recruiter-applications",
-    "notifications",
-    "recruiter-analytics",
-    "job-analytics",
-    "org-analytics",
-    "recruiters",
-    "recruiter",
-    "exam-results",
-    "exam-imports",
-  ]) {
+  for (const key of HIRING_KEYS) {
     qc.invalidateQueries({ queryKey: [key] });
+  }
+}
+
+/**
+ * The same, without the bell's own list — for when the bell's poll finds a new
+ * notice: somebody else changed something this user is looking at (a move, a
+ * withdrawal, a new applicant), so the open screens are read again.
+ */
+export function invalidateHiringScreens(qc: QueryClient) {
+  for (const key of HIRING_KEYS) {
+    if (key !== "notifications") qc.invalidateQueries({ queryKey: [key] });
   }
 }

@@ -14,7 +14,14 @@ import { checkMove, isOpenKind, stageInfo, APPLIED_STAGE_ID } from "@shared/pipe
 import { scoreJobMatch } from "@shared/scoring.js";
 import type { Application as ApiApplication, PipelineStage as ApiStage, ResumeFile, StageEvent } from "@shared/types/index.js";
 import { DECLINED_STAGE_ID, REJECTED_STAGE_ID, WITHDRAWN_STAGE_ID } from "@shared/types/index.js";
-import { APPLICATIONS_PER_DAY, DECLINE_REASON_MAX, type ApplyBody, type MoveBody } from "@shared/validation/jobs.js";
+import {
+  APPLICATIONS_PER_DAY,
+  DECLINE_REASON_MAX,
+  DEFAULT_REJECTION_REASON,
+  REJECTION_REASON_MAX,
+  type ApplyBody,
+  type MoveBody,
+} from "@shared/validation/jobs.js";
 import type { Application, Resume, StageEvent as EventRow } from "../generated/prisma/client.js";
 import type { Db } from "../lib/accounts.js";
 import { prisma } from "../lib/db.js";
@@ -22,7 +29,7 @@ import { enums } from "../lib/enums.js";
 import { HttpError } from "../lib/errors.js";
 import { newId } from "../lib/ids.js";
 import { notify } from "../lib/notify.js";
-import { spend, type LimitRule } from "../lib/rateLimit.js";
+import { refund, spend, type LimitRule } from "../lib/rateLimit.js";
 import { storage } from "../lib/storage.js";
 import type { Actor } from "../middleware/requireAuth.js";
 import {
@@ -243,6 +250,7 @@ export async function applyToJob(actor: Actor, body: ApplyBody): Promise<ApiAppl
 
   const picked = await resumeForApply(actor, body.resumeKey);
   const id = newId("application");
+  let counted = false;
   try {
     await spend(
       [[applyKey(actor.id), APPLY_RULE]],
@@ -253,6 +261,7 @@ export async function applyToJob(actor: Actor, body: ApplyBody): Promise<ApiAppl
           "Come back tomorrow to apply to more jobs."
         )
     );
+    counted = true;
     await prisma.$transaction(async (tx) => {
       // Many candidates may apply at once, but never in the middle of a close.
       await lockJobShared(tx, job.id);
@@ -342,6 +351,8 @@ export async function applyToJob(actor: Actor, body: ApplyBody): Promise<ApiAppl
   } catch (err) {
     // Nothing was saved: don't leave the copy behind.
     if (picked.copiedKey) await storage().delete(picked.copiedKey).catch(() => undefined);
+    // …and it doesn't use up one of today's applications (owner decision 2026-10-03).
+    if (counted) await refund(applyKey(actor.id), APPLY_RULE).catch(() => undefined);
     // Two submits at the same moment: the database lets one through.
     if ((err as { code?: string }).code === "P2002") throw alreadyApplied();
     throw err;
@@ -443,7 +454,9 @@ export async function updateApplicationStage(actor: Actor, id: string, body: Mov
       id,
       toPipeline(job.stages),
       body.stageId,
-      rejected ? { rejectionReason: "Not selected for this role." } : {}
+      // The recruiter's own words when given (owner decision 2026-10-03); the
+      // candidate, the owner and the company's admin read them.
+      rejected ? { rejectionReason: body.reason?.trim().slice(0, REJECTION_REASON_MAX) || DEFAULT_REJECTION_REASON } : {}
     );
     await notify(
       tx,

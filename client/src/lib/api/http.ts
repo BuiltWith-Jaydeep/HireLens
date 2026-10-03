@@ -20,6 +20,9 @@ export interface HttpOptions {
    *  answer for the form, not an ended session. */
   auth?: boolean;
   signal?: AbortSignal;
+  /** Let the request finish after the page is gone (a save sent while the
+   *  tab is closing). */
+  keepalive?: boolean;
 }
 
 /** The server's error body (phases.md §1 rule 10). */
@@ -64,6 +67,7 @@ async function request<T>(method: string, path: string, body: unknown, options: 
       headers: body === undefined ? { Accept: "application/json" } : { Accept: "application/json", "Content-Type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: options.signal,
+      ...(options.keepalive ? { keepalive: true } : {}),
     });
   } catch (err) {
     if (err instanceof DOMException && err.name === "AbortError") throw err;

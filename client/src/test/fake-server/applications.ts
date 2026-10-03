@@ -8,7 +8,12 @@ import type { Application, ApplicationRecord, Evaluation, Job, ResumeFile, User 
 import { DECLINED_STAGE_ID, WITHDRAWN_STAGE_ID } from "@shared/types";
 import { checkMove, isOpenKind, stageInfo, APPLIED_STAGE_ID } from "@shared/pipeline";
 import { scoreJobMatch } from "@shared/scoring";
-import { APPLICATIONS_PER_DAY, DECLINE_REASON_MAX } from "@shared/validation/jobs";
+import {
+  APPLICATIONS_PER_DAY,
+  DECLINE_REASON_MAX,
+  DEFAULT_REJECTION_REASON,
+  REJECTION_REASON_MAX,
+} from "@shared/validation/jobs";
 import { ApiError, clone, nextId } from "../../lib/api/client";
 import type { ApplyInput } from "../../lib/api/applications";
 import { companyAdmins, findCompany, moveRecord, notify, syncCapacity, toApplication, toCandidateApplication } from "../../lib/api/internal";
@@ -237,7 +242,9 @@ export function fakeUpdateApplicationStage(
   }
 
   const info = moveRecord(app, job, body.stageId);
-  if (info.kind === "rejected") app.rejectionReason = "Not selected for this role.";
+  if (info.kind === "rejected") {
+    app.rejectionReason = body.reason?.trim().slice(0, REJECTION_REASON_MAX) || DEFAULT_REJECTION_REASON;
+  }
   notify(
     app.candidateId,
     "stage-change",

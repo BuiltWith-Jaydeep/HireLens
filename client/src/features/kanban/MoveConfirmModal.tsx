@@ -7,7 +7,7 @@
 import { useState } from "react";
 import { Button, Modal, TextAreaField } from "../../components/ui";
 import { WarningIcon } from "../../components/ui/icons";
-import { DECLINE_REASON_MAX } from "../../lib/api";
+import { DECLINE_REASON_MAX, DEFAULT_REJECTION_REASON, REJECTION_REASON_MAX } from "../../lib/api";
 import type { CapacityState } from "@shared/pipeline";
 import type { Application, StageInfo } from "@shared/types";
 
@@ -16,7 +16,7 @@ interface MoveConfirmModalProps {
   target: StageInfo;
   capacity: CapacityState;
   onCancel: () => void;
-  /** `reason` is only given for a move to Offer declined. */
+  /** `reason` is given for a move to Rejected or to Offer declined. */
   onConfirm: (reason?: string) => void;
 }
 
@@ -24,6 +24,8 @@ export function MoveConfirmModal({ app, target, capacity, onCancel, onConfirm }:
   const [reason, setReason] = useState("");
   const toFinal = target.kind === "final";
   const toDeclined = target.kind === "declined";
+  const toRejected = target.kind === "rejected";
+  const reasonMax = toRejected ? REJECTION_REASON_MAX : DECLINE_REASON_MAX;
   const after = capacity.confirmed + 1;
   const overAfter = toFinal && after > capacity.vacancies;
 
@@ -46,7 +48,7 @@ export function MoveConfirmModal({ app, target, capacity, onCancel, onConfirm }:
           </Button>
           <Button
             variant={toFinal ? "primary" : "danger"}
-            onClick={() => onConfirm(toDeclined ? reason : undefined)}
+            onClick={() => onConfirm(toDeclined || toRejected ? reason : undefined)}
           >
             {toFinal ? `Move to ${target.name}` : toDeclined ? "Mark offer declined" : "Reject candidate"}
           </Button>
@@ -75,13 +77,14 @@ export function MoveConfirmModal({ app, target, capacity, onCancel, onConfirm }:
           You'll have 10 seconds to undo before it's saved.
         </p>
 
-        {toDeclined && (
+        {(toDeclined || toRejected) && (
           <TextAreaField
             label="Reason (optional)"
             rows={3}
             value={reason}
-            maxLength={DECLINE_REASON_MAX}
-            count={{ value: reason.length, max: DECLINE_REASON_MAX }}
+            maxLength={reasonMax}
+            count={{ value: reason.length, max: reasonMax }}
+            hint={toRejected ? `${app.candidateName} will see this. Left empty, they see "${DEFAULT_REJECTION_REASON}"` : undefined}
             onChange={(e) => setReason(e.target.value)}
           />
         )}

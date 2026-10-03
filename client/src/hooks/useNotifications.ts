@@ -10,17 +10,28 @@ import {
   markNotificationsUnread,
 } from "../lib/api";
 import type { AppNotification } from "@shared/types";
-import { qk } from "./queryKeys";
+import { invalidateHiringScreens, qk } from "./queryKeys";
 
 /** The bell asks the server for new notices this often (owner decision, B8). */
 export const NOTIFICATIONS_REFETCH_MS = 60_000;
 
 export function useNotifications(userId: string | undefined) {
+  const qc = useQueryClient();
+  const queryKey = qk.notifications(userId ?? "");
   return useQuery({
-    queryKey: qk.notifications(userId ?? ""),
-    queryFn: () => getNotifications(),
+    queryKey,
+    queryFn: async () => {
+      const next = await getNotifications();
+      // A notice that wasn't in the last answer means somebody else changed
+      // something (a move, a withdrawal, a new applicant): the open hiring
+      // screens are read again, so they catch up within one poll.
+      const seen = qc.getQueryData<AppNotification[]>(queryKey);
+      if (seen && next.some((n) => !seen.some((s) => s.id === n.id))) invalidateHiringScreens(qc);
+      return next;
+    },
     enabled: Boolean(userId),
     refetchInterval: NOTIFICATIONS_REFETCH_MS,
+    refetchOnWindowFocus: true,
   });
 }
 
