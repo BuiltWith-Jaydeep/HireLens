@@ -5,6 +5,7 @@
 //   2. only after the password matched is the account's state revealed.
 import { createHash, randomBytes } from "node:crypto";
 import type { LoginInput } from "@shared/validation/auth.js";
+import { TEMP_PASSWORD_DAYS } from "@shared/validation/platform.js";
 import { companyIsDisabled, findLiveUserByEmail, type UserWithCompany } from "../lib/accounts.js";
 import { tryIssueCode } from "../lib/codes.js";
 import { prisma } from "../lib/db.js";
@@ -152,6 +153,15 @@ export async function login(input: LoginInput, ip: string): Promise<UserWithComp
 
   // An invited recruiter proves their email and picks a password first.
   if (user.status === "invited") {
+    // A temporary password nobody used in time is dead: the admin issues a new one.
+    const issued = user.tempPasswordIssuedAt;
+    if (issued && Date.now() - issued.getTime() > TEMP_PASSWORD_DAYS * 86_400_000) {
+      throw new HttpError(
+        403,
+        "Your temporary password has expired.",
+        "Ask your company's HireLens admin to reset your password — you'll get a new temporary one."
+      );
+    }
     const token = randomBytes(32).toString("hex");
     const now = new Date();
     await prisma.setupTicket.create({

@@ -6,6 +6,7 @@
 
 import { z } from "zod";
 import { COMPANY_SIZES } from "../types/company.js";
+import { createRecruiterSchema } from "./formSchemas.js";
 import { CONTROL_EXCEPT_NEWLINES, line } from "./signup.js";
 import { uploadKey } from "./upload.js";
 
@@ -106,3 +107,43 @@ export const NOTIFICATION_PAGE = 100;
 export const notificationIdsSchema = z.object({
   ids: z.array(z.string().min(1).max(100), { error: "Choose the notifications." }).max(NOTIFICATION_PAGE, "That is too many at once."),
 });
+
+// ------------------------------------------------------- team management ---
+
+/** A temporary password (Create recruiter, Reset password) works this long. */
+export const TEMP_PASSWORD_DAYS = 7;
+/** Recruiter accounts one admin may create in an hour (each one sends an email). */
+export const RECRUITER_CREATES_PER_HOUR = 20;
+/** User management lists the whole team plus the newest candidates only. */
+export const USERS_CANDIDATE_PAGE = 200;
+
+/** POST /api/admin/recruiters · PATCH /api/admin/recruiters/:id — the form's
+ *  own rules; the role and the company are never part of the body. */
+export const recruiterInputSchema = z.object({
+  name: createRecruiterSchema.shape.name.refine((v) => !CONTROL_EXCEPT_NEWLINES.test(v), "That contains characters we can't accept."),
+  email: z
+    .string({ error: "Enter a work email address." })
+    .trim()
+    .toLowerCase()
+    .min(1, "Enter a work email address.")
+    .max(254, "That email address is too long.")
+    .regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, "That doesn't look like a valid email address."),
+  designation: line(60, "Enter the designation.").optional(),
+  phone: z
+    .string()
+    .trim()
+    .max(20, "Enter a 10-digit mobile number.")
+    .refine((v) => v === "" || (/^[0-9+\-\s()]+$/.test(v) && v.replace(/\D/g, "").length >= 10), "Enter a 10-digit mobile number.")
+    .optional(),
+});
+export type RecruiterInputBody = z.infer<typeof recruiterInputSchema>;
+
+/** PATCH /api/admin/users/:id/status */
+export const userStatusSchema = z.object({
+  status: z.enum(["active", "disabled"], { error: "Choose active or disabled." }),
+  reassignToId: z.string().min(1).max(100).optional(),
+});
+export type UserStatusBody = z.infer<typeof userStatusSchema>;
+
+/** DELETE /api/admin/recruiters/:id?reassignTo= */
+export const reassignQuerySchema = z.object({ reassignTo: z.string().min(1).max(100).optional() });

@@ -169,11 +169,11 @@
 - **Purpose:** the company's hiring team — created here, or approved here after they sign up.
 - **Access requests tab** (`?tab=requests`, count in the tab): one card per verified request — name, designation, email (✓ verified), mobile, website and LinkedIn they typed, the company they typed, "Matched by website / name / LinkedIn", expiry, and the **flags** (⚠ same name / mobile / LinkedIn as a colleague, Gmail address, found by name only, shared host…; ℹ info). **Approve** (confirm repeats the warnings) / **Reject** (reason 5–300 chars, required, emailed; closing with typed text asks "Discard?"). Empty state: "No one is waiting".
 - **Structure:** recruiter table (name, email, company, status, active jobs) → **Create recruiter** (name, email, company, designation, phone) → a **temporary password is shown once** (copy button) → per-recruiter actions: **Edit**, **Reset password** (new temp password shown once), **Disable / Enable**, **Delete**. Detail page: profile, status, their jobs, the same actions.
-- **Rules:** Create has **no Company field** (always the admin's company). A disabled recruiter can't log in. **Disable and delete** are blocked until every non-closed job (published, closing **and draft**) is moved to another **active** recruiter of the company (only those are offered; the receiver is notified). Closed jobs stay as history. Reset password → invited again (email code + own password at next login).
+- **Rules:** Create has **no Company field** (always the admin's company). A disabled recruiter can't log in. **Disable and delete** are blocked until every non-closed job (published, closing **and draft**) is moved to another **active** recruiter of the company (only those are offered; the receiver is notified). Closed jobs stay as history. Reset password → invited again (email code + own password at next login). **On the server since B9:** the temporary password is shown once (HireLens keeps only a hash and never emails it) and works for 7 days; a reset or a disable signs the recruiter out at once and emails them; pending signups are not on this page (Access requests).
 - **UX/states:** inline validation; human error on duplicate email; confirm modals; list loading/empty/error. (Admins are never created here.)
 
 ### 15a. User Management — 🛡️ Admin (`/admin/users`) — own company only
-- All users (candidates + recruiters + admins) with search and role/status filters; disable / enable (admins can't be disabled here). Also has a **Create recruiter** button (same form + one-time temporary password as the Recruiters page); recruiter rows open the recruiter's page.
+- All users (candidates + recruiters + admins) with search and role/status filters; disable / enable (admins can't be disabled here). Also has a **Create recruiter** button (same form + one-time temporary password as the Recruiters page); recruiter rows open the recruiter's page. **On the server since B9:** the whole team plus the **newest 200** candidates who applied to the company's jobs; a candidate row shows name, email, status and joined date only; a signup that hasn't verified its email yet is not listed.
 
 ### 15b. Jobs + Job detail — 🛡️ Admin (`/admin/jobs`, `/admin/jobs/:id`)
 - **Jobs:** every job in the org, any status, with owner, applicants and capacity; search + status/owner filters; *closing* jobs flagged.
@@ -185,7 +185,7 @@
 
 ### 15e. Audit log — 🛡️ Admin (`/admin/audit`) and 👑 (`/super/audit`)
 - Searchable list: when · summary · actor + role badge · action code. Admin: own company only; super-admin: all. Empty: "No actions recorded yet".
-- **On the server since B8** (`GET /api/audit?q=`): the newest 200 rows; the search box is sent as `q` and matches the summary, the actor's name or the action code, ignoring case. Rows from still-mocked screens (creating / editing / deleting recruiters, reassigning jobs — B9) are not in it yet.
+- **On the server since B8** (`GET /api/audit?q=`): the newest 200 rows; the search box is sent as `q` and matches the summary, the actor's name or the action code, ignoring case. Since B9 it also holds creating / editing / resetting / disabling / deleting recruiters and job reassignments.
 
 ### 15f. Super-admin — 👑 (`/super/*`, amber accent, reached only through the hidden gate)
 - **Overview:** waiting-requests banner, tiles (active / waiting / disabled companies, published jobs), people by role — counts only.
@@ -196,7 +196,7 @@
 
 ### 15c. Admin Notifications — 🛡️ Admin (`/admin/notifications`)
 - **Access requests**, close requests (and withdrawals of them), capacity reached, candidate selected (final stage), jobs reassigned — only for the admin's own company.
-- **Real since B8:** a recruiter asked to join · the company was approved (+ "N recruiters are waiting") · a name / website / LinkedIn change was approved or rejected · the company was enabled again. The hiring ones follow with B9–B11.
+- **Real since B8:** a recruiter asked to join · the company was approved (+ "N recruiters are waiting") · a name / website / LinkedIn change was approved or rejected · the company was enabled again. **Since B9:** jobs reassigned to a recruiter. The other hiring ones follow with B10–B11.
 
 ### 16. 404 / Not Found — 🌐 Public
 - **Purpose:** graceful dead-end recovery.

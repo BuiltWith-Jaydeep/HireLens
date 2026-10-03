@@ -2,23 +2,21 @@ import { fakeAccountStatus } from "../../test/fake-server/auth";
 import { setFakeSession } from "../../test/fake-server/session";
 import { db } from "./store";
 import { describe, expect, it } from "vitest";
-import {
-  createRecruiter,
-  deleteRecruiter,
-  getAllJobs,
-  getProfile,
-  getRecruiter,
-  getRecruiters,
-  getUsers,
-  rescoreResume,
-  resetRecruiterPassword,
-  setUserStatus,
-  updateRecruiter,
-  updateResume,
-  uploadResume,
-  acceptUpload,
-} from "./index";
+import * as api from "./index";
+import { getAllJobs, getProfile, rescoreResume, updateResume, uploadResume, acceptUpload } from "./index";
 import { notificationsOf } from "../../test/fixtures";
+import { withActor } from "../../test/withActor";
+
+// Team management is on the server since B9: the adapters take no actor. The
+// first argument here becomes the fake server's session (test/withActor.ts).
+const createRecruiter = withActor(api.createRecruiter);
+const deleteRecruiter = withActor(api.deleteRecruiter);
+const resetRecruiterPassword = withActor(api.resetRecruiterPassword);
+const setUserStatus = withActor(api.setUserStatus);
+const updateRecruiter = withActor(api.updateRecruiter);
+const getRecruiter = withActor(api.getRecruiter);
+const getRecruiters = withActor(api.getRecruiters);
+const getUsers = withActor(api.getUsers);
 
 const input = { name: "Raj Patel", email: "raj@hirelens.com", designation: "Recruiter", phone: "9876543210" };
 const NEHA = "u-admin-1"; // HireLens Labs (co-1)
@@ -112,6 +110,40 @@ describe("company admin → recruiter management (UML 3.2.6, company-scoped)", (
     // job-1, job-2, job-5 and the exam demo job-8.
     expect(amit.jobCounts).toMatchObject({ published: 4, draft: 1 });
     expect(amit.atCapacity).toBe(1); // job-5 at 3/3
+  });
+});
+
+describe("B9 rules the fake server shares with the real one", () => {
+  it("a rejected or never-verified signup holding the email is closed; a request waiting here is approved instead", async () => {
+    // Nikhil (u-rec-7) is waiting to join HireLens Labs.
+    await expect(createRecruiter(NEHA, { ...input, email: "nikhil@hirelens.com" })).rejects.toThrow(/request to join your company/);
+    db.users.find((u) => u.id === "u-rec-7")!.status = "rejected";
+    const { user } = await createRecruiter(NEHA, { ...input, email: "nikhil@hirelens.com" });
+    expect(user.status).toBe("invited");
+    expect(await fakeAccountStatus("u-rec-7")).toBe("deleted");
+  });
+
+  it("a password reset while disabled leads to setup when the account is enabled again", async () => {
+    await resetRecruiterPassword(NEHA, "u-rec-4"); // Farhan is disabled
+    expect(await fakeAccountStatus("u-rec-4")).toBe("disabled");
+    expect((await setUserStatus(NEHA, "u-rec-4", "active")).status).toBe("invited");
+  });
+
+  it("someone still in Access requests is not reachable through the recruiter routes", async () => {
+    await expect(getRecruiter(NEHA, "u-rec-7")).rejects.toThrow(/couldn't find/);
+    await expect(resetRecruiterPassword(NEHA, "u-rec-7")).rejects.toThrow(/couldn't find/);
+    await expect(deleteRecruiter(NEHA, "u-rec-7")).rejects.toThrow(/couldn't find/);
+    await expect(setUserStatus(NEHA, "u-rec-7", "disabled")).rejects.toThrow(/access request is still open/);
+  });
+
+  it("another company's admin and a candidate who never applied here are just 'not found'", async () => {
+    await expect(setUserStatus(NEHA, "u-admin-2", "disabled")).rejects.toThrow(/couldn't find/);
+    await expect(setUserStatus(RITU, "u-cand-1", "disabled")).rejects.toThrow(/couldn't find/);
+  });
+
+  it("User management shows a candidate's name, email and status only", async () => {
+    const priya = (await getUsers(NEHA)).find((u) => u.id === "u-cand-1")!;
+    expect(Object.keys(priya).sort()).toEqual(["createdAt", "email", "id", "name", "role", "status"]);
   });
 });
 

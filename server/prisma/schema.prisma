@@ -211,6 +211,9 @@ model User {
   designation     String?
   linkedIn        String?
   emailVerifiedAt DateTime?  @db.Timestamptz(3)
+  /// When the admin issued the temporary password an invited recruiter logs in
+  /// with (B9). It works for TEMP_PASSWORD_DAYS; null once they chose their own.
+  tempPasswordIssuedAt DateTime? @db.Timestamptz(3)
   /// Bumped on disable, delete, password reset or company disable → every
   /// session issued before is refused (B5).
   tokenVersion    Int        @default(0)

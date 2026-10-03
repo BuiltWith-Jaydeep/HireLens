@@ -1,5 +1,5 @@
 // Shows a generated temporary password ONCE (UML 3.2.6): the admin shares it
-// with the recruiter, and it stays valid until the recruiter changes it.
+// with the recruiter. It works for 7 days, or until the recruiter sets their own.
 
 import { useState } from "react";
 import { Button, Modal } from "../../components/ui";
@@ -58,8 +58,9 @@ export function TempPasswordModal({ title, name, email, password, onClose }: Tem
           <span className="mt-0.5 shrink-0" style={{ color: "var(--warning)" }}>
             <WarningIcon size={14} aria-hidden />
           </span>
-          This is the only time it's shown. It stays valid until they change it.
-          Frontend phase: nothing is emailed and no password is actually stored.
+          This is the only time it's shown — HireLens keeps no copy and never
+          emails it. It works for 7 days; at their first login they confirm
+          their email with a code and choose their own password.
         </p>
       </div>
     </Modal>

@@ -79,6 +79,29 @@ export async function loadLookups(): Promise<MatchingLookups> {
 const cooldownEnd = (from: Date, hours: number) => from.getTime() + hours * 3_600_000;
 
 /**
+ * A signup whose owner never proved the address: close it, so the email is
+ * free again. False when `existing` is anything else (nothing is changed).
+ */
+export async function closeUnverifiedSignup(
+  tx: Db,
+  existing: Pick<User, "id" | "role" | "status" | "emailVerifiedAt">,
+  req: Awaited<ReturnType<typeof latestSignupRequest>>
+): Promise<boolean> {
+  const unverified =
+    (existing.status === "pending" && req?.status === "unverified") ||
+    (existing.role === "candidate" && !existing.emailVerifiedAt);
+  if (!unverified) return false;
+  if (req && req.status === "unverified") {
+    await tx.accessRequest.update({ where: { id: req.id }, data: { status: "expired" } });
+    if (req.kind === "company_registration") {
+      await tx.company.updateMany({ where: { id: req.companyId, status: "pending" }, data: { status: "rejected" } });
+    }
+  }
+  await tx.user.update({ where: { id: existing.id }, data: { deletedAt: new Date() } });
+  return true;
+}
+
+/**
  * One email = one account, across every role. A rejected signup frees its
  * email after the cooldown; an UNVERIFIED signup can simply be started again
  * (its owner never proved the address, so nothing is lost).
@@ -102,19 +125,7 @@ async function claimEmail(tx: Db, email: string, rejectCooldownHours: number): P
     await tx.user.update({ where: { id: existing.id }, data: { deletedAt: now } });
     return;
   }
-  const unverifiedSignup =
-    (existing.status === "pending" && req?.status === "unverified") ||
-    (existing.role === "candidate" && !existing.emailVerifiedAt);
-  if (unverifiedSignup) {
-    if (req && req.status === "unverified") {
-      await tx.accessRequest.update({ where: { id: req.id }, data: { status: "expired" } });
-      if (req.kind === "company_registration") {
-        await tx.company.updateMany({ where: { id: req.companyId, status: "pending" }, data: { status: "rejected" } });
-      }
-    }
-    await tx.user.update({ where: { id: existing.id }, data: { deletedAt: now } });
-    return;
-  }
+  if (await closeUnverifiedSignup(tx, existing, req)) return;
   throw new HttpError(
     409,
     existing.role === "candidate"

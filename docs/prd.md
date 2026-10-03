@@ -176,11 +176,11 @@ A **Kanban board** is the visual version — each stage is a column, each candid
 | Admin Dashboard | Must | Company analytics + "needs your attention" (recruiters waiting for approval, jobs awaiting their close, capacity reached) |
 | Jobs (`/admin/jobs`) | Must | Every job in the org, any status, with owner, applicants, capacity; search + filters |
 | Job detail (`/admin/jobs/:id`) | Must | Read-only pipeline board + evaluations; **Finalize close** (keep-all / pick-exactly-N choice when over capacity) |
-| Recruiters (`/admin/recruiters`) | Must | **Team** tab: recruiter list; create (temporary password shown once), edit, reset password, disable/enable, delete with reassignment. **Access requests** tab: verified signups asking to join, with warnings; approve / reject with a reason |
+| Recruiters (`/admin/recruiters`) | Must | **Team** tab: recruiter list; create (temporary password shown once, valid 7 days), edit, reset password, disable/enable, delete with reassignment. **Access requests** tab: verified signups asking to join, with warnings; approve / reject with a reason |
 | Company profile (`/admin/company`) | Must | Logo, industry, size, city, founded, about (saved at once); name/website/LinkedIn via a change request HireLens approves |
 | Audit log (`/admin/audit`) | Should | The company's approvals, account and profile changes |
 | Recruiter detail (`/admin/recruiters/:id`) | Should | One recruiter's profile, status, jobs and actions |
-| User Management | Must | The company's team + candidates who applied to its jobs (read-only); search/filter; disable/enable recruiters |
+| User Management | Must | The company's team + the newest 200 candidates who applied to its jobs (read-only: name, email, status); search/filter; disable/enable recruiters |
 | Org Analytics | Should | Aggregated charts (Recharts) across the org |
 | Notifications | Must | Access requests, close requests, capacity reached, hires, reassignment |
 

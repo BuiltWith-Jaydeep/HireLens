@@ -66,6 +66,8 @@ export type EmailKind =
   | "request-expired"
   | "access-requested"
   | "recruiter-invited"
+  | "account-disabled"
+  | "password-reset"
   | "company-disabled"
   | "company-change-decided";
 

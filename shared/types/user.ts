@@ -1,4 +1,5 @@
 import type { ResumeWarning } from "../validation/upload.js";
+import type { JobStatus } from "./job.js";
 
 export type { ResumeWarning };
 
@@ -55,6 +56,29 @@ export interface User {
   emailVerifiedAt?: string | null;
   /** Soft delete (UML): the row stays for history, hidden from lists. */
   deletedAt?: string | null;
+}
+
+/** A recruiter on the company admin's team screens, with their job load. */
+export interface RecruiterSummary extends User {
+  jobCounts: Record<JobStatus, number>;
+  /** Published/closing jobs whose confirmed count reached the vacancies. */
+  atCapacity: number;
+  applicants: number;
+}
+
+/** What the admin types. The company is always the admin's own. */
+export interface CreateRecruiterInput {
+  name: string;
+  email: string;
+  phone?: string;
+  designation?: string;
+}
+
+export interface RecruiterWithPassword {
+  user: User;
+  /** Shown to the admin ONCE. The server stores only its bcrypt hash; it stops
+   *  working after TEMP_PASSWORD_DAYS or when the recruiter chooses their own. */
+  temporaryPassword: string;
 }
 
 /** Candidate-only profile extension (Profile / Resume page). */

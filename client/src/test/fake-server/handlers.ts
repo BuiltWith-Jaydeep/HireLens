@@ -49,6 +49,16 @@ import {
 } from "./notifications";
 import { fakeCreateTemplate, fakeDeleteTemplate, fakeGetTemplates, fakeUpdateTemplate } from "./templates";
 import {
+  fakeCreateRecruiter,
+  fakeDeleteRecruiter,
+  fakeGetRecruiter,
+  fakeGetRecruiters,
+  fakeGetUsers,
+  fakeResetRecruiterPassword,
+  fakeSetUserStatus,
+  fakeUpdateRecruiter,
+} from "./team";
+import {
   FAKE_STORAGE,
   fakeConfirm,
   fakeDiscard,
@@ -150,7 +160,7 @@ export const uploadHandlers: HttpHandler[] = [
     return respond(() => fakeFileUrl(requireFakeSession().id, key, url.searchParams.get("download") === "1"));
   }),
 ];
-// B5 (account status) · B6 · B9 · B13
+// B5 (account status) · B6 · B13
 export const userHandlers: HttpHandler[] = [
   http.get(`${API}/me/account-status`, () => respond(() => ({ status: fakeAccountStatus(requireFakeSession().id) }))),
   http.get(`${API}/me/profile`, () => respond(() => fakeGetProfile(requireFakeSession().id))),
@@ -177,6 +187,30 @@ export const accessHandlers: HttpHandler[] = [
     const { reason } = await bodyOf(request);
     return respond(() => fakeRejectRecruiterRequest(me(), idOf(params), reason));
   }),
+];
+// B9 — the company admin's team.
+export const teamHandlers: HttpHandler[] = [
+  http.get(`${API}/admin/users`, () => respond(() => fakeGetUsers(me()))),
+  http.patch(`${API}/admin/users/:id/status`, async ({ params, request }) => {
+    const { status, reassignToId } = await anyBodyOf(request);
+    return respond(() => fakeSetUserStatus(me(), idOf(params), status, reassignToId));
+  }),
+  http.get(`${API}/admin/recruiters`, () => respond(() => fakeGetRecruiters(me()))),
+  http.post(`${API}/admin/recruiters`, async ({ request }) => {
+    const input = await anyBodyOf(request);
+    return respond(() => fakeCreateRecruiter(me(), input as Parameters<typeof fakeCreateRecruiter>[1]), 201);
+  }),
+  http.get(`${API}/admin/recruiters/:id`, ({ params }) => respond(() => fakeGetRecruiter(me(), idOf(params)))),
+  http.patch(`${API}/admin/recruiters/:id`, async ({ params, request }) => {
+    const input = await anyBodyOf(request);
+    return respond(() => fakeUpdateRecruiter(me(), idOf(params), input as Parameters<typeof fakeUpdateRecruiter>[2]));
+  }),
+  http.post(`${API}/admin/recruiters/:id/reset-password`, ({ params }) =>
+    respond(() => fakeResetRecruiterPassword(me(), idOf(params)))
+  ),
+  http.delete(`${API}/admin/recruiters/:id`, ({ params, request }) =>
+    respond(() => fakeDeleteRecruiter(me(), idOf(params), new URL(request.url).searchParams.get("reassignTo") ?? undefined))
+  ),
 ];
 export const companyHandlers: HttpHandler[] = [
   http.get(`${API}/admin/company`, () => respond(() => fakeGetMyCompany(me()))),
@@ -250,6 +284,7 @@ export const handlers: HttpHandler[] = [
   ...uploadHandlers,
   ...userHandlers,
   ...accessHandlers,
+  ...teamHandlers,
   ...companyHandlers,
   ...superadminHandlers,
   ...templateHandlers,

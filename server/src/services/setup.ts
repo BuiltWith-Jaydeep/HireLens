@@ -65,6 +65,7 @@ export async function completeSetup(input: SetupInput): Promise<UserWithCompany>
         passwordHash,
         status: "active",
         emailVerifiedAt: new Date(),
+        tempPasswordIssuedAt: null,
         // Anything issued before the password changed stops working.
         tokenVersion: { increment: 1 },
       },
