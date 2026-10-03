@@ -4,8 +4,9 @@ import { describe, expect, it } from "vitest";
 import { latestCode, refusal } from "../../test/fixtures";
 import { uploadResume } from "./upload";
 import * as api from "./index";
-import { completeAccountSetup, getJob, getProfile, registerCandidate, signInWithPassword, verifyEmail } from "./index";
+import { completeAccountSetup, getProfile, registerCandidate, signInWithPassword, verifyEmail } from "./index";
 import { withActor } from "../../test/withActor";
+import { getJob } from "../../test/hiring";
 
 // Team management takes no actor since B9: the first argument becomes the fake session.
 const createRecruiter = withActor(api.createRecruiter);

@@ -10,9 +10,10 @@ import userEvent from "@testing-library/user-event";
 import KanbanBoard from "../../pages/recruiter/KanbanBoard";
 import { PipelineBuilder } from "../jobs/PipelineBuilder";
 import { renderApp } from "../../test/render";
-import { getApplications, getExamResults } from "../../lib/api";
+import { getExamResults } from "../../lib/api";
 import { sorted, validatePipeline } from "@shared/pipeline";
 import { GLOBAL_TEMPLATES, fromTemplate } from "../../test/fixtures";
+import { getApplications } from "../../test/hiring";
 import type { PipelineStage } from "@shared/types";
 
 const board = (jobId: string) =>

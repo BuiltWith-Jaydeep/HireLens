@@ -13,15 +13,10 @@ export function useEvaluations(applicationId: string | undefined) {
   });
 }
 
-export function useAddEvaluation(
-  recruiterId: string,
-  recruiterName: string,
-  jobId: string
-) {
+export function useAddEvaluation(jobId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: EvaluationInput) =>
-      addEvaluation(input, recruiterId, recruiterName),
+    mutationFn: (input: Pick<EvaluationInput, "applicationId" | "score" | "note">) => addEvaluation(input),
     onSuccess: (evaluation) => {
       qc.invalidateQueries({ queryKey: qk.evaluations(evaluation.applicationId) });
       // The card shows the latest score, so the board must refresh too.

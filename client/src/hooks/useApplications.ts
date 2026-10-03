@@ -22,15 +22,15 @@ export function useApplications(jobId: string | undefined) {
   const viewerId = useSessionStore((s) => s.user?.id);
   return useQuery({
     queryKey: qk.applications(jobId ?? ""),
-    queryFn: () => getApplications(jobId as string, viewerId ? { id: viewerId } : null),
-    enabled: Boolean(jobId),
+    queryFn: () => getApplications(jobId as string),
+    enabled: Boolean(jobId && viewerId),
   });
 }
 
 export function useMyApplications(candidateId: string | undefined) {
   return useQuery({
     queryKey: qk.myApplications(candidateId ?? ""),
-    queryFn: () => getMyApplications(candidateId as string),
+    queryFn: () => getMyApplications(),
     enabled: Boolean(candidateId),
   });
 }
@@ -39,7 +39,7 @@ export function useMyApplications(candidateId: string | undefined) {
 export function useApplication(id: string | undefined, candidateId: string | undefined) {
   return useQuery({
     queryKey: qk.application(id ?? ""),
-    queryFn: () => getApplication(id as string, candidateId as string),
+    queryFn: () => getApplication(id as string),
     enabled: Boolean(id && candidateId),
   });
 }
@@ -47,7 +47,7 @@ export function useApplication(id: string | undefined, candidateId: string | und
 export function useRecruiterApplications(recruiterId: string | undefined) {
   return useQuery({
     queryKey: qk.recruiterApplications(recruiterId ?? ""),
-    queryFn: () => getRecruiterApplications(recruiterId as string),
+    queryFn: () => getRecruiterApplications(),
     enabled: Boolean(recruiterId),
   });
 }
@@ -78,12 +78,16 @@ export function useUpdateStage(job: Pick<Job, "id" | "pipeline"> | undefined) {
       applicationId,
       stageId,
       reason,
+      fromStageId,
     }: {
       applicationId: string;
       stageId: string;
       /** Only used for a move to Declined. */
       reason?: string;
-    }) => updateApplicationStage(applicationId, stageId, { reason }),
+      /** The stage the board showed the card in — a card somebody else moved
+       *  meanwhile is refused (409) instead of moving twice. */
+      fromStageId?: string;
+    }) => updateApplicationStage(applicationId, stageId, { reason, fromStageId }),
 
     onMutate: async ({ applicationId, stageId }) => {
       // Stop in-flight refetches from clobbering our optimistic write.
@@ -117,20 +121,20 @@ export function useUpdateStage(job: Pick<Job, "id" | "pipeline"> | undefined) {
   });
 }
 
-export function useWithdrawApplication(candidateId: string) {
+export function useWithdrawApplication() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => withdrawApplication(id, candidateId),
+    mutationFn: (id: string) => withdrawApplication(id),
     onSuccess: () => invalidateHiring(qc),
   });
 }
 
 /** The candidate turns down an offer (final stage → Declined). */
-export function useDeclineOffer(candidateId: string) {
+export function useDeclineOffer() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, reason }: { id: string; reason?: string }) =>
-      declineOffer(id, candidateId, reason),
+      declineOffer(id, reason),
     onSuccess: () => invalidateHiring(qc),
   });
 }

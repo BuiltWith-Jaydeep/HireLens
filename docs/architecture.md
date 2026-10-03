@@ -505,7 +505,7 @@ The frontend already calls these through the adapter (`scoreResume`, `updateResu
 | **General score** (0–100 + 2–3 feedback bullets), judged on the resume alone | `POST /api/resumes/score-general` (the PDF is first uploaded to B2 via a presigned URL; the request carries only its key — Vercel caps request bodies at 4.5 MB) | The candidate | On every resume upload/replace (stored on the Resume); inline in the signup wizard (preview only, not stored) |
 | **Match score** (0–100 + feedback) of the resume against one job's title, requirements and responsibilities | Computed inside `POST /api/applications` | Recruiter + admin only — **never** returned to the candidate | Once, at submission |
 
-- **Text extraction:** built in B6 with `unpdf` (`server/src/lib/files/resumePdf.ts → pdfText`) — reuse it. Empty text (scanned PDF) → the upload already carries the `scanned` warning and is stored unscored; re-scoring answers `422` "We couldn't read any text in this PDF." (The mock — now the client tests' fake server — treats files under 3 KB as a scan.)
+- **Text extraction:** built in B6 with `unpdf` (`server/src/lib/files/resumePdf.ts → pdfText`) — reuse it. Empty text (scanned PDF) → the upload already carries the `scanned` warning and is stored unscored; re-scoring answers `422` "We couldn't read any text in this PDF." (The mock — now the client tests' fake server — treats files under 3 KB as a scan.) **Owner decision 2026-10-03 (the AI plan, phases.md B13):** from B13 a PDF with no text of its own goes to Gemini vision as a fallback, so a scanned resume is scored too and keeps its badge.
 - **Is it a resume?** (owner decision 2026-10-03) Gemini also judges whether the text is a resume. A file the AI flags as **not a resume is refused and deleted** (never stored). Until then (B6) the rule-based check only warns and badges the file.
 - **Model:** `gemini-3.5-flash-lite` (from `GEMINI_MODEL`; tested 2026-09-29 with a response schema), prompt asks for strict JSON `{ "score": number, "feedback": string[] }`; validate with Zod, clamp to 0–100, keep 2–3 bullets.
 - **Rate limit:** on HTTP 429 retry **once** after a short back-off, then fail with a retryable error ("Scoring is busy — try again"). A scoring failure never blocks the upload or the application; the score is simply missing and can be re-run.
@@ -566,22 +566,33 @@ Full route table, rules and error codes: [signup-and-approval-flow.md](signup-an
 
 ### 9.2 Job lifecycle endpoints (mirrors the mock adapters)
 
-```
-POST   /api/jobs                           create (status draft | published) with pipeline + vacancies
-PATCH  /api/jobs/:id                       edit; body may carry stageMoves { removedStageId: targetStageId }
-PATCH  /api/jobs/:id/close-request         owner → status "closing"; the company's admin notified
-DELETE /api/jobs/:id/close-request         owner withdraws → "published"; the company's admin notified
-PATCH  /api/admin/jobs/:id/close           company admin finalize (own company's job); body { mode: "keep-all" } or { mode: "select", keepIds[] }
-                                            (choice required only when confirmed > vacancies)
-GET    /api/admin/jobs, /api/admin/jobs/:id
-POST   /api/admin/recruiters               → { user, temporaryPassword }  (shown once; valid 7 days) — B9, as built: §9.1b
-PATCH  /api/admin/recruiters/:id           edit;  POST …/:id/reset-password
-PATCH  /api/admin/users/:id/status         active | disabled
-DELETE /api/admin/recruiters/:id?reassignTo=… soft delete; required reassignment of every non-closed job (incl. drafts)
-                                            to an ACTIVE recruiter of the same company (same rule for disabling)
-PATCH  /api/applications/:id/stage         move rules enforced server-side; capacity notice once per crossing
-PATCH  /api/applications/:id/withdraw      candidate; record kept as Withdrawn
-```
+**As built (B10 jobs, B11 applications and evaluations — 2026-10-03).** Notes for later phases: phases.md, "As built" under Phases B10 and B11.
+
+| Route | Guard | Answers |
+|---|---|---|
+| `GET /api/jobs?q=&location=&type=&page=` | public | one page of the board — `{ items, total, page, pageSize: 24, suggestion }`; published jobs of active companies only, newest first · `400` page below 1 |
+| `GET /api/jobs/locations` | public | the distinct locations of the public jobs |
+| `GET /api/jobs/:id` | public (`optionalAuth`) | the job · `404` missing, a draft for anyone but its owner and its company's admin, a job of a company that isn't active for anyone but its own people |
+| `GET /api/jobs/mine` | `requireCompanyMember` | the signed-in recruiter's jobs, every status |
+| `POST /api/jobs` | 〃 | `201` the job (company = the recruiter's own; a draft needs only its title) · `400` the form's or the pipeline's own message · `403` not a recruiter |
+| `PATCH /api/jobs/:id` `{ input, stageMoves }` | 〃 | the job · `403` not its owner · `404` another company's · `409` closed, waiting for its close, a removed stage that still holds candidates, an exam stage with results |
+| `PATCH` · `DELETE /api/jobs/:id/close-request` | 〃 | the job (`closing` / back to `published`) · `403` not its owner · `409` wrong status |
+| `GET /api/jobs/:id/applications` | 〃 | the board — the owner recruiter or the company's admin · `404` anyone else |
+| `GET /api/admin/jobs?q=&status=&ownerId=` · `GET /api/admin/jobs/:id` | `requireCompanyAdmin` | the company's jobs with `ownerName`, `applicants`, `capacity`; the ones waiting for a close first · `404` another company's |
+| `PATCH /api/admin/jobs/:id/close` `{ choice }` | 〃 | the closed job · `400` over capacity without (or with a wrong) choice · `404` · `409` a draft, or already closed |
+| `GET /api/applications` | `requireCompanyMember` | every application of the recruiter's own jobs |
+| `GET /api/applications/mine` · `GET /api/applications/:id` | candidate | the candidate's own, without scores · `404` somebody else's |
+| `POST /api/applications` `{ jobId, coverNote?, resumeKey? }` | candidate | `201` the application · `400` no resume · `404` not their upload · `409` already applied, or the job isn't open · `429` the 11th of the day |
+| `PATCH /api/applications/:id/stage` `{ stageId, fromStageId?, reason? }` | `requireCompanyMember` | the application · `400` the move rule that was broken · `403` not the job's owner · `404` · `409` moved meanwhile |
+| `PATCH /api/applications/:id/decline` · `…/withdraw` | candidate | the application · `404` somebody else's · `409` not possible any more |
+| `GET /api/applications/:id/evaluations` | `requireCompanyMember` | newest first — the owner or the company's admin · `404` anyone else |
+| `POST /api/evaluations` `{ applicationId, score, note }` | 〃 | `201` the evaluation (writer and stage set by the server) · `400` score not 1–10 · `403` not the owner · `409` the job is closed |
+
+- **One job, one change at a time:** every write to a job, its stages or its applications first takes the job's row lock (`services/hiring.ts → lockJob`; an application takes it shared), so an edit, a move and a close never interleave and the capacity notice is counted once.
+- **Privacy:** candidate answers are built by `toCandidate` — no `matchScore`, `matchFeedback` or `latestScore`; evaluations have no candidate route at all.
+- **The board** is read in a fixed number of queries whatever its size (about 600–830 ms for 1,000 applicants on the Neon `test` branch).
+
+The team routes (`/api/admin/users`, `/api/admin/recruiters/*`, B9) are in §9.1b.
 
 ### 9.3 Exam results (mirrors `lib/api/exams.ts`)
 

@@ -7,7 +7,7 @@ import Recruiters from "./Recruiters";
 import RecruiterDetail from "./RecruiterDetail";
 import { renderApp } from "../../test/render";
 import * as api from "../../lib/api";
-import { getApplications, getJob } from "../../lib/api";
+import { getApplications, getJob } from "../../test/hiring";
 import { withActor } from "../../test/withActor";
 
 const getRecruiters = withActor(api.getRecruiters);

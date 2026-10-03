@@ -30,6 +30,31 @@ import {
   fakeUpdateCompanyProfile,
   fakeUpdateIndustry,
 } from "./platform";
+import {
+  fakeAddEvaluation,
+  fakeApplyToJob,
+  fakeDeclineOffer,
+  fakeGetApplication,
+  fakeGetApplications,
+  fakeGetEvaluations,
+  fakeGetMyApplications,
+  fakeGetRecruiterApplications,
+  fakeUpdateApplicationStage,
+  fakeWithdrawApplication,
+} from "./applications";
+import {
+  fakeCancelJobCloseRequest,
+  fakeCreateJob,
+  fakeFinalizeJobClose,
+  fakeGetAllJobs,
+  fakeGetJob,
+  fakeGetJobLocations,
+  fakeGetJobOverview,
+  fakeGetJobs,
+  fakeGetMyJobs,
+  fakeRequestJobClose,
+  fakeUpdateJob,
+} from "./jobs";
 import { respond } from "./respond";
 import {
   fakeGetSignupOptions,
@@ -273,9 +298,64 @@ export const notificationHandlers: HttpHandler[] = [
   }),
   http.patch(`${API}/notifications/:id/read`, ({ params }) => respond(() => fakeMarkNotificationRead(me(), idOf(params)))),
 ];
-export const jobHandlers: HttpHandler[] = []; // B10
-export const applicationHandlers: HttpHandler[] = []; // B11
-export const evaluationHandlers: HttpHandler[] = []; // B11
+// B10 — jobs. The board and a job's page are public; the fixed paths come
+// before `/jobs/:id` so they aren't read as an id.
+const queryOf = (request: Request) => Object.fromEntries(new URL(request.url).searchParams);
+export const jobHandlers: HttpHandler[] = [
+  http.get(`${API}/jobs`, ({ request }) => {
+    const { q, location, type, page } = queryOf(request);
+    return respond(() => fakeGetJobs({ q, location, type: type as never, page: page ? Number(page) : 1 }));
+  }),
+  http.get(`${API}/jobs/locations`, () => respond(() => fakeGetJobLocations())),
+  http.get(`${API}/jobs/mine`, () => respond(() => fakeGetMyJobs(me()))),
+  http.get(`${API}/jobs/:id/applications`, ({ params }) => respond(() => fakeGetApplications(me(), idOf(params)))),
+  http.get(`${API}/jobs/:id`, ({ params }) => respond(() => fakeGetJob(fakeSession()?.id ?? null, idOf(params)))),
+  http.post(`${API}/jobs`, async ({ request }) => {
+    const input = await anyBodyOf(request);
+    return respond(() => fakeCreateJob(me(), input as Parameters<typeof fakeCreateJob>[1]), 201);
+  }),
+  http.patch(`${API}/jobs/:id/close-request`, ({ params }) => respond(() => fakeRequestJobClose(me(), idOf(params)))),
+  http.delete(`${API}/jobs/:id/close-request`, ({ params }) => respond(() => fakeCancelJobCloseRequest(me(), idOf(params)))),
+  http.patch(`${API}/jobs/:id`, async ({ params, request }) => {
+    const { input, stageMoves } = await anyBodyOf(request);
+    return respond(() => fakeUpdateJob(me(), idOf(params), input ?? {}, stageMoves ?? {}));
+  }),
+  http.get(`${API}/admin/jobs`, ({ request }) => {
+    const { q, status, ownerId } = queryOf(request);
+    return respond(() => fakeGetAllJobs(me(), { q, status: status as never, ownerId }));
+  }),
+  http.get(`${API}/admin/jobs/:id`, ({ params }) => respond(() => fakeGetJobOverview(me(), idOf(params)))),
+  http.patch(`${API}/admin/jobs/:id/close`, async ({ params, request }) => {
+    const { choice } = await anyBodyOf(request);
+    return respond(() => fakeFinalizeJobClose(me(), idOf(params), choice ?? null));
+  }),
+];
+// B11 — applications: a candidate's own, a job's board, the moves.
+export const applicationHandlers: HttpHandler[] = [
+  http.get(`${API}/applications`, () => respond(() => fakeGetRecruiterApplications(me()))),
+  http.get(`${API}/applications/mine`, () => respond(() => fakeGetMyApplications(me()))),
+  http.post(`${API}/applications`, async ({ request }) => {
+    const input = await anyBodyOf(request);
+    return respond(() => fakeApplyToJob(me(), input as Parameters<typeof fakeApplyToJob>[1]), 201);
+  }),
+  http.get(`${API}/applications/:id/evaluations`, ({ params }) => respond(() => fakeGetEvaluations(me(), idOf(params)))),
+  http.get(`${API}/applications/:id`, ({ params }) => respond(() => fakeGetApplication(me(), idOf(params)))),
+  http.patch(`${API}/applications/:id/stage`, async ({ params, request }) => {
+    const body = await anyBodyOf(request);
+    return respond(() => fakeUpdateApplicationStage(me(), idOf(params), body as Parameters<typeof fakeUpdateApplicationStage>[2]));
+  }),
+  http.patch(`${API}/applications/:id/decline`, async ({ params, request }) => {
+    const { reason } = await bodyOf(request);
+    return respond(() => fakeDeclineOffer(me(), idOf(params), reason));
+  }),
+  http.patch(`${API}/applications/:id/withdraw`, ({ params }) => respond(() => fakeWithdrawApplication(me(), idOf(params)))),
+];
+export const evaluationHandlers: HttpHandler[] = [
+  http.post(`${API}/evaluations`, async ({ request }) => {
+    const input = await anyBodyOf(request);
+    return respond(() => fakeAddEvaluation(me(), input as Parameters<typeof fakeAddEvaluation>[1]), 201);
+  }),
+];
 export const analyticsHandlers: HttpHandler[] = []; // B12
 export const examHandlers: HttpHandler[] = []; // B14
 

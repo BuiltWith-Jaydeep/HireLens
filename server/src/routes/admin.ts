@@ -1,4 +1,4 @@
-// /api/admin — the company admin's screens (phases.md B8, team management B9). Every route here is
+// /api/admin — the company admin's screens (phases.md B8, team management B9, job oversight B10). Every route here is
 // for the admin of an ACTIVE company and is scoped to THAT company: the
 // company is the actor's own, never an id from the request.
 // Route table: docs/signup-and-approval-flow.md §16.
@@ -16,9 +16,11 @@ import {
   type RecruiterInputBody,
   type UserStatusBody,
 } from "@shared/validation/platform.js";
+import { adminJobsQuerySchema, jobCloseSchema, type AdminJobsQuery, type JobCloseBody } from "@shared/validation/jobs.js";
 import { actorOf, requireCompanyAdmin } from "../middleware/requireAuth.js";
 import { validate } from "../middleware/validate.js";
 import { getMyCompany, requestCompanyChange, updateCompanyProfile } from "../services/company.js";
+import { finalizeJobClose, getJobOverview, listCompanyJobs } from "../services/jobs.js";
 import { approveRecruiterRequest, listRecruiterRequests, rejectRecruiterRequest } from "../services/recruiterRequests.js";
 import {
   createRecruiter,
@@ -114,5 +116,25 @@ adminRouter.delete(
   async (req: Request, res: Response) => {
     await deleteRecruiter(actorOf(res), idOf(req), (req.query as { reassignTo?: string }).reassignTo);
     res.status(204).end();
+  }
+);
+
+// ----------------------------------------------------------- job oversight ---
+
+adminRouter.get("/jobs", validate({ query: adminJobsQuerySchema }), async (req: Request, res: Response) => {
+  res.json(await listCompanyJobs(actorOf(res), req.query as unknown as AdminJobsQuery));
+});
+
+adminRouter.get("/jobs/:id", validate({ params: idParamSchema }), async (req: Request, res: Response) => {
+  res.json(await getJobOverview(actorOf(res), idOf(req)));
+});
+
+// The final close: open applicants are rejected and told; over capacity the
+// admin says who stays.
+adminRouter.patch(
+  "/jobs/:id/close",
+  validate({ params: idParamSchema, body: jobCloseSchema }),
+  async (req: Request, res: Response) => {
+    res.json(await finalizeJobClose(actorOf(res), idOf(req), req.body as JobCloseBody));
   }
 );

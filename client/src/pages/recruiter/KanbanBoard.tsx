@@ -139,6 +139,8 @@ export default function KanbanBoard() {
 
 /** A confirmed final move waiting out its undo window (or being saved). */
 interface DelayedMove {
+  /** The stage the card was in when the move was confirmed. */
+  fromStageId: string;
   stageId: string;
   reason?: string;
   timer: ReturnType<typeof setTimeout> | null;
@@ -146,7 +148,6 @@ interface DelayedMove {
 }
 
 function Board({ job, apps: storedApps, examResults }: { job: Job; apps: Application[]; examResults: ExamResult[] }) {
-  const user = useSessionStore((s) => s.user);
   const qc = useQueryClient();
   const updateStage = useUpdateStage(job);
 
@@ -171,8 +172,8 @@ function Board({ job, apps: storedApps, examResults }: { job: Job; apps: Applica
       return next;
     });
   };
-  const requestClose = useRequestJobClose(user?.id ?? "");
-  const cancelClose = useCancelJobClose(user?.id ?? "");
+  const requestClose = useRequestJobClose();
+  const cancelClose = useCancelJobClose();
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [pending, setPending] = useState<{ app: Application; target: StageInfo } | null>(null);
@@ -204,7 +205,7 @@ function Board({ job, apps: storedApps, examResults }: { job: Job; apps: Applica
       toast.info("Move undone", `${app.candidateName} is back in ${app.stage.name}.`);
     });
     const timer = setTimeout(() => commit(app), UNDO_MS);
-    delayed.current.set(app.id, { stageId, reason, timer, toastId });
+    delayed.current.set(app.id, { fromStageId: app.stageId, stageId, reason, timer, toastId });
     setDelayedView((v) => ({ ...v, [app.id]: stageId }));
   };
 
@@ -213,7 +214,7 @@ function Board({ job, apps: storedApps, examResults }: { job: Job; apps: Applica
     if (!move) return;
     move.timer = null;
     updateStage.mutate(
-      { applicationId: app.id, stageId: move.stageId, reason: move.reason },
+      { applicationId: app.id, stageId: move.stageId, reason: move.reason, fromStageId: move.fromStageId },
       {
         onError: (err) => {
           const { message, action } = humanizeError(err);
@@ -233,7 +234,7 @@ function Board({ job, apps: storedApps, examResults }: { job: Job; apps: Applica
         if (!move.timer) continue;
         clearTimeout(move.timer);
         toast.dismiss(move.toastId);
-        updateApplicationStage(appId, move.stageId, { reason: move.reason })
+        updateApplicationStage(appId, move.stageId, { reason: move.reason, fromStageId: move.fromStageId })
           .catch((err) => {
             const { message, action } = humanizeError(err);
             toast.error(message, action);
@@ -247,7 +248,7 @@ function Board({ job, apps: storedApps, examResults }: { job: Job; apps: Applica
   const save = (app: Application, stageId: string) => {
     const target = stageInfo(job.pipeline, stageId);
     updateStage.mutate(
-      { applicationId: app.id, stageId },
+      { applicationId: app.id, stageId, fromStageId: app.stageId },
       {
         onSuccess: () =>
           toast.success(

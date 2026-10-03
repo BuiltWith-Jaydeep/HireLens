@@ -46,8 +46,8 @@ export default function ApplicationDetail() {
   const user = useSessionStore((s) => s.user);
   const query = useApplication(id, user?.id);
   const job = useJob(query.data?.jobId);
-  const withdraw = useWithdrawApplication(user?.id ?? "");
-  const decline = useDeclineOffer(user?.id ?? "");
+  const withdraw = useWithdrawApplication();
+  const decline = useDeclineOffer();
   const [confirming, setConfirming] = useState(false);
   const [declining, setDeclining] = useState(false);
   const [declineReason, setDeclineReason] = useState("");

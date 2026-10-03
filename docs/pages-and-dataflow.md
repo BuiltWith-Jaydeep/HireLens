@@ -35,6 +35,7 @@
   - **Empty (search/filter no match):** "No jobs match 'X'. Did you mean '…'? / Clear filters." (Rule 4).
   - **Error:** inline "Couldn't load jobs — Retry" (Rules 6/9).
   - Each section (search vs grid) degrades independently (Rule 1).
+  - **On the server since B10** (`GET /api/jobs`): **24 jobs a page with numbered pages** (Previous · 1 … 4 5 6 … 12 · Next), the page in the URL (`/jobs?page=2`) so it can be shared and Back works; search, location and type run on the server over every job (the search box waits 300 ms); "did you mean" comes from the server; a page past the end goes to the last one.
 
 ### 3. Job Detail — 🌐 Public (apply requires 🧑 login)
 - **Purpose:** full job info + entry to apply.
@@ -95,11 +96,11 @@
 
 ### 7. Apply Flow (modal or page) — 🧑 Candidate
 - **Purpose:** apply to a job with a resume.
-- **Structure:** job title header → resume upload (drag/drop or picker) → **upload progress bar** → optional cover note → "Submit application".
+- **Structure:** job title header → **which resume** (since B11: *Use the resume on my profile*, preselected · *Upload a different resume* — used for this application only; a candidate with no resume on file just uploads one, and it is saved to the profile) → resume upload (drag/drop or picker) with its **upload progress bar** → optional cover note → "Submit application".
 - **Design:** glass-strong modal; progress bar in role/brand accent.
 - **UX/states (Rules 7, 10, 12):**
   - **File validation before upload:** PDF only, max 5 MB — clear inline error if wrong ("Please upload a PDF under 5 MB").
-  - **Since B6 the file really goes to Backblaze B2** and the server checks it: refused (not a real PDF, damaged, password-protected, scripts, more than 5 pages, empty) → the reason inline; doubtful (a scan, doesn't look like a resume, several people) → **"Upload this file anyway?"** with *Upload anyway* / *Choose another file*. The application itself is still on the mock until B11.
+  - **Since B6 the file really goes to Backblaze B2** and the server checks it: refused (not a real PDF, damaged, password-protected, scripts, more than 5 pages, empty) → the reason inline; doubtful (a scan, doesn't look like a resume, several people) → **"Upload this file anyway?"** with *Upload anyway* / *Choose another file*. **On the server since B11** (`POST /api/applications`): one application per job for good (also after a withdrawal), at most 10 a day, only to a published job.
   - **Progress bar** during upload (you know how far along — Rule 12), not a bare spinner.
   - On success → confirmation + the new application appears (optimistic add is fine).
   - On failure → human error + retry (Rule 9); never silent.
@@ -326,7 +327,7 @@ UI-only state (modal open, selected filter, dragged card, current mock user) liv
 
 **Why it matters:** this is where "Notifications" as a module lives — it has no UI of its own to *create* alerts; it's driven by events from other modules (mainly stage changes).
 
-**As built (B8):** the list, the badge and mark-as-read run on the server (`GET /api/notifications`, `PATCH …/:id/read`, `POST …/read-all`, `POST …/unread`). Stage changes are still produced by the in-app mock until B11, so this scenario's notice is not in Priya's real bell yet; the events that are already real are the approval ones — e.g. Scenario "company signup": Rhea's bell shows the new registration, Kiran's shows the approval.
+**As built (B8):** the list, the badge and mark-as-read run on the server (`GET /api/notifications`, `PATCH …/:id/read`, `POST …/read-all`, `POST …/unread`). Since B11 a stage change is written by the server too, so this scenario's notice is in Priya's real bell; so are the approval ones — e.g. Scenario "company signup": Rhea's bell shows the new registration, Kiran's shows the approval.
 
 ---
 

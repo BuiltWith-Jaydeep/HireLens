@@ -3,7 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import JobForm from "./JobForm";
 import { renderApp } from "../../test/render";
-import { getApplications, getJob, getRecruiterJobs, updateApplicationStage } from "../../lib/api";
+import { getApplications, getJob, getRecruiterJobs, updateApplicationStage } from "../../test/hiring";
 import { sorted } from "@shared/pipeline";
 
 const newForm = () =>

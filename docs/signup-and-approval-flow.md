@@ -352,7 +352,7 @@ it back. Pending/rejected companies can't be disabled (review them instead).
 device, refused at login), closes its waiting recruiter requests — **those people are emailed "your
 request was closed"** (owner decision 2026-10-03; the mock closed them silently) — and writes
 `company.disabled`. Enabling emails the admin, leaves them an in-app notice and writes
-`company.enabled`. Not yet: hiding its jobs from the public board (the board is mocked until B10).
+`company.enabled`. Its jobs leave the public board too (since B10: the board lists published jobs of active companies only).
 
 ---
 
@@ -751,7 +751,7 @@ request) · `seed.guard.test.ts`.
 
 ## 23. Not built yet
 
-Everything in this document runs on the real database except what follows (login, sessions, invited setup and the gate since B5; real email, the three signups and email verification since B7; approvals, the company profile and changes, the super-admin screens, templates, the audit log and notifications since B8; an admin creating / editing / resetting / disabling / deleting recruiters and the reassignment rule of §10 since B9). Still on the in-app mock: hiding a disabled company's jobs from the board (B10). Not built: **S2** domain rule (flag only today — B17), admin transfer (B17), Turnstile
+Everything in this document runs on the real database except what follows (login, sessions, invited setup and the gate since B5; real email, the three signups and email verification since B7; approvals, the company profile and changes, the super-admin screens, templates, the audit log and notifications since B8; an admin creating / editing / resetting / disabling / deleting recruiters and the reassignment rule of §10 since B9). A disabled company's jobs leave the public board since B10. Not built: **S2** domain rule (flag only today — B17), admin transfer (B17), Turnstile
 (B18), password reset/change (B17), super-admin UI for the matching lookups and settings (B17) —
 all scheduled in [phases.md](phases.md). **Not planned** (owner, 2026-09-30): S4/S13 colleague
 vouching/notices, S6 DNS proof, S9 job reports, S11 re-verification.

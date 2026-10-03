@@ -3,8 +3,13 @@
 // States: loading skeleton grid · empty (no jobs at all) · empty (no search
 // match, with a "did you mean" recovery) · error with retry. The search/filter
 // row and the grid degrade independently (Rule 1).
+//
+// The board is paged on the server (phases.md B10): 24 jobs a page, numbered
+// pages, the page number in the URL (`/jobs?page=2`) so a page can be shared
+// and Back works. Search and filters run on the server over every job.
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useJobLocations, useJobs } from "../../hooks/useJobs";
 import { JobCard } from "../../components/shared/JobCard";
 import {
@@ -12,11 +17,11 @@ import {
   EmptyState,
   NoResultsState,
   PageHeader,
+  Pagination,
   SkeletonGrid,
   StateWrapper,
 } from "../../components/ui";
 import { BriefcaseIcon, SearchIcon } from "../../components/ui/icons";
-import { didYouMean } from "../../lib/utils/format";
 import type { JobType } from "@shared/types";
 import { JOB_TYPE_LABEL } from "@shared/types";
 
@@ -28,37 +33,64 @@ const TYPE_OPTIONS: { value: JobType | "all"; label: string }[] = [
   })),
 ];
 
+/** The search runs on the server now: wait for a pause in the typing. */
+const SEARCH_DELAY_MS = 300;
+
 export default function PublicJobList() {
+  const [params, setParams] = useSearchParams();
+  const page = Math.max(1, Number(params.get("page")) || 1);
+
   const [search, setSearch] = useState("");
+  const [query, setQuery] = useState("");
   const [location, setLocation] = useState("");
   const [type, setType] = useState<JobType | "all">("all");
 
-  const filters = useMemo(
-    () => ({ q: search, location, type }),
-    [search, location, type]
-  );
+  const goToPage = (next: number) => {
+    setParams(
+      (prev) => {
+        const out = new URLSearchParams(prev);
+        if (next <= 1) out.delete("page");
+        else out.set("page", String(next));
+        return out;
+      },
+      { replace: false }
+    );
+  };
+
+  useEffect(() => {
+    if (search === query) return;
+    const timer = setTimeout(() => {
+      setQuery(search);
+      // A new search starts at its first page.
+      goToPage(1);
+    }, SEARCH_DELAY_MS);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search, query]);
+
+  const filters = useMemo(() => ({ q: query, location, type, page }), [query, location, type, page]);
   const jobsQuery = useJobs(filters);
   // The location filter has its own query, so if it fails the grid still works.
   const locationsQuery = useJobLocations();
 
-  // Unfiltered list powers the "did you mean" corpus.
-  const allJobs = useJobs({});
-  const suggestion = useMemo(() => {
-    if (!search.trim() || jobsQuery.data?.length) return null;
-    const corpus = (allJobs.data ?? []).map(
-      (j) => `${j.title} ${j.location} ${j.company}`
-    );
-    return didYouMean(search, corpus);
-  }, [search, jobsQuery.data, allJobs.data]);
-
-  const hasFilters =
-    search.trim() !== "" || location !== "" || type !== "all";
+  const hasFilters = query.trim() !== "" || location !== "" || type !== "all";
 
   const clearFilters = () => {
     setSearch("");
+    setQuery("");
     setLocation("");
     setType("all");
+    goToPage(1);
   };
+
+  const data = jobsQuery.data;
+  const pageCount = data ? Math.ceil(data.total / data.pageSize) : 0;
+
+  // A page past the end (an old link, or jobs that closed): go to the last one.
+  useEffect(() => {
+    if (data && data.total > 0 && page > pageCount) goToPage(pageCount);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, page, pageCount]);
 
   return (
     <div className="flex flex-col gap-6">
@@ -87,7 +119,10 @@ export default function PublicJobList() {
 
         <select
           value={location}
-          onChange={(e) => setLocation(e.target.value)}
+          onChange={(e) => {
+            setLocation(e.target.value);
+            goToPage(1);
+          }}
           aria-label="Filter by location"
           className="hl-select sm:w-48"
         >
@@ -101,7 +136,10 @@ export default function PublicJobList() {
 
         <select
           value={type}
-          onChange={(e) => setType(e.target.value as JobType | "all")}
+          onChange={(e) => {
+            setType(e.target.value as JobType | "all");
+            goToPage(1);
+          }}
           aria-label="Filter by job type"
           className="hl-select sm:w-40"
         >
@@ -118,15 +156,19 @@ export default function PublicJobList() {
         isLoading={jobsQuery.isLoading}
         isError={jobsQuery.isError}
         error={jobsQuery.error}
-        data={jobsQuery.data}
+        data={data?.items}
         onRetry={() => jobsQuery.refetch()}
         loading={<SkeletonGrid count={6} />}
         empty={
           hasFilters ? (
             <NoResultsState
-              query={search || location || JOB_TYPE_LABEL[type as JobType] || ""}
-              suggestion={suggestion}
-              onSuggestionClick={(s) => setSearch(s)}
+              query={query || location || JOB_TYPE_LABEL[type as JobType] || ""}
+              suggestion={data?.suggestion ?? null}
+              onSuggestionClick={(s) => {
+                setSearch(s);
+                setQuery(s);
+                goToPage(1);
+              }}
               onClear={clearFilters}
             />
           ) : (
@@ -138,19 +180,34 @@ export default function PublicJobList() {
           )
         }
       >
-        {(jobs) => (
-          <div className="flex flex-col gap-4">
-            <p className="text-sm text-[var(--ink-2)]">
-              {jobs.length} {jobs.length === 1 ? "role" : "roles"}
-              {hasFilters ? " match your filters" : " open"}
-            </p>
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              {jobs.map((job) => (
-                <JobCard key={job.id} job={job} />
-              ))}
+        {(jobs) => {
+          const total = data?.total ?? jobs.length;
+          const first = (page - 1) * (data?.pageSize ?? jobs.length) + 1;
+          return (
+            <div className="flex flex-col gap-4">
+              <p className="text-sm text-[var(--ink-2)]">
+                {total} {total === 1 ? "role" : "roles"}
+                {hasFilters ? " match your filters" : " open"}
+                {pageCount > 1 ? ` — showing ${first}–${first + jobs.length - 1}` : ""}
+              </p>
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {jobs.map((job) => (
+                  <JobCard key={job.id} job={job} />
+                ))}
+              </div>
+              <Pagination
+                page={page}
+                pageCount={pageCount}
+                onChange={(next) => {
+                  goToPage(next);
+                  window.scrollTo({ top: 0 });
+                }}
+                label="Job results"
+                className="mt-2"
+              />
             </div>
-          </div>
-        )}
+          );
+        }}
       </StateWrapper>
     </div>
   );

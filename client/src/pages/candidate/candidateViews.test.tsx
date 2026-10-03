@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import ApplicationDetail from "./ApplicationDetail";
 import MyApplications from "./MyApplications";
 import { renderApp } from "../../test/render";
-import { getApplications } from "../../lib/api";
+import { getApplications } from "../../test/hiring";
 import { ResumeScoreCard } from "../../features/ai/ResumeScoreCard";
 import { render } from "@testing-library/react";
 

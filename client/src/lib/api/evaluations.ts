@@ -1,60 +1,23 @@
-// Evaluation endpoints — recruiter-only scoring + notes.
+// Evaluation endpoints — a recruiter's score and note. On the server since
+// phases.md B11 (server/src/services/evaluations.ts).
 //
-// ACCESS NOTE: there is deliberately NO candidate-facing read here. The
-// candidate side never fetches evaluations at all (pages-and-dataflow.md
-// Scenario C); the backend enforces this with RBAC later.
+// ACCESS NOTE: there is deliberately NO candidate-facing read here. The job's
+// owner recruiter writes; the owner and the company's admin read. Who wrote
+// an evaluation and which stage the candidate was in are set by the server.
 
 import type { Evaluation, EvaluationInput } from "@shared/types";
-import { ApiError, clone, latency, maybeFail, nextId } from "./client";
-import { db } from "./store";
+import { http } from "./http";
 
-/** GET /api/applications/:id/evaluations — recruiter view, newest first. */
-export async function getEvaluations(
-  applicationId: string
-): Promise<Evaluation[]> {
-  await latency(280, 520);
-  maybeFail("load previous evaluations", "Retry in a moment.");
-
-  const rows = db.evaluations
-    .filter((e) => e.applicationId === applicationId)
-    .sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt));
-  return clone(rows);
+/** GET /api/applications/:id/evaluations — newest first. */
+export async function getEvaluations(applicationId: string): Promise<Evaluation[]> {
+  return http.get<Evaluation[]>(`/applications/${encodeURIComponent(applicationId)}/evaluations`);
 }
 
-/** POST /api/evaluations */
-export async function addEvaluation(
-  input: EvaluationInput,
-  recruiterId: string,
-  recruiterName: string
-): Promise<Evaluation> {
-  await latency(420, 780);
-  maybeFail("save this evaluation", "Your note was kept — try saving again.");
-
-  if (input.score < 1 || input.score > 10) {
-    throw new ApiError(
-      "A score must be between 1 and 10.",
-      400,
-      "Adjust the score and save again."
-    );
-  }
-
-  const evaluation: Evaluation = {
-    id: nextId("ev"),
+/** POST /api/evaluations — the job's owner; refused once the job is closed. */
+export async function addEvaluation(input: Pick<EvaluationInput, "applicationId" | "score" | "note">): Promise<Evaluation> {
+  return http.post<Evaluation>("/evaluations", {
     applicationId: input.applicationId,
-    recruiterId,
-    recruiterName,
     score: input.score,
     note: input.note,
-    stageId: input.stageId,
-    stageName: input.stageName,
-    createdAt: new Date().toISOString(),
-  };
-  db.evaluations.unshift(evaluation);
-
-  // Keep the denormalized score on the application so Kanban cards show it
-  // without a second fetch.
-  const app = db.applications.find((a) => a.id === input.applicationId);
-  if (app) app.latestScore = input.score;
-
-  return clone(evaluation);
+  });
 }

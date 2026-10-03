@@ -1,16 +1,7 @@
 import { describe, expect, it } from "vitest";
-import {
-  getApplications,
-  getMyApplications,
-  getJob,
-  requestJobClose,
-  updateApplicationStage,
-  withdrawApplication,
-  applyToJob,
-  getApplication,
-  declineOffer,
-  finalizeJobClose,
-} from "./index";
+import * as api from "./index";
+import { withActor } from "../../test/withActor";
+import { applyToJob, declineOffer, finalizeJobClose, getApplication, getApplications, getJob, getMyApplications, requestJobClose, updateApplicationStage, withdrawApplication } from "../../test/hiring";
 import { applyMany, createJobs, notificationsOf, stageId } from "../../test/fixtures";
 import { FINAL_STAGE_ID } from "@shared/pipeline";
 import { DECLINED_STAGE_ID, REJECTED_STAGE_ID, WITHDRAWN_STAGE_ID } from "@shared/types";
@@ -231,5 +222,47 @@ describe("offer declined", () => {
     expect(db.jobs.find((j) => j.id === a.id)!.capacityNotifiedAt).toBeNull();
     await advanceToFinal(z.id, ["Applied", "Exam", "Selected"], a);
     expect(db.jobs.find((j) => j.id === a.id)!.capacityNotifiedAt).toBeTruthy();
+  });
+});
+
+describe("moves and evaluations on the server (B11)", () => {
+  it("a card that was moved meanwhile is refused instead of moving twice", async () => {
+    const { b } = await createJobs();
+    const [app] = await applyMany(b, 1);
+    const tech = stageId(b, "Technical Interview");
+    await updateApplicationStage(app.id, tech, { fromStageId: "applied" });
+    await expect(updateApplicationStage(app.id, tech, { fromStageId: "applied" })).rejects.toThrow(/moved by someone else/);
+    expect((await getApplications(b.id))[0].stageId).toBe(tech);
+  });
+
+  it("only the job's owner moves a card or writes an evaluation; the admin reads", async () => {
+    const { a } = await createJobs("u-rec-1");
+    const [app] = await applyMany(a, 1);
+    const move = withActor(api.updateApplicationStage);
+    await expect(move("u-rec-2", app.id, stageId(a, "Exam"))).rejects.toThrow(/Only the job's owner can move candidates/);
+    await expect(move("u-admin-1", app.id, stageId(a, "Exam"))).rejects.toThrow(/Only the job's owner can move candidates/);
+    const evaluate = withActor(api.addEvaluation);
+    const saved = await evaluate("u-rec-1", { applicationId: app.id, score: 8, note: "Good." });
+    // The writer and the stage are the server's own.
+    expect([saved.recruiterName, saved.stageName]).toEqual(["Amit Verma", "Applied"]);
+    await expect(evaluate("u-rec-2", { applicationId: app.id, score: 8, note: "Mine now." })).rejects.toThrow(/owner/);
+    expect(await withActor(api.getEvaluations)("u-admin-1", app.id)).toHaveLength(1);
+    await expect(withActor(api.getEvaluations)("u-admin-2", app.id)).rejects.toThrow(/couldn't find/);
+  });
+
+  it("a closed job takes no new evaluation", async () => {
+    const { a } = await createJobs();
+    const [app] = await applyMany(a, 1);
+    await finalizeJobClose(a.id, "u-admin-1", null);
+    await expect(withActor(api.addEvaluation)("u-rec-1", { applicationId: app.id, score: 7, note: "Late." })).rejects.toThrow(/closed/);
+  });
+
+  it("a candidate applies with the resume on their profile, and never twice", async () => {
+    const { a } = await createJobs();
+    const apply = withActor(api.applyToJob);
+    const sent = await apply("u-cand-1", { jobId: a.id });
+    expect(sent.resume?.fileName).toBe("priya-resume.pdf");
+    expect(sent.matchScore).toBeUndefined();
+    await expect(apply("u-cand-1", { jobId: a.id })).rejects.toThrow(/already applied/);
   });
 });

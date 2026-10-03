@@ -9,7 +9,7 @@ import { ApplyModal } from "../apply/ApplyModal";
 import { EvaluationPanel } from "../kanban/EvaluationPanel";
 import { renderApp } from "../../test/render";
 import { db } from "../../lib/api/store";
-import { getApplications } from "../../lib/api";
+import { getApplications } from "../../test/hiring";
 
 const pdf = (name: string, size: number, type = "application/pdf") => new File([new Uint8Array(size)], name, { type });
 
@@ -96,11 +96,54 @@ describe("candidate profile — resume", () => {
 });
 
 describe("apply modal", () => {
+  it("applies with the resume on the profile by default — nothing is uploaded", async () => {
+    const user = userEvent.setup();
+    const job = db.jobs.find((j) => j.id === "job-3")!;
+    renderApp(<ApplyModal job={job} open onClose={() => {}} />, { as: "candidate" });
+    expect(await screen.findByRole("radio", { name: /Use the resume on my profile/ })).toBeChecked();
+    expect(screen.getByText(/priya-resume\.pdf/)).toBeInTheDocument();
+    expect(document.querySelector('input[type="file"]')).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Submit application" }));
+    expect(await screen.findByText("Application submitted")).toBeInTheDocument();
+    const sent = db.applications.find((a) => a.jobId === "job-3" && a.candidateId === "u-cand-1")!;
+    expect(sent.resume?.fileName).toBe("priya-resume.pdf");
+  });
+
+  it("a different resume is used for this application only — the profile keeps its own", async () => {
+    const user = userEvent.setup();
+    const job = db.jobs.find((j) => j.id === "job-3")!;
+    renderApp(<ApplyModal job={job} open onClose={() => {}} />, { as: "candidate" });
+    await user.click(await screen.findByRole("radio", { name: /Upload a different resume/ }));
+    // Nothing chosen yet: the form says what is missing.
+    expect(screen.getByText("Attach your resume to continue.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Submit application" })).toBeDisabled();
+    await user.upload(document.querySelector<HTMLInputElement>('input[type="file"]')!, pdf("tailored.pdf", 200_000));
+    await user.click(screen.getByRole("button", { name: "Submit application" }));
+    expect(await screen.findByText("Application submitted")).toBeInTheDocument();
+    const sent = db.applications.find((a) => a.jobId === "job-3" && a.candidateId === "u-cand-1")!;
+    expect(sent.resume?.fileName).toBe("tailored.pdf");
+    expect(db.profiles.find((p) => p.userId === "u-cand-1")?.resume?.fileName).toBe("priya-resume.pdf");
+  });
+
+  it("a candidate with no resume on file uploads one, and it is saved to the profile", async () => {
+    const user = userEvent.setup();
+    db.profiles.find((p) => p.userId === "u-cand-1")!.resume = null;
+    const job = db.jobs.find((j) => j.id === "job-3")!;
+    renderApp(<ApplyModal job={job} open onClose={() => {}} />, { as: "candidate" });
+    expect(await screen.findByText(/also be saved to your profile/)).toBeInTheDocument();
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+    await user.upload(document.querySelector<HTMLInputElement>('input[type="file"]')!, pdf("first-cv.pdf", 200_000));
+    await user.click(screen.getByRole("button", { name: "Submit application" }));
+    expect(await screen.findByText("Application submitted")).toBeInTheDocument();
+    expect(db.profiles.find((p) => p.userId === "u-cand-1")?.resume?.fileName).toBe("first-cv.pdf");
+  });
+
   it("cancelling the warning returns to the form without applying", async () => {
     const user = userEvent.setup();
     const job = db.jobs.find((j) => j.id === "job-3")!;
     const before = db.applications.length;
     renderApp(<ApplyModal job={job} open onClose={() => {}} />, { as: "candidate" });
+    await user.click(await screen.findByRole("radio", { name: /Upload a different resume/ }));
     const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
     await user.upload(input, pdf("scan.pdf", 1200));
     await user.click(screen.getByRole("button", { name: "Submit application" }));

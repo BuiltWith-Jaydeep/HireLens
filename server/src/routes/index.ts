@@ -5,10 +5,12 @@ import { internalRouter } from "./internal.js";
 import { lookupsRouter } from "./lookups.js";
 import { sameOrigin } from "../middleware/sameOrigin.js";
 import { adminRouter } from "./admin.js";
+import { applicationsRouter, evaluationsRouter } from "./applications.js";
 import { auditRouter } from "./audit.js";
 import { authRouter } from "./auth.js";
 import { filesRouter } from "./files.js";
 import { healthRouter } from "./health.js";
+import { jobsRouter } from "./jobs.js";
 import { meRouter } from "./me.js";
 import { notificationsRouter } from "./notifications.js";
 import { superRouter } from "./super.js";
@@ -44,5 +46,8 @@ export function createApiRouter(): Router {
   api.use("/templates", templatesRouter);
   api.use("/audit", auditRouter);
   api.use("/notifications", notificationsRouter);
+  api.use("/jobs", jobsRouter);
+  api.use("/applications", applicationsRouter);
+  api.use("/evaluations", evaluationsRouter);
   return api;
 }

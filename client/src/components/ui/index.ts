@@ -30,3 +30,4 @@ export type { Column } from "./DataTable";
 export { Avatar } from "./Avatar";
 export { Progress } from "./Progress";
 export { Banner } from "./Banner";
+export { Pagination } from "./Pagination";
