@@ -117,6 +117,21 @@ export async function spend(uses: [key: string, rule: LimitRule][], tooMany: () 
   await Promise.all(uses.map(([key, rule]) => recordFailure(key, rule)));
 }
 
+/**
+ * Give one use back — for an action that was counted by `spend` and then
+ * didn't happen. A use that had just locked the key unlocks it again, one
+ * short of the limit.
+ */
+export async function refund(key: string, rule: LimitRule): Promise<void> {
+  const now = new Date();
+  await prisma.$executeRaw`
+    UPDATE "RateLimit" SET
+      "count" = CASE WHEN "lockedUntil" > ${now}::timestamptz THEN ${rule.limit - 1}::int ELSE GREATEST("count" - 1, 0) END,
+      "lockedUntil" = CASE WHEN "lockedUntil" > ${now}::timestamptz THEN NULL ELSE "lockedUntil" END,
+      "updatedAt" = ${now}::timestamptz
+    WHERE "key" = ${key}`;
+}
+
 /** Forget a key's failures (a successful login). A running lock is left alone. */
 export async function clearFailures(key: string): Promise<void> {
   await prisma.rateLimit.updateMany({ where: { key }, data: { count: 0 } });

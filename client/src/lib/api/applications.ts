@@ -9,7 +9,12 @@
 import type { Application } from "@shared/types";
 import { http } from "./http";
 
-export { APPLICATIONS_PER_DAY, DECLINE_REASON_MAX } from "@shared/validation/jobs";
+export {
+  APPLICATIONS_PER_DAY,
+  DECLINE_REASON_MAX,
+  DEFAULT_REJECTION_REASON,
+  REJECTION_REASON_MAX,
+} from "@shared/validation/jobs";
 
 const id = (value: string) => encodeURIComponent(value);
 
@@ -60,18 +65,19 @@ export async function applyToJob(input: ApplyInput): Promise<Application> {
  * The same rules the board shows (shared checkMove) are enforced on the
  * server. `fromStageId` is the stage the board showed the card in: a card
  * that was moved meanwhile answers 409 instead of moving twice. `reason` is
- * optional and only used for a move to Declined.
+ * optional and used for a move to Rejected or to Declined. `keepalive` lets
+ * the save finish while the tab is closing.
  */
 export async function updateApplicationStage(
   applicationId: string,
   stageId: string,
-  opts: { reason?: string; fromStageId?: string } = {}
+  opts: { reason?: string; fromStageId?: string; keepalive?: boolean } = {}
 ): Promise<Application> {
-  return http.patch<Application>(`/applications/${id(applicationId)}/stage`, {
-    stageId,
-    fromStageId: opts.fromStageId,
-    reason: opts.reason,
-  });
+  return http.patch<Application>(
+    `/applications/${id(applicationId)}/stage`,
+    { stageId, fromStageId: opts.fromStageId, reason: opts.reason },
+    { keepalive: opts.keepalive }
+  );
 }
 
 /** PATCH /api/applications/:id/decline — the candidate turns the offer down

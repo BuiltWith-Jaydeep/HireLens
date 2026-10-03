@@ -9,8 +9,9 @@ import { beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import request from "supertest";
 import { buildPipeline, FINAL_STAGE_ID } from "@shared/pipeline.js";
 import type { Application, Evaluation, Job } from "@shared/types/index.js";
-import { APPLICATIONS_PER_DAY } from "@shared/validation/jobs.js";
+import { APPLICATIONS_PER_DAY, REJECTION_REASON_MAX } from "@shared/validation/jobs.js";
 import { createApp } from "../src/app.js";
+import { refund } from "../src/lib/rateLimit.js";
 import { clearRateLimits, loginAs, mkLoginUser, sessionCookieOf } from "./helpers/auth.js";
 import { DB_TIMEOUT, prisma, resetAndSeed } from "./helpers/db.js";
 import { mkResume, newId } from "./helpers/factory.js";
@@ -233,6 +234,30 @@ describe("POST /api/applications", () => {
     expect(res.headers["retry-after"]).toBeDefined();
     expect(await prisma.application.count({ where: { candidateId: who.id, jobId: eleventh.id } })).toBe(0);
   }, T);
+
+  test("edge: an application that didn't go through doesn't use up one of the day's", async () => {
+    const who = await mkCandidate();
+    const key = `apply:user:${who.id}`;
+    const used = async () => (await prisma.rateLimit.findUnique({ where: { key } }))?.count ?? 0;
+    // Two submits at the same moment: one is saved, and only that one counts.
+    const a = await createJob("Apply refund");
+    const both = await Promise.all([0, 1].map(() => post("/api/applications", who.cookie, { jobId: a.id })));
+    expect(both.map((r) => r.status).sort()).toEqual([201, 409]);
+    expect(await used()).toBe(1);
+
+    // Giving a use back: one less — and a use that had just locked the day unlocks it.
+    const rule = { limit: APPLICATIONS_PER_DAY, windowMs: 86_400_000, lockMs: 86_400_000 };
+    await prisma.rateLimit.update({ where: { key }, data: { count: 3 } });
+    await refund(key, rule);
+    expect(await used()).toBe(2);
+    await prisma.rateLimit.update({ where: { key }, data: { count: 0, lockedUntil: new Date(Date.now() + 86_400_000) } });
+    await refund(key, rule);
+    const row = await prisma.rateLimit.findUniqueOrThrow({ where: { key } });
+    expect(row.count).toBe(APPLICATIONS_PER_DAY - 1);
+    expect(row.lockedUntil).toBeNull();
+    const next = await createJob("Apply after refund");
+    expect((await post("/api/applications", who.cookie, { jobId: next.id })).status).toBe(201);
+  }, T);
 });
 
 // ==================================================================== board ===
@@ -311,6 +336,23 @@ describe("PATCH /api/applications/:id/stage", () => {
     expect((res.body as Application).rejectionReason).toBe("Not selected for this role.");
     expect(message(await move(card.id, stageId(a, "Exam")))).toMatch(/final/);
     expect((await notesOf(who.id, a.id))[0]!.message).toContain("not taken forward");
+  }, T);
+
+  test("normal: the recruiter's own reason is kept, cut to its limit, and read by the candidate and the admin", async () => {
+    const a = await createJob("Move reject reason");
+    const { app: card, who } = await apply(a);
+    const res = await move(card.id, "rejected", amit, { reason: "  The role needs more backend experience.  " });
+    expect((res.body as Application).rejectionReason).toBe("The role needs more backend experience.");
+    const mine = (await get(`/api/applications/${card.id}`, who.cookie)).body as Application;
+    expect(mine.rejectionReason).toBe("The role needs more backend experience.");
+    expect((await board(a, neha)).find((x) => x.id === card.id)!.rejectionReason).toBe("The role needs more backend experience.");
+
+    // Spaces only → the standard message; too long → cut.
+    const { app: blank } = await apply(a);
+    expect(((await move(blank.id, "rejected", amit, { reason: "   " })).body as Application).rejectionReason).toBe("Not selected for this role.");
+    const { app: long } = await apply(a);
+    const cut = (await move(long.id, "rejected", amit, { reason: "x".repeat(REJECTION_REASON_MAX + 50) })).body as Application;
+    expect(cut.rejectionReason).toHaveLength(REJECTION_REASON_MAX);
   }, T);
 
   test("RBAC: only the job's owner moves a card — the admin and a colleague get 403, another company 404", async () => {

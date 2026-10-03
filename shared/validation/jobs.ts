@@ -15,6 +15,11 @@ export const JOBS_PAGE_SIZE = 24;
 export const APPLICATIONS_PER_DAY = 10;
 /** Longest optional reason accepted when an offer is declined. */
 export const DECLINE_REASON_MAX = 300;
+/** Longest optional reason a recruiter may give when rejecting a candidate
+ *  (owner decision 2026-10-03). The candidate reads it. */
+export const REJECTION_REASON_MAX = 300;
+/** What a rejection says when the recruiter gives no reason. */
+export const DEFAULT_REJECTION_REASON = "Not selected for this role.";
 
 const JOB_TYPES = ["full-time", "part-time", "internship", "contract"] as const;
 const JOB_STATUSES = ["draft", "published", "closing", "closed"] as const;
@@ -116,7 +121,8 @@ export const applyBodySchema = z.object({
 export type ApplyBody = z.infer<typeof applyBodySchema>;
 
 /** PATCH /api/applications/:id/stage — `fromStageId` is the stage the board
- *  showed the card in: a card somebody else moved meanwhile answers 409. */
+ *  showed the card in: a card somebody else moved meanwhile answers 409.
+ *  `reason` is used for a move to Rejected or to Offer declined. */
 export const moveBodySchema = z.object({
   stageId: z.string().min(1).max(40),
   fromStageId: z.string().min(1).max(40).optional(),

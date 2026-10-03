@@ -226,15 +226,16 @@ function Board({ job, apps: storedApps, examResults }: { job: Job; apps: Applica
   };
 
   // Leaving the board ends every open undo window: save those moves now, so
-  // nothing the recruiter confirmed is silently lost.
+  // nothing the recruiter confirmed is silently lost. The same when the tab is
+  // closed or reloaded — that request is marked to outlive the page.
   useEffect(() => {
     const pending = delayed.current;
-    return () => {
+    const saveNow = (keepalive: boolean) => {
       for (const [appId, move] of pending) {
         if (!move.timer) continue;
         clearTimeout(move.timer);
         toast.dismiss(move.toastId);
-        updateApplicationStage(appId, move.stageId, { reason: move.reason, fromStageId: move.fromStageId })
+        updateApplicationStage(appId, move.stageId, { reason: move.reason, fromStageId: move.fromStageId, keepalive })
           .catch((err) => {
             const { message, action } = humanizeError(err);
             toast.error(message, action);
@@ -242,6 +243,15 @@ function Board({ job, apps: storedApps, examResults }: { job: Job; apps: Applica
           .finally(() => invalidateHiring(qc));
       }
       pending.clear();
+    };
+    const onPageHide = () => {
+      saveNow(true);
+      setDelayedView({});
+    };
+    window.addEventListener("pagehide", onPageHide);
+    return () => {
+      window.removeEventListener("pagehide", onPageHide);
+      saveNow(false);
     };
   }, [qc]);
 

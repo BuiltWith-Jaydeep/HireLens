@@ -1168,8 +1168,35 @@ Owner decisions of 2026-10-03 are marked ★.
   evaluation refused after the close, the admin's notices still there after a refresh. It left one
   closed job ("Browser Pass Role …") with one application in the dev database.
 - **Still open after B11** (flagged to the owner, not built): drafts can't be deleted; candidates get
-  no email on a move or a close until B15; a confirmed move is lost if the browser is closed inside
-  its 10-second undo.
+  no email on a move or a close until B15.
+
+**Hardening (2026-10-03, after the merge — a review of B11 against daily use).** Owner decisions ★.
+- ★ **Other people's screens catch up by themselves.** When the bell's 60-second poll brings a notice
+  that wasn't in the last answer, every hiring query is invalidated (`invalidateHiringScreens`,
+  `hooks/queryKeys.ts`; done inside `useNotifications`' query function, so it runs once per poll
+  however many components use the hook). The four application queries and the bell also refetch when
+  the tab gets focus back and the data is older than the 30-second stale time. No server change, no
+  websocket. Measured in the browser pass: a new applicant and a reject each appeared on the other
+  person's open page within one poll (57–59 s).
+- ★ **A move inside its 10-second undo is saved when the tab is closed or reloaded** (`pagehide` →
+  the same request with `keepalive`; `http.ts` takes `keepalive`, `updateApplicationStage` passes
+  it). A crash or a lost connection can still lose it — the browser gives no guarantee there.
+- ★ **Optional rejection reason.** The reject dialog has "Reason (optional)" (≤ 300,
+  `REJECTION_REASON_MAX`); the move's `reason` is trimmed and cut on the server; empty →
+  `DEFAULT_REJECTION_REASON` ("Not selected for this role."). The candidate reads it on Application
+  Detail, the owner and the company's admin in the candidate panel ("Rejection message") — those
+  screens already showed `rejectionReason`. The notice text is unchanged (no reason in it).
+- ★ **A failed application isn't counted.** An apply that fails after the daily limit was counted
+  gives the use back (`lib/rateLimit.ts → refund`; a use that had just locked the day unlocks it at
+  9 of 10).
+- ★ **Kept as they are:** Rejected and the final stage stay final (no reopen, no step back from the
+  final stage). Not picked by the owner, so unchanged: only the owner recruiter moves cards (no
+  reassignment without disabling the owner); the recruiter dashboard still loads every application
+  of the recruiter's jobs (known limit, like the board).
+- **No schema change, no migration.** Tests: `server/test/applications.test.ts` 27 (+2), client 385
+  (+3 in `KanbanBoard.test.tsx`). One browser pass on the dev servers (headless Edge); it left one
+  closed job "Browser Pass B11 fixes …" with Priya's rejected application, and a second closed one
+  without applicants from a first run that stopped on a script slip.
 
 ---
 
