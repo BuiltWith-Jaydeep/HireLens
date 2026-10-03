@@ -87,6 +87,15 @@ export function fakeConfirm(actorId: string | null, key: string, acceptWarning?:
   return { status: "ok", key, fileName: upload.fileName, sizeBytes: upload.sizeBytes, warning };
 }
 
+/** A signup (B7) claims the guest upload made on its page. */
+export function fakeClaimGuestUpload(key: string, kind: UploadKind): { fileName: string; sizeBytes: number } {
+  const upload = findUpload(key, null);
+  if (upload.kind !== kind || upload.ownerId !== null) throw new ApiError("We couldn't find that upload.", 404, "Choose the file again.");
+  if (!upload.confirmed) throw new ApiError("That file hasn't been checked yet.", 400, "Upload it again.");
+  upload.claimed = true;
+  return { fileName: upload.fileName, sizeBytes: upload.sizeBytes };
+}
+
 export function fakeDiscard(actorId: string | null, key: string) {
   const upload = uploads.get(key);
   if (upload && !upload.claimed && (upload.ownerId === null || upload.ownerId === actorId)) uploads.delete(key);

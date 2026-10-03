@@ -1,0 +1,174 @@
+// Email verification (signup-and-approval-flow.md §7) — ported from the mock's
+// sendVerificationCode / verifyEmail.
+//
+//   candidate, or an existing user who had to re-verify → signed in
+//   company or recruiter signup → the request becomes PENDING and its
+//   reviewers are told (in-app + email)
+import type { NotificationKind } from "@shared/types/index.js";
+import type { Db, UserWithCompany } from "../lib/accounts.js";
+import { findLiveUserByEmail, findUserById } from "../lib/accounts.js";
+import { audit } from "../lib/audit.js";
+import { checkCode, resendSeconds, tryIssueCode, useCode } from "../lib/codes.js";
+import { prisma } from "../lib/db.js";
+import { sendEmail } from "../lib/email.js";
+import { enums } from "../lib/enums.js";
+import { HttpError } from "../lib/errors.js";
+import { newId } from "../lib/ids.js";
+import { CODE_IP_RULE, limitKey, spend } from "../lib/rateLimit.js";
+import { getSettings } from "../lib/settings.js";
+import { formatDateTime, latestSignupRequest } from "./login.js";
+import { sweepExpired } from "./sweep.js";
+
+const first = (name: string) => name.split(" ")[0] ?? name;
+
+/** The account that may still prove this email, if there is one. */
+async function needsVerification(email: string): Promise<UserWithCompany | null> {
+  const user = await findLiveUserByEmail(email);
+  if (!user || user.role === "superadmin" || user.status === "invited" || user.emailVerifiedAt) return null;
+  if (user.status === "active") return user;
+  if (user.status === "pending" && (await latestSignupRequest(user.id))?.status === "unverified") return user;
+  return null;
+}
+
+/**
+ * POST /api/auth/verify-email/send — (re)send a code. The answer is the same
+ * whether or not the email exists, is already verified, or has just been sent
+ * a code: nothing here tells an account from thin air.
+ */
+export async function sendVerificationCode(email: string, ip: string): Promise<{ resendIn: number }> {
+  await spend(
+    [[limitKey.codeIp(ip), CODE_IP_RULE]],
+    () => new HttpError(429, "Too many code requests from this network.", "Wait an hour, then try again.")
+  );
+  await sweepExpired();
+  const user = await needsVerification(email);
+  if (user) await tryIssueCode(user, "verify-email");
+  return { resendIn: await resendSeconds() };
+}
+
+export type VerifyResult =
+  | { outcome: "signed-in"; user: UserWithCompany }
+  | { outcome: "awaiting-approval"; reviewer: "hirelens" | "company-admin"; companyName: string; companyPending?: boolean };
+
+function notify(tx: Db, userId: string, kind: NotificationKind, message: string, href: string) {
+  return tx.notification.create({
+    data: { id: newId("notification"), userId, kind: enums.notificationKind.toDb(kind), message, href },
+  });
+}
+
+/** POST /api/auth/verify-email */
+export async function verifyEmail(email: string, entered: string): Promise<VerifyResult> {
+  await sweepExpired();
+  const user = await needsVerification(email);
+  if (!user) {
+    throw new HttpError(
+      404,
+      "There's nothing to verify for this email.",
+      "It may already be verified or the signup expired — try logging in, or sign up again."
+    );
+  }
+  const codeId = await checkCode(user, "verify-email", entered);
+  const req = await latestSignupRequest(user.id);
+  const awaiting = user.status === "pending" && req?.status === "unverified" ? req : null;
+  const company = awaiting ? await prisma.company.findUnique({ where: { id: awaiting.companyId } }) : null;
+  const { pendingTtlDays } = await getSettings();
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + pendingTtlDays * 24 * 3_600_000);
+  const expires = formatDateTime(expiresAt);
+
+  // All or nothing: the code is used up, the email is verified, the request
+  // moves on and its reviewers are told — or none of it.
+  await prisma.$transaction(async (tx) => {
+    if (!(await useCode(tx, codeId))) {
+      throw new HttpError(400, "There's no active code for this email.", "Ask for a new code.");
+    }
+    await tx.user.update({ where: { id: user.id }, data: { emailVerifiedAt: now } });
+    await audit(tx, user, {
+      companyId: user.companyId,
+      action: "user.email-verified",
+      targetType: "user",
+      targetId: user.id,
+      summary: `Verified ${user.email}.`,
+    });
+    if (!awaiting || !company) return;
+
+    const moved = await tx.accessRequest.updateMany({
+      where: { id: awaiting.id, status: "unverified" },
+      data: { status: "pending", verifiedAt: now, expiresAt },
+    });
+    if (moved.count !== 1) return;
+
+    if (awaiting.kind === "company_registration") {
+      const reviewers = await tx.user.findMany({ where: { role: "superadmin", status: "active", deletedAt: null } });
+      for (const reviewer of reviewers) {
+        await notify(
+          tx,
+          reviewer.id,
+          "access-requested",
+          `${user.name} registered ${company.name} (${company.website}) and is waiting for review.`,
+          "/super/requests"
+        );
+        await sendEmail(tx, {
+          to: reviewer.email,
+          kind: "access-requested",
+          subject: `New company to review: ${company.name}`,
+          text: `${user.name} (${user.email}) registered ${company.name} — ${company.website}. Review it in HireLens before ${expires}.`,
+        });
+      }
+      await sendEmail(tx, {
+        to: user.email,
+        kind: "request-received",
+        subject: `We received ${company.name}'s registration`,
+        text: `Hi ${first(user.name)},\n\nThanks — your email is verified. A HireLens admin will review ${company.name} and you'll get an email with the decision (usually within a day; the request stays open until ${expires}).`,
+      });
+      return;
+    }
+
+    // A pending company's admin can't log in yet: they're told when HireLens
+    // approves the company (B8).
+    const admins = await tx.user.findMany({
+      where: { role: "admin", companyId: company.id, status: "active", deletedAt: null },
+    });
+    for (const admin of admins) {
+      await notify(
+        tx,
+        admin.id,
+        "access-requested",
+        `${user.name} (${user.email}) asked to join ${company.name} as a recruiter.`,
+        "/admin/recruiters?tab=requests"
+      );
+      await sendEmail(tx, {
+        to: admin.email,
+        kind: "access-requested",
+        subject: `${user.name} wants to join ${company.name} on HireLens`,
+        text: `${user.name} (${user.email}) asked to join ${company.name} as a recruiter. Approve or reject the request in HireLens → Recruiters → Access requests before ${expires}.`,
+        cta: { label: "Review the request", path: "/admin/recruiters?tab=requests" },
+      });
+    }
+    await sendEmail(tx, {
+      to: user.email,
+      kind: "request-received",
+      subject: `Your request to join ${company.name} was sent`,
+      text: `Hi ${first(user.name)},\n\nYour email is verified. ${
+        company.status === "pending"
+          ? `${company.name} is still being reviewed by HireLens; its admin will see your request as soon as the company is approved.`
+          : `${company.name}'s admin will review your request.`
+      } You'll get an email with the decision (the request stays open until ${expires}).`,
+    });
+  });
+
+  if (!awaiting || !company) {
+    const signedIn = await findUserById(user.id);
+    if (!signedIn) throw new HttpError(404, "There's nothing to verify for this email.", "Sign up again.");
+    return { outcome: "signed-in", user: signedIn };
+  }
+  if (awaiting.kind === "company_registration") {
+    return { outcome: "awaiting-approval", reviewer: "hirelens", companyName: company.name };
+  }
+  return {
+    outcome: "awaiting-approval",
+    reviewer: "company-admin",
+    companyName: company.name,
+    companyPending: company.status === "pending",
+  };
+}

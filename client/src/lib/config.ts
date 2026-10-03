@@ -7,7 +7,3 @@
 export function supportEmail(): string {
   return import.meta.env.VITE_SUPPORT_EMAIL || "support@hirelens.app";
 }
-
-/** The app talks to the in-memory mock API (no backend yet), so the Dev
- *  inbox shows the emails the backend would send. */
-export const IS_MOCK_API = true;

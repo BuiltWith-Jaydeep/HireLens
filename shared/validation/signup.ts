@@ -1,0 +1,123 @@
+// What the three signups and email verification may send (phases.md B7).
+// These bound the SHAPE (types, lengths, no control characters); the rules with
+// their own messages — password strength, the company details, one email one
+// account — are checked by the server's services, ported from the mock.
+
+import { z } from "zod";
+import { COMPANY_SIZES } from "../types/company.js";
+import { PERSON_NAME_MESSAGE, isPersonName } from "./names.js";
+import { uploadKey } from "./upload.js";
+
+// Postgres text can't hold a NUL; no field here needs any control character.
+// eslint-disable-next-line no-control-regex
+const CONTROL = /[\u0000-\u001f\u007f]/;
+// eslint-disable-next-line no-control-regex
+const CONTROL_EXCEPT_NEWLINES = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
+
+const line = (max: number, missing: string) =>
+  z
+    .string({ error: missing })
+    .trim()
+    .max(max, "That is too long.")
+    .refine((v) => !CONTROL.test(v), "That contains characters we can't accept.");
+
+const required = (max: number, missing: string) => line(max, missing).min(1, missing);
+
+const email = z
+  .string({ error: "Enter your email address." })
+  .trim()
+  .toLowerCase()
+  .max(254, "That email address is too long.")
+  .regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, "Enter a valid email address.")
+  .refine((v) => !CONTROL.test(v), "Enter a valid email address.");
+
+/** Any text: an address that can't exist gets the same answer as an unknown one. */
+const anyEmail = z
+  .string({ error: "Enter your email address." })
+  .trim()
+  .toLowerCase()
+  .min(1, "Enter your email address.")
+  .max(254, "That email address is too long.")
+  .refine((v) => !CONTROL.test(v), "That email address isn't valid.");
+
+const mobile = z
+  .string({ error: "Enter your mobile number." })
+  .regex(/^[6-9]\d{9}$/, "Must be a 10-digit number starting with 6, 7, 8, or 9.");
+
+/** Strength is checked by the service (`passwordProblem`), so the answer names what is missing. */
+const password = z
+  .string({ error: "Choose a password." })
+  .min(1, "Choose a password.")
+  .max(200, "That password is too long.")
+  .refine((v) => !CONTROL.test(v), "That password contains characters we can't accept.");
+
+const personName = (missing: string) =>
+  required(80, missing).refine(isPersonName, PERSON_NAME_MESSAGE);
+
+const optionalUrl = line(300, "Enter a valid URL").optional();
+
+/** The Turnstile widget's answer; checked by the server before anything else. */
+const turnstileToken = z.string().max(4000).optional();
+
+/** POST /api/auth/signup */
+export const candidateSignupSchema = z.object({
+  firstName: personName("First name is required."),
+  surname: personName("Surname is required."),
+  email,
+  mobile,
+  password,
+  location: required(120, "Current location is required."),
+  jobTitle: line(120, "Enter your job title.").optional(),
+  skills: z.array(required(40, "Add at least one skill.")).min(1, "Add at least one skill.").max(20, "Keep it to 20 skills."),
+  linkedIn: optionalUrl,
+  portfolio: optionalUrl,
+  /** A checked upload (POST /api/uploads/confirm) made on the signup page. */
+  resumeKey: uploadKey.nullish(),
+  turnstileToken,
+});
+export type CandidateSignupBody = z.infer<typeof candidateSignupSchema>;
+
+const companyDetails = z.object({
+  name: line(120, "Enter the company's name."),
+  website: line(300, "Enter the company's website."),
+  linkedInUrl: line(300, "Enter the LinkedIn link."),
+  industryId: line(80, "Pick the company's industry."),
+  industryOther: line(80, "Type the company's industry.").nullish(),
+  size: z.enum(COMPANY_SIZES, { error: "Pick the company size." }),
+  hqCity: required(120, "Enter the city."),
+  about: z
+    .string()
+    .trim()
+    .max(1000, "Describe the company in 50 to 1,000 characters.")
+    .refine((v) => !CONTROL_EXCEPT_NEWLINES.test(v), "That contains characters we can't accept.")
+    .default(""),
+  foundedYear: z.number().int("The founding year doesn't look right.").nullish(),
+  logoKey: uploadKey.nullish(),
+});
+export type CompanyDetailsBody = z.infer<typeof companyDetails>;
+
+/** POST /api/auth/company-signup */
+export const companySignupSchema = z.object({
+  fullName: personName("Enter your full name."),
+  email,
+  mobile,
+  password,
+  designation: line(40, "Pick your designation."),
+  company: companyDetails,
+  turnstileToken,
+});
+export type CompanySignupBody = z.infer<typeof companySignupSchema>;
+
+/** POST /api/auth/recruiter-requests */
+export const recruiterSignupSchema = companySignupSchema;
+export type RecruiterSignupBody = CompanySignupBody;
+
+/** POST /api/auth/verify-email/send. The email's format is not judged here:
+ *  the answer must be the same whether or not an account exists. */
+export const sendCodeSchema = z.object({ email: anyEmail, turnstileToken });
+
+/** POST /api/auth/verify-email */
+export const verifyEmailSchema = z.object({
+  email: anyEmail,
+  code: z.string({ error: "Enter the 6-digit code." }).trim().regex(/^\d{6}$/, "Enter the 6-digit code."),
+});

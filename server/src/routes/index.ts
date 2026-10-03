@@ -1,5 +1,8 @@
 import { Router } from "express";
+import { emailOutbox } from "../lib/email.js";
 import { HttpError } from "../lib/errors.js";
+import { internalRouter } from "./internal.js";
+import { lookupsRouter } from "./lookups.js";
 import { sameOrigin } from "../middleware/sameOrigin.js";
 import { authRouter } from "./auth.js";
 import { filesRouter } from "./files.js";
@@ -22,8 +25,12 @@ export function createApiRouter(): Router {
     next();
   });
   api.use(sameOrigin);
+  // Emails a request queues are delivered once it has answered (lib/email.ts).
+  api.use(emailOutbox);
   api.use("/health", healthRouter);
   api.use("/auth", authRouter);
+  api.use("/lookups", lookupsRouter);
+  api.use("/internal", internalRouter);
   api.use("/me", meRouter);
   api.use("/uploads", uploadsRouter);
   api.use("/files", filesRouter);

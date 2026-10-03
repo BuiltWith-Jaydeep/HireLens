@@ -55,6 +55,18 @@ const schema = z.object({
     .transform((v) => (v ? decodePassphraseHash(v) : undefined))
     .refine((v) => v === undefined || BCRYPT_HASH.test(v), "must be the value printed by `bun run gate:hash`")
     .optional(),
+  // Email (B7). "log" only records each email in EmailLog; "send" also delivers it.
+  EMAIL_MODE: z.enum(["send", "log"]).default("log"),
+  EMAIL_PROVIDER: z.enum(["gmail", "resend"]).default("gmail"),
+  EMAIL_FROM: z.string().trim().optional(),
+  SMTP_USER: z.string().trim().optional(),
+  SMTP_PASS: z.string().trim().optional(),
+  RESEND_API_KEY: z.string().trim().optional(),
+  // Cloudflare Turnstile (B7: signups and "send code"). Never checked in tests.
+  // Empty = every check fails, so a forgotten secret can't switch the CAPTCHA off.
+  TURNSTILE_SECRET_KEY: z.string().trim().optional(),
+  // Protects /api/internal/sweep. Empty = the route refuses everyone.
+  CRON_SECRET: z.string().trim().optional(),
 });
 
 export interface Config {
@@ -83,6 +95,19 @@ export interface Config {
   };
   /** bcrypt hash of the hidden gate's passphrase; null = the gate never opens. */
   superadminPassphraseHash: string | null;
+  email: {
+    /** False = emails are only recorded in EmailLog (tests, always). */
+    send: boolean;
+    provider: "gmail" | "resend";
+    from: string;
+    smtpUser: string;
+    smtpPass: string;
+    resendApiKey: string;
+  };
+  /** null = every Turnstile check fails. */
+  turnstileSecret: string | null;
+  /** null = the sweep route refuses everyone. */
+  cronSecret: string | null;
 }
 
 type Env = Record<string, string | undefined>;
@@ -103,6 +128,21 @@ export function loadConfig(env: Env): Config {
   }
   const e = parsed.data;
   const onVercel = Boolean(e.VERCEL);
+  // Tests never send, whatever .env says.
+  const send = e.EMAIL_MODE === "send" && e.NODE_ENV !== "test";
+  if (send) {
+    const missing =
+      e.EMAIL_PROVIDER === "gmail"
+        ? (["EMAIL_FROM", "SMTP_USER", "SMTP_PASS"] as const).filter((name) => !e[name])
+        : (["EMAIL_FROM", "RESEND_API_KEY"] as const).filter((name) => !e[name]);
+    if (missing.length > 0) {
+      throw new Error(
+        `Invalid server environment — fix server/.env (see docs/env-setup.md):\n${missing
+          .map((name) => `  - ${name} is missing (EMAIL_MODE=send with EMAIL_PROVIDER=${e.EMAIL_PROVIDER})`)
+          .join("\n")}`
+      );
+    }
+  }
   return {
     nodeEnv: e.NODE_ENV,
     isProduction: e.NODE_ENV === "production",
@@ -125,6 +165,16 @@ export function loadConfig(env: Env): Config {
       prefix: e.STORAGE_PREFIX,
     },
     superadminPassphraseHash: e.SUPERADMIN_PASSPHRASE_HASH ?? null,
+    email: {
+      send,
+      provider: e.EMAIL_PROVIDER,
+      from: e.EMAIL_FROM || "HireLens <no-reply@hirelens.app>",
+      smtpUser: e.SMTP_USER ?? "",
+      smtpPass: e.SMTP_PASS ?? "",
+      resendApiKey: e.RESEND_API_KEY ?? "",
+    },
+    turnstileSecret: e.TURNSTILE_SECRET_KEY || null,
+    cronSecret: e.CRON_SECRET || null,
   };
 }
 

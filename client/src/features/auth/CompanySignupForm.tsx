@@ -16,6 +16,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { z } from "zod";
 import { Building2, Eye, EyeOff, Globe, Lock, Mail, Phone } from "lucide-react";
 import { ABOUT_MAX, ABOUT_MIN, LOGO_ACCEPT, registerCompany, uploadLogo, validateLogo } from "../../lib/api";
+import { HUMAN_CHECK_PENDING, useTurnstile } from "./Turnstile";
 import { humanizeError } from "../../components/ui/humanizeError";
 import { useSignupOptions } from "../../hooks/usePlatform";
 import { linkedInKey, parseWebUrl } from "@shared/company/normalize";
@@ -101,7 +102,8 @@ export default function CompanySignupForm() {
   const options = useSignupOptions();
   const [step, setStep] = useState(1);
   const [showPassword, setShowPassword] = useState(false);
-  const [logo, setLogo] = useState<{ url: string; name: string } | null>(null);
+  const [logo, setLogo] = useState<{ url: string; name: string; key: string } | null>(null);
+  const human = useTurnstile();
   const [logoError, setLogoError] = useState<string | null>(null);
   const [logoChecking, setLogoChecking] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -129,9 +131,9 @@ export default function CompanySignupForm() {
   const industryId = step2Form.watch("industryId");
   const aboutLength = (step3Form.watch("about") ?? "").length;
 
-  // B6: the logo goes to storage and the server checks it (a real image, not
-  // too large) as soon as it is picked; the signup claims it from B7 — until
-  // then the mock signup keeps the local preview.
+  // The logo goes to storage and the server checks it (a real image, not too
+  // large) as soon as it is picked (B6); the signup claims that upload by its
+  // key (B7). The picture shown here is the local preview.
   const onLogo = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = "";
@@ -143,8 +145,11 @@ export default function CompanySignupForm() {
     }
     setLogoError(null);
     setLogoChecking(true);
+    let key: string;
     try {
-      await uploadLogo(file, () => {});
+      const uploaded = await uploadLogo(file, () => {});
+      if (uploaded.status !== "ok") return;
+      key = uploaded.file.key;
     } catch (err) {
       const { message, action } = humanizeError(err);
       setLogoError(`${message} ${action ?? ""}`.trim());
@@ -153,12 +158,16 @@ export default function CompanySignupForm() {
       setLogoChecking(false);
     }
     const reader = new FileReader();
-    reader.onloadend = () => setLogo({ url: String(reader.result), name: file.name });
+    reader.onloadend = () => setLogo({ url: String(reader.result), name: file.name, key });
     reader.readAsDataURL(file);
   };
 
   const onFinalSubmit = async (values: Step3Values) => {
     setSubmitError(null);
+    if (!human.ready) {
+      setSubmitError({ message: HUMAN_CHECK_PENDING });
+      return;
+    }
     setSubmitting(true);
     const s1 = step1Form.getValues();
     const s2 = step2Form.getValues();
@@ -176,15 +185,17 @@ export default function CompanySignupForm() {
           size: s2.companySize,
           hqCity: s2.hqCity,
           foundedYear: s2.foundedYear ? Number(s2.foundedYear) : null,
-          logoUrl: logo?.url ?? null,
+          logoKey: logo?.key ?? null,
           website: values.website,
           linkedInUrl: values.linkedIn,
           about: values.about,
         },
+        turnstileToken: human.token,
       });
       navigate("/verify-email", { state: { email: result.email, reason: "signup-company", resendIn: result.resendIn } });
     } catch (err) {
       setSubmitError(humanizeError(err));
+      human.reset();
     } finally {
       setSubmitting(false);
     }
@@ -403,6 +414,8 @@ export default function CompanySignupForm() {
             </label>
             <FieldError message={e3.acceptTerms?.message} />
           </div>
+
+          {human.widget}
 
           {submitError && (
             <div role="alert" className="rounded-2xl border border-rose-500/25 bg-rose-500/10 px-4 py-3 text-xs leading-relaxed text-rose-300">

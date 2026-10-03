@@ -14,9 +14,9 @@ import { Link, useLocation, useNavigate, useSearchParams } from "react-router-do
 import { CheckCircle2, Hourglass, Mail } from "lucide-react";
 import AuthLayout from "../features/auth/AuthLayout";
 import { OTP_LENGTH, OtpInput } from "../features/auth/OtpInput";
+import { HUMAN_CHECK_PENDING, useTurnstile } from "../features/auth/Turnstile";
 import { humanizeError } from "../components/ui/humanizeError";
 import { sendVerificationCode, verifyEmail, type VerifyOutcome } from "../lib/api";
-import { IS_MOCK_API } from "../lib/config";
 import { HOME_FOR_ROLE, useSessionStore } from "../stores/sessionStore";
 
 interface VerifyState {
@@ -41,6 +41,8 @@ export default function VerifyEmailPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [wait, setWait] = useState(state.resendIn ?? (state.reason === "login" ? 60 : 0));
   const [done, setDone] = useState<Extract<VerifyOutcome, { outcome: "awaiting-approval" }> | null>(null);
+  // Asking for a code makes HireLens send an email, so it needs the check too.
+  const human = useTurnstile();
 
   useEffect(() => {
     if (wait <= 0) return;
@@ -72,14 +74,20 @@ export default function VerifyEmailPage() {
   const resend = async () => {
     setError(null);
     setNotice(null);
+    if (!human.ready) {
+      setError(HUMAN_CHECK_PENDING);
+      return;
+    }
     try {
-      const { resendIn } = await sendVerificationCode(email);
+      const { resendIn } = await sendVerificationCode(email, human.token);
       setWait(resendIn);
       setEmailConfirmed(true);
       setNotice(`If ${email} is waiting for verification, a new code is on its way.`);
     } catch (err) {
       const { message, action } = humanizeError(err);
       setError(action ? `${message} ${action}` : message);
+    } finally {
+      human.reset();
     }
   };
 
@@ -184,16 +192,12 @@ export default function VerifyEmailPage() {
           </>
         )}
 
+        {human.widget}
+
         {notice && !error && <p className="text-left text-xs text-emerald-400">{notice}</p>}
         {error && (
           <p role="alert" className="rounded-xl border border-rose-500/20 bg-rose-500/10 px-4 py-3 text-left text-xs text-rose-400">
             ⚠ {error}
-          </p>
-        )}
-        {IS_MOCK_API && (
-          <p className="text-left text-[11px] leading-relaxed text-neutral-500">
-            Demo mode: no real email is sent. Open the <strong className="text-neutral-300">Dev inbox</strong> (bottom-left)
-            to read the code.
           </p>
         )}
         <p className="text-center text-xs text-neutral-400">

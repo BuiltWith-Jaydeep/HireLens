@@ -14,6 +14,14 @@ import {
   fakeUnlockSuperAdmin,
 } from "./auth";
 import { respond } from "./respond";
+import {
+  fakeGetSignupOptions,
+  fakeRegisterCandidate,
+  fakeRegisterCompany,
+  fakeRequestRecruiterAccess,
+  fakeSendVerificationCode,
+  fakeVerifyEmail,
+} from "./signup";
 import { fakeSession, requireFakeSession, setFakeSession } from "./session";
 import {
   FAKE_STORAGE,
@@ -67,6 +75,31 @@ export const authHandlers: HttpHandler[] = [
     const { passphrase } = await bodyOf(request);
     return respond(() => startSession(fakeUnlockSuperAdmin(passphrase)));
   }),
+  // B7 — the three signups, email codes, the signup dropdowns.
+  http.post(`${API}/auth/signup`, async ({ request }) => {
+    const input = await anyBodyOf(request);
+    return respond(() => fakeRegisterCandidate(input as Parameters<typeof fakeRegisterCandidate>[0]));
+  }),
+  http.post(`${API}/auth/company-signup`, async ({ request }) => {
+    const input = await anyBodyOf(request);
+    return respond(() => fakeRegisterCompany(input as Parameters<typeof fakeRegisterCompany>[0]));
+  }),
+  http.post(`${API}/auth/recruiter-requests`, async ({ request }) => {
+    const input = await anyBodyOf(request);
+    return respond(() => fakeRequestRecruiterAccess(input as Parameters<typeof fakeRequestRecruiterAccess>[0]));
+  }),
+  http.post(`${API}/auth/verify-email/send`, async ({ request }) => {
+    const { email } = await bodyOf(request);
+    return respond(() => fakeSendVerificationCode(email));
+  }),
+  http.post(`${API}/auth/verify-email`, async ({ request }) => {
+    const { email, code } = await bodyOf(request);
+    return respond(async () => {
+      const result = await fakeVerifyEmail(email, code);
+      return result.outcome === "signed-in" ? { outcome: "signed-in", ...startSession(result.user) } : result;
+    });
+  }),
+  http.get(`${API}/lookups/signup`, () => respond(() => fakeGetSignupOptions())),
 ];
 // B6 — uploads (guests too), the bucket's presigned PUT, and stored files.
 export const uploadHandlers: HttpHandler[] = [

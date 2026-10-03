@@ -1,6 +1,6 @@
 // Hooks for the multi-company platform: signup lookups, the company admin's
 // access requests and company profile, pipeline templates, the audit log,
-// the super-admin screens and the Dev inbox. Pages call these, never the
+// and the super-admin screens. Pages call these, never the
 // adapters. The actor is always the signed-in user (backend: the cookie).
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -15,7 +15,6 @@ import {
   getCompanies,
   getCompanyRequests,
   getMyCompany,
-  getOutbox,
   getPipelineTemplates,
   getPlatformOverview,
   getRecruiterRequests,
@@ -38,11 +37,6 @@ const useActorId = () => useSessionStore((s) => s.user?.id ?? "");
 
 export function useSignupOptions() {
   return useQuery({ queryKey: qk.signupOptions(), queryFn: getSignupOptions, staleTime: 5 * 60 * 1000 });
-}
-
-/** DEV ONLY: the mock outbox. Polls so a just-sent code appears by itself. */
-export function useOutbox(enabled: boolean) {
-  return useQuery({ queryKey: qk.outbox(), queryFn: getOutbox, enabled, refetchInterval: enabled ? 1500 : false });
 }
 
 // ------------------------------------------------------- company admin ---

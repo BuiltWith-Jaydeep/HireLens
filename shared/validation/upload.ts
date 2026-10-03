@@ -97,7 +97,7 @@ export const presignSchema = z
   });
 export type PresignInput = z.infer<typeof presignSchema>;
 
-const uploadKey = z
+export const uploadKey = z
   .string({ error: "The upload is missing." })
   .regex(/^tmp\/[a-z0-9]{20,64}$/, "That upload isn't valid.");
 

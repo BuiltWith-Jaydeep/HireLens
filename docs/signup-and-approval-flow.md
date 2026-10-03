@@ -8,9 +8,9 @@
 > **Status:** built in the frontend + mock API (every rule is enforced by the mock adapters exactly
 > as the backend must enforce it; tests in §22). **The tables behind it exist since B3** (§15 — as
 > built in [architecture.md §6.1](architecture.md)). **On the server since B5 (2026-10-03):** login, logout, the session, RBAC + company
-> scope, an invited recruiter's setup and the hidden gate (§8, §5, §11, §16). Signups, email verification and approvals follow in
-> B7–B8 of [phases.md](phases.md) (S2 in B17).
-> **Last updated:** 2026-10-03 (B5: login, sessions, setup and the gate on the server; demo logins removed) · 2026-10-02 (§15 as built, §21/§22 paths after the move to `shared/`) · 2026-09-30
+> scope, an invited recruiter's setup and the hidden gate (§8, §5, §11, §16). The three signups and email verification followed in B7 (2026-10-03, with real email, Turnstile and per-inbox limits). Approvals follow in
+> B8 of [phases.md](phases.md) (S2 in B17).
+> **Last updated:** 2026-10-03 (B7: signups, verify-email and real email on the server; Dev inbox deleted; inbox limits + Turnstile) · 2026-10-03 (B5: login, sessions, setup and the gate on the server; demo logins removed) · 2026-10-02 (§15 as built, §21/§22 paths after the move to `shared/`) · 2026-09-30
 
 ---
 
@@ -114,7 +114,7 @@ Same 3-card design as the other wizards (dark gradient, dot stepper, sliding gla
 | Card | Fields | Rules |
 |---|---|---|
 | **1 · You** | Full name · Work email · Mobile · Password · Designation | Name: letters of any language + `' ’ - .` (D'Souza ✓). Mobile: Indian 10-digit (6–9 first). Password: 8+, a number, a symbol (live checklist). Designation ∈ Founder / Co-founder / CEO / Owner / Managing Director / Director |
-| **2 · Company** | Logo (optional) · Company name · Industry · Company size · Head-office city · Year founded (optional) | Logo PNG/JPG/WebP ≤ 1 MB — since B6 uploaded to B2 and checked by the server when picked (a real image, ≤ 4000 px; stored as a WebP ≤ 512 px); the signup claims it from B7. Industry from the **Industry table** + "Other (type it)". Size ∈ `1-10 · 11-50 · 51-200 · 201-500 · 501-1000 · 1000+` (non-overlapping). Founded 1800…this year |
+| **2 · Company** | Logo (optional) · Company name · Industry · Company size · Head-office city · Year founded (optional) | Logo PNG/JPG/WebP ≤ 1 MB — since B6 uploaded to B2 and checked by the server when picked (a real image, ≤ 4000 px; stored as a WebP ≤ 512 px); the signup claims it (B7). Industry from the **Industry table** + "Other (type it)". Size ∈ `1-10 · 11-50 · 51-200 · 201-500 · 501-1000 · 1000+` (non-overlapping). Founded 1800…this year |
 | **3 · Web presence** | Website (required) · LinkedIn (required) · About (required) · Terms | Website: any form (`acme.com` is fine). LinkedIn: company page **or** personal profile (both accepted for now). About: 50–1,000 characters. Terms + Privacy links open `/terms`, `/privacy` |
 
 **Server steps** (`registerCompany` → `POST /api/auth/company-signup`):
@@ -229,7 +229,7 @@ Admin → Recruiters → **Create recruiter** (name, email, designation, mobile 
 it is always the admin's own). → status `invited`, a temporary password shown **once**, an email
 ("ask your admin for the temporary password"; the password is never emailed), audit.
 
-**First login** (decision: yes, they verify too — **on the server since B5**; until real email in B7 the code is written to `EmailLog` and, in local development, printed in the server terminal): temporary password → the API refuses with
+**First login** (decision: yes, they verify too — **on the server since B5**; the code arrives by real email since B7): temporary password → the API refuses with
 `setup-account` + a 30-minute setup ticket and emails a code → `/setup-account`: code + **own
 password** (not the temporary one) → `active`, `emailVerifiedAt` set, audit, signed in.
 **Reset password** puts them back to `invited` (setup again). Matching doesn't apply to this path.
@@ -238,7 +238,7 @@ password** (not the temporary one) → `active`, `emailVerifiedAt` set, audit, s
 
 ## 6. Flow D — Candidate signup `/signup/candidate` (unchanged wizard)
 
-Wizard as before (name fix: `D'Souza` now accepted). The resume is **PDF only** (B6 — the picker used to offer .doc/.docx), uploaded to B2 and checked by the server when picked, with the same "upload anyway?" warnings as the profile; the signup claims it from B7. Submit → account (`active`,
+Wizard as before (name fix: `D'Souza` now accepted). The resume is **PDF only** (B6 — the picker used to offer .doc/.docx), uploaded to B2 and checked by the server when picked, with the same "upload anyway?" warnings as the profile; the signup claims it (B7). Submit → account (`active`,
 `emailVerifiedAt = null`) + profile + scored resume → **code** → `/verify-email` → **signed in**.
 Login before the code → routed to `/verify-email`. Unverified for 24 h → removed, email freed.
 
@@ -254,8 +254,8 @@ Login before the code → routed to `/verify-email`. Unverified for 24 h → rem
 | Resend | after `otpResendSeconds` = **60** (button counts down) |
 | Purposes | `verify-email` (signups, re-verification after an email change) · `account-setup` (invited first login) |
 | Probing | `POST /verify-email/send` answers the same whether or not the email exists |
-| Backend | store only a **hash** of the code (built in B5: `server/src/lib/codes.ts`, used by invited setup; `verify-email` routes in B7); rate-limit per IP + email in Postgres; Turnstile on send |
-| Frontend phase | no email leaves the browser — the **Dev inbox** (bottom-left, mock mode only) shows every email the backend would send, codes copyable. **Deleted in phases.md B7** (owner decision: real emails only, also locally) |
+| Backend | store only a **hash** of the code (built in B5: `server/src/lib/codes.ts`, used by invited setup; `verify-email` routes since B7); limits in Postgres: 20 code requests per IP an hour, 5 codes an hour and 10 a day per **inbox** (across every signup restart, login and resend); Turnstile on send |
+| Delivery | real email since B7 (Gmail SMTP), sent after the response; the Dev inbox is deleted. With `EMAIL_MODE=log` nothing is sent and the code is printed in the server terminal. In send mode the stored email shows `••••••` instead of the code |
 
 The page (`/verify-email`) auto-submits when 6 digits are typed or pasted; "Wrong email?" lets the
 person retype it; the result is either **signed in** (candidates, re-verification) or an
@@ -267,7 +267,7 @@ person retype it; the result is either **signed in** (candidates, re-verificatio
 
 ### 8.1 Order of checks
 
-1. Sweep expiries (server: from B7). Find the non-deleted user by email (the demo aliases exist only in the client tests' fake server). **Server:** a locked email or address is refused first — 5 wrong tries per email in 15 min lock it for 15 min, 20 per IP likewise (`429`, the right password too).
+1. Sweep expiries (server: since B7, after the lock check). Find the non-deleted user by email (the demo aliases exist only in the client tests' fake server). **Server:** a locked email or address is refused first — 5 wrong tries per email in 15 min lock it for 15 min, 20 per IP likewise (`429`, the right password too).
 2. **Super-admin → "Invalid credentials"** (same as a wrong password — the hidden gate is its only door).
 3. Wrong password → "Invalid credentials" (same message as unknown email).
 4. **Only now** (so status never leaks to a bad guess) — the account's state:
@@ -403,7 +403,7 @@ nothing about the *person*. What protects each case now, and what is planned:
 | T4 | Look-alike domain (`acme-careers.com`) | `website-differs` / `matched-by-name` flags | S2, edit-distance flag |
 | T5 | Ex-employee keeps access | Admin disables (reassign first) | S11 periodic re-verification |
 | T6 | Approved recruiter switches company / posts as another company | **S12**: company fields locked, job company from the company record | — |
-| T7 | Bots flood requests | expiries + resend cooldown | Turnstile + rate limits (backend) |
+| T7 | Bots flood requests, or use HireLens to flood someone's inbox | **Built in B7:** Turnstile on the three signups and "send code"; 10 signups and 20 code requests per IP an hour; 5 codes an hour / 10 a day per inbox however many signups are restarted; a daily budget that keeps Gmail's last 80 emails for codes; expiries + resend cooldown | Turnstile on login, the gate and forgot-password (B18) |
 | T8 | Fake CEO registers a real company first | **Super-admin review** with flags (`similar-company-name`, shared host, free email…) + manual checks (call the number on the website) | S6 DNS/website proof for new companies |
 
 Seed demo of T1+T2: request `req-4` — "Amit Verma", `amit.verma.hiring@gmail.com`, same mobile as
@@ -479,7 +479,7 @@ VerificationCode{ id, userId, email, purpose: verify-email|account-setup, codeHa
 SetupTicket     { id(token hash), userId, expiresAt }            ← invited first login
 AuditLog        { id, actorId?, actorName, actorRole, companyId?, action, targetType, targetId,
                   summary, createdAt }                           ← append-only, no candidate data
-EmailLog        { id, to, kind, subject, text, status, error?, createdAt }   ← the Dev inbox today
+EmailLog        { id, to, kind, subject, text, status, error?, createdAt }   ← every email the platform sends
 Industry        { id, name (unique), active, order, createdAt }
 PipelineTemplate{ id, name, description, stages[], examStages[], scope: global|company,
                   companyId?, createdById?, isDefault, createdAt }  (name unique within scope)
@@ -496,24 +496,23 @@ Notification    kind + "access-requested"
 
 | Adapter (`client/src/lib/api`) | Route | Who |
 |---|---|---|
-| `registerCandidate` | `POST /api/auth/signup` | public |
-| `registerCompany` | `POST /api/auth/company-signup` | public (Turnstile) |
-| `requestRecruiterAccess` | `POST /api/auth/recruiter-requests` | public (Turnstile) |
-| `sendVerificationCode` · `verifyEmail` | `POST /api/auth/verify-email/send` · `POST /api/auth/verify-email` | public |
+| `registerCandidate` ✅ B7 | `POST /api/auth/signup` | public (Turnstile) |
+| `registerCompany` ✅ B7 | `POST /api/auth/company-signup` | public (Turnstile) |
+| `requestRecruiterAccess` ✅ B7 | `POST /api/auth/recruiter-requests` | public (Turnstile) |
+| `sendVerificationCode` · `verifyEmail` ✅ B7 | `POST /api/auth/verify-email/send` (Turnstile) · `POST /api/auth/verify-email` | public |
 | `signInWithPassword` ✅ B5 | `POST /api/auth/login` | public, rate-limited |
 | `signOutSession` ✅ B5 | `POST /api/auth/logout` | public (never errors on "not signed in") |
 | `getSession` ✅ B5 | `GET /api/auth/me` | signed in |
 | `getAccountStatus` ✅ B5 | `GET /api/me/account-status` | the cookie's own user |
 | `resendSetupCode` · `completeAccountSetup` ✅ B5 | `POST /api/auth/setup/resend` · `POST /api/auth/setup` | setup ticket |
 | `unlockSuperAdmin` ✅ B5 | `POST /api/auth/superadmin` | public, rate-limited |
-| `getSignupOptions` | `GET /api/lookups/signup` | public |
+| `getSignupOptions` ✅ B7 | `GET /api/lookups/signup` | public |
 | `getRecruiterRequests` · `approveRecruiterRequest` · `rejectRecruiterRequest` | `GET /api/admin/recruiter-requests` · `POST …/:id/approve` · `POST …/:id/reject` | company admin |
 | `getMyCompany` · `updateCompanyProfile` · `requestCompanyChange` | `GET/PATCH /api/admin/company` · `POST /api/admin/company/change-requests` | company admin |
 | `createRecruiter` … `deleteRecruiter`, `getUsers`, `getAllJobs`, `getJobOverview`, `getOrgAnalytics`, `finalizeJobClose` | `/api/admin/*` | company admin — **scoped to their company** |
 | `getPlatformOverview` · `getCompanyRequests` · `approveCompanyRequest` · `rejectCompanyRequest` · `getCompanies` · `setCompanyStatus` · `getAllIndustries` · `addIndustry` · `updateIndustry` | `/api/super/*` | super-admin |
 | `getPipelineTemplates` · `createPipelineTemplate` · `updatePipelineTemplate` · `deletePipelineTemplate` | `/api/templates` | recruiter, admin, super-admin |
 | `getAuditLog` | `GET /api/audit` | admin (own company) · super-admin (all) |
-| `getOutbox` | — (mock only) | Dev inbox |
 
 **Actor rule:** in the mock, admin/super endpoints take the acting user's id as their first argument
 (hooks pass the signed-in user). The backend reads the actor **from the JWT cookie** and ignores any id
@@ -650,7 +649,7 @@ Pages: `/admin/audit` (own company), `/super/audit` (all). Searchable. Never con
 | Signup UI | `features/auth/{RoleSelector,CompanySignupForm,RecruiterSignupForm,CandidateSignupForm,OtpInput,LensGate,LoginForm}.tsx`, `features/auth/signup/{SignupKit.tsx,signupHelpers.ts}`, `pages/{VerifyEmailPage,SetupAccountPage}.tsx` |
 | Company admin UI | `pages/admin/{Recruiters (Access requests tab),CompanyProfile,UserManagement,RecruiterDetail}.tsx`, `features/access/{RequestCard,RejectRequestModal}.tsx`, `pages/shared/AuditLogPage.tsx` |
 | Super-admin UI | `pages/super/{SuperDashboard,SuperRequests,SuperCompanies,SuperIndustries,SuperTemplates}.tsx` |
-| Dev inbox | `components/shared/DevInbox.tsx` |
+| Signups on the server (B7) | `server/src/services/{signup,verifyEmail,sweep}.ts`, `lib/{email,emailTemplate,turnstile}.ts`, `routes/{auth,lookups,internal}.ts`; shared rules `shared/validation/signup.ts`; the widget `client/src/features/auth/Turnstile.tsx` |
 | Legal | `pages/legal/{TermsPage,PrivacyPage}.tsx`, `features/legal/LegalDocument.tsx` |
 
 ## 22. Tests covering it
@@ -675,7 +674,7 @@ request) · `seed.guard.test.ts`.
 
 ## 23. Not built yet
 
-Real email, the signup / verify-email / approval routes on the real database (login, sessions, invited setup and the gate are on the server since B5 — the rest is phases.md B7–B8), **S2** domain rule (flag only today — B17), admin transfer (B17), Turnstile
+The approval routes on the real database (login, sessions, invited setup and the gate are on the server since B5; real email, the three signups and email verification since B7 — approvals are phases.md B8), **S2** domain rule (flag only today — B17), admin transfer (B17), Turnstile
 (B18), password reset/change (B17), super-admin UI for the matching lookups and settings (B17) —
 all scheduled in [phases.md](phases.md). **Not planned** (owner, 2026-09-30): S4/S13 colleague
 vouching/notices, S6 DNS proof, S9 job reports, S11 re-verification.

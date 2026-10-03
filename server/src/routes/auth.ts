@@ -14,6 +14,19 @@ import { validate } from "../middleware/validate.js";
 import { unlockSuperadmin } from "../services/gate.js";
 import { login } from "../services/login.js";
 import { completeSetup, resendSetupCode } from "../services/setup.js";
+import {
+  candidateSignupSchema,
+  companySignupSchema,
+  recruiterSignupSchema,
+  sendCodeSchema,
+  verifyEmailSchema,
+  type CandidateSignupBody,
+  type CompanySignupBody,
+  type RecruiterSignupBody,
+} from "@shared/validation/signup.js";
+import { requireHuman } from "../lib/turnstile.js";
+import { registerCandidate, registerCompany, requestRecruiterAccess } from "../services/signup.js";
+import { sendVerificationCode, verifyEmail } from "../services/verifyEmail.js";
 
 export const authRouter = Router();
 
@@ -59,6 +72,40 @@ authRouter.post("/setup/resend", validate({ body: setupResendSchema }), async (r
 
 authRouter.post("/setup", validate({ body: setupSchema }), async (req, res) => {
   signIn(res, await completeSetup(req.body as SetupInput));
+});
+
+// ------------------------------------------------ signups and email codes (B7) ---
+// Public. Each one can make HireLens email an address nobody has proved yet,
+// so each is behind Turnstile and counted per network and per inbox.
+
+authRouter.post("/signup", validate({ body: candidateSignupSchema }), requireHuman, async (req, res) => {
+  res.status(201).json(await registerCandidate(req.body as CandidateSignupBody, clientIp(req)));
+});
+
+authRouter.post("/company-signup", validate({ body: companySignupSchema }), requireHuman, async (req, res) => {
+  res.status(201).json(await registerCompany(req.body as CompanySignupBody, clientIp(req)));
+});
+
+authRouter.post("/recruiter-requests", validate({ body: recruiterSignupSchema }), requireHuman, async (req, res) => {
+  res.status(201).json(await requestRecruiterAccess(req.body as RecruiterSignupBody, clientIp(req)));
+});
+
+authRouter.post("/verify-email/send", validate({ body: sendCodeSchema }), requireHuman, async (req, res) => {
+  res.json(await sendVerificationCode((req.body as { email: string }).email, clientIp(req)));
+});
+
+// A candidate (or anyone re-verifying) is signed in by the code; a company or
+// recruiter signup is told who reviews it next.
+authRouter.post("/verify-email", validate({ body: verifyEmailSchema }), async (req, res) => {
+  const { email, code } = req.body as { email: string; code: string };
+  const result = await verifyEmail(email, code);
+  if (result.outcome !== "signed-in") {
+    res.json(result);
+    return;
+  }
+  const { user } = result;
+  setSessionCookie(res, { sub: user.id, role: enums.role.fromDb(user.role), companyId: user.companyId, tv: user.tokenVersion });
+  res.json({ outcome: "signed-in", ...sessionBody(user) });
 });
 
 // Public. A malformed body gets the same silent refusal as a wrong passphrase.

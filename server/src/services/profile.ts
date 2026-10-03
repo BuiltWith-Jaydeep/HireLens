@@ -63,7 +63,7 @@ export async function updateProfile(actor: Actor, input: ProfileInputValues): Pr
  * INTERIM scoring until Gemini (B13): the deterministic heuristic of
  * shared/scoring.ts — same numbers as the mock. A scan can't be scored.
  */
-function scoreOf(resume: Pick<Resume, "fileName" | "sizeBytes" | "warning">) {
+export function scoreOf(resume: Pick<Resume, "fileName" | "sizeBytes" | "warning">) {
   if (resume.warning === "scanned") return null;
   try {
     return scoreResumeGeneral({ fileName: resume.fileName, sizeBytes: resume.sizeBytes }, true);

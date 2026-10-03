@@ -17,7 +17,6 @@ import NotFoundPage from "./pages/NotFoundPage";
 // role layouts and use the glass design system scoped to `.hl-app`.
 import { QueryProvider } from "./app/QueryProvider";
 import { Toaster } from "./components/ui";
-import { DevInbox } from "./components/shared/DevInbox";
 import { RoleRoute } from "./routes/RoleRoute";
 import { PublicAppLayout } from "./layouts/PublicAppLayout";
 import {
@@ -175,8 +174,6 @@ export default function App() {
 
       {/* Global toast host (rules.md Rule 6). */}
       <Toaster />
-      {/* Demo mode only: the emails the backend would send (codes, decisions). */}
-      <DevInbox />
     </QueryProvider>
   );
 }

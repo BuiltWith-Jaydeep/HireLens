@@ -34,7 +34,6 @@ export const qk = {
   profile: (userId: string) => ["profile", userId] as const,
 
   signupOptions: () => ["signup-options"] as const,
-  outbox: () => ["outbox"] as const,
   recruiterRequests: () => ["recruiter-requests"] as const,
   myCompany: () => ["my-company"] as const,
   templates: (userId: string) => ["templates", userId] as const,

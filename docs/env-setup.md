@@ -2,7 +2,7 @@
 
 > How to create every outside account the backend needs, and exactly which value goes
 > into which env variable. Companion to [architecture.md](architecture.md) and [memory.md](memory.md).
-> **Last updated:** 2026-10-03 (B6: §2 CORS rule set, the `tmp/` lifecycle rule to add, `db:seed:files`, storage variables now required) · 2026-10-03 (B5: §7 the gate's hash moved to the server — `SUPERADMIN_PASSPHRASE_HASH`, `bun run gate:hash`; the client variable is gone) · 2026-10-02 (B3: §8 database commands and seeds; `DEMO_PASSWORD`, `SUPERADMIN_EMAIL`, `SUPERADMIN_NAME`) · 2026-09-29
+> **Last updated:** 2026-10-03 (B7: `EMAIL_MODE` / `EMAIL_PROVIDER`, `CRON_SECRET`, Turnstile now checked, `GEMINI_API_KEYS` pool) · 2026-10-03 (B6: §2 CORS rule set, the `tmp/` lifecycle rule to add, `db:seed:files`, storage variables now required) · 2026-10-03 (B5: §7 the gate's hash moved to the server — `SUPERADMIN_PASSPHRASE_HASH`, `bun run gate:hash`; the client variable is gone) · 2026-10-02 (B3: §8 database commands and seeds; `DEMO_PASSWORD`, `SUPERADMIN_EMAIL`, `SUPERADMIN_NAME`) · 2026-09-29
 
 **Never paste a secret into chat, a commit or a screenshot.** Put values only into
 `server/.env` / `client/.env` (both git-ignored). `*.env.example` files hold names and dummy values only.
@@ -87,8 +87,9 @@ Resend can't send *as* an `@gmail.com` address (gmail.com's DMARC policy is quar
 
 1. Go to **aistudio.google.com** → **Get API key** → **Create API key** (in a new or existing Google Cloud project).
 2. Copy it → `GEMINI_API_KEY`.
-3. Leave billing off, so you stay on the free tier. AI Studio's **Rate limits** page shows your exact quota for `gemini-3.5-flash-lite`.
-4. Read Google's Gemini API terms for the free tier: free-tier prompts may be used to improve Google products. That matters because resumes contain personal data.
+3. **Several keys (owner decision 2026-10-03):** keys from different Google accounts go into `GEMINI_API_KEYS`, comma-separated, in the order they should be tried; from B13 the server moves to the next key when one is out of quota or refused. Put the least trusted account's key last. Add the same variable in Vercel (Production and Preview, Sensitive) by hand.
+4. Leave billing off, so you stay on the free tier. AI Studio's **Rate limits** page shows your exact quota for `gemini-3.5-flash-lite`.
+5. Read Google's Gemini API terms for the free tier: free-tier prompts may be used to improve Google products. That matters because resumes contain personal data.
 
 ## 5. Cloudflare Turnstile (CAPTCHA) → `VITE_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`
 
@@ -102,7 +103,7 @@ The files already hold Cloudflare's **always-pass test keys**, so this step is o
 
 The variables are **already set** in Vercel → Project → Settings → Environment Variables (2026-09-29, see memory.md): Production uses the Neon **`production`** branch strings, its own `JWT_SECRET`, `STORAGE_PREFIX=prod`, `EMAIL_MODE=send`, `CLIENT_URL` and the real Turnstile keys; Preview uses the Neon `dev` strings, `STORAGE_PREFIX=dev`, `EMAIL_MODE=log` and the Turnstile test keys. **`NODE_ENV` is deliberately NOT set in Vercel** (it would skip devDependencies and break the Vite build).
 
-Still to do at deployment (phases.md B19): add `SUPERADMIN_EMAIL`, `SUPERADMIN_NAME`, `SUPERADMIN_PASSPHRASE_HASH`, `CRON_SECRET`; **never** add `DEMO_PASSWORD`; change the project's Root Directory so `server/api/` is included; run `bun run db:deploy` and then `bun run db:seed:base` **with `NODE_ENV=production`** against the production branch (that run writes the production marker — §8); add the B2 CORS rule for the Vercel domain.
+Still to do at deployment (phases.md B19): add `SUPERADMIN_EMAIL`, `SUPERADMIN_NAME`, `SUPERADMIN_PASSPHRASE_HASH`, `CRON_SECRET`, `GEMINI_API_KEYS`; add the daily cron for `/api/internal/sweep` to the deployed `vercel.json`; **never** add `DEMO_PASSWORD`; change the project's Root Directory so `server/api/` is included; run `bun run db:deploy` and then `bun run db:seed:base` **with `NODE_ENV=production`** against the production branch (that run writes the production marker — §8); add the B2 CORS rule for the Vercel domain.
 
 ---
 
@@ -145,7 +146,7 @@ All from `server/`, all with **bun**. The Prisma CLI reads the **direct** URL (`
 | `bun run db:studio` | Prisma Studio (browse the tables) |
 | `bun run gate:hash` | prints the `SUPERADMIN_PASSPHRASE_HASH=…` line for the hidden gate (§7) |
 | `bun run db:seed:files` | (B6, dev) uploads a generated PDF for every demo resume row that has no file yet, under `dev/` — needs the whole `server/.env` (storage keys) |
-| `bun test` | server tests (400, about 12 minutes) — **they empty and re-seed the Neon `test` branch** (`TEST_DATABASE_URL` + `TEST_DIRECT_URL` in `server/.env`; `test/helpers/env.ts`, preloaded through `bunfig.toml`, swaps them in). Your `dev` data is never touched. Without both variables — or if they equal `DATABASE_URL` / `DIRECT_URL` — the tests refuse to start (owner decision 2026-10-02; before that they wiped `dev`). One file: `bun test test/db.tables.hiring.test.ts`. After a run, `bun run db:reset:dev && bun run db:seed` gives a clean demo world again |
+| `bun test` | server tests (425, about 15 minutes) — **they empty and re-seed the Neon `test` branch** (`TEST_DATABASE_URL` + `TEST_DIRECT_URL` in `server/.env`; `test/helpers/env.ts`, preloaded through `bunfig.toml`, swaps them in). Your `dev` data is never touched. Without both variables — or if they equal `DATABASE_URL` / `DIRECT_URL` — the tests refuse to start (owner decision 2026-10-02; before that they wiped `dev`). One file: `bun test test/db.tables.hiring.test.ts`. After a run, `bun run db:reset:dev && bun run db:seed` gives a clean demo world again |
 | `bunx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script` | drift check — must print "This is an empty migration" |
 
 **Variables the seeds read** (`server/.env`, git-ignored):
@@ -174,15 +175,16 @@ All from `server/`, all with **bun**. The Prisma CLI reads the **direct** URL (`
 | server | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | B2 §2 step 5 | **yes** |
 | server | `STORAGE_PREFIX` | `dev` locally, `prod` on Vercel; the server tests force `test` (`test/helpers/env.ts`). Since B6 the five `S3_*` variables are **required** — the server won't start without them | no |
 | server | `RESEND_API_KEY` | Resend §3 | **yes** |
-| server | `EMAIL_FROM`, `EMAIL_MODE` | preset | no |
+| server | `EMAIL_FROM`, `EMAIL_MODE`, `EMAIL_PROVIDER` | B7: `EMAIL_MODE=send` really delivers (to any address — demo accounts included), `log` only records in `EmailLog` and prints codes in the server terminal; tests always use `log`. `EMAIL_PROVIDER=gmail` needs `SMTP_USER` + `SMTP_PASS`, `resend` needs `RESEND_API_KEY` — the server refuses to start in send mode without them | no |
 | server | `GEMINI_API_KEY` | Gemini §4 | **yes** |
+| server | `GEMINI_API_KEYS` | Gemini §4: a pool of keys, comma-separated, tried left to right (the next one when a key is out of quota or refused; least trusted last). Read from B13 | **yes** |
 | server | `GEMINI_MODEL` | preset `gemini-3.5-flash-lite` | no |
-| server | `TURNSTILE_SECRET_KEY` | Turnstile §5 (test key preset) | **yes** |
+| server | `TURNSTILE_SECRET_KEY` | Turnstile §5. Checked since B7 on the three signups and "send code"; empty = every check fails. The always-pass test secret is `1x0000000000000000000000000000000AA` | **yes** |
 | client | `VITE_API_BASE_URL` | preset `/api` | no (public) |
 | client | `VITE_TURNSTILE_SITE_KEY` | Turnstile §5 (test key preset) | no (public) |
 | client | `VITE_SUPPORT_EMAIL` | the contact shown on /terms and /privacy (placeholder `support@hirelens.app`) | no (public) |
 | server | `SUPERADMIN_PASSPHRASE_HASH` | from B5: the hidden gate's bcrypt hash, base64-encoded — printed by `bun run gate:hash` (§7). Empty = the gate never opens | **yes** |
-| server | `CRON_SECRET` | from B7: protects the daily expiry sweep route | **yes** |
+| server | `CRON_SECRET` | B7: protects `/api/internal/sweep` (the daily expiry sweep). 64 random hex characters; empty = the route answers 404 to everyone. Vercel Cron sends it as `Authorization: Bearer …` | **yes** |
 | server | `SUPERADMIN_EMAIL`, `SUPERADMIN_NAME` | from B3: the seeded super-admin (your own inbox — receives "new company waiting" emails). Dev falls back to `rhea@hirelens.app` / Rhea Menon; the production seed refuses to run without them (§8) | no (but personal — keep out of git) |
 | server | `DEMO_PASSWORD` | from B3: the one password of every demo account in dev/tests (§8). You choose it; never set it in Vercel | **yes** |
 

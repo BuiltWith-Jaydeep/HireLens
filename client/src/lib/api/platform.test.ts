@@ -3,7 +3,7 @@
 
 import { fakeAccountStatus, setFakeGatePassphrase } from "../../test/fake-server/auth";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { latestCode, refusal } from "../../test/fixtures";
+import { latestCode, outbox, refusal } from "../../test/fixtures";
 import {
   applyToJob,
   approveCompanyRequest,
@@ -17,7 +17,6 @@ import {
   getJobs,
   getMyCompany,
   getNotifications,
-  getOutbox,
   getPipelineTemplates,
   getPlatformOverview,
   getRecruiterRequests,
@@ -108,7 +107,7 @@ describe("company signup → email code → HireLens super-admin", () => {
     const outcome = await verifyEmail("kiran@loomcraft.in", await latestCode("kiran@loomcraft.in"));
     expect(outcome).toEqual({ outcome: "awaiting-approval", reviewer: "hirelens", companyName: "Loomcraft Textiles" });
     expect((await getNotifications(SUPER))[0]).toMatchObject({ kind: "access-requested" });
-    expect((await getOutbox()).some((m) => m.to === "rhea@hirelens.app" && /New company to review/.test(m.subject))).toBe(true);
+    expect((outbox()).some((m) => m.to === "rhea@hirelens.app" && /New company to review/.test(m.subject))).toBe(true);
     expect((await refusal(signInWithPassword("kiran@loomcraft.in", "Loom#2026"))).code).toBe("pending-approval");
 
     const req = await companyRequestFor("kiran@loomcraft.in");
@@ -116,7 +115,7 @@ describe("company signup → email code → HireLens super-admin", () => {
     await approveCompanyRequest(SUPER, req.id);
     const kiran = await signInWithPassword("kiran@loomcraft.in", "Loom#2026");
     expect(kiran).toMatchObject({ role: "admin", status: "active", company: "Loomcraft Textiles" });
-    expect((await getOutbox())[0]).toMatchObject({ to: "kiran@loomcraft.in", kind: "request-approved" });
+    expect((outbox())[0]).toMatchObject({ to: "kiran@loomcraft.in", kind: "request-approved" });
   });
 
   it("allows only ONE admin per website", async () => {
@@ -187,7 +186,7 @@ describe("recruiter signup → matched company → email code → THAT company's
     await requestRecruiterAccess(recruiter("asha@greenleaf.co.in", { name: "GreenLeaf Organics", website: "greenleaf.co.in" }));
     await verifyEmail("asha@greenleaf.co.in", await latestCode("asha@greenleaf.co.in"));
     await rejectCompanyRequest(SUPER, (await companyRequestFor("mohan@greenleaf.co.in")).id, "We couldn't reach the company.");
-    expect((await getOutbox()).some((m) => m.to === "asha@greenleaf.co.in" && m.kind === "request-expired")).toBe(true);
+    expect((outbox()).some((m) => m.to === "asha@greenleaf.co.in" && m.kind === "request-expired")).toBe(true);
     await expect(signInWithPassword("asha@greenleaf.co.in", "Pooja#2026")).rejects.toThrow(/Invalid credentials/);
   });
 
@@ -213,7 +212,7 @@ describe("recruiter signup → matched company → email code → THAT company's
     await verifyEmail("pooja@threadline.in", await latestCode("pooja@threadline.in"));
     const [req] = await getRecruiterRequests(RITU);
     await rejectRecruiterRequest(RITU, req.id, "You don't work in our HR team.");
-    expect((await getOutbox())[0]).toMatchObject({ to: "pooja@threadline.in", kind: "request-rejected" });
+    expect((outbox())[0]).toMatchObject({ to: "pooja@threadline.in", kind: "request-rejected" });
     expect((await refusal(signInWithPassword("pooja@threadline.in", "Pooja#2026"))).message).toMatch(/HR team/);
   });
 
@@ -247,14 +246,18 @@ describe("expiry (unverified 24 h, unreviewed 5 days)", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(Date.now() + 6 * 24 * HOUR);
     expect(await getRecruiterRequests(NEHA)).toEqual([]);
-    expect((await getOutbox()).some((m) => m.to === "nikhil@hirelens.com" && m.kind === "request-expired")).toBe(true);
+    expect((outbox()).some((m) => m.to === "nikhil@hirelens.com" && m.kind === "request-expired")).toBe(true);
     expect(await fakeAccountStatus("u-rec-7")).toBe("deleted");
   });
 
   it("codes expire and resends are rate-limited", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     await registerCandidate({ firstName: "Neel", surname: "Shah", email: "neel@example.com", mobile: "9876543210", password: "Secret#123", location: "Surat", skills: ["React"] });
-    await expect(sendVerificationCode("neel@example.com")).rejects.toThrow(/just sent/);
+    // Inside the resend wait nothing new is sent — and the answer doesn't say so
+    // (it is the same for an email that doesn't exist).
+    await expect(sendVerificationCode("neel@example.com")).resolves.toEqual({ resendIn: 60 });
+    await expect(sendVerificationCode("nobody@example.com")).resolves.toEqual({ resendIn: 60 });
+    expect(outbox().filter((m) => m.to === "neel@example.com").length).toBe(1);
     const old = await latestCode("neel@example.com");
     vi.setSystemTime(Date.now() + 11 * 60000);
     await expect(verifyEmail("neel@example.com", old)).rejects.toThrow(/expired/);
