@@ -216,10 +216,10 @@
 - **AI resume score card:** after every upload/replace, "Analyzing your resume…" (labor illusion, Rule 11) → score ring 0–100 + verdict + 2–3 tips; stored with the resume; **Retry analysis** on a retryable error — an unreadable PDF is not retryable.
 
 ### 19. Recruiter Analytics — 🧑‍💼 Recruiter
-- Recharts: applications per **progress bucket** (Applied / In progress / Selected / Rejected / Withdrawn — comparable across jobs with different pipelines), time per bucket, applicants per job, trend; plus **One job's pipeline** — pick a job to see its real stages. **Role-scoped** (only their data). Loading skeleton; empty; error retry.
+- Recharts: applications per **progress bucket** (Applied / In progress / Selected / Rejected / Withdrawn — comparable across jobs with different pipelines), time per bucket, applicants per job, trend; plus **One job's pipeline** — pick a job to see its real stages. **Role-scoped** (only their data). Loading skeleton; empty; error retry. Since B12 (from the server): "Open jobs" counts published and closing jobs; "Applicants per job" shows the ten busiest jobs, never a draft; trend days are India days; the page re-reads every 60 s and when the tab gets focus back.
 
 ### 20. Org Analytics — 🛡️ Admin
-- Recharts across the whole org (progress buckets, trend) + recruiter breakdown table. Loading/empty/error.
+- Recharts across the whole org (progress buckets, trend) + recruiter breakdown table. Loading/empty/error. Since B12 (from the server): drafts aren't counted as jobs; the closed jobs of deleted recruiters appear as one last "Former recruiters" row (not a link on the Admin Dashboard) so the rows add up to the totals; trend days are India days; the page and the Admin Dashboard re-read every 60 s and on focus.
 
 ### 21. Recruiter Notifications — 🧑‍💼 Recruiter
 - Same notification pattern (new applicant, withdrawal, **capacity reached**, job closed, jobs reassigned), purple accent, achievement empty state (Rule 5).
@@ -346,9 +346,9 @@ UI-only state (modal open, selected filter, dragged card, current mock user) liv
 
 **Story:** Amit views his numbers; Neha views the org's.
 
-1. Amit → **Recruiter Analytics** → `getRecruiterAnalytics(recruiterId)` → returns **only his** aggregated data as **progress buckets** (every job's stages map to Applied / In progress / Selected / Rejected / Withdrawn, so different pipelines add up). He picks a job → `getJobPipelineAnalytics(jobId, recruiterId)` → counts for **that job's real stages**.
+1. Amit → **Recruiter Analytics** → `getRecruiterAnalytics()` (`GET /api/analytics/recruiter`; the server reads who he is from the session) → returns **only his** aggregated data as **progress buckets** (every job's stages map to Applied / In progress / Selected / Rejected / Withdrawn, so different pipelines add up). He picks a job → `getJobPipelineAnalytics(jobId)` → counts for **that job's real stages**.
 2. Neha → **Org Analytics** → `getOrgAnalytics()` → org-wide aggregates across all recruiters/jobs.
-3. **Role-scoping is enforced in the query, not the UI** — a recruiter's analytics call is filtered to their own id; the frontend never fetches everything and hides rows. (In the backend phase this is a `WHERE recruiter_id = ...` at the DB level.)
+3. **Role-scoping is enforced in the query, not the UI** — a recruiter's analytics call is filtered to their own id; the frontend never fetches everything and hides rows. (Since B12 this is a `WHERE` on the session's company and recruiter in every SQL query — `server/src/services/analytics.ts`.)
 
 ---
 

@@ -76,7 +76,7 @@ export default function RecruiterAnalytics() {
         {(a) => (
           <>
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              <StatTile label="Open jobs" value={a.openJobs} icon={<BriefcaseIcon size={20} />} />
+              <StatTile label="Open jobs" value={a.openJobs} hint="Published or waiting to be closed" icon={<BriefcaseIcon size={20} />} />
               <StatTile
                 label="Total applications"
                 value={a.totalApplications}
@@ -128,7 +128,7 @@ export default function RecruiterAnalytics() {
                 </Card>
               </Section>
 
-              <Section title="Applicants per job" description="Which of your roles are attracting interest.">
+              <Section title="Applicants per job" description="Your ten roles attracting the most interest.">
                 <Card>
                   {a.applicantsPerJob.length === 0 ? (
                     <NotEnough text="Post a job to see this breakdown." />

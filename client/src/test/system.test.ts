@@ -11,8 +11,6 @@ import {
   requestRecruiterAccess,
   signInWithPassword,
   verifyEmail,
-  getJobPipelineAnalytics,
-  getOrgAnalytics,
 } from "../lib/api";
 import * as api from "../lib/api";
 import { FINAL_STAGE_ID, normalizeOrder, sorted } from "@shared/pipeline";
@@ -25,6 +23,9 @@ const approveCompanyRequest = withActor(api.approveCompanyRequest);
 const approveRecruiterRequest = withActor(api.approveRecruiterRequest);
 const getCompanyRequests = withActor(api.getCompanyRequests);
 const getRecruiterRequests = withActor(api.getRecruiterRequests);
+// Switched to HTTP in B12.
+const getJobPipelineAnalytics = withActor(api.getJobPipelineAnalytics);
+const getOrgAnalytics = withActor(api.getOrgAnalytics);
 
 describe("HireLens end to end (frontend phase)", () => {
   it("runs the full hiring lifecycle with per-job pipelines and manual closing", async () => {
@@ -142,7 +143,7 @@ describe("HireLens end to end (frontend phase)", () => {
     expect((await notificationsOf(extra.candidateId))[0].kind).toBe("job-closed");
 
     // 10. Analytics agree with the board.
-    const jobStats = await getJobPipelineAnalytics(jobA.id, raj.id);
+    const jobStats = await getJobPipelineAnalytics(raj.id, jobA.id);
     expect(jobStats.confirmed).toBe(2);
     expect(jobStats.stages.map((s) => s.name)).toEqual(["Applied", "Exam", "Selected", "Rejected", "Withdrawn", "Offer declined"]);
     const org = await getOrgAnalytics(kiran.id);

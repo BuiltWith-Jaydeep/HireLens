@@ -123,7 +123,7 @@ Components and TanStack Query hooks call `getJobs()` and never care whether it's
 - **`client/src/test/msw/server.ts`** — MSW (`msw/node`) started in `src/test/setup.ts`; a request no handler knows
   **fails the test**. Tests use the absolute base `http://localhost/api` (`test.env` in `vitest.config.ts` — Node's
   `fetch` refuses relative URLs).
-- **`client/src/test/fake-server/`** — `handlers.ts` (one list per domain, empty until its phase; still empty: jobs, applications, evaluations, analytics, exams), `auth.ts` (the mock bodies of the switched auth adapters, incl. `setFakeGatePassphrase`), `uploads.ts` (B6), `signup.ts` (B7), `platform.ts` (approvals, company profile, super-admin and their response shapes), `templates.ts`, `audit.ts`, `notifications.ts` (B8), `api.ts` (the test base URL), `session.ts`
+- **`client/src/test/fake-server/`** — `handlers.ts` (one list per domain, empty until its phase; still empty: exams), `auth.ts` (the mock bodies of the switched auth adapters, incl. `setFakeGatePassphrase`), `uploads.ts` (B6), `signup.ts` (B7), `platform.ts` (approvals, company profile, super-admin and their response shapes), `templates.ts`, `audit.ts`, `notifications.ts` (B8), `api.ts` (the test base URL), `session.ts`
   (the acting user = the test stand-in for the cookie; set by `renderApp`, cleared before every test), `respond.ts`
   (runs a mock function and answers its result as JSON, or its thrown `ApiError` in the server's error shape).
 - **`client/src/lib/api/transition.ts`** — `bridgeSession(user, company)`, the transition bridge of phases.md §3:
@@ -596,6 +596,19 @@ Full route table, rules and error codes: [signup-and-approval-flow.md](signup-an
 - **Keeping other screens current (client):** there is no push. The bell polls every 60 s; a notice that wasn't in the last answer invalidates every hiring query (`invalidateHiringScreens`), and the application queries refetch on window focus once older than 30 s. A confirmed move still inside its 10-second undo is sent with `keepalive` when the tab closes or reloads (`pagehide`).
 
 The team routes (`/api/admin/users`, `/api/admin/recruiters/*`, B9) are in §9.1b.
+
+**Analytics (B12, 2026-10-03)** — `routes/analytics.ts` → `services/analytics.ts`; the day, top-10 and row rules are in `shared/analytics.ts` (also used by the test fake server). Counts only — no candidate data in any answer.
+
+| Route | Who | Answers |
+|---|---|---|
+| `GET /api/analytics/recruiter` | a recruiter (their own jobs; an admin gets `403`) | open jobs (published + closing), applications, in progress, confirmed, progress buckets, average wait in Applied / In progress, a 14-day trend, the 10 jobs with the most applicants (no drafts) |
+| `GET /api/analytics/jobs/:id` | the job's owner recruiter or its company's admin (a colleague, another company and a missing id get the same `404`) | the job's real stages + the three outcomes: count and average days in each |
+| `GET /api/analytics/org` | the company's admin | jobs (no drafts), applications, hires, recruiters, progress buckets, a 21-day trend, one row per recruiter — plus one last "Former recruiters" row (`former: true`, id `former`) for jobs whose owner was deleted, so the rows add up to the totals |
+
+- **Counted in SQL, scoped in the query:** every query joins `Job` and filters on the session's `companyId` (and the recruiter's id). Buckets come from where an application sits now (`outcome`, else stage `applied` / `final` / anything else = in progress); average days from `StageEvent` with `LEAD(at)` per application (the last event runs to now; each visit counts once).
+- **A day is a day in India** (`ANALYTICS_TIME_ZONE = "Asia/Kolkata"`): the trend groups on `createdAt AT TIME ZONE`, so an application at 1:00 am IST is on that IST date.
+- **Client:** the three analytics queries refetch every 60 s and on window focus (`hooks/useAnalytics.ts`), besides the bell's invalidation — an admin gets no notice for a new applicant or an ordinary move.
+- The super-admin's platform counts are `GET /api/super/overview` (B8).
 
 ### 9.3 Exam results (mirrors `lib/api/exams.ts`)
 
