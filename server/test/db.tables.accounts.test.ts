@@ -280,6 +280,13 @@ describe("Resume", () => {
     const r = await mkResume(u.id);
     expect(await refused(mkResume(u.id, { key: r.key }))).toContain("P2002");
     expect(await refused(mkResume("u-nobody"))).toContain("P2003");
+    // B6: the content hash (64 lower-case hex) and the warning badge.
+    const hash = "0123456789abcdef".repeat(4);
+    const flagged = await mkResume(u.id, { sha256: hash, warning: "not_resume" });
+    expect([flagged.sha256, flagged.warning]).toEqual([hash, "not_resume"]);
+    expect((await mkResume(u.id, { sha256: hash })).sha256).toBe(hash); // the same bytes twice is the route's job to avoid, not the table's
+    expect(await refused(mkResume(u.id, { sha256: "xyz" }))).toContain("Resume_sha256_check");
+    expect(await refused(mkResume(u.id, { sha256: hash.toUpperCase() }))).toContain("Resume_sha256_check");
   }, T);
 
   test("edge: odd file names survive; a resume in use can't be deleted", async () => {
@@ -543,6 +550,7 @@ describe("Upload", () => {
     kind: "resume" as const,
     contentType: "application/pdf",
     sizeBytes: 1_000_000,
+    fileName: "resume.pdf",
     expiresAt: future(),
     ...over,
   });
@@ -564,5 +572,15 @@ describe("Upload", () => {
     expect(await refused(prisma.upload.create({ data: upload({ key: u.key }) }))).toContain("P2002");
     expect(await refused(prisma.upload.create({ data: upload({ ownerId: "u-nobody" }) }))).toContain("P2003");
     expect(await refused(prisma.$executeRawUnsafe(`UPDATE "Upload" SET "kind" = 'video' WHERE "key" = '${u.key}'`))).toMatch(/enum|22P02/i);
+  }, T);
+
+  test("B6: a checked upload keeps its name, hash and warning; a blank name or a malformed hash is refused", async () => {
+    const hash = "a".repeat(64);
+    const done = await prisma.upload.create({ data: upload({ sha256: hash, warning: "scanned", confirmedAt: new Date(), fileName: "Résumé – final (v2).pdf" }) });
+    expect([done.sha256, done.warning, done.fileName]).toEqual([hash, "scanned", "Résumé – final (v2).pdf"]);
+    expect(await refused(prisma.upload.create({ data: upload({ fileName: "  " }) }))).toContain("Upload_fileName_check");
+    expect(await refused(prisma.upload.create({ data: upload({ sha256: "ABC" }) }))).toContain("Upload_sha256_check");
+    expect(await refused(prisma.upload.create({ data: upload({ sha256: "A".repeat(64) }) }))).toContain("Upload_sha256_check");
+    expect(await refused(prisma.$executeRawUnsafe(`UPDATE "Upload" SET "warning" = 'virus' WHERE "key" = '${done.key}'`))).toMatch(/enum|22P02/i);
   }, T);
 });

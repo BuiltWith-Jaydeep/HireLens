@@ -148,7 +148,7 @@ export async function seedDemo(prisma: PrismaClient, opts: { passwordHash: strin
                   {
                     id: applicationResumeId(a.id),
                     candidateId: a.candidateId,
-                    key: `resumes/${a.candidateId}/${a.id}.pdf`,
+                    key: a.resume.key,
                     fileName: a.resume.fileName,
                     sizeBytes: a.resume.sizeBytes,
                     uploadedAt: date(a.resume.uploadedAt),
@@ -162,7 +162,7 @@ export async function seedDemo(prisma: PrismaClient, opts: { passwordHash: strin
                   {
                     id: profileResumeId(p.userId),
                     candidateId: p.userId,
-                    key: `resumes/${p.userId}/profile.pdf`,
+                    key: p.resume.key,
                     fileName: p.resume.fileName,
                     sizeBytes: p.resume.sizeBytes,
                     uploadedAt: date(p.resume.uploadedAt),

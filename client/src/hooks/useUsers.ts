@@ -115,7 +115,7 @@ export function useDeleteRecruiter() {
 export function useProfile(userId: string | undefined) {
   return useQuery({
     queryKey: qk.profile(userId ?? ""),
-    queryFn: () => getProfile(userId as string),
+    queryFn: () => getProfile(),
     enabled: Boolean(userId),
   });
 }
@@ -134,7 +134,7 @@ export function useUpdateProfile(userId: string) {
 export function useUpdateResume(userId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (file: { fileName: string; sizeBytes: number }) =>
+    mutationFn: (file: { key: string; fileName: string; sizeBytes: number }) =>
       updateResume(userId, file),
     // Settled, not success: an unreadable PDF is still saved (unscored).
     onSettled: () => {
@@ -146,7 +146,7 @@ export function useUpdateResume(userId: string) {
 export function useRescoreResume(userId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () => rescoreResume(userId),
+    mutationFn: () => rescoreResume(),
     onSettled: () => {
       qc.invalidateQueries({ queryKey: qk.profile(userId) });
     },

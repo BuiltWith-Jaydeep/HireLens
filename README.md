@@ -47,7 +47,7 @@ HireLens replaces that with one visual pipeline. Candidates browse and apply, re
 | :--- | :--- |
 | Frontend (`client/`) | ✅ Built for all four roles on a **multi-company** platform (candidate · recruiter · company admin · HireLens super-admin). Runs on an in-memory mock layer that enforces the backend's rules |
 | Signup & approvals | ✅ Company, recruiter and candidate signups with 6-digit email codes (demo emails in the **Dev inbox**), company approval by HireLens, recruiter approval by their company's admin, audit log — [spec](docs/signup-and-approval-flow.md) |
-| Backend (`server/`) | 🚧 In progress. Built: the Express 5 server skeleton (health route, error shape) and the **database** — 27 tables on Neon PostgreSQL with Prisma 7, base + demo seeds — and **auth**: login, logout, sessions in an httpOnly cookie, role + company guards on every route, an invited recruiter's first login, the hidden super-admin gate (268 tests). Next: the other API routes, one domain at a time ([plan](docs/phases.md)). Everything except auth still runs on the mock layer |
+| Backend (`server/`) | 🚧 In progress. Built: the Express 5 server skeleton (health route, error shape) and the **database** — 27 tables on Neon PostgreSQL with Prisma 7, base + demo seeds — and **auth**: login, logout, sessions in an httpOnly cookie, role + company guards on every route, an invited recruiter's first login, the hidden super-admin gate — and **file uploads**: resumes and logos straight to Backblaze B2, checked (real PDF / image, not a non-resume) and compressed on the server, with preview and download (400 tests). Next: the other API routes, one domain at a time ([plan](docs/phases.md)). Everything except auth, uploads and the candidate profile still runs on the mock layer |
 | Shared rules (`shared/`) | ✅ Types, Zod schemas, pipeline / matching / exam / scoring rules and the seed data, imported by both client and server |
 | AI resume scoring | 🧪 Mock heuristic today. Google Gemini (`gemini-3.5-flash-lite`) is specified for the backend phase |
 | Exam result import | ✅ Excel/CSV parsed in the browser (SheetJS). 🧪 PDF text extraction and OCR are simulated until the backend |
@@ -239,14 +239,14 @@ Pages call hooks, hooks call the adapters, and the pure hiring rules in `shared/
 | Area | Technology | State |
 | :--- | :--- | :--- |
 | Server | Express 5 + TypeScript. bun locally, Node on Vercel Functions (Singapore) | ✅ Skeleton built |
-| Database | PostgreSQL 18 on Neon (Singapore) with Prisma 7 + `@prisma/adapter-pg`: 27 tables, real enums, partial unique indexes, 64 CHECK constraints | ✅ Built, seeded, tested |
+| Database | PostgreSQL 18 on Neon (Singapore) with Prisma 7 + `@prisma/adapter-pg`: 27 tables, real enums, partial unique indexes, 67 CHECK constraints | ✅ Built, seeded, tested |
 | Shared code | `shared/`: types, Zod schemas and rules used by client and server | ✅ Built |
 | Auth | JWT in an httpOnly cookie (1 day) + bcrypt, rate limits and lockout in Postgres, Cloudflare Turnstile | ⏳ Planned |
 | Hardening | Helmet (in place), same-origin cookies, body limits | 🚧 Partly |
-| Files | Backblaze B2 (S3-compatible) with presigned uploads | ⏳ Planned |
+| Files | Backblaze B2 (S3-compatible) with presigned uploads; server-side PDF / image checks, compression, preview + download | ✅ Built (B6) |
 | Email | Gmail SMTP now, Resend once a domain is verified | ⏳ Planned |
 | AI scoring | Google Gemini (`gemini-3.5-flash-lite`), server-side only | ⏳ Planned |
-| Tests | `bun test` + Supertest against the Neon `test` branch | ✅ 268 tests |
+| Tests | `bun test` + Supertest against the Neon `test` branch | ✅ 400 tests |
 | Hosting | Vercel for frontend and backend, Neon, Backblaze B2 | ✅ Frontend live |
 
 <img src="docs/assets/divider.svg" alt="" width="100%" />
@@ -274,7 +274,7 @@ bun install            # also generates the Prisma client
 bun run db:deploy      # apply the migrations
 bun run db:seed        # base + demo data (dev only)
 bun run dev            # http://localhost:5000/api/health
-bun test               # 268 tests — they wipe and re-seed the Neon TEST branch (TEST_DATABASE_URL), never dev
+bun test               # 400 tests — they wipe and re-seed the Neon TEST branch (TEST_DATABASE_URL), never dev
 ```
 
 ### Client scripts (run inside `client/`)

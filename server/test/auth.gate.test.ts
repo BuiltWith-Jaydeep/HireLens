@@ -147,7 +147,7 @@ describe("no passphrase hash configured", () => {
   }, T);
 
   test("config: empty = off, the printed base64 value and a raw bcrypt hash both load, anything else is refused at start-up", () => {
-    const base = { JWT_SECRET: "x".repeat(48), DATABASE_URL: "postgresql://u:p@localhost/db" };
+    const base = { JWT_SECRET: "x".repeat(48), DATABASE_URL: "postgresql://u:p@localhost/db", S3_ENDPOINT: "https://s3.eu-central-003.backblazeb2.com", S3_REGION: "eu-central-003", S3_BUCKET: "b", S3_ACCESS_KEY_ID: "k", S3_SECRET_ACCESS_KEY: "s" };
     const hash = "$2b$12$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ01234";
     expect(loadConfig(base).superadminPassphraseHash).toBeNull();
     expect(loadConfig({ ...base, SUPERADMIN_PASSPHRASE_HASH: "" }).superadminPassphraseHash).toBeNull();

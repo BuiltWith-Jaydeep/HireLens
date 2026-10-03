@@ -131,7 +131,7 @@ client/src/
 │   │   ├── exams.ts          getExamResults, getExamImports, commitExamImport (re-checks every row)
 │   │   ├── notifications.ts  getNotifications, markNotificationRead, markNotificationsUnread, markAllNotificationsRead
 │   │   ├── analytics.ts      getRecruiterAnalytics, getJobPipelineAnalytics, getOrgAnalytics
-│   │   ├── upload.ts         validateResume() (PDF, ≤ 5 MB), uploadResume() with progress
+│   │   ├── upload.ts         validateResume()/validateLogo(), uploadFile() — presign → PUT to B2 with progress → confirm (B6); acceptUpload, discardUpload, openStoredFile
 │   │   ├── *.test.ts         applications, jobs, users, exams, auth, platform — the adapters' rules
 │   │   └── index.ts          Barrel
 │   ├── utils/format.ts     ← timeAgo, formatSalaryRange (handles no salary), didYouMean …
@@ -605,7 +605,7 @@ by phase, is [docs/phases.md](docs/phases.md) (B0–B20). Where it stands:
 | Database: Prisma 7 schema — 27 tables incl. `PipelineStage`, `ExamResult`/`ExamImport`, the score fields — migrations, base + demo seeds, tests for every table | ✅ B3 ([architecture.md §6.1](docs/architecture.md)) |
 | Client HTTP layer + MSW fake server for the tests | ✅ B4 ([architecture.md §3.1](docs/architecture.md)) |
 | Real auth (JWT in an httpOnly cookie), sessions, RBAC + company scope → `sessionStore` restores from `/api/auth/me` | ⏳ B5 |
-| Files: presigned uploads to **Backblaze B2** replace `upload.ts`'s simulated progress | ⏳ B6 |
+| Files: presigned uploads to **Backblaze B2** replace `upload.ts`'s simulated progress; server checks, "upload anyway?" (`features/upload/useFileUpload`), preview / download (`features/upload/StoredResume`) | ✅ B6 |
 | Real emails (Gmail SMTP), hashed codes, the three signups; the Dev inbox is deleted | ⏳ B7 |
 | Approvals, company profile, super-admin, templates, audit, notifications, server-side gate | ⏳ B8 |
 | Team management · jobs & pipelines · applications, moves, evaluations · analytics | ⏳ B9–B12 |

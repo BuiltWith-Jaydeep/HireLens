@@ -20,10 +20,17 @@ export const LOGIN_IP_RULE: LimitRule = { limit: 20, windowMs: 15 * MINUTE, lock
 /** The hidden gate, per address — on top of its own global 3-tries lock. */
 export const GATE_IP_RULE: LimitRule = { limit: 10, windowMs: 15 * MINUTE, lockMs: 15 * MINUTE };
 
+/** Uploads asked for by one address without an account (signup) — B6. */
+export const UPLOAD_GUEST_RULE: LimitRule = { limit: 20, windowMs: 15 * MINUTE, lockMs: 15 * MINUTE };
+/** Uploads asked for by one signed-in user. */
+export const UPLOAD_USER_RULE: LimitRule = { limit: 60, windowMs: 15 * MINUTE, lockMs: 15 * MINUTE };
+
 export const limitKey = {
   loginEmail: (email: string) => `login:email:${email}`,
   loginIp: (ip: string) => `login:ip:${ip}`,
   gateIp: (ip: string) => `gate:ip:${ip}`,
+  uploadIp: (ip: string) => `upload:ip:${ip}`,
+  uploadUser: (userId: string) => `upload:user:${userId}`,
 };
 
 /** The caller's address. `trust proxy` is on only behind Vercel (app.ts), so a

@@ -60,7 +60,7 @@ describe("a successful login", () => {
   }, T);
 
   test("the cookie is Secure in production and on every Vercel deployment", () => {
-    const base = { JWT_SECRET: "x".repeat(48), DATABASE_URL: "postgresql://u:p@localhost/db" };
+    const base = { JWT_SECRET: "x".repeat(48), DATABASE_URL: "postgresql://u:p@localhost/db", S3_ENDPOINT: "https://s3.eu-central-003.backblazeb2.com", S3_REGION: "eu-central-003", S3_BUCKET: "b", S3_ACCESS_KEY_ID: "k", S3_SECRET_ACCESS_KEY: "s" };
     expect(loadConfig(base).secureCookies).toBe(false);
     expect(loadConfig({ ...base, NODE_ENV: "production" }).secureCookies).toBe(true);
     expect(loadConfig({ ...base, VERCEL: "1" }).secureCookies).toBe(true);

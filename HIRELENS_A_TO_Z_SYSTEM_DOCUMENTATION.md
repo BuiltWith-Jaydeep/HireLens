@@ -108,7 +108,7 @@ flowchart TB
         AuthSec["Security & Middlewares\n(Helmet built / JWT cookie, rate limits, Turnstile planned)"]
         PrismaORM["Prisma 7 Client (built)"]
         PostgresDB[("PostgreSQL 18 on Neon\n(27 tables, built)")]
-        R2Storage[("Backblaze B2\n(Resume & Logo Storage, planned)")]
+        R2Storage[("Backblaze B2\n(Resume & Logo Storage)")]
         EmailSvc["Gmail SMTP\n(Email, planned; Resend later)"]
         Gemini["Google Gemini\n(AI Resume Scoring)"]
 
@@ -138,20 +138,20 @@ flowchart TB
 | **Data Visualization** | Recharts | 3.x | Analytics charts. |
 | **Spreadsheet parsing** | SheetJS (`xlsx`) | 0.20.x (official CDN tarball) | Reads exam exports (.xlsx, .xls, .csv) in the browser; lazy-loaded only when importing exam results. |
 | **Icons** | Lucide React + inline set | Latest | Vector icons. |
-| **Testing** | Vitest + React Testing Library | Vitest 5.x, jsdom | 329 tests: module tests + a whole-system test (`bun run test`). |
+| **Testing** | Vitest + React Testing Library | Vitest 5.x, jsdom | 351 tests: module tests + a whole-system test (`bun run test`). |
 
 ### 2.3 Backend Technology Stack (`server/`) — 🚧 skeleton and database built, routes planned
 | Category | Technology | Package | State · Architectural Justification |
 | :--- | :--- | :--- | :--- |
 | **Runtime & Server** | Express 5 + TypeScript (ESM) | `express` v5.x | ✅ Skeleton built. **bun** runs it locally; production runs on Node as Vercel Functions (Singapore). |
-| **Data Layer & ORM** | Prisma 7 + PostgreSQL 18 (Neon) | `prisma`, `@prisma/client`, `@prisma/adapter-pg` | ✅ Built: 27 tables, 21 enums, partial unique indexes, 64 CHECK constraints, migrations, seeds. |
+| **Data Layer & ORM** | Prisma 7 + PostgreSQL 18 (Neon) | `prisma`, `@prisma/client`, `@prisma/adapter-pg` | ✅ Built: 27 tables, 21 enums, partial unique indexes, 67 CHECK constraints, migrations, seeds. |
 | **Shared code** | `shared/` | `zod` | ✅ Built: types, Zod schemas and rules imported by client and server (`@shared/…`). |
 | **Authentication** | JWT + `bcryptjs` | `jsonwebtoken`, `bcryptjs` | ✅ Built (B5): bcrypt (cost 12), httpOnly cookie sessions (1 day), `tokenVersion` logout-everywhere; role, company and status re-read from the database on every request. |
 | **Security Shield** | Helmet, rate limits, Turnstile | `helmet` | ✅ Helmet · ✅ (B5) login and gate rate-limit / lockout counters in Postgres (functions share no memory), a same-origin check on every write · ⏳ Cloudflare Turnstile and limits on the other public writes (B18). No `cors` package — the site and `/api` share one origin. |
 | **Object Storage** | Backblaze B2 | AWS SDK v3 (S3-compatible) | ⏳ Presigned direct-to-storage uploads (resumes, logos). |
 | **Email Service** | Gmail SMTP (Resend once a domain is verified) | Nodemailer | ⏳ Signup/approval emails, then hiring-event emails. |
 | **AI Resume Scoring** | Google Gemini | `gemini-3.5-flash-lite` | ⏳ Strict-JSON resume scores and exam OCR; key (`GEMINI_API_KEY`) kept server-side only. |
-| **Testing** | `bun test` + Supertest | — | ✅ 268 tests against the Neon `test` branch (normal + edge scenarios for every table; the auth routes: every login state, RBAC matrix, company scope). |
+| **Testing** | `bun test` + Supertest | — | ✅ 400 tests against the Neon `test` branch (normal + edge scenarios for every table; the auth routes: every login state, RBAC matrix, company scope; uploads, file checks, compression and file access). |
 | **Hosting** | Vercel (frontend + backend), Neon, Backblaze B2 | — | ✅ Frontend live · ⏳ API deployment in the last phases. |
 
 What exists in `server/` today: `src/` (app factory, env check, error shape, health route, the Prisma client, the enum mapper, the id helper, and since B5 the auth routes, services, guards and their helpers), `prisma/` (schema, migrations, seeds), `api/index.ts` (Vercel entry) and `test/`. See §9.1.
@@ -1152,7 +1152,7 @@ erDiagram
 
 **Never stored (derived when read):** the company name on jobs and users, an application's `latestScore`, the recruiter's name on an evaluation, exam pass/fail and category, an exam result's candidate.
 
-**Invariants — enforced by the database itself** (unique indexes, composite foreign keys and 64 CHECK constraints), on top of the rules in `shared/pipeline.ts`: one live account per email; one live company per website; one admin per company; one application per (job, candidate); an application sits in a stage of **its own job** or in an outcome — never both, never neither; a stage holding applications (or an exam stage holding results) can't be removed; an exam result can only attach to an application and an import batch of the same job; one result per (application, stage, attempt); a resume can only be attached to its own candidate's profile or application; job `closed` ⇄ `closedAt`, `closing` ⇄ `closeRequestedAt`; scores stay in range (resume and match 0–100, evaluation 1–10, exam percentage 0–100); every foreign key is `RESTRICT` — nothing disappears by cascade. Still enforced in code (the API): 2–10 stages per job with `applied` first and `final` last; one step forward/back; `capacityNotifiedAt` set on the first crossing and cleared when confirmed drops below vacancies; only middle stages can be `exam`.
+**Invariants — enforced by the database itself** (unique indexes, composite foreign keys and 67 CHECK constraints), on top of the rules in `shared/pipeline.ts`: one live account per email; one live company per website; one admin per company; one application per (job, candidate); an application sits in a stage of **its own job** or in an outcome — never both, never neither; a stage holding applications (or an exam stage holding results) can't be removed; an exam result can only attach to an application and an import batch of the same job; one result per (application, stage, attempt); a resume can only be attached to its own candidate's profile or application; job `closed` ⇄ `closedAt`, `closing` ⇄ `closeRequestedAt`; scores stay in range (resume and match 0–100, evaluation 1–10, exam percentage 0–100); every foreign key is `RESTRICT` — nothing disappears by cascade. Still enforced in code (the API): 2–10 stages per job with `applied` first and `final` last; one step forward/back; `capacityNotifiedAt` set on the first crossing and cleared when confirmed drops below vacancies; only middle stages can be `exam`.
 
 ---
 
@@ -1250,7 +1250,7 @@ server/
 │   └── seed/               # ✅ base.ts (every environment), demo.ts (dev + tests), guard.ts (never production)
 ├── prisma.config.ts        # ✅ Prisma CLI config (migrations use the direct Neon URL)
 ├── api/index.ts            # ✅ Vercel function entry (wired up at deployment)
-├── test/                   # ✅ bun test + Supertest — 268 tests
+├── test/                   # ✅ bun test + Supertest — 400 tests
 ├── .env.example            # ✅ Every server variable (docs/env-setup.md explains each)
 ├── package.json            # ✅ dev / test / typecheck / db:migrate / db:deploy / db:seed / db:seed:base / db:reset:dev / db:studio
 └── tsconfig.json
@@ -1369,7 +1369,7 @@ Connecting the React frontend to the live backend requires no changes to UI comp
 │ ✅ B3  Database — Prisma schema (27 tables), migration, base + demo seeds    │
 │ ✅ B4  Client HTTP layer + MSW fake server for the client tests              │
 │ ✅ B5  Login, sessions (httpOnly JWT), RBAC + company scope, setup, gate     │
-│ ⏳ B6  Backblaze B2 presigned uploads; candidate profile                     │
+│ ✅ B6  Backblaze B2 presigned uploads; candidate profile                     │
 │ ⏳ B7  Real emails (Gmail SMTP), hashed codes, the three signups             │
 │ ⏳ B8  Approvals, company profile, super-admin, templates, audit, notices    │
 │ ⏳ B9–B12  Team management · jobs & pipelines · applications · analytics     │
@@ -1383,7 +1383,7 @@ Connecting the React frontend to the live backend requires no changes to UI comp
 2. **Rules (done):** `shared/pipeline.ts` and the other shared rules are pure TypeScript; the server imports them and must enforce the move rules, capacity notice and close plan (the UI only explains them).
 3. **Validation (done):** the Zod schemas live in `shared/validation/*.ts`; Express validates request bodies with the same ones.
 4. **Adapters:** in each domain phase, replace that domain's bodies in `client/src/lib/api/*.ts` with `fetch()` calls to `import.meta.env.VITE_API_BASE_URL` (`/api`); the mock code moves to the client tests' fake server in B16.
-5. **Uploads:** replace the simulated progress in `upload.ts` with an XHR `PUT` to the Backblaze B2 presigned URL.
+5. **Uploads (✅ B6):** `upload.ts` PUTs to the Backblaze B2 presigned URL with XHR progress; the server checks and compresses the file; `/api/files` serves it after an access check.
 6. **Email:** Gmail SMTP beside the notification inserts (Resend once a domain is verified); later, email the closing stats to the company's admin.
 6a. **Exam results:** the `ExamResult` / `ExamImport` tables exist; add the endpoints in §9.2 and replace `client/src/lib/exam/mockOcr.ts` with real PDF text extraction + OCR (§9.4).
 7. **Auth cleanup (done in B5):** the 1-click demo logins and the demo role switcher were removed when login moved to the server.
@@ -1446,13 +1446,13 @@ Log in on `/login` by typing a demo email (e.g. `amit@hirelens.com`, `neha@hirel
 ### 11.4 Testing & Checks
 ```bash
 cd client
-bun run test         # Vitest + React Testing Library (329 tests)
+bun run test         # Vitest + React Testing Library (351 tests)
 bun run typecheck    # tsc -b
 bun run build        # tsc -b && vite build
 bun run lint         # also lints shared/
 
 cd ../server
-bun test             # 268 tests, ~9 min — they WIPE and re-seed the Neon TEST branch (never dev)
+bun test             # 400 tests, ~12 min — they WIPE and re-seed the Neon TEST branch (never dev)
 bun run typecheck
 ```
 - **Server tests (`server/test/`):** every one of the 27 tables has normal and edge scenarios (`db.tables.accounts|hiring|platform.test.ts` — valid life cycles, boundary values, unicode and very long text, simultaneous requests, transactions that must leave nothing behind); plus the seeds and their production guards, migrating an empty database from zero, the enum mapper, ids, the error shape and the health route.

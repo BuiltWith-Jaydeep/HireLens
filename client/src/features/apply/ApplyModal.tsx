@@ -5,6 +5,9 @@
 //   12 — PROGRESS BAR during upload (we know how far along), not a spinner.
 //   9  — failure shows what/why/action and never fails silently.
 //   duplicate application to the same job is prevented by the adapter.
+// B6: the resume is uploaded to storage for real and checked by the server
+// (refused → why; doubtful → "upload anyway?"). The application itself is
+// still on the mock until B11, so it keeps only the file's name and size.
 
 import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -15,7 +18,8 @@ import { humanizeError } from "../../components/ui";
 import { Button, ConfirmModal, Modal, Progress, TextAreaField } from "../../components/ui";
 import { CheckIcon, FileTextIcon, UploadIcon, XIcon } from "../../components/ui/icons";
 import { formatFileSize } from "../../lib/utils/format";
-import { uploadResume, validateResume } from "../../lib/api";
+import { RESUME_ACCEPT, validateResume } from "../../lib/api";
+import { useFileUpload } from "../upload/useFileUpload";
 import { COVER_NOTE_MAX } from "@shared/validation/formSchemas";
 import type { Job } from "@shared/types";
 import { cn } from "../../lib/utils";
@@ -40,6 +44,7 @@ export function ApplyModal({ job, open, onClose }: ApplyModalProps) {
   const [progress, setProgress] = useState(0);
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const { upload, warningModal } = useFileUpload("resume");
 
   const noteTooLong = coverNote.length > COVER_NOTE_MAX;
   // Rule 7.1: submit stays disabled until valid, and we say what's missing.
@@ -85,7 +90,14 @@ export function ApplyModal({ job, open, onClose }: ApplyModalProps) {
     setProgress(0);
 
     try {
-      const uploaded = await uploadResume(file, setProgress);
+      const uploaded = await upload(file, setProgress);
+      if (!uploaded) {
+        // They chose another file at the warning.
+        setPhase("form");
+        setProgress(0);
+        setFile(null);
+        return;
+      }
       await apply.mutateAsync({
         jobId: job.id,
         candidateId: user.id,
@@ -223,7 +235,7 @@ export function ApplyModal({ job, open, onClose }: ApplyModalProps) {
               <input
                 ref={inputRef}
                 type="file"
-                accept="application/pdf,.pdf"
+                accept={RESUME_ACCEPT}
                 className="sr-only"
                 onChange={(e) => pickFile(e.target.files?.[0])}
               />
@@ -312,6 +324,7 @@ export function ApplyModal({ job, open, onClose }: ApplyModalProps) {
         cancelLabel="Keep applying"
         destructive
       />
+      {warningModal}
     </>
   );
 }

@@ -1,0 +1,218 @@
+[
+  {
+    "file": "L01_png_transparent_512.png",
+    "group": "Valid logos",
+    "what": "PNG 512×512 with transparency",
+    "verdict": "accept",
+    "layer": "—",
+    "expect": "Accepted. Stored as a small square-fit WebP; shown on the company profile.",
+    "sizeBytes": 16661
+  },
+  {
+    "file": "L02_jpeg_512.jpg",
+    "group": "Valid logos",
+    "what": "JPEG 512×512",
+    "verdict": "accept",
+    "layer": "—",
+    "expect": "Accepted. Stored as a small square-fit WebP; shown on the company profile.",
+    "sizeBytes": 12916
+  },
+  {
+    "file": "L03_webp_512.webp",
+    "group": "Valid logos",
+    "what": "WebP 512×512",
+    "verdict": "accept",
+    "layer": "—",
+    "expect": "Accepted. Stored as a small square-fit WebP; shown on the company profile.",
+    "sizeBytes": 6800
+  },
+  {
+    "file": "L04_jpeg_extension.jpeg",
+    "group": "Valid logos",
+    "what": "'.jpeg' spelling of the extension",
+    "verdict": "accept",
+    "layer": "—",
+    "expect": "Accepted. Stored as a small square-fit WebP; shown on the company profile.",
+    "sizeBytes": 5350
+  },
+  {
+    "file": "L05_wide_1200x300.png",
+    "group": "Valid logos",
+    "what": "A wide wordmark (4:1), not square",
+    "verdict": "accept",
+    "layer": "—",
+    "expect": "Accepted. Stored as a small square-fit WebP; shown on the company profile. Fitted inside the square, never stretched or cropped.",
+    "sizeBytes": 10796
+  },
+  {
+    "file": "L06_tiny_16x16.png",
+    "group": "Valid logos",
+    "what": "16×16 favicon-sized image",
+    "verdict": "accept",
+    "layer": "—",
+    "expect": "Accepted. Stored as a small square-fit WebP; shown on the company profile. It will look blurry — never enlarged.",
+    "sizeBytes": 407
+  },
+  {
+    "file": "L07_large_2000x2000.png",
+    "group": "Valid logos",
+    "what": "2000×2000 PNG under 1 MB",
+    "verdict": "accept",
+    "layer": "—",
+    "expect": "Accepted. Stored as a small square-fit WebP; shown on the company profile. Down-sized to the display size — this is where logo compression pays.",
+    "sizeBytes": 123381
+  },
+  {
+    "file": "L08_exif_gps_rotated.jpg",
+    "group": "Valid logos",
+    "what": "Phone photo used as a logo: EXIF GPS location + 'rotated 90°' flag",
+    "verdict": "accept",
+    "layer": "—",
+    "expect": "Accepted. Stored as a small square-fit WebP; shown on the company profile. The stored copy has NO location data and is the right way up.",
+    "sizeBytes": 14774
+  },
+  {
+    "file": "L09_cmyk.jpg",
+    "group": "Valid logos",
+    "what": "CMYK JPEG (from a print designer)",
+    "verdict": "accept",
+    "layer": "—",
+    "expect": "Accepted. Stored as a small square-fit WebP; shown on the company profile. Converted to normal screen colours.",
+    "sizeBytes": 19869
+  },
+  {
+    "file": "L10_exactly_1mb.png",
+    "group": "Size limits",
+    "what": "Exactly 1048576 bytes",
+    "verdict": "accept",
+    "layer": "—",
+    "expect": "Accepted. Stored as a small square-fit WebP; shown on the company profile.",
+    "sizeBytes": 1048576
+  },
+  {
+    "file": "L11_one_byte_over_1mb.png",
+    "group": "Size limits",
+    "what": "1048577 bytes",
+    "verdict": "reject",
+    "layer": "browser",
+    "expect": "Refused before upload: \"Keep the logo under 1 MB.\"",
+    "sizeBytes": 1048577
+  },
+  {
+    "file": "L12_three_mb_photo.png",
+    "group": "Size limits",
+    "what": "A 3 MB photo-like PNG",
+    "verdict": "reject",
+    "layer": "browser",
+    "expect": "Refused before upload: \"Keep the logo under 1 MB.\"",
+    "sizeBytes": 3152409
+  },
+  {
+    "file": "L13_pixel_bomb_12000x12000.png",
+    "group": "Size limits",
+    "what": "12000×12000 single-colour PNG: tiny file, 144 million pixels (≈ 430 MB once decoded)",
+    "verdict": "reject",
+    "layer": "content",
+    "expect": "Refused on its dimensions, read from the header BEFORE decoding: \"This image is too large (12000 × 12000).\"",
+    "sizeBytes": 446517
+  },
+  {
+    "file": "L14_vector.svg",
+    "group": "Wrong type",
+    "what": "SVG with a <script> inside",
+    "verdict": "reject",
+    "layer": "browser",
+    "expect": "Refused: SVG is never allowed (it can carry scripts). \"Use a PNG, JPG or WebP image.\"",
+    "sizeBytes": 341
+  },
+  {
+    "file": "L15_animated.gif",
+    "group": "Wrong type",
+    "what": "Animated GIF",
+    "verdict": "reject",
+    "layer": "browser",
+    "expect": "Refused: \"Use a PNG, JPG or WebP image.\"",
+    "sizeBytes": 2013
+  },
+  {
+    "file": "L16_bitmap.bmp",
+    "group": "Wrong type",
+    "what": "BMP",
+    "verdict": "reject",
+    "layer": "browser",
+    "expect": "Refused: \"Use a PNG, JPG or WebP image.\"",
+    "sizeBytes": 12342
+  },
+  {
+    "file": "L17_avif.avif",
+    "group": "Wrong type",
+    "what": "AVIF",
+    "verdict": "reject",
+    "layer": "browser",
+    "expect": "Refused (not in the allowed list).",
+    "sizeBytes": 2425
+  },
+  {
+    "file": "L18_animated.webp",
+    "group": "Wrong type",
+    "what": "Animated WebP (allowed extension, 2 frames)",
+    "verdict": "accept",
+    "layer": "—",
+    "expect": "Accepted. Stored as a small square-fit WebP; shown on the company profile. Only the first frame is kept.",
+    "sizeBytes": 1626
+  },
+  {
+    "file": "L19_jpeg_named.png",
+    "group": "Disguised or broken",
+    "what": "A JPEG saved with a .png name",
+    "verdict": "accept",
+    "layer": "—",
+    "expect": "Accepted. Stored as a small square-fit WebP; shown on the company profile. The CONTENT decides the type; a harmless mismatch between allowed types is fine.",
+    "sizeBytes": 5350
+  },
+  {
+    "file": "L20_pdf_named.png",
+    "group": "Disguised or broken",
+    "what": "A PDF resume renamed to .png",
+    "verdict": "reject",
+    "layer": "confirm",
+    "expect": "Refused: not an image.",
+    "sizeBytes": 3187
+  },
+  {
+    "file": "L21_html_named.png",
+    "group": "Disguised or broken",
+    "what": "HTML with a script renamed to .png",
+    "verdict": "reject",
+    "layer": "confirm",
+    "expect": "Refused: not an image.",
+    "sizeBytes": 52
+  },
+  {
+    "file": "L22_truncated.png",
+    "group": "Disguised or broken",
+    "what": "A PNG cut off after its header",
+    "verdict": "reject",
+    "layer": "content",
+    "expect": "Refused: \"This image is damaged and can't be opened.\"",
+    "sizeBytes": 300
+  },
+  {
+    "file": "L23_empty_0_bytes.png",
+    "group": "Disguised or broken",
+    "what": "0 bytes",
+    "verdict": "reject",
+    "layer": "browser",
+    "expect": "Refused: the file is empty.",
+    "sizeBytes": 0
+  },
+  {
+    "file": "L24_png_with_appended_script.png",
+    "group": "Disguised or broken",
+    "what": "A valid PNG with a zip/HTML payload glued after its end",
+    "verdict": "accept",
+    "layer": "—",
+    "expect": "Accepted. Stored as a small square-fit WebP; shown on the company profile. Re-encoding keeps only the pixels — the glued payload is gone from the stored copy.",
+    "sizeBytes": 6634
+  }
+]

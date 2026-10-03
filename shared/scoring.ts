@@ -59,11 +59,12 @@ function pick<T>(list: T[], n: number, seed: number): T[] {
  * the same resume may later go to very different roles.
  * @throws UnreadableResumeError when the file has no readable text.
  */
-export function scoreResumeGeneral(file: {
-  fileName: string;
-  sizeBytes: number;
-}): ResumeScore {
-  if (file.sizeBytes < MIN_READABLE_BYTES) throw new UnreadableResumeError();
+export function scoreResumeGeneral(
+  file: { fileName: string; sizeBytes: number },
+  /** The server knows whether the PDF has text (it read it); the mock guesses from the size. */
+  readable: boolean = file.sizeBytes >= MIN_READABLE_BYTES
+): ResumeScore {
+  if (!readable) throw new UnreadableResumeError();
 
   const h = hash(`${file.fileName.toLowerCase()}|${file.sizeBytes}`);
   const score = 48 + (h % 47); // 48–94

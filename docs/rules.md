@@ -4,7 +4,7 @@
 > Part A = engineering do/avoid. Part B = the UI/UX rules (loading, empty, error,
 > forms, etc.) — follow these on **every** page. Companion to [prd.md](prd.md),
 > [architecture.md](architecture.md), [design.md](design.md).
-> **Last updated:** 2026-10-03 (B5: server auth rules — guards, company scope, sessions, the gate's hash) · 2026-10-02 (B3: database rules for the server; every file path now names the real location) · 2026-09-30 (multi-company rules — see [signup-and-approval-flow.md](signup-and-approval-flow.md))
+> **Last updated:** 2026-10-03 (B6: upload rules) · 2026-10-03 (B5: server auth rules — guards, company scope, sessions, the gate's hash) · 2026-10-02 (B3: database rules for the server; every file path now names the real location) · 2026-09-30 (multi-company rules — see [signup-and-approval-flow.md](signup-and-approval-flow.md))
 
 ---
 
@@ -18,7 +18,7 @@
 - **Validate with Zod**; the schemas live in `shared/validation/` so the server validates with the very same ones. Whole numbers need `.int()` — Prisma silently cuts a fraction instead of refusing it.
 - **Rules used by both sides live in `shared/`** (types, Zod schemas, `pipeline.ts`, `scoring.ts`, `company/`, `exam/`) and are imported as `@shared/…` — never copied. Inside `shared/`: no React, no DOM, no Node-only APIs, relative imports end in `.js`, and the code must pass the server's strict type checks.
 - **Seed data has one home: `shared/demo/`.** `baseData.ts` (settings, lookups, industries, global templates — every environment) and `mockData.ts` / `mockPlatform.ts` (the demo world — dev and tests only) feed both the client mock and the server seeds. Never copy a seed row into `server/` or `client/`.
-- **The database is the last line of defence, not the first.** It refuses what can never be right (64 CHECK constraints, unique indexes, composite foreign keys — architecture.md §6.1), but a refusal there surfaces as a generic 500. Every route validates first (Zod) and answers a human message; a `P2003` / `P2039` in the log means a route let something through.
+- **The database is the last line of defence, not the first.** It refuses what can never be right (67 CHECK constraints, unique indexes, composite foreign keys — architecture.md §6.1), but a refusal there surfaces as a generic 500. Every route validates first (Zod) and answers a human message; a `P2003` / `P2039` in the log means a route let something through.
 - **Every table has normal + edge-case tests** (`server/test/db.tables.*.test.ts`). A new table or constraint gets its tests in the same change — the suite fails if a table exists that the list doesn't name.
 - **Server database rules (from B3):** every enum value crosses `server/src/lib/enums.ts` (the database stores `full-time`, Prisma's TypeScript says `full_time`); every new row's id comes from `newId()` in `server/src/lib/ids.ts`; nothing derived is stored; rows are never hard-deleted. A schema change = edit `schema.prisma` → `bun run db:migrate` (the owner runs it — it is interactive) → hand-write any CHECK constraint into that migration's SQL → `bunx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script` must print an empty migration. Don't use `IN (…)` in a partial index condition (Postgres rewrites it and Prisma reports drift).
 - **Server tests run on the Neon `test` branch and wipe it** — never on `dev` (your localhost data) or `production`; `bun test` refuses to start without `TEST_DATABASE_URL` / `TEST_DIRECT_URL`. Seeds, reset and tests refuse a production database.
@@ -29,6 +29,7 @@
 - **Tenancy in every company-scoped adapter/route:** resolve the actor first (`requireAdmin`, `requireSuperAdmin`, `requireCompanyMember`), then filter by the actor's company. Another company's id = the same 404 as a missing one. Company notices go to `companyAdmins(companyId)`, never to "all admins".
 - **Every server route is guarded in this order (B5):** `requireAuth` (or `requireRole` / `requireCompanyMember` / `requireCompanyAdmin` / `requireSuperAdmin`) → load the row → `assertSameCompany(actor, row.companyId)` → Zod. The actor is `actorOf(res)`. Every new route gets a "no session → 401, wrong role → 403, another company → 404" test. A guard that errors must refuse — never let the request through.
 - **The session token is trusted for two things only:** who (`sub`) and which `tokenVersion`. Role, company and status are read from the database on each request. Anything that should end a user's sessions bumps `tokenVersion`.
+- **Uploads (B6):** a file never passes through the API — presign, PUT to B2, confirm. The browser's checks are UX; the server re-checks at presign and decides on the **content** (first bytes, opens, not encrypted, no scripts or attachments, page count). A refused file is deleted at once. A *doubt* (scan, not a resume, several people) is a warning the person may override, never a silent refusal — until B13, where the AI's "not a resume" refuses and deletes. Nothing under `tmp/` is ever served; every file is reached through `/api/files` (access check, 60-second link). One limit table: `shared/validation/upload.ts`.
 - **Server answers never carry secrets:** build users and companies with `lib/accounts.ts` (no password hash, no `tokenVersion`); store codes and tickets only as hashes; never log a password, code, token, cookie or request body.
 - **The actor and their company come from the session** (the JWT cookie in the backend), never from a form field. A job's company is the recruiter's company; the form's Company field is read-only and ignored (S12).
 - **Name, website and LinkedIn of a company change only through a super-admin-approved request.** Everything else on the profile the company admin saves directly.
@@ -66,6 +67,7 @@
 - ❌ **Don't hand-roll HTML5 drag events** for Kanban — use `@dnd-kit/core`.
 - ❌ **Never show AI match scores, recruiter scores or notes to a candidate.** Candidate-facing adapters strip them (`toCandidateApplication`). The candidate sees only their own *general* resume score.
 - ❌ **Never let the AI decide.** Scores inform the recruiter; they never move, reject or hide a candidate automatically.
+- ❌ **Never serve an uploaded file as-is from our own origin or trust its name or type.** Resumes are always served as `application/pdf` from B2 with our own Content-Disposition; logos are always our re-encoded WebP; SVG, GIF and anything over 4000 px are refused.
 - ❌ **Never put `GEMINI_API_KEY` (or any secret) in the client** — AI calls go through the backend only.
 - ❌ **No auto-close of jobs**, and no "reopen" — see [prd.md](prd.md) §5 and §12.
 

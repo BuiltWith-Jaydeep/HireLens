@@ -114,7 +114,7 @@ Same 3-card design as the other wizards (dark gradient, dot stepper, sliding gla
 | Card | Fields | Rules |
 |---|---|---|
 | **1 · You** | Full name · Work email · Mobile · Password · Designation | Name: letters of any language + `' ’ - .` (D'Souza ✓). Mobile: Indian 10-digit (6–9 first). Password: 8+, a number, a symbol (live checklist). Designation ∈ Founder / Co-founder / CEO / Owner / Managing Director / Director |
-| **2 · Company** | Logo (optional) · Company name · Industry · Company size · Head-office city · Year founded (optional) | Logo PNG/JPG/WebP ≤ 1 MB. Industry from the **Industry table** + "Other (type it)". Size ∈ `1-10 · 11-50 · 51-200 · 201-500 · 501-1000 · 1000+` (non-overlapping). Founded 1800…this year |
+| **2 · Company** | Logo (optional) · Company name · Industry · Company size · Head-office city · Year founded (optional) | Logo PNG/JPG/WebP ≤ 1 MB — since B6 uploaded to B2 and checked by the server when picked (a real image, ≤ 4000 px; stored as a WebP ≤ 512 px); the signup claims it from B7. Industry from the **Industry table** + "Other (type it)". Size ∈ `1-10 · 11-50 · 51-200 · 201-500 · 501-1000 · 1000+` (non-overlapping). Founded 1800…this year |
 | **3 · Web presence** | Website (required) · LinkedIn (required) · About (required) · Terms | Website: any form (`acme.com` is fine). LinkedIn: company page **or** personal profile (both accepted for now). About: 50–1,000 characters. Terms + Privacy links open `/terms`, `/privacy` |
 
 **Server steps** (`registerCompany` → `POST /api/auth/company-signup`):
@@ -238,7 +238,7 @@ password** (not the temporary one) → `active`, `emailVerifiedAt` set, audit, s
 
 ## 6. Flow D — Candidate signup `/signup/candidate` (unchanged wizard)
 
-Wizard as before (name fix: `D'Souza` now accepted). Submit → account (`active`,
+Wizard as before (name fix: `D'Souza` now accepted). The resume is **PDF only** (B6 — the picker used to offer .doc/.docx), uploaded to B2 and checked by the server when picked, with the same "upload anyway?" warnings as the profile; the signup claims it from B7. Submit → account (`active`,
 `emailVerifiedAt = null`) + profile + scored resume → **code** → `/verify-email` → **signed in**.
 Login before the code → routed to `/verify-email`. Unverified for 24 h → removed, email freed.
 

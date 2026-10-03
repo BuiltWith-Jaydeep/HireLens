@@ -1,4 +1,5 @@
 import { fakeAccountStatus } from "../../test/fake-server/auth";
+import { setFakeSession } from "../../test/fake-server/session";
 import { describe, expect, it } from "vitest";
 import { latestCode, refusal } from "../../test/fixtures";
 import {
@@ -102,7 +103,8 @@ describe("candidate signup: account → email code → signed in", () => {
     if (outcome.outcome !== "signed-in") throw new Error("expected sign-in");
     expect(outcome.user).toMatchObject({ role: "candidate", status: "active", name: "Neel Shah" });
 
-    const profile = await getProfile(outcome.user.id);
+    setFakeSession(outcome.user); // the profile is read on the (fake) server for the signed-in user
+    const profile = await getProfile();
     expect(profile).toMatchObject({ headline: "Frontend Developer", location: "Surat", skills: ["React", "TypeScript"] });
     expect(profile.resume?.generalScore).toBeTypeOf("number");
 

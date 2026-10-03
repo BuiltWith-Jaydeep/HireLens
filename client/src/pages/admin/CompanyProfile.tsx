@@ -24,7 +24,7 @@ import {
 } from "../../components/ui";
 import { BuildingIcon, GlobeIcon, HourglassIcon, LinkIcon, PencilIcon } from "../../components/ui/icons";
 import { useMyCompany, useRequestCompanyChange, useSignupOptions, useUpdateCompanyProfile } from "../../hooks/usePlatform";
-import { ABOUT_MAX, ABOUT_MIN } from "../../lib/api";
+import { ABOUT_MAX, ABOUT_MIN, LOGO_ACCEPT, uploadLogo, validateLogo } from "../../lib/api";
 import { toast } from "../../stores/uiStore";
 import {
   COMPANY_SIZES,
@@ -35,8 +35,6 @@ import {
   type CompanyProfileInput,
   type CompanyView,
 } from "@shared/types";
-
-const MAX_LOGO_BYTES = 1024 * 1024;
 
 export default function CompanyProfile() {
   const company = useMyCompany();
@@ -81,6 +79,7 @@ function CompanyBody({ company: c }: { company: CompanyView }) {
   const [form, setForm] = useState(initial);
   const [founded, setFounded] = useState(c.foundedYear ? String(c.foundedYear) : "");
   const [logoError, setLogoError] = useState<string | null>(null);
+  const [logoChecking, setLogoChecking] = useState(false);
 
   const foundedOk = founded === "" || (/^\d{4}$/.test(founded) && +founded >= 1800 && +founded <= new Date().getFullYear());
   const aboutLen = form.about.trim().length;
@@ -100,13 +99,25 @@ function CompanyBody({ company: c }: { company: CompanyView }) {
     { value: OTHER_INDUSTRY_ID, label: "Other (type it)" },
   ];
 
-  const onLogo = (e: React.ChangeEvent<HTMLInputElement>) => {
+  // B6: the logo goes to storage and the server checks it as soon as it is
+  // picked; saving the profile claims it from B8 (until then the mock keeps
+  // the local preview).
+  const onLogo = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
-    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return setLogoError("Use a PNG, JPG or WebP image.");
-    if (file.size > MAX_LOGO_BYTES) return setLogoError("Keep the logo under 1 MB.");
+    const check = validateLogo(file);
+    if (!check.ok) return setLogoError(check.error ?? "Use a PNG, JPG or WebP image.");
     setLogoError(null);
+    setLogoChecking(true);
+    try {
+      await uploadLogo(file, () => {});
+    } catch (err) {
+      const { message, action } = humanizeError(err);
+      return setLogoError(`${message} ${action ?? ""}`.trim());
+    } finally {
+      setLogoChecking(false);
+    }
     const reader = new FileReader();
     reader.onloadend = () => setForm((f) => ({ ...f, logoUrl: String(reader.result) }));
     reader.readAsDataURL(file);
@@ -194,8 +205,8 @@ function CompanyBody({ company: c }: { company: CompanyView }) {
           <p className="text-sm text-[var(--ink-muted)]">Saved straight away.</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <input id="company-logo" type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={onLogo} />
-          <Button variant="secondary" size="sm" onClick={() => document.getElementById("company-logo")?.click()}>
+          <input id="company-logo" type="file" accept={LOGO_ACCEPT} className="hidden" onChange={(e) => void onLogo(e)} />
+          <Button variant="secondary" size="sm" loading={logoChecking} onClick={() => document.getElementById("company-logo")?.click()}>
             {form.logoUrl ? "Replace logo" : "Upload logo"}
           </Button>
           {form.logoUrl && (

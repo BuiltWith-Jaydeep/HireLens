@@ -4,7 +4,7 @@
 > **Author / Owner:** Jayadip (MCA Sem 3, GTU) — solo developer
 > **Document status:** Living document — update as scope changes (see [memory.md](memory.md))
 > **Current build phase:** Frontend done on a mock API that behaves like the backend — now a **multi-company platform** (companies, 4 roles, signups with email codes, approvals, super-admin). Outside services set up and tested ([env-setup.md](env-setup.md)). **Backend in progress:** the server skeleton (B1), the shared rules (B2), the database — 27 tables on Neon with base + demo seeds (B3) — and **auth (B5: login, sessions in an httpOnly cookie, RBAC + company scope, an invited recruiter's setup, the hidden gate)** are built; the other domains still run on the mock and are switched one per phase. The plan is [phases.md](phases.md).
-> **Last updated:** 2026-10-03 (status after B5: real login and sessions) · 2026-10-02 (status after B3; notices go to the company's admin, not "all admins") · 2026-09-30 (multi-company platform: company admin signup, recruiter signup matched to a company + admin approval, email verification, super-admin, audit log — full spec in [signup-and-approval-flow.md](signup-and-approval-flow.md))
+> **Last updated:** 2026-10-03 (status after B6: real file uploads) · 2026-10-03 (status after B5: real login and sessions) · 2026-10-02 (status after B3; notices go to the company's admin, not "all admins") · 2026-09-30 (multi-company platform: company admin signup, recruiter signup matched to a company + admin approval, email verification, super-admin, audit log — full spec in [signup-and-approval-flow.md](signup-and-approval-flow.md))
 
 ---
 
@@ -78,7 +78,7 @@ The project is 7 modules with clean boundaries. Do **not** shrink the module cou
 | 4 | **Candidate Evaluation** | Scoring + notes, tied to an application, written by recruiters; **AI resume scoring** (general score for the candidate, job-match score for recruiter/admin); **exam results** imported per exam stage | Recruiter adds numeric score + text note per candidate per stage; AI match score + score filter on the board; exam stages with Excel/CSV result import, preview + confirm, per-stage categories and pass mark | Weighted scoring across multiple recruiters; real Gemini call (backend) |
 | 5 | **Notifications** | Hiring events trigger in-app (later also email) alerts: stage change, new applicant, withdrawal, capacity reached, close requested/withdrawn, job closed, candidate selected, jobs reassigned, **access requested** (to the reviewer) — company events go **only to that company's admin** | In-app notification rows for every event above; signup/approval emails (mock outbox today) | Email for hiring events (Gmail SMTP now, Resend once a domain exists); emailing closing stats to admins |
 | 6 | **Analytics Dashboard** | Role-scoped aggregated stats and charts | Progress buckets (Applied / In progress / Selected / Rejected / Withdrawn) across jobs + a per-job view of that job's real stages | Charts filterable by date range |
-| 7 | **File Handling** | Resume upload/download via presigned URLs | Upload PDF resume, download later, type + size validation | Multiple attachments / preview |
+| 7 | **File Handling** | Resume upload/download via presigned URLs | Upload PDF resume, download later, type + size validation — **built in B6** (Backblaze B2, server-side content checks, compression, preview + download, warning badges) | Multiple attachments |
 
 ### On the Kanban board specifically
 
@@ -239,7 +239,7 @@ Backend (in progress — skeleton, database and auth built; the other routes fol
 
 AI (planned): Google Gemini `gemini-3.5-flash-lite` for resume scoring and exam OCR, called only from the backend.
 
-Tooling: **bun** for installs, scripts and local runs (no npm) · Vitest + React Testing Library for the client (329 tests; MSW since B4) · `bun test` + Supertest on the server (268 tests, incl. normal + edge scenarios for every table and the auth routes).
+Tooling: **bun** for installs, scripts and local runs (no npm) · Vitest + React Testing Library for the client (351 tests; MSW since B4) · `bun test` + Supertest on the server (400 tests, incl. normal + edge scenarios for every table, the auth routes and the uploads).
 
 Hosting: Vercel for frontend **and** backend (Express as Vercel Functions, region Singapore) · Neon (DB) · Backblaze B2 (files) · GitHub (source). Setup: [env-setup.md](env-setup.md).
 

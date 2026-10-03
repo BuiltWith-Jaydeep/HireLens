@@ -77,6 +77,30 @@ export const profileSchema = z.object({
 });
 export type ProfileFormValues = z.infer<typeof profileSchema>;
 
+// eslint-disable-next-line no-control-regex
+const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
+
+/** PATCH /api/me/profile — the form's rules, plus what only the server must
+ *  insist on: bounded skills, web links only, no control characters (Postgres
+ *  text can't hold a NUL). */
+export const profileInputSchema = profileSchema
+  .extend({
+    skills: z
+      .array(z.string().trim().min(1, "A skill can't be empty.").max(40, "Keep each skill under 40 characters."))
+      .max(20, "You can list up to 20 skills."),
+  })
+  .superRefine((value, ctx) => {
+    const texts = [value.headline, value.location, value.phone, value.linkedIn, value.portfolio, ...value.skills];
+    if (texts.some((t) => t !== undefined && CONTROL_CHARS.test(t))) {
+      ctx.addIssue({ code: "custom", message: "Some of the details contain characters we can't store." });
+    }
+    for (const link of [value.linkedIn, value.portfolio]) {
+      if (link && !/^https?:\/\//i.test(link)) ctx.addIssue({ code: "custom", message: "Enter a full URL, starting with https://" });
+      if (link && link.length > 300) ctx.addIssue({ code: "custom", message: "That link is too long." });
+    }
+  });
+export type ProfileInputValues = z.infer<typeof profileInputSchema>;
+
 export const COVER_NOTE_MAX = 300;
 
 /** The apply modal: optional cover note; the resume is validated separately. */

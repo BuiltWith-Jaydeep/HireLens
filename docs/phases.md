@@ -8,7 +8,7 @@
 > (auth, companies, approvals — the most detailed spec) · [architecture.md](architecture.md) (how) ·
 > [rules.md](rules.md) (do/avoid + UX rules) · [env-setup.md](env-setup.md) (every outside service,
 > already created and tested) · [pages-and-dataflow.md](pages-and-dataflow.md) · [design.md](design.md).
-> **Last updated:** 2026-10-03 (B5 built — "As built" under Phase B5; the gate and invited setup moved into it; demo logins removed) · 2026-10-02 (B4 built — "As built" notes under Phases B3 and B4) · 2026-09-30 (re-planned: domain-by-domain switch, uploads early, clean production)
+> **Last updated:** 2026-10-03 (B6 built — "As built" under Phase B6: uploads, checks, compression, preview/download) · 2026-10-03 (B5 built — "As built" under Phase B5; the gate and invited setup moved into it; demo logins removed) · 2026-10-02 (B4 built — "As built" notes under Phases B3 and B4) · 2026-09-30 (re-planned: domain-by-domain switch, uploads early, clean production)
 
 ---
 
@@ -16,9 +16,9 @@
 
 | Area | State |
 |---|---|
-| Frontend (`client/`) | **Complete on a mock API** that already behaves like the backend must: per-job pipelines, Kanban, exams + import, AI scoring (mock), two-step closing, **multi-company tenancy, company/recruiter/candidate signups with email codes, approvals, super-admin, audit log, pipeline templates in "DB", hidden super-admin gate, Terms/Privacy**. 329 tests (Vitest + RTL; 305 from the frontend phase + 15 for B4 + 9 for B5) green; typecheck, lint (0 errors), build green. HTTP layer + MSW fake server (B4). **Login, session, invited setup and the hidden gate run on the server (B5, 2026-10-03)**; every other domain is still on the in-app mock. |
+| Frontend (`client/`) | **Complete on a mock API** that already behaves like the backend must: per-job pipelines, Kanban, exams + import, AI scoring (mock), two-step closing, **multi-company tenancy, company/recruiter/candidate signups with email codes, approvals, super-admin, audit log, pipeline templates in "DB", hidden super-admin gate, Terms/Privacy**. 351 tests (Vitest + RTL; 305 from the frontend phase + 15 for B4 + 9 for B5 + 22 for B6) green; typecheck, lint (0 errors), build green. HTTP layer + MSW fake server (B4). **Login, session, invited setup and the hidden gate run on the server (B5, 2026-10-03); file uploads, the candidate profile and resume, preview/download (B6, 2026-10-03)**; every other domain is still on the in-app mock. |
 | Mock "database" | `client/src/lib/api/store.ts` — every key is a table; seeds in `shared/demo/` (`mockData.ts` + `mockPlatform.ts` + `baseData.ts`, shared with the server seeds since B3). Resets on reload. |
-| Backend (`server/`) | **Skeleton (B1) + database (B3, 2026-10-02):** Express 5 app factory, env check, error shape, `validate`, `/api/health` with a DB ping; Prisma 7 schema (27 tables) migrated on Neon `dev`, base + demo seeds, enum mapper, id helper. **Auth (B5, 2026-10-03):** login, logout, session, RBAC guards + company scope, login rate limit, invited setup, the hidden gate. 268 tests (incl. normal + edge scenarios for every table, and 89 for auth). |
+| Backend (`server/`) | **Skeleton (B1) + database (B3, 2026-10-02):** Express 5 app factory, env check, error shape, `validate`, `/api/health` with a DB ping; Prisma 7 schema (27 tables) migrated on Neon `dev`, base + demo seeds, enum mapper, id helper. **Auth (B5, 2026-10-03):** login, logout, session, RBAC guards + company scope, login rate limit, invited setup, the hidden gate. **Files (B6, 2026-10-03):** presigned uploads to Backblaze B2, the content checks (PDF / image), compression, the candidate profile and resume, access-checked file links. 400 tests (incl. normal + edge scenarios for every table, 89 for auth, 132 for files). |
 | Outside services | All created and tested (Neon `production` + `dev` + `test`, Backblaze B2, Gmail SMTP, Resend key, Gemini `gemini-3.5-flash-lite`, Turnstile, Vercel project `hire-lens`) — [env-setup.md](env-setup.md). |
 | Hosting decision | **Vercel for frontend AND backend** (Express as Vercel Functions, `sin1`), Neon Postgres (Singapore), Backblaze B2 (files), Gmail SMTP (email) — architecture.md §1. |
 | Who builds | **Claude, one phase per chat**; the owner reviews and commits after each phase. |
@@ -116,7 +116,7 @@
 | Phase | Client adapters (`client/src/lib/api/`) switched to HTTP | Server routes |
 |---|---|---|
 | B5 ✅ | `auth.ts`: `signInWithPassword`, `signOutSession`, `getSession`, `completeAccountSetup`, `resendSetupCode`, `unlockSuperAdmin` · `users.ts`: `getAccountStatus` | `/api/auth/{login,logout,me,setup,setup/resend,superadmin}`, `/api/me/account-status` |
-| B6 | `upload.ts` (presigned PUT with real progress) · `users.ts`: `getProfile`, `updateProfile`, `updateResume` (+ interim scoring) | `/api/uploads/*`, `/api/files/*`, `/api/me/profile`, `/api/me/resume` |
+| B6 ✅ | `upload.ts` (presigned PUT with real progress, `acceptUpload`, `discardUpload`, `getFileUrl`, `openStoredFile`) · `users.ts`: `getProfile`, `updateProfile`, `updateResume`, `rescoreResume` (+ interim scoring) | `/api/uploads/*`, `/api/files/*`, `/api/me/profile`, `/api/me/resume` |
 | B7 | `auth.ts`: `registerCandidate`, `registerCompany`, `requestRecruiterAccess`, `sendVerificationCode`, `verifyEmail`, `getSignupOptions`; **`getOutbox` + Dev inbox deleted** (setup moved to B5) | `/api/auth/{signup,company-signup,recruiter-requests,verify-email/send,verify-email}`, `/api/lookups/signup`, `/api/internal/sweep` |
 | B8 | `access.ts`, `companies.ts`, `superadmin.ts`, `templates.ts`, `audit.ts`, `notifications.ts` (the gate moved to B5) | `/api/admin/{recruiter-requests,company}`, `/api/super/*`, `/api/templates`, `/api/audit`, `/api/notifications` |
 | B9 | `users.ts`: team functions (`getUsers`, `getRecruiters`, `getRecruiter`, `createRecruiter`, `updateRecruiter`, `resetRecruiterPassword`, `setUserStatus`, `deleteRecruiter`) | `/api/admin/users`, `/api/admin/recruiters/*` |
@@ -136,6 +136,14 @@ approved for real who then creates a job on the mocked jobs domain). Deleted in 
 only in memory and resets on reload; notices produced by a still-mocked domain don't reach the real
 notifications list (B8+); a user created for real appears in a still-mocked list only after they
 sign in once. Each gap closes when its domain switches. Test a domain's rules in its own phase.
+
+**Gaps between B6 and the claiming phases (uploads are real, three of their owners are not):** the
+apply modal, the candidate signup and both logo pickers upload to B2 and get the server's checks and
+messages now (owner decision), but their domain is still mocked, so nothing claims the upload: it
+stays under `tmp/` until the daily sweep (B7) or the bucket's lifecycle rule removes it. An
+application made in the dev app keeps a mock resume key, so its Preview/Download says "This file is
+no longer available" (demo applications open fine: `db:seed:files`). A logo picked on the company
+profile or in company signup shows its local preview only (claimed in B7/B8).
 
 **Gaps between B5 and B7 (login is real, signups are not):** (1) an account created by a signup in
 the dev app lives only in the browser's memory — after verifying its email it is signed out, and it
@@ -355,7 +363,7 @@ env-setup.md §8). Owner decisions of 2026-10-01 are marked ★.
 - **Races are settled by the database** (unique indexes): double signup, double apply, double "send
   code", double exam attempt → the loser gets `P2002` (409). B11's card move = a conditional
   `updateMany` ("only if it is still in the stage I saw"), count 0 → 409.
-- **Demo resumes have no files** in B2 — B6 decides whether to upload sample PDFs.
+- ~~**Demo resumes have no files** in B2 — B6 decides whether to upload sample PDFs.~~ B6: `bun run db:seed:files` uploads one generated PDF per demo resume (owner decision).
 - **`EmailLog.text` would hold codes in plain text** — B7 should mask the code when
   `EMAIL_MODE=send` and keep it readable only in `log` mode (tests).
 - `bun run db:migrate` (`prisma migrate dev`) is interactive — the owner runs it in a terminal;
@@ -565,6 +573,59 @@ in B7 and by signed-in users; the candidate profile and resume on the server.
 **Done when:** uploads and downloads work locally against B2 `dev/` prefix; tests green.
 **Docs to update:** architecture.md §9 (uploads as built), env-setup.md §2 (tmp lifecycle rule,
 CORS), pages-and-dataflow.md §7, memory.md.
+
+**As built (2026-10-03) — what later phases must know** (detail: architecture.md §9.4). Owner
+decisions of 2026-10-03 are marked ★. Test kit: `Resources/Testing Docs/Resume` (64 PDFs and look-alikes)
+and `…/Logo` (24 images), one generator + README + `expected-outcomes.json`; the small ones are
+copied into `server/test/fixtures/uploads/`.
+- **Flow:** `POST /api/uploads/presign` → the browser PUTs to B2 (XHR, real progress) →
+  `POST /api/uploads/confirm` → the owner **claims** the key. Every upload lands under `tmp/`;
+  nothing under `tmp/` is ever served. Routes are open to guests (signups) behind `optionalAuth`.
+- **The bucket enforces the presign:** `content-type` and `content-length` are signed into the URL,
+  so B2 itself refuses a file of another size or type (proven by `storage.b2.test.ts`). Presigned
+  POST does not exist on B2 — PUT only.
+- **Four checks, cheapest first** (`shared/validation/upload.ts` + `server/src/lib/files/`): 1 browser
+  (name, type, size) · 2 presign (the same again + rate limit: 20 / 15 min per guest address, 60 per
+  user) · 3 first bytes (`%PDF-`, PNG, JPEG, WebP — at byte 0) · 4 content. A file refused at 3 or 4
+  is deleted from B2 at once and answers `422` with what is wrong and what to do.
+- ★ **Resume rules:** PDF only, ≤ 5 MB, ≤ **5 pages**; refused: not a PDF, damaged, password-protected
+  (also owner-password-only), scripts / launch actions / attached files, empty page. ★ **Warnings,
+  never refusals:** a scan (no text, has pictures) · "doesn't look like a resume" (rule-based:
+  contact details, sections, other-document words) · "several people" (3+ emails). The candidate is
+  asked "Upload this file anyway?"; kept files carry `Resume.warning`, shown as a badge to candidate,
+  recruiter and admin. ★ A mostly non-English resume needs only contact + enough text. ★ The candidate
+  signup picker is PDF only now (it offered .doc/.docx).
+- ★ **Compression:** every accepted PDF is rebuilt (unreachable objects dropped) and its large JPEG
+  pictures re-encoded (≤ 1600 px, quality 72); the smaller of original and result is kept, and only
+  if the page count and the text survived. No original is kept. Measured: scan 1,429 KB → 88 KB,
+  photo resume 3,145 KB → 646 KB, text resume −22 %. Logos are always re-encoded to a WebP ≤ 512 px
+  (EXIF/location dropped, glued payloads gone); over 4000 px a side is refused before decoding.
+- **Duplicates:** `Upload.sha256` / `Resume.sha256` hash the file **as uploaded**; the same file
+  again for the same candidate points at the existing `Resume` (no second copy).
+- **Replace:** the old resume (row + object) is deleted only when no application points at it —
+  the one exception to "rows are never hard-deleted" (personal data).
+- **Interim score:** `scoreResumeGeneral(file, readable)` — the server passes `readable` (it read
+  the text), so a small but real resume is scored (the mock's "< 3 KB = unreadable" rule is gone
+  server-side). A scan is stored unscored.
+- **Files:** `GET /api/files/resumes/…` (candidate: own · recruiter: applied to a job they own ·
+  admin: their company's jobs · super-admin: never) and `/api/files/logos/…` (public while the
+  company is active) answer a 302 to a 60-second presigned GET, or `{ url }` with `?as=json`;
+  `?download=1` = attachment. A row without an object answers 404 "This file is no longer available."
+  Download names are RFC 5987-encoded (B2 answers 400 to a raw apostrophe — found by the smoke test).
+- **Keys are logical** (`resumes/<user>/<random>.pdf`); `STORAGE_PREFIX` (dev / prod / test) is added
+  inside `lib/storage.ts`. Tests swap in the in-memory fake (`test/helpers/fakeStorage.ts`) ★ and
+  run one real round trip (`storage.b2.test.ts`, ~15 calls, prefix `test/`).
+- ★ **Demo files:** `bun run db:seed:files` (add-only) gives the 48 demo resume rows a generated PDF.
+  The mock's demo resume keys now equal the database's (`resumes/<candidate>/<app>.pdf`).
+- **Schema:** migration `20261003120000_b6_uploads` (hand-written; `migrate deploy` on dev + test):
+  enum `ResumeWarning`, `Resume.sha256|warning`, `Upload.fileName|sha256|warning`, 3 CHECKs (67 total).
+- **For B7/B8/B11 (claims):** `services/uploads.ts → confirmedUpload(key, kind, ownerId)` returns a
+  checked, unclaimed upload; copy it to its final key, set `claimedAt` in the same transaction, then
+  delete the tmp object (see `services/profile.ts → setResume`). A guest upload has `ownerId = null`.
+  B7's daily sweep must delete expired unclaimed `Upload` rows **and their objects**.
+- **Owner steps:** B2 lifecycle rule for `dev/tmp/` and `prod/tmp/` (delete after 1 day) — the
+  S3 API can't set it; CORS for `http://localhost:5173` was set through the API (B19 adds the Vercel
+  domain). `sharp` (native) and `unpdf` on Vercel's Node runtime are unproven until B19.
 
 ---
 
@@ -787,6 +848,10 @@ numbers.
 **Depends on:** B6, B11. **Read first:** architecture.md §9.1, `users.ts` (`scoreResume`,
 `rescoreResume`), `shared/scoring.ts`.
 
+**Owner decision (2026-10-03, B6):** Gemini also decides whether a file IS a resume. A file the
+AI flags as not a resume is **refused and thrown away** (deleted from B2, never stored) — B6's
+rule-based check only warns ("upload anyway?") and badges the file. Text extraction already exists
+since B6 (`unpdf`, `server/src/lib/files/resumePdf.ts → pdfText`) — reuse it instead of `pdf-parse`.
 **Build:** `pdf-parse` → Gemini `GEMINI_MODEL`, strict JSON, Zod, clamp 0–100, 2–3 bullets; retry once
 on 429; never blocks upload/apply (score stays empty and can be re-run); the prompt treats the resume
 as data (no instructions followed). Signup preview reads the tmp file from B2. Match score at apply.
@@ -968,7 +1033,7 @@ codes, approvals + flags, hidden gate and why the passphrase is only a server-si
 
 **Domain by domain (B5–B15)** — each also switches its client adapters
 - [x] B5 login, sessions, `tokenVersion`, RBAC + company scope (+ invited setup and the server-side gate, pulled forward; demo logins removed)
-- [ ] B6 B2 uploads (logos, resumes) + candidate profile
+- [x] B6 B2 uploads (logos, resumes) + candidate profile (+ content checks, warnings, compression, preview/download)
 - [ ] B7 real emails + 3 signups + verify-email + expiry cron; Dev inbox deleted (hashed codes and setup: done in B5)
 - [ ] B8 approvals, company profile/changes, super-admin, templates, audit, notifications (server-side gate: done in B5)
 - [ ] B9 team management

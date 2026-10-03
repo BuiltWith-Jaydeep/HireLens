@@ -5,7 +5,7 @@
 > are grouped by priority — **Must → Should → May → Might.** The last section is a
 > real-life data-flow walkthrough with concrete scenarios.
 > Companion to [prd.md](prd.md), [rules.md](rules.md), [design.md](design.md).
-> **Last updated:** 2026-10-03 (B5: the login page runs on the server; demo logins and the role switcher removed) · 2026-10-02 (paths after the move to `shared/`; Backblaze B2 and Gmail SMTP instead of R2 and Resend; notices go to the company's admin) · 2026-09-30 (multi-company: signups with email codes, company/recruiter approvals, super-admin pages, company profile, audit log, legal pages — rules in [signup-and-approval-flow.md](signup-and-approval-flow.md))
+> **Last updated:** 2026-10-03 (B6: real uploads with server checks, the "upload anyway?" warning, preview and download) · 2026-10-03 (B5: the login page runs on the server; demo logins and the role switcher removed) · 2026-10-02 (paths after the move to `shared/`; Backblaze B2 and Gmail SMTP instead of R2 and Resend; notices go to the company's admin) · 2026-09-30 (multi-company: signups with email codes, company/recruiter approvals, super-admin pages, company profile, audit log, legal pages — rules in [signup-and-approval-flow.md](signup-and-approval-flow.md))
 
 **Legend**
 - **Access:** 🌐 Public · 🧑 Candidate · 🧑‍💼 Recruiter · 🛡️ Company admin · 👑 Super-admin (HireLens)
@@ -99,6 +99,7 @@
 - **Design:** glass-strong modal; progress bar in role/brand accent.
 - **UX/states (Rules 7, 10, 12):**
   - **File validation before upload:** PDF only, max 5 MB — clear inline error if wrong ("Please upload a PDF under 5 MB").
+  - **Since B6 the file really goes to Backblaze B2** and the server checks it: refused (not a real PDF, damaged, password-protected, scripts, more than 5 pages, empty) → the reason inline; doubtful (a scan, doesn't look like a resume, several people) → **"Upload this file anyway?"** with *Upload anyway* / *Choose another file*. The application itself is still on the mock until B11.
   - **Progress bar** during upload (you know how far along — Rule 12), not a bare spinner.
   - On success → confirmation + the new application appears (optimistic add is fine).
   - On failure → human error + retry (Rule 9); never silent.
@@ -153,7 +154,7 @@
 - **UX/states:** file errors inline (wrong type, empty, too large, renamed, damaged, password-protected, no data); simulated PDF/OCR shows a warning banner; per-row reasons are in plain words.
 
 ### 13. Candidate Evaluation Panel — 🧑‍💼 Recruiter
-- **Purpose:** score + note a candidate, and see the AI match.
+- **Purpose:** score + note a candidate, and see the AI match. The resume has **Preview** and **Download** (since B6, through the access-checked `/api/files`) and shows its warning badge if the candidate kept a doubtful file.
 - **Structure:** opens as a modal from a card → candidate info + resume → **AI match** (score, verdict, 2–3 feedback bullets; computed once at application) → **stage actions** (allowed moves only) → numeric **score** (1–10) + **note** → save; history of prior evaluations tagged with the stage name. **Exam results** (only when the job has exam stages): one block per exam stage with the latest attempt (marks, %, category, pass/fail, source file row) and earlier attempts below. Read-only for admins and on closed jobs.
 - **UX/states:** inline validation on score range; char count on note if capped; save shows success; error → human message + retry. Resume view has its own loading/error (Rule 1).
 
@@ -206,7 +207,7 @@
 - A **stepper of the job's real stages** ("Stage 2 of 5") + a dated **timeline**; rejection reason when rejected; **Withdraw** (confirm) while in an open stage. **No scores, match scores or notes.** Loading/empty/error handled.
 
 ### 18. Candidate Profile / Resume — 🧑 Candidate
-- Manage profile (name, email — prefilled) + current resume (view/replace). Forgiving formatting (Rule 7.6); upload progress (Rule 12).
+- Manage profile (name, email — prefilled) + current resume (**Preview** in a new tab, **Download**, Replace). Forgiving formatting (Rule 7.6); upload progress (Rule 12). On the server since B6: a refused file shows why inline; a doubtful one asks "Upload this file anyway?"; a kept doubtful file shows its badge ("Scanned — text unreadable", "May not be a resume", "May hold several resumes") and a scan has no score.
 - **AI resume score card:** after every upload/replace, "Analyzing your resume…" (labor illusion, Rule 11) → score ring 0–100 + verdict + 2–3 tips; stored with the resume; **Retry analysis** on a retryable error — an unreadable PDF is not retryable.
 
 ### 19. Recruiter Analytics — 🧑‍💼 Recruiter
@@ -278,7 +279,7 @@ UI-only state (modal open, selected filter, dragged card, current mock user) liv
 2. She clicks a card → **Job Detail** → `getJob(id)` → the job renders. She clicks **Apply**.
 3. (Logged out → she's sent to **Login/Signup** first, then returned to the job.)
 4. **Apply Flow** modal: she picks a PDF. Frontend **validates type + size** before doing anything (Rule 7 / file validation).
-5. Upload runs with a **progress bar** (Rule 12). In the real backend (phases.md B6) this is a presigned-URL upload straight to Backblaze B2; now it's a mock progress simulation.
+5. Upload runs with a **progress bar** (Rule 12): a presigned-URL PUT straight to Backblaze B2 (since B6), then the server checks the file (a refusal or the "upload anyway?" question comes back here).
 6. On finish → `applyToJob({ jobId, resume })` → creates an **Application** record with `stage = "applied"`. TanStack Query **optimistically** adds it so her dashboard updates instantly; rolls back + shows a human error if it fails (Rule 9).
 7. Her **My Applications** / **Candidate Dashboard** now shows the application with an "Applied" badge.
 

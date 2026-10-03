@@ -2,7 +2,7 @@
 
 > How to create every outside account the backend needs, and exactly which value goes
 > into which env variable. Companion to [architecture.md](architecture.md) and [memory.md](memory.md).
-> **Last updated:** 2026-10-03 (B5: §7 the gate's hash moved to the server — `SUPERADMIN_PASSPHRASE_HASH`, `bun run gate:hash`; the client variable is gone) · 2026-10-02 (B3: §8 database commands and seeds; `DEMO_PASSWORD`, `SUPERADMIN_EMAIL`, `SUPERADMIN_NAME`) · 2026-09-29
+> **Last updated:** 2026-10-03 (B6: §2 CORS rule set, the `tmp/` lifecycle rule to add, `db:seed:files`, storage variables now required) · 2026-10-03 (B5: §7 the gate's hash moved to the server — `SUPERADMIN_PASSPHRASE_HASH`, `bun run gate:hash`; the client variable is gone) · 2026-10-02 (B3: §8 database commands and seeds; `DEMO_PASSWORD`, `SUPERADMIN_EMAIL`, `SUPERADMIN_NAME`) · 2026-09-29
 
 **Never paste a secret into chat, a commit or a screenshot.** Put values only into
 `server/.env` / `client/.env` (both git-ignored). `*.env.example` files hold names and dummy values only.
@@ -62,7 +62,11 @@
    - `applicationKey` → `S3_SECRET_ACCESS_KEY` — **shown only once**; copy it immediately.
    - Never use the *Master Application Key*.
 6. **Lifecycle Settings → "Keep only the last version of the file"** → Update Bucket. The default ("Keep all versions") only *hides* deleted files, so deleted resumes (personal data) would stay stored and keep using the 10 GB.
-7. Bucket CORS (so the browser can upload directly) is set up later, in the uploads phase.
+7. **Bucket CORS** (B6 — so the browser can PUT straight to the bucket). Set through the S3 API with the app key on 2026-10-03; it reads:
+   `AllowedOrigins: http://localhost:5173 · AllowedMethods: PUT, GET, HEAD · AllowedHeaders: content-type · ExposeHeaders: ETag · MaxAge: 3600`.
+   At deployment (B19) add the Vercel domain(s) to `AllowedOrigins` (Bucket Settings → CORS Rules, or the same API call). `server/test/storage.b2.test.ts` checks it.
+8. **Lifecycle rule for uploads nobody claimed — owner step.** Every upload lands under `<prefix>/tmp/` first; the app deletes refused and cancelled ones at once and the daily sweep (B7) the rest, but add a safety net: **Buckets → Lifecycle Settings → Use custom lifecycle rules → Add**: file name prefix `dev/tmp/`, *days from uploading to hiding* **1**, *days from hiding to deleting* **1**; the same for `prod/tmp/` (and `test/tmp/`). The S3 API can't set this on B2.
+9. **Demo files** (dev only): `cd server && bun run db:seed:files` uploads one generated PDF for each demo resume row, so demo applicants' resumes open (add-only — re-running uploads nothing new).
 
 ## 3. Resend (email) → `RESEND_API_KEY`
 
@@ -140,7 +144,8 @@ All from `server/`, all with **bun**. The Prisma CLI reads the **direct** URL (`
 | `bun run db:reset:dev` | empties every table (schema stays). Refuses production |
 | `bun run db:studio` | Prisma Studio (browse the tables) |
 | `bun run gate:hash` | prints the `SUPERADMIN_PASSPHRASE_HASH=…` line for the hidden gate (§7) |
-| `bun test` | server tests (268, about 9 minutes) — **they empty and re-seed the Neon `test` branch** (`TEST_DATABASE_URL` + `TEST_DIRECT_URL` in `server/.env`; `test/helpers/env.ts`, preloaded through `bunfig.toml`, swaps them in). Your `dev` data is never touched. Without both variables — or if they equal `DATABASE_URL` / `DIRECT_URL` — the tests refuse to start (owner decision 2026-10-02; before that they wiped `dev`). One file: `bun test test/db.tables.hiring.test.ts`. After a run, `bun run db:reset:dev && bun run db:seed` gives a clean demo world again |
+| `bun run db:seed:files` | (B6, dev) uploads a generated PDF for every demo resume row that has no file yet, under `dev/` — needs the whole `server/.env` (storage keys) |
+| `bun test` | server tests (400, about 12 minutes) — **they empty and re-seed the Neon `test` branch** (`TEST_DATABASE_URL` + `TEST_DIRECT_URL` in `server/.env`; `test/helpers/env.ts`, preloaded through `bunfig.toml`, swaps them in). Your `dev` data is never touched. Without both variables — or if they equal `DATABASE_URL` / `DIRECT_URL` — the tests refuse to start (owner decision 2026-10-02; before that they wiped `dev`). One file: `bun test test/db.tables.hiring.test.ts`. After a run, `bun run db:reset:dev && bun run db:seed` gives a clean demo world again |
 | `bunx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script` | drift check — must print "This is an empty migration" |
 
 **Variables the seeds read** (`server/.env`, git-ignored):
@@ -167,7 +172,7 @@ All from `server/`, all with **bun**. The Prisma CLI reads the **direct** URL (`
 | server | `S3_ENDPOINT`, `S3_REGION` | B2 §2 step 4 | no |
 | server | `S3_BUCKET` | B2 §2 step 3 | no |
 | server | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | B2 §2 step 5 | **yes** |
-| server | `STORAGE_PREFIX` | `dev` locally, `prod` on Vercel | no |
+| server | `STORAGE_PREFIX` | `dev` locally, `prod` on Vercel; the server tests force `test` (`test/helpers/env.ts`). Since B6 the five `S3_*` variables are **required** — the server won't start without them | no |
 | server | `RESEND_API_KEY` | Resend §3 | **yes** |
 | server | `EMAIL_FROM`, `EMAIL_MODE` | preset | no |
 | server | `GEMINI_API_KEY` | Gemini §4 | **yes** |

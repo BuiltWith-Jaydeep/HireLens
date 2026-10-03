@@ -17,6 +17,9 @@ if (pooled === process.env.DATABASE_URL || direct === process.env.DIRECT_URL) {
   );
 }
 
+// Files a test writes go under test/ in the bucket — never dev/ or prod/.
+process.env.STORAGE_PREFIX = "test";
+
 process.env.DATABASE_URL = pooled;
 process.env.DIRECT_URL = direct;
 

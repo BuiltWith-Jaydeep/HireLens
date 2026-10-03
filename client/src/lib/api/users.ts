@@ -25,7 +25,7 @@ import type {
   UserStatus,
 } from "@shared/types";
 import { scoreResumeGeneral, UnreadableResumeError } from "@shared/scoring";
-import { ApiError, clone, latency, maybeFail, nextId } from "./client";
+import { ApiError, latency, maybeFail, nextId } from "./client";
 import { http } from "./http";
 import { audit, capacityOf, notify, publicUser, requireAdmin, sendEmail } from "./internal";
 import { db } from "./store";
@@ -400,47 +400,21 @@ function findRecruiter(id: string, companyId: string): User {
 }
 
 // ------------------------------------------------------ candidate profile ---
+// On the server since B6 (the mock bodies live on as the test fake server:
+// test/fake-server/uploads.ts). The server acts for the cookie's own user:
+// getProfile and rescoreResume lost their id (like getAccountStatus in B5);
+// the others keep it as an unused first parameter.
 
 /** GET /api/me/profile */
-export async function getProfile(userId: string): Promise<CandidateProfile> {
-  await latency(300, 560);
-  maybeFail("load your profile", "Retry in a moment.");
-
-  const existing = db.profiles.find((p) => p.userId === userId);
-  if (existing) return clone(existing);
-
-  // A candidate who has never saved a profile still gets a valid empty shape,
-  // so the page renders its empty state rather than erroring.
-  return {
-    userId,
-    headline: "",
-    location: "",
-    phone: "",
-    skills: [],
-    linkedIn: "",
-    portfolio: "",
-    resume: null,
-  };
+export async function getProfile(): Promise<CandidateProfile> {
+  return http.get<CandidateProfile>("/me/profile");
 }
 
 export type ProfileInput = Omit<CandidateProfile, "userId" | "resume">;
 
 /** PATCH /api/me/profile */
-export async function updateProfile(
-  userId: string,
-  input: ProfileInput
-): Promise<CandidateProfile> {
-  await latency(420, 760);
-  maybeFail("save your profile", "Your changes were kept — try again.");
-
-  let profile = db.profiles.find((p) => p.userId === userId);
-  if (!profile) {
-    profile = { userId, ...input, resume: null };
-    db.profiles.push(profile);
-  } else {
-    Object.assign(profile, input);
-  }
-  return clone(profile);
+export async function updateProfile(_userId: string, input: ProfileInput): Promise<CandidateProfile> {
+  return http.patch<CandidateProfile>("/me/profile", input);
 }
 
 // ----------------------------------------------------- AI resume scoring ---
@@ -476,55 +450,20 @@ export async function scoreResume(file: {
 }
 
 /**
- * PUT /api/me/resume — replaces the resume on file and re-runs the general
- * score, which is stored on the resume so it is shown again without
- * re-scoring. If the PDF has no readable text the resume is still saved, but
- * unscored, and the error explains why.
+ * PUT /api/me/resume { key } — the checked upload (see upload.ts) becomes the
+ * resume on file; the server stores it, scores it (interim heuristic until
+ * B13) and deletes the replaced one unless an application was sent with it.
+ * A scanned PDF is stored unscored, with its warning.
  */
 export async function updateResume(
-  userId: string,
-  file: { fileName: string; sizeBytes: number }
+  _userId: string,
+  file: { key: string; fileName: string; sizeBytes: number }
 ): Promise<ResumeFile> {
-  await latency(500, 900);
-  maybeFail("upload your resume", "Check the file and try again.");
-
-  const nowIso = new Date().toISOString();
-  const resume: ResumeFile = {
-    key: `resumes/${userId}-${Date.now()}.pdf`,
-    fileName: file.fileName,
-    sizeBytes: file.sizeBytes,
-    uploadedAt: nowIso,
-    generalScore: null,
-    generalFeedback: null,
-    scoredAt: null,
-  };
-
-  let profile = db.profiles.find((p) => p.userId === userId);
-  if (!profile) {
-    profile = { userId, headline: "", location: "", phone: "", skills: [], resume };
-    db.profiles.push(profile);
-  } else {
-    profile.resume = resume;
-  }
-
-  const scored = await scoreResume(file);
-  resume.generalScore = scored.score;
-  resume.generalFeedback = scored.feedback;
-  resume.scoredAt = new Date().toISOString();
-  return clone(resume);
+  return http.put<ResumeFile>("/me/resume", { key: file.key });
 }
 
 /** POST /api/me/resume/score — re-run the general score on the resume on
  *  file (the retry path when the first analysis failed). */
-export async function rescoreResume(userId: string): Promise<ResumeFile> {
-  const profile = db.profiles.find((p) => p.userId === userId);
-  if (!profile?.resume) {
-    await latency(200, 400);
-    throw new ApiError("There's no resume on file to analyze.", 404, "Upload a resume first.");
-  }
-  const scored = await scoreResume(profile.resume);
-  profile.resume.generalScore = scored.score;
-  profile.resume.generalFeedback = scored.feedback;
-  profile.resume.scoredAt = new Date().toISOString();
-  return clone(profile.resume);
+export async function rescoreResume(): Promise<ResumeFile> {
+  return http.post<ResumeFile>("/me/resume/score");
 }

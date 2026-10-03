@@ -1,13 +1,34 @@
-// Resume upload: client-side validation + a real progress simulation.
+// File uploads (phases.md B6): the browser sends the file STRAIGHT to storage
+// (Backblaze B2) on a presigned URL — never through the API — and the server
+// then checks what really arrived.
 //
-// rules.md Rule 12 requires a PROGRESS BAR (not a bare spinner) for uploads,
-// because we know how far along we are. In the backend phase this becomes a
-// presigned-URL PUT straight to Cloudflare R2 with an XHR progress event —
-// the callback signature below is already shaped for that swap.
+//   1. validate here (name, type, size) — a wrong file is refused instantly;
+//   2. POST /api/uploads/presign  → a one-file upload URL;
+//   3. PUT the bytes to that URL, with real progress (rules.md Rule 12);
+//   4. POST /api/uploads/confirm  → the server reads the file: refused (an
+//      ApiError with what's wrong and what to do), accepted, or a WARNING the
+//      person must answer ("upload anyway?").
+//
+// A page asks through features/upload/useFileUpload, which also shows the
+// warning question.
 
-export const MAX_RESUME_BYTES = 5 * 1024 * 1024; // 5 MB (pages-and-dataflow.md §7)
-export const ACCEPTED_RESUME_TYPES = ["application/pdf"];
-export const ACCEPTED_RESUME_EXT = [".pdf"];
+import {
+  MAX_LOGO_BYTES,
+  MAX_RESUME_BYTES,
+  declaredType,
+  logoProblem,
+  resumeProblem,
+  type ConfirmResult,
+  type PresignResult,
+  type ResumeWarning,
+  type UploadKind,
+} from "@shared/validation/upload";
+import { ApiError } from "./client";
+import { http, NETWORK_ERROR_MESSAGE } from "./http";
+
+export { MAX_LOGO_BYTES, MAX_RESUME_BYTES };
+export const RESUME_ACCEPT = "application/pdf,.pdf";
+export const LOGO_ACCEPT = "image/png,image/jpeg,image/webp";
 
 export interface FileValidationResult {
   ok: boolean;
@@ -15,70 +36,140 @@ export interface FileValidationResult {
   error?: string;
 }
 
-/**
- * Validate BEFORE any upload starts, so the user learns immediately
- * (pages-and-dataflow.md §7: "File validation before upload").
- */
-export function validateResume(file: File): FileValidationResult {
-  const name = file.name.toLowerCase();
-  const extOk = ACCEPTED_RESUME_EXT.some((e) => name.endsWith(e));
-  const typeOk = ACCEPTED_RESUME_TYPES.includes(file.type) || extOk;
+const result = (problem: string | null): FileValidationResult => (problem ? { ok: false, error: problem } : { ok: true });
 
-  if (!typeOk) {
-    return {
-      ok: false,
-      error: "That file isn't a PDF. Please upload your resume as a PDF file.",
-    };
-  }
-  if (file.size > MAX_RESUME_BYTES) {
-    const mb = (file.size / 1024 / 1024).toFixed(1);
-    return {
-      ok: false,
-      error: `That file is ${mb} MB — please upload a PDF under 5 MB.`,
-    };
-  }
-  if (file.size === 0) {
-    return {
-      ok: false,
-      error: "That file appears to be empty. Please choose another PDF.",
-    };
-  }
-  return { ok: true };
+/** Validate BEFORE any upload starts, so the user learns immediately. */
+export function validateResume(file: File): FileValidationResult {
+  return result(resumeProblem(file));
 }
 
-/**
- * Simulate an upload, reporting 0→100 progress.
- * @param onProgress called with an integer percentage
- */
-export function uploadResume(
+export function validateLogo(file: File): FileValidationResult {
+  return result(logoProblem(file));
+}
+
+/** A file the server has checked and is holding, ready to be attached. */
+export interface UploadedFile {
+  /** The temporary storage key — what the next request (save profile, apply, sign up) sends. */
+  key: string;
+  fileName: string;
+  /** The stored size (after compression — usually smaller than the file picked). */
+  sizeBytes: number;
+  warning: ResumeWarning | null;
+}
+
+export type UploadOutcome =
+  | { status: "ok"; file: UploadedFile }
+  /** The file is held until the person answers: acceptUpload(key) or discardUpload(key). */
+  | { status: "warning"; key: string; warning: ResumeWarning; message: string };
+
+/** PUT the bytes to storage. XHR, because fetch can't report upload progress. */
+function putToStorage(
+  url: string,
+  headers: Record<string, string>,
   file: File,
   onProgress: (percent: number) => void,
   signal?: AbortSignal
-): Promise<{ fileName: string; sizeBytes: number }> {
+): Promise<void> {
   return new Promise((resolve, reject) => {
-    let percent = 0;
-
-    const tick = () => {
-      if (signal?.aborted) {
-        clearInterval(timer);
-        reject(new Error("Upload cancelled."));
-        return;
-      }
-      // Ease out as it approaches 100 so it feels like a real transfer.
-      const step = percent < 70 ? 8 + Math.random() * 10 : 3 + Math.random() * 4;
-      percent = Math.min(100, percent + step);
-      onProgress(Math.round(percent));
-
-      if (percent >= 100) {
-        clearInterval(timer);
-        // Small settle delay so the user actually sees 100%.
-        setTimeout(
-          () => resolve({ fileName: file.name, sizeBytes: file.size }),
-          220
-        );
-      }
+    const xhr = new XMLHttpRequest();
+    xhr.open("PUT", url);
+    for (const [name, value] of Object.entries(headers)) xhr.setRequestHeader(name, value);
+    xhr.upload.onprogress = (e) => {
+      // 99 until the server has answered: "100%" means done, not "sent".
+      if (e.lengthComputable) onProgress(Math.min(99, Math.round((e.loaded / e.total) * 100)));
     };
-
-    const timer = setInterval(tick, 130);
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) resolve();
+      else reject(new ApiError("The upload was refused by storage.", xhr.status, "Choose the file again and retry."));
+    };
+    xhr.onerror = () => reject(new ApiError(NETWORK_ERROR_MESSAGE, 0));
+    xhr.onabort = () => reject(new ApiError("Upload cancelled.", 0));
+    signal?.addEventListener("abort", () => xhr.abort(), { once: true });
+    xhr.send(file);
   });
+}
+
+function toOutcome(answer: ConfirmResult): UploadOutcome {
+  if (answer.status === "warning") return answer;
+  const { key, fileName, sizeBytes, warning } = answer;
+  return { status: "ok", file: { key, fileName, sizeBytes, warning } };
+}
+
+/**
+ * Upload one file and have the server check it.
+ * Works signed in or not (the signups upload before an account exists).
+ * @param onProgress called with an integer percentage, 0 → 100
+ */
+export async function uploadFile(
+  kind: UploadKind,
+  file: File,
+  onProgress: (percent: number) => void,
+  signal?: AbortSignal
+): Promise<UploadOutcome> {
+  const problem = kind === "resume" ? resumeProblem(file) : logoProblem(file);
+  if (problem) throw new ApiError(problem, 400);
+
+  onProgress(0);
+  const presigned = await http.post<PresignResult>(
+    "/uploads/presign",
+    { kind, fileName: file.name, contentType: declaredType(kind, file), size: file.size },
+    { auth: false, signal }
+  );
+  await putToStorage(presigned.uploadUrl, presigned.headers, file, onProgress, signal);
+  const outcome = toOutcome(await http.post<ConfirmResult>("/uploads/confirm", { key: presigned.key }, { auth: false, signal }));
+  onProgress(100);
+  return outcome;
+}
+
+export const uploadResume = (file: File, onProgress: (percent: number) => void, signal?: AbortSignal) =>
+  uploadFile("resume", file, onProgress, signal);
+
+export const uploadLogo = (file: File, onProgress: (percent: number) => void, signal?: AbortSignal) =>
+  uploadFile("logo", file, onProgress, signal);
+
+/** "Upload anyway": keep a file the server had a doubt about. */
+export async function acceptUpload(key: string): Promise<UploadedFile> {
+  const answer = toOutcome(
+    await http.post<ConfirmResult>("/uploads/confirm", { key, acceptWarning: true }, { auth: false })
+  );
+  if (answer.status !== "ok") throw new ApiError("We couldn't keep that file.", 409, "Choose the file again.");
+  return answer.file;
+}
+
+/** The person cancelled: the held file is deleted now, not at the nightly sweep. */
+export async function discardUpload(key: string): Promise<void> {
+  await http.post<void>("/uploads/discard", { key }, { auth: false }).catch(() => undefined);
+}
+
+// ------------------------------------------------------- stored files ---
+
+/** A one-minute link to a stored file the signed-in user may read. */
+export async function getFileUrl(key: string, options: { download?: boolean } = {}): Promise<string> {
+  const { url } = await http.get<{ url: string }>(`/files/${key}`, {
+    query: { as: "json", download: options.download ? 1 : undefined },
+  });
+  return url;
+}
+
+/**
+ * Preview (a new tab) or download a stored file. The tab is opened first, in
+ * the click itself — a tab opened after the request would be blocked as a popup.
+ */
+export async function openStoredFile(key: string, options: { download?: boolean } = {}): Promise<void> {
+  const tab = options.download ? null : window.open("", "_blank");
+  try {
+    const url = await getFileUrl(key, options);
+    if (tab) tab.location.replace(url);
+    else {
+      const link = document.createElement("a");
+      link.href = url;
+      link.rel = "noopener";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    }
+  } catch (err) {
+    tab?.close();
+    throw err;
+  }
 }

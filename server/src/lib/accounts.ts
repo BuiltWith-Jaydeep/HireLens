@@ -49,7 +49,8 @@ export function toApiCompany(c: Company): ApiCompany {
     hqCity: c.hqCity,
     foundedYear: c.foundedYear,
     about: c.about,
-    logoUrl: null, // logos are B2 files, served through /api/files from B6
+    // The logo is a B2 object; /api/files answers with a short-lived link to it.
+    logoUrl: c.logoKey ? `/api/files/${c.logoKey}` : null,
     status: enums.companyStatus.fromDb(c.status),
     adminUserId: c.adminUserId,
     rejectionReason: c.rejectionReason,

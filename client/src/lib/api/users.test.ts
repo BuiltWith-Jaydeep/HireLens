@@ -1,4 +1,6 @@
 import { fakeAccountStatus } from "../../test/fake-server/auth";
+import { setFakeSession } from "../../test/fake-server/session";
+import { db } from "./store";
 import { describe, expect, it } from "vitest";
 import {
   createRecruiter,
@@ -14,6 +16,8 @@ import {
   setUserStatus,
   updateRecruiter,
   updateResume,
+  uploadResume,
+  acceptUpload,
 } from "./index";
 
 const input = { name: "Raj Patel", email: "raj@hirelens.com", designation: "Recruiter", phone: "9876543210" };
@@ -136,26 +140,35 @@ describe("an admin sees and touches only their own company", () => {
   });
 });
 
-describe("general resume score", () => {
+describe("general resume score (B6: through the upload flow and the fake server)", () => {
+  const pdf = (name: string, size: number) => new File([new Uint8Array(size)], name, { type: "application/pdf" });
+  async function uploaded(name: string, size: number) {
+    const outcome = await uploadResume(pdf(name, size), () => {});
+    const file = outcome.status === "ok" ? outcome.file : await acceptUpload(outcome.key);
+    return file;
+  }
+
   it("scores and stores on upload, and re-scores on replace", async () => {
-    const first = await updateResume("u-cand-2", { fileName: "rohan-v1.pdf", sizeBytes: 250000 });
+    setFakeSession(db.users.find((u) => u.id === "u-cand-2")!);
+    const first = await updateResume("u-cand-2", await uploaded("rohan-v1.pdf", 250000));
     expect(first.generalScore).toBeTypeOf("number");
     expect(first.generalFeedback!.length).toBeGreaterThanOrEqual(2);
-    const stored = await getProfile("u-cand-2");
+    const stored = await getProfile();
     expect(stored.resume?.generalScore).toBe(first.generalScore);
 
-    const second = await updateResume("u-cand-2", { fileName: "rohan-v2-final.pdf", sizeBytes: 310000 });
-    expect((await getProfile("u-cand-2")).resume?.fileName).toBe("rohan-v2-final.pdf");
+    const second = await updateResume("u-cand-2", await uploaded("rohan-v2-final.pdf", 310000));
+    expect((await getProfile()).resume?.fileName).toBe("rohan-v2-final.pdf");
     expect(second.scoredAt).toBeTruthy();
   });
 
-  it("an unreadable PDF is saved unscored with a clear error, and can be retried", async () => {
-    await expect(updateResume("u-cand-3", { fileName: "scan.pdf", sizeBytes: 1200 })).rejects.toThrow(
-      /couldn't read any text/
-    );
-    const p = await getProfile("u-cand-3");
-    expect(p.resume?.fileName).toBe("scan.pdf");
-    expect(p.resume?.generalScore).toBeNull();
-    await expect(rescoreResume("u-cand-3")).rejects.toThrow(/couldn't read/);
+  it("a scanned PDF is kept only after 'upload anyway' — stored unscored with its warning; re-scoring says why", async () => {
+    setFakeSession(db.users.find((u) => u.id === "u-cand-3")!);
+    const outcome = await uploadResume(pdf("scan.pdf", 1200), () => {});
+    expect(outcome).toMatchObject({ status: "warning", warning: "scanned" });
+    const saved = await updateResume("u-cand-3", await uploaded("scan.pdf", 1200));
+    expect(saved).toMatchObject({ fileName: "scan.pdf", generalScore: null, warning: "scanned" });
+    const p = await getProfile();
+    expect(p.resume?.warning).toBe("scanned");
+    await expect(rescoreResume()).rejects.toThrow(/couldn't read/);
   });
 });

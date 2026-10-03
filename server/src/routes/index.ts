@@ -2,8 +2,10 @@ import { Router } from "express";
 import { HttpError } from "../lib/errors.js";
 import { sameOrigin } from "../middleware/sameOrigin.js";
 import { authRouter } from "./auth.js";
+import { filesRouter } from "./files.js";
 import { healthRouter } from "./health.js";
 import { meRouter } from "./me.js";
+import { uploadsRouter } from "./uploads.js";
 
 /** Everything under /api. Each phase mounts its domain's router here. */
 export function createApiRouter(): Router {
@@ -23,5 +25,7 @@ export function createApiRouter(): Router {
   api.use("/health", healthRouter);
   api.use("/auth", authRouter);
   api.use("/me", meRouter);
+  api.use("/uploads", uploadsRouter);
+  api.use("/files", filesRouter);
   return api;
 }

@@ -168,4 +168,3 @@ export function SubmittingOverlay({ message }: { message: string }) {
   );
 }
 
-export const MAX_LOGO_BYTES = 1024 * 1024;

@@ -3,7 +3,7 @@
 > Companion to [prd.md](prd.md). Describes the app flow, tech stack, folder/file
 > structure, data model, and how the frontend-first build slots the backend in
 > cleanly later.
-> **Last updated:** 2026-10-03 (B5 — auth as built: §9.1b; server tree and session notes: §3.1, §4, §5, §10) · 2026-10-02 (B3 — database as built: §6.1, server tree: §4; every path and status statement re-checked against the code) · 2026-09-30 (multi-company platform: companies as tenants, 4 roles, email codes, approvals, audit log, templates/industries/settings as tables — spec in [signup-and-approval-flow.md](signup-and-approval-flow.md); backend plan in [phases.md](phases.md))
+> **Last updated:** 2026-10-03 (B6 — uploads, file checks, compression and file access as built: §9.4; server tree §4; schema §6.1; tests §10) · 2026-10-03 (B5 — auth as built: §9.1b; server tree and session notes: §3.1, §4, §5, §10) · 2026-10-02 (B3 — database as built: §6.1, server tree: §4; every path and status statement re-checked against the code) · 2026-09-30 (multi-company platform: companies as tenants, 4 roles, email codes, approvals, audit log, templates/industries/settings as tables — spec in [signup-and-approval-flow.md](signup-and-approval-flow.md); backend plan in [phases.md](phases.md))
 
 ---
 
@@ -226,7 +226,7 @@ PROJECT/
 │   │   ├── schema.prisma           ← 27 tables, 21 enums, 7 partial unique indexes (§6.1)
 │   │   ├── migrations/             ← SQL history; the 16 hand-written CHECK constraints are in the init migration
 │   │   └── seed/                   ← base.ts (every env), demo.ts (dev + tests), guard.ts (never production),
-│   │                                 wipe.ts, counts.ts, env.ts, index.ts (`db:seed`), reset.ts (`db:reset:dev`)
+│   │                                 wipe.ts, counts.ts, env.ts, index.ts (`db:seed`), reset.ts (`db:reset:dev`), files.ts (`db:seed:files`, B6)
 │   ├── src/
 │   │   ├── config.ts               ← the ONLY reader of process.env; Zod-checked at start-up (each phase adds its variables)
 │   │   ├── app.ts                  ← createApp(): helmet → request id + log → JSON 1 MB → cookie-parser → /api (no-store, NUL guard, same-origin check, routers) → 404 → error handler
@@ -238,11 +238,13 @@ PROJECT/
 │   │   ├── lib/session.ts          ← the session JWT + its httpOnly cookie (B5) · lib/password.ts (bcrypt, cost 12)
 │   │   ├── lib/rateLimit.ts        ← login / gate counters in the RateLimit table · lib/settings.ts (PlatformSetting reader)
 │   │   ├── lib/codes.ts            ← hashed 6-digit codes · lib/email.ts (EmailLog; SMTP in B7) · lib/audit.ts
-│   │   ├── lib/accounts.ts         ← users and companies as the API returns them (no hash, no tokenVersion)
-│   │   ├── services/               ← the rules behind the routes: login.ts, setup.ts, gate.ts, accountStatus.ts (B5)
+│   │   ├── lib/accounts.ts         ← users and companies as the API returns them (no hash, no tokenVersion; a company's logoUrl → /api/files)
+│   │   ├── lib/storage.ts          ← Backblaze B2 via the S3 API (B6): presigned PUT/GET, head, get, put, copy, delete; adds STORAGE_PREFIX
+│   │   ├── lib/files/              ← sniff.ts (first bytes), resumePdf.ts (PDF checks + compression), resumeText.ts (looks like a resume?), logoImage.ts (re-encode to WebP) — B6
+│   │   ├── services/               ← the rules behind the routes: login.ts, setup.ts, gate.ts, accountStatus.ts (B5); uploads.ts, profile.ts, files.ts (B6)
 │   │   ├── generated/prisma/       ← the Prisma client (generated on install; git-ignored)
 │   │   ├── middleware/             ← validate.ts (Zod body/query/params), requestLog.ts, requireAuth.ts (guards + company scope), sameOrigin.ts
-│   │   └── routes/                 ← index.ts (mounts every /api router), health.ts (+ DB ping: 200 up / 503 down), auth.ts, me.ts
+│   │   └── routes/                 ← index.ts (mounts every /api router), health.ts (+ DB ping: 200 up / 503 down), auth.ts, me.ts (+ profile, resume), uploads.ts, files.ts
 │   ├── scripts/gateHash.ts         ← `bun run gate:hash`: the gate's SUPERADMIN_PASSPHRASE_HASH line
 │   ├── api/index.ts                ← Vercel function entry (exports the app; wired up in B19)
 │   ├── test/                       ← `bun test` + Supertest (own tsconfig: Bun types for tests only);
@@ -394,13 +396,13 @@ Relationships: a `Company` has one admin `User`, many recruiter `User`s, many `J
 | An application's stage | Two columns: `stageId` (composite foreign key to **its own job's** stage) **or** `outcome` (`rejected` / `withdrawn` / `declined`) — exactly one, enforced by a CHECK. The API still returns one `stageId` string | A card can never point at a missing stage or another job's stage |
 | Exam results | Foreign keys to their stage, to `(applicationId, jobId)` and to `(importId, jobId, stageId)`. **`candidateId` is not stored** (it is the application's) | The database itself blocks removing an exam stage with results, attaching a result to another job's application, or to another stage's import batch |
 | `StageEvent`, `Evaluation` | Stage id + name are a text **snapshot** (no foreign key) | History survives a renamed or removed stage |
-| Resumes | Own table. `CandidateProfile.resumeId` = the current one; `Application.resumeId` = the one it was submitted with. Both are composite foreign keys that include the candidate | Replacing a profile resume never breaks an old application; nobody can attach **someone else's** resume |
+| Resumes | Own table. `CandidateProfile.resumeId` = the current one; `Application.resumeId` = the one it was submitted with. Both are composite foreign keys that include the candidate. B6 adds `sha256` (the file as uploaded — duplicates are stored once) and `warning` (enum `ResumeWarning`: scanned · not-resume · several-people) | Replacing a profile resume never breaks an old application; nobody can attach **someone else's** resume |
 | Phone | Only on `User` (the profile API reads it from there) | One copy |
 | Company industry | `industryId` (foreign key) **or** `industryOther` text — exactly one; the API shows a null `industryId` as `"other"` | A real foreign key to `Industry` |
 | Company logo | `logoKey` (B2 object key, B6) instead of the mock's `logoUrl` data URL | Files live in B2 |
 | Derived values | Never stored: company name on jobs/users, `latestScore`, recruiter name on evaluations, exam pass/fail and category, a result's candidate | One source of truth |
 | Case-insensitive names | `Industry.nameKey`, `PipelineTemplate.nameKey` (lower-cased) carry the unique indexes; emails are stored lower-case (CHECK) | Plain indexes, no extension |
-| Deletes | Soft delete only for users (`deletedAt`); **every foreign key is `RESTRICT`** (a test checks all of them). Really deleted by design: pipeline templates, used setup tickets, swept uploads | No row disappears by cascade |
+| Deletes | Soft delete only for users (`deletedAt`); **every foreign key is `RESTRICT`** (a test checks all of them). Really deleted by design: pipeline templates, used setup tickets, swept and refused uploads, and (B6) a replaced resume no application points at — row and file, it is personal data | No row disappears by cascade |
 
 **Uniqueness the database enforces**
 
@@ -417,7 +419,7 @@ Relationships: a `Company` has one admin `User`, many recruiter `User`s, many `J
 
 Partial indexes use Prisma's `partialIndexes` preview feature. Their conditions avoid `IN (…)` on purpose: Postgres rewrites it to `= ANY (ARRAY[…])` and Prisma Migrate would then report drift on every run.
 
-**CHECK constraints — 64, hand-written in the init migration** (Prisma Migrate leaves them alone). The rule of thumb: the database refuses values that can **never** be right, whatever the code does; lengths and formats of user text stay with the Zod schemas in `shared/validation`.
+**CHECK constraints — 67, hand-written in the migrations (64 in `init`, 3 in `b6_uploads`)** (Prisma Migrate leaves them alone). The rule of thumb: the database refuses values that can **never** be right, whatever the code does; lengths and formats of user text stay with the Zod schemas in `shared/validation`.
 
 | Table | The database refuses… |
 |---|---|
@@ -426,7 +428,7 @@ Partial indexes use Prisma's `partialIndexes` preview feature. Their conditions 
 | `CandidateProfile` | more than 20 skills |
 | `Resume` | score outside 0–100 · size ≤ 0 · a score without its `scoredAt` (or the reverse) · blank key or file name |
 | `AccessRequest` | `matchedBy` on anything but a join request · a change request without `changes` (or `changes` on another kind) · approved/rejected without reviewer + date (or a reviewer on an undecided request) · a rejection without a reason · `unverified` with a `verifiedAt`, or pending/approved/rejected without one · expiry not after creation · `flags` that isn't a list |
-| `VerificationCode` · `SetupTicket` · `Upload` | negative attempts · expiry not after sending/creation · blank code hash · upload size ≤ 0 |
+| `VerificationCode` · `SetupTicket` · `Upload` | negative attempts · expiry not after sending/creation · blank code hash · upload size ≤ 0 · (B6) a blank upload file name · a hash that isn't 64 lower-case hex (`Upload` and `Resume`) |
 | `SuperadminGate` · `RateLimit` | a second gate row · negative counters · blank key |
 | `Industry` · `PlatformSetting` · the 4 lookups | blank names/keys · negative order · lookup values that are empty or space-padded |
 | `PipelineTemplate` | scope and company disagreeing · a company template as the default · fewer than 2 or more than 10 stages · exam stages that aren't **middle** stages of the list · blank name |
@@ -483,7 +485,7 @@ Partial indexes use Prisma's `partialIndexes` preview feature. Their conditions 
 2. ✅ (B2) The Zod schemas live in `shared/validation/` and are imported by both sides (`@shared/…`); the routes use them from B5 on.
 3. **Domain by domain** (owner decision 2026-09-30): each server phase also changes that domain's `lib/api/*` function bodies from mock to a real `fetch` to `VITE_API_BASE_URL` (`/api`), so the app works end to end after every phase (map: phases.md §3). **No page component changes.** When every domain is switched (B16) the mock layer (`mockData.ts`, `store.ts`, mock-only helpers) leaves the app and lives on only as the client tests' fake server behind MSW.
 4. ✅ (B5) Backend RBAC middleware (session + role + company scope on every protected route), `helmet`, same-origin cookies and check, login and gate rate limits (counters in Postgres). Still to come: rate limits on the other public writes and Turnstile on login / signup / forgot password / access requests (B18).
-5. Wire Backblaze B2 presigned uploads for resumes and email (Gmail SMTP, `EMAIL_PROVIDER` switch to Resend later) for stage-change events.
+5. ✅ (B6) Backblaze B2 presigned uploads for resumes and logos, with server-side checks and compression (§9.4). Still to come: email (Gmail SMTP, `EMAIL_PROVIDER` switch to Resend later) for stage-change events (B7, B15).
 6. Wire **AI resume scoring** (spec below).
 7. Deploy on Vercel: run the Prisma migration on the Neon `production` branch, add B2 CORS for the Vercel domain, change the project's Root Directory from `client` so the API is included (all env variables are already set — [env-setup.md](env-setup.md) §6).
 
@@ -496,7 +498,8 @@ The frontend already calls these through the adapter (`scoreResume`, `updateResu
 | **General score** (0–100 + 2–3 feedback bullets), judged on the resume alone | `POST /api/resumes/score-general` (the PDF is first uploaded to B2 via a presigned URL; the request carries only its key — Vercel caps request bodies at 4.5 MB) | The candidate | On every resume upload/replace (stored on the Resume); inline in the signup wizard (preview only, not stored) |
 | **Match score** (0–100 + feedback) of the resume against one job's title, requirements and responsibilities | Computed inside `POST /api/applications` | Recruiter + admin only — **never** returned to the candidate | Once, at submission |
 
-- **Text extraction:** `pdf-parse`. Empty text (scanned PDF) → `422` "We couldn't read any text in this PDF." — not retryable; the upload itself still succeeds. (The mock treats files under 3 KB as unreadable.)
+- **Text extraction:** built in B6 with `unpdf` (`server/src/lib/files/resumePdf.ts → pdfText`) — reuse it. Empty text (scanned PDF) → the upload already carries the `scanned` warning and is stored unscored; re-scoring answers `422` "We couldn't read any text in this PDF." (The mock — now the client tests' fake server — treats files under 3 KB as a scan.)
+- **Is it a resume?** (owner decision 2026-10-03) Gemini also judges whether the text is a resume. A file the AI flags as **not a resume is refused and deleted** (never stored). Until then (B6) the rule-based check only warns and badges the file.
 - **Model:** `gemini-3.5-flash-lite` (from `GEMINI_MODEL`; tested 2026-09-29 with a response schema), prompt asks for strict JSON `{ "score": number, "feedback": string[] }`; validate with Zod, clamp to 0–100, keep 2–3 bullets.
 - **Rate limit:** on HTTP 429 retry **once** after a short back-off, then fail with a retryable error ("Scoring is busy — try again"). A scoring failure never blocks the upload or the application; the score is simply missing and can be re-run.
 - **Secrets:** `GEMINI_API_KEY` in `server/.env` only. It must never be a `VITE_*` variable or reach the browser.
@@ -566,6 +569,38 @@ POST   /api/jobs/:jobId/stages/:stageId/exam-imports  owner only; job published|
 
 **Future (decided later):** when an admin finalizes a close, email the closing stats to the admins (a `TODO(backend)` marks the spot in `finalizeJobClose`).
 
+### 9.4 File uploads, checks and file access (B6, as built)
+
+Notes for later phases: phases.md under Phase B6. Test files: `Resources/Testing Docs/Resume` (64) and `…/Logo` (24).
+
+```
+Browser                         API (Vercel / localhost:5000)                    Backblaze B2 (private)
+  1 name / type / size check
+  POST /api/uploads/presign ──▶ same checks · rate limit · Upload row (tmp/…)
+  ◀── { key, uploadUrl }        the URL signs content-type + content-length
+  PUT bytes (XHR, progress) ──────────────────────────────────────────────────▶ refuses another size/type
+  POST /api/uploads/confirm ──▶ head → get → first bytes → content checks
+  ◀── ok | warning | 422        refused: object + row deleted · ok: the compressed copy is put back
+  PUT /api/me/resume {key} ───▶ copy tmp → resumes/<user>/<random>.pdf, Resume row, claim, delete tmp
+  GET /api/files/<key> ───────▶ access check → 302 or { url } (presigned GET, 60 s) ─────────▶ the PDF
+```
+
+| Route | Guard | Answers |
+|---|---|---|
+| `POST /api/uploads/presign` | `optionalAuth` (guests = signups) · 20 per 15 min per guest address, 60 per user | `{ key, uploadUrl, headers }` · `400` the UI's own message · `429` |
+| `POST /api/uploads/confirm` `{ key, acceptWarning? }` | the upload's owner, or anyone holding a guest upload's key | `{ status: "ok", key, fileName, sizeBytes, warning }` · `{ status: "warning", key, warning, message }` · `400` not uploaded / too large · `404` · `422` refused (`message` + `action`) |
+| `POST /api/uploads/discard` `{ key }` | the same | `204` (idempotent) |
+| `GET / PATCH /api/me/profile` | candidate | `CandidateProfile` (phone from `User`) · `400` |
+| `PUT /api/me/resume` `{ key }` · `POST /api/me/resume/score` | candidate | `ResumeFile` (incl. `warning`) · `404` not theirs / claimed · `400` unchecked · `422` a scan can't be scored |
+| `GET /api/files/resumes/…` | `requireAuth`: own · recruiter of a job it was sent to · admin of that company · never the super-admin | `302` · `{ url }` with `?as=json` · `?download=1` = attachment · `403` · `404` "This file is no longer available." |
+| `GET /api/files/logos/…` | public, active company only | `302` · `404` |
+
+**Checks** (resume: `lib/files/resumePdf.ts`; logo: `lib/files/logoImage.ts`). Refused (deleted, `422`): not `%PDF-` at byte 0 · damaged · encrypted (even owner-password only) · JavaScript, launch actions or attached files · more than 5 pages · nothing on the page. Warnings (kept only after "Upload anyway", stored as `Resume.warning`, shown as a badge): scanned (no text, has pictures) · not-resume (`resumeText.ts`: contact details, two or more core sections, no other-document vocabulary; mostly non-English text needs only contact + length) · several-people (3+ emails). From B13 Gemini's verdict replaces the rule-based doubt, and a non-resume is refused and deleted (owner decision). Logos: PNG/JPG/WebP by content, at most 4000 px a side (read from the header before decoding), always re-encoded to a WebP of at most 512 px (no EXIF, upright, first frame only).
+
+**Compression.** PDF: the pages are copied into a fresh document (unused objects stay behind), plain JPEG pictures are re-encoded to at most 1600 px at quality 72, dates are fixed (same input → same bytes); the result is kept only when it is smaller, has the same page count and at least 95 % of the text. Measured on the test files: a phone-photo scan 1,429 KB → 88 KB, a resume with a big photo 3,145 KB → 646 KB, 1.5 MB of editor junk → 2.4 KB, a plain text resume −22 %.
+
+**Libraries:** `@aws-sdk/client-s3` + `@aws-sdk/s3-request-presigner` (checksum headers "when required" — B2 doesn't take the SDK's defaults), `pdf-lib` (parse, rebuild), `unpdf` (text — a serverless build of PDF.js, chosen over `pdf-parse`, which is reported to fail on Vercel), `sharp` (images; native — first proven on Vercel in B19).
+
 > The frontend never needs to be rewritten because the adapter boundary was drawn correctly on day one.
 
 ---
@@ -583,12 +618,13 @@ bun run lint
 ```
 
 - **Exam test files:** `Resources/Testing Docs/OCR test/` holds 40 generated exam exports (normal files, variant headers, ambiguous/unmatched/wrong-job rows, bad values, broken files, PDFs) with a README of the expected preview for each — see §9.3.
-- **Server tests (`cd server && bun test`, 268 tests)** run against the Neon **`test`** branch (`TEST_DATABASE_URL` / `TEST_DIRECT_URL`; `test/helpers/env.ts` is preloaded by `server/bunfig.toml` and refuses to run without them or when they equal the dev URLs — the `dev` branch, your localhost data, is never touched): `test/helpers/db.ts` empties every table and re-seeds base + demo before a DB test file — so a test run **wipes whatever you created by hand in dev** (owner decision). A full run takes about 5 minutes (every query crosses to Singapore).
-  - `db.tables.accounts|hiring|platform.test.ts` — **every one of the 27 tables, normal and edge scenarios** (126 tests): each changes one thing on a valid row and checks the database accepts or refuses it by constraint name; plus unicode/long text, JSON and array round-trips, exact timestamps, simultaneous requests, transactions that must leave nothing behind, and checks on the whole database (table list, every foreign key `RESTRICT`, enum labels = the mapper, 64 CHECKs, 7 partial indexes). `test/helpers/factory.ts` makes the valid rows.
+- **Server tests (`cd server && bun test`, 400 tests)** run against the Neon **`test`** branch (`TEST_DATABASE_URL` / `TEST_DIRECT_URL`; `test/helpers/env.ts` is preloaded by `server/bunfig.toml` and refuses to run without them or when they equal the dev URLs — the `dev` branch, your localhost data, is never touched): `test/helpers/db.ts` empties every table and re-seeds base + demo before a DB test file — so a test run **wipes whatever you created by hand in dev** (owner decision). A full run takes about 12 minutes (every query crosses to Singapore).
+  - `db.tables.accounts|hiring|platform.test.ts` — **every one of the 27 tables, normal and edge scenarios** (126 tests): each changes one thing on a valid row and checks the database accepts or refuses it by constraint name; plus unicode/long text, JSON and array round-trips, exact timestamps, simultaneous requests, transactions that must leave nothing behind, and checks on the whole database (table list, every foreign key `RESTRICT`, enum labels = the mapper, 67 CHECKs, 7 partial indexes). `test/helpers/factory.ts` makes the valid rows.
   - **Auth routes (B5, 89 tests):** `auth.login.test.ts` (every login state and its `code`, identical answers and timing for bad credentials, wrong JSON types, cookie flags, the rate limit and lockout incl. `X-Forwarded-For` rotation and simultaneous tries), `auth.session.test.ts` (forged / `alg: none` / expired / stale tokens, sessions ending when the account changes, account status, logout, the **RBAC matrix** — every guard × every role — and **company scope / IDOR** on probe routes mounted for the test, the same-origin check), `auth.setup.test.ts` (an invited recruiter's first login end to end: codes, attempts, expiry, resend, tickets, simultaneous finishes), `auth.gate.test.ts` (the hidden gate, its lock, the audit rows). `test/helpers/auth.ts` has `loginAs`, `mkLoginUser`, `latestCode`.
   - `db.schema.test.ts` (the seeded world, seed-twice, the main rules), `seed.guard.test.ts` (the refusals), `migrate.test.ts` (migrates a throw-away database from zero, then drops it), `enums.test.ts`, `ids.test.ts`, `health.test.ts`, `errors.test.ts`, `shared.test.ts`.
+  - **Uploads (B6, 132 tests):** `files.rules.test.ts` (every generated test file — `Resources/Testing Docs/Resume` and `…/Logo`, small ones copied to `test/fixtures/uploads/` — against the browser/presign rules and the content checks; compression keeps text and pages; logos re-encoded; download names), `uploads.test.ts` (presign, confirm, warnings, discard, ownership, rate limit, the profile and resume routes incl. replace / keep-for-application / duplicates / races, the file access matrix, logos), `storage.b2.test.ts` (one real round trip to Backblaze under `test/`: signed size and type, read, copy, delete, download headers, CORS). The other files use the in-memory bucket of `test/helpers/fakeStorage.ts`.
   - In bun, never `await expect(promise).rejects…` on a promise that waits for the database — it hangs; use `refused()` from `test/helpers/factory.ts`.
-- `src/test/setup.ts` resets the in-memory store and turns simulated latency off before every test, so tests are fast and independent. Since B4 it also starts **MSW** (`src/test/msw/server.ts`, an unhandled request fails the test), clears the fake server's session and removes per-test handlers after each test. Client total: **329 tests** (the 305 from the frontend phase + 15 for B4 + 9 for B5: `routes/session.test.tsx` — session restore, the loader, the re-check on route change, sign-out). `testTimeout` is 15 s (the longest form test takes ~5 s when all files run in parallel).
+- `src/test/setup.ts` resets the in-memory store and turns simulated latency off before every test, so tests are fast and independent. Since B4 it also starts **MSW** (`src/test/msw/server.ts`, an unhandled request fails the test), clears the fake server's session and removes per-test handlers after each test. Client total: **351 tests** (the 305 from the frontend phase + 15 for B4 + 9 for B5: `routes/session.test.tsx` — session restore, the loader, the re-check on route change, sign-out + 22 for B6: `lib/api/upload.test.ts` — validation, presign → PUT → confirm, warnings, refusals, links; `features/upload/uploadUi.test.tsx` — the profile's upload / warning / refusal / preview / download, the apply modal's warning, the recruiter's resume actions). `testTimeout` is 15 s (the longest form test takes ~5 s when all files run in parallel).
 - **HTTP layer (B4):** `lib/api/http.test.ts` (success JSON incl. the `GET /api/health` proof, cookie + body + query, 204, error body → `ApiError` with `action`/`code`/`data`, non-JSON error, network failure, 401 ends the session once, a public call's 401 doesn't, an unhandled request fails, the fake server's `respond` + session) and `lib/api/transition.test.ts` (no-op under tests; upsert of user + company in dev mode). A test adds a route for itself with `server.use(http.get(`${API}/…`, …))`.
 - **Module tests** (paths under `client/src/` unless noted): `lib/pipeline.test.ts`, `shared/scoring.test.ts` (in `shared/`, run by the client's Vitest), `lib/company/company.test.ts` (website/name/LinkedIn keys, matching order, impersonation flags, person names), `lib/gesture/gesture.test.ts` (hidden-gate loop), `lib/api/{applications,jobs,users,exams,auth,platform}.test.ts` (adapters enforce the rules like the backend will — `platform.test.ts` covers signups, one admin per website, cooldowns, expiry with fake clocks, approvals, company changes, company disable, the gate lockout, tenancy, templates and audit), `features/auth/authFlows.test.tsx` (gate UI, login → code, verify page, both company-aware wizards, Access requests tab), `lib/exam/exam.test.ts` (mapping, normalization, scoring, matching, eligibility, preview, simulated OCR), `lib/exam/extract.test.ts` (real .xlsx/.xls/.csv bytes, bad files, PDF routing), `features/exam/examUi.test.tsx` (board controls, the full import flow, the builder's exam toggle), `features/jobs/PipelineBuilder.test.tsx`, `pages/recruiter/{JobForm,KanbanBoard}.test.tsx`, `pages/admin/adminFlows.test.tsx`, `pages/candidate/candidateViews.test.tsx`, `features/auth/LoginForm.test.tsx`, `routes/roleAccess.test.tsx`.
 - **Whole-system:** `test/system.test.ts` runs one hiring lifecycle across every role (a textile company's owner registers → email code → super-admin approves → a recruiter signs up, is matched by website, verifies and is approved by that admin → two jobs with different pipelines → applications with match scores → capacity notice without auto-close → pipeline edit → close request → admin finalize over capacity → candidate outcome → analytics). `test/pages.smoke.test.tsx` renders every page for its role.

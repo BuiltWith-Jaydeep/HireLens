@@ -45,6 +45,32 @@ export const requireAuth: RequestHandler = async (req, res, next) => {
   next();
 };
 
+/**
+ * For routes a guest may call too (an upload during signup): attaches the
+ * actor when the session is good, and carries on as a guest when it isn't.
+ */
+export const optionalAuth: RequestHandler = async (req, res, next) => {
+  const claims = sessionFromRequest(req);
+  const user = claims ? await findUserById(claims.sub) : null;
+  if (
+    claims &&
+    user &&
+    !user.deletedAt &&
+    user.tokenVersion === claims.tv &&
+    user.status === "active" &&
+    !companyIsDisabled(user)
+  ) {
+    const actor: Actor = { id: user.id, role: enums.role.fromDb(user.role), companyId: user.companyId, user };
+    res.locals.actor = actor;
+  }
+  next();
+};
+
+/** The signed-in user, or null for a guest (after `optionalAuth`). */
+export function actorOrNull(res: Response): Actor | null {
+  return (res.locals.actor as Actor | undefined) ?? null;
+}
+
 /** The actor `requireAuth` attached. Throws 401 if a route forgot the guard. */
 export function actorOf(res: Response): Actor {
   const actor = res.locals.actor as Actor | undefined;

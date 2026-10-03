@@ -15,7 +15,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Link, useNavigate } from "react-router-dom";
 import { z } from "zod";
 import { Building2, Eye, EyeOff, Globe, Lock, Mail, Phone } from "lucide-react";
-import { ABOUT_MAX, ABOUT_MIN, registerCompany } from "../../lib/api";
+import { ABOUT_MAX, ABOUT_MIN, LOGO_ACCEPT, registerCompany, uploadLogo, validateLogo } from "../../lib/api";
 import { humanizeError } from "../../components/ui/humanizeError";
 import { useSignupOptions } from "../../hooks/usePlatform";
 import { linkedInKey, parseWebUrl } from "@shared/company/normalize";
@@ -30,7 +30,6 @@ import {
   BackButton,
   FieldError,
   FieldHint,
-  MAX_LOGO_BYTES,
   PasswordChecks,
   PrimaryButton,
   SignupCard,
@@ -104,6 +103,7 @@ export default function CompanySignupForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [logo, setLogo] = useState<{ url: string; name: string } | null>(null);
   const [logoError, setLogoError] = useState<string | null>(null);
+  const [logoChecking, setLogoChecking] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<{ message: string; action?: string } | null>(null);
 
@@ -129,19 +129,29 @@ export default function CompanySignupForm() {
   const industryId = step2Form.watch("industryId");
   const aboutLength = (step3Form.watch("about") ?? "").length;
 
-  const onLogo = (e: React.ChangeEvent<HTMLInputElement>) => {
+  // B6: the logo goes to storage and the server checks it (a real image, not
+  // too large) as soon as it is picked; the signup claims it from B7 — until
+  // then the mock signup keeps the local preview.
+  const onLogo = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
-    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) {
-      setLogoError("Use a PNG, JPG or WebP image.");
-      return;
-    }
-    if (file.size > MAX_LOGO_BYTES) {
-      setLogoError("Keep the logo under 1 MB.");
+    const check = validateLogo(file);
+    if (!check.ok) {
+      setLogoError(check.error ?? "Use a PNG, JPG or WebP image.");
       return;
     }
     setLogoError(null);
+    setLogoChecking(true);
+    try {
+      await uploadLogo(file, () => {});
+    } catch (err) {
+      const { message, action } = humanizeError(err);
+      setLogoError(`${message} ${action ?? ""}`.trim());
+      return;
+    } finally {
+      setLogoChecking(false);
+    }
     const reader = new FileReader();
     reader.onloadend = () => setLogo({ url: String(reader.result), name: file.name });
     reader.readAsDataURL(file);
@@ -283,7 +293,7 @@ export default function CompanySignupForm() {
                 {logo ? <img src={logo.url} alt="Logo preview" className="w-full h-full object-cover" /> : <Building2 className="w-5 h-5 text-slate-500" />}
               </div>
               <div className="flex flex-col items-start gap-1">
-                <input id="co-logo" type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={onLogo} />
+                <input id="co-logo" type="file" accept={LOGO_ACCEPT} className="hidden" onChange={(e) => void onLogo(e)} />
                 {logo ? (
                   <button type="button" onClick={() => setLogo(null)} className="text-xs font-bold text-rose-500 hover:text-rose-400">
                     Remove logo
@@ -293,7 +303,7 @@ export default function CompanySignupForm() {
                     (+) Upload logo
                   </button>
                 )}
-                <span className="text-[10px] font-normal text-slate-500">{logo ? logo.name : "PNG, JPG or WebP, up to 1 MB"}</span>
+                <span className="text-[10px] font-normal text-slate-500" role={logoChecking ? "status" : undefined}>{logoChecking ? "Checking your logo…" : logo ? logo.name : "PNG, JPG or WebP, up to 1 MB"}</span>
               </div>
             </div>
             <FieldError message={logoError ?? undefined} />

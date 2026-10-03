@@ -5,7 +5,8 @@ import { Link, useNavigate } from "react-router-dom";
 import { z } from "zod";
 import { Eye, EyeOff, Mail, Lock, Phone, User, FileText } from "lucide-react";
 import { SignupResumeScore } from "../ai/SignupResumeScore";
-import { registerCandidate } from "../../lib/api";
+import { RESUME_ACCEPT, registerCandidate, validateResume, type UploadedFile } from "../../lib/api";
+import { useFileUpload } from "../upload/useFileUpload";
 import { humanizeError } from "../../components/ui/humanizeError";
 import { PERSON_NAME_MESSAGE, isPersonName } from "@shared/validation/names";
 
@@ -44,8 +45,8 @@ const step3Schema = z.object({
   profilePhoto: z.instanceof(File).optional(),
   resume: z.instanceof(File)
     .optional()
-    .refine((file) => !file || file.size <= 5 * 1024 * 1024, {
-      message: "Resume size must be less than 5MB."
+    .refine((file) => !file || validateResume(file).ok, {
+      message: "Upload your resume as a PDF of up to 5 MB."
     }),
   linkedIn: z.string().url("Enter a valid URL").optional().or(z.literal("")),
   portfolio: z.string().url("Enter a valid URL").optional().or(z.literal("")),
@@ -81,6 +82,12 @@ export default function CandidateSignupForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [resumePreviewUrl, setResumePreviewUrl] = useState<string | null>(null);
+  // B6: the resume goes to storage and is checked by the server as soon as it
+  // is picked; the signup itself claims it from B7 (until then the mock signup
+  // keeps only its name and size, and the unclaimed upload is swept).
+  const { upload: uploadFile, warningModal } = useFileUpload("resume");
+  const [checkingResume, setCheckingResume] = useState(false);
+  const [, setUploadedResume] = useState<UploadedFile | null>(null);
   const [submitState, setSubmitState] = useState("idle");
   const [submitMessage, setSubmitMessage] = useState("Creating your account…");
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -170,15 +177,39 @@ export default function CandidateSignupForm() {
   };
 
   // Handle local resume file preview/validation
-  const handleResumeUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const clearResume = () => {
+    if (resumePreviewUrl) URL.revokeObjectURL(resumePreviewUrl);
+    setResumePreviewUrl(null);
+    setUploadedResume(null);
+    step3Form.setValue("resume", undefined, { shouldValidate: true });
+    const resInput = document.getElementById("resume-upload") as HTMLInputElement | null;
+    if (resInput) resInput.value = "";
+  };
+
+  const handleResumeUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      step3Form.setValue("resume", file, { shouldValidate: true });
-      if (resumePreviewUrl) {
-        URL.revokeObjectURL(resumePreviewUrl);
-      }
-      const url = URL.createObjectURL(file);
-      setResumePreviewUrl(url);
+    if (!file) return;
+    const check = validateResume(file);
+    if (!check.ok) {
+      clearResume();
+      step3Form.setError("resume", { message: check.error });
+      return;
+    }
+    step3Form.setValue("resume", file, { shouldValidate: true });
+    if (resumePreviewUrl) URL.revokeObjectURL(resumePreviewUrl);
+    setResumePreviewUrl(URL.createObjectURL(file));
+    // The server's checks: refused → why; doubtful → "upload anyway?".
+    setCheckingResume(true);
+    try {
+      const uploaded = await uploadFile(file, () => {});
+      if (!uploaded) clearResume();
+      else setUploadedResume(uploaded);
+    } catch (err) {
+      const { message, action } = humanizeError(err);
+      clearResume();
+      step3Form.setError("resume", { message: `${message} ${action ?? ""}`.trim() });
+    } finally {
+      setCheckingResume(false);
     }
   };
 
@@ -640,16 +671,19 @@ export default function CandidateSignupForm() {
                     <input
                       id="resume-upload"
                       type="file"
-                      accept=".pdf,.doc,.docx"
+                      accept={RESUME_ACCEPT}
                       className="hidden"
-                      onChange={handleResumeUpload}
+                      onChange={(e) => void handleResumeUpload(e)}
                     />
                     <FileText className="w-7 h-7 text-slate-500 mb-1" />
                     <span className="text-[11px] text-slate-300 font-medium">
                       {step3Form.watch("resume") 
                         ? step3Form.watch("resume")?.name 
-                        : "Upload Resume (Optional)"}
+                        : "Upload Resume (Optional) — PDF, up to 5 MB"}
                     </span>
+                    {checkingResume && (
+                      <span className="text-[10px] text-cyan-400 mt-1" role="status">Checking your resume…</span>
+                    )}
                     {step3Form.watch("resume") && (
                       <span className="text-[9px] text-slate-500 font-mono mt-0.5">
                         {formatFileSize(step3Form.watch("resume")?.size || 0)}
@@ -681,13 +715,7 @@ export default function CandidateSignupForm() {
                       </a>
                       <button
                         type="button"
-                        onClick={() => {
-                          if (resumePreviewUrl) URL.revokeObjectURL(resumePreviewUrl);
-                          setResumePreviewUrl(null);
-                          step3Form.setValue("resume", undefined, { shouldValidate: true });
-                          const resInput = document.getElementById("resume-upload") as HTMLInputElement;
-                          if (resInput) resInput.value = "";
-                        }}
+                        onClick={clearResume}
                         className="text-xs font-bold text-rose-500 hover:text-rose-450 transition cursor-pointer"
                       >
                         Remove
@@ -850,6 +878,7 @@ export default function CandidateSignupForm() {
 
       {/* Bottom spacer / Footer placeholder */}
       <div className="pb-2 text-center z-10" />
+      {warningModal}
     </div>
   );
 }

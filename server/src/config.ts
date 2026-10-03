@@ -37,6 +37,17 @@ const schema = z.object({
     .default("1d"),
   // Neon's POOLED url (many function instances). Migrations use DIRECT_URL (prisma.config.ts).
   DATABASE_URL: z.string().regex(/^postgres(ql)?:\/\//, "must be a postgresql:// connection string"),
+  // File storage — Backblaze B2 through its S3-compatible API (B6).
+  S3_ENDPOINT: z.url("must be the bucket's https://s3.<region>.backblazeb2.com endpoint"),
+  S3_REGION: z.string().min(1),
+  S3_BUCKET: z.string().min(1),
+  S3_ACCESS_KEY_ID: z.string().min(1),
+  S3_SECRET_ACCESS_KEY: z.string().min(1),
+  // Every object key starts with this folder: "dev" locally, "prod" in production, "test" in tests.
+  STORAGE_PREFIX: z
+    .string()
+    .regex(/^[a-z0-9-]+$/, 'must be one lower-case word such as "dev" or "prod"')
+    .default("dev"),
   // Hidden super-admin gate (B5). Empty = the gate never opens.
   SUPERADMIN_PASSPHRASE_HASH: z
     .string()
@@ -61,6 +72,15 @@ export interface Config {
   /** Only Vercel's proxy may tell us the caller's IP (it overwrites X-Forwarded-For). */
   trustProxy: boolean;
   databaseUrl: string;
+  storage: {
+    endpoint: string;
+    region: string;
+    bucket: string;
+    accessKeyId: string;
+    secretAccessKey: string;
+    /** The folder every object key lives under (dev / prod / test). */
+    prefix: string;
+  };
   /** bcrypt hash of the hidden gate's passphrase; null = the gate never opens. */
   superadminPassphraseHash: string | null;
 }
@@ -96,6 +116,14 @@ export function loadConfig(env: Env): Config {
     secureCookies: e.NODE_ENV === "production" || onVercel,
     trustProxy: onVercel,
     databaseUrl: e.DATABASE_URL,
+    storage: {
+      endpoint: e.S3_ENDPOINT,
+      region: e.S3_REGION,
+      bucket: e.S3_BUCKET,
+      accessKeyId: e.S3_ACCESS_KEY_ID,
+      secretAccessKey: e.S3_SECRET_ACCESS_KEY,
+      prefix: e.STORAGE_PREFIX,
+    },
     superadminPassphraseHash: e.SUPERADMIN_PASSPHRASE_HASH ?? null,
   };
 }
