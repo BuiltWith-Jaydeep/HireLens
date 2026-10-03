@@ -5,6 +5,7 @@ import { internalRouter } from "./internal.js";
 import { lookupsRouter } from "./lookups.js";
 import { sameOrigin } from "../middleware/sameOrigin.js";
 import { adminRouter } from "./admin.js";
+import { analyticsRouter } from "./analytics.js";
 import { applicationsRouter, evaluationsRouter } from "./applications.js";
 import { auditRouter } from "./audit.js";
 import { authRouter } from "./auth.js";
@@ -49,5 +50,6 @@ export function createApiRouter(): Router {
   api.use("/jobs", jobsRouter);
   api.use("/applications", applicationsRouter);
   api.use("/evaluations", evaluationsRouter);
+  api.use("/analytics", analyticsRouter);
   return api;
 }

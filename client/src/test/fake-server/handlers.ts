@@ -55,6 +55,7 @@ import {
   fakeRequestJobClose,
   fakeUpdateJob,
 } from "./jobs";
+import { fakeGetJobPipelineAnalytics, fakeGetOrgAnalytics, fakeGetRecruiterAnalytics } from "./analytics";
 import { respond } from "./respond";
 import {
   fakeGetSignupOptions,
@@ -356,7 +357,12 @@ export const evaluationHandlers: HttpHandler[] = [
     return respond(() => fakeAddEvaluation(me(), input as Parameters<typeof fakeAddEvaluation>[1]), 201);
   }),
 ];
-export const analyticsHandlers: HttpHandler[] = []; // B12
+// B12 — analytics: counts only, scoped to the fake session user.
+export const analyticsHandlers: HttpHandler[] = [
+  http.get(`${API}/analytics/recruiter`, () => respond(() => fakeGetRecruiterAnalytics(me()))),
+  http.get(`${API}/analytics/jobs/:id`, ({ params }) => respond(() => fakeGetJobPipelineAnalytics(me(), idOf(params)))),
+  http.get(`${API}/analytics/org`, () => respond(() => fakeGetOrgAnalytics(me()))),
+];
 export const examHandlers: HttpHandler[] = []; // B14
 
 export const handlers: HttpHandler[] = [

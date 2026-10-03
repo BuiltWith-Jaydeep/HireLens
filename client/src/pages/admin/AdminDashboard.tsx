@@ -129,31 +129,43 @@ export default function AdminDashboard() {
               }
             >
               <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                {a.recruiterBreakdown.map((r) => (
-                  <Link
-                    key={r.recruiterId}
-                    to={`/admin/recruiters/${r.recruiterId}`}
-                    className="glass glass-hover flex flex-col gap-2 p-5 no-underline"
-                  >
-                    <p className="truncate text-sm font-semibold text-[var(--ink)]">{r.recruiterName}</p>
-                    <dl className="flex gap-5 text-sm">
-                      <div className="flex flex-col-reverse">
-                        <dt className="text-xs text-[var(--ink-muted)]">Jobs</dt>
-                        <dd className="font-bold tabular-nums text-[var(--ink)]">{r.jobs}</dd>
-                      </div>
-                      <div className="flex flex-col-reverse">
-                        <dt className="text-xs text-[var(--ink-muted)]">Applicants</dt>
-                        <dd className="font-bold tabular-nums text-[var(--ink)]">{r.applications}</dd>
-                      </div>
-                      <div className="flex flex-col-reverse">
-                        <dt className="text-xs text-[var(--ink-muted)]">Confirmed</dt>
-                        <dd className="font-bold tabular-nums" style={{ color: "var(--stage-hired)" }}>
-                          {r.hires}
-                        </dd>
-                      </div>
-                    </dl>
-                  </Link>
-                ))}
+                {a.recruiterBreakdown.map((r) => {
+                  const numbers = (
+                    <>
+                      <p className="truncate text-sm font-semibold text-[var(--ink)]">{r.recruiterName}</p>
+                      <dl className="flex gap-5 text-sm">
+                        <div className="flex flex-col-reverse">
+                          <dt className="text-xs text-[var(--ink-muted)]">Jobs</dt>
+                          <dd className="font-bold tabular-nums text-[var(--ink)]">{r.jobs}</dd>
+                        </div>
+                        <div className="flex flex-col-reverse">
+                          <dt className="text-xs text-[var(--ink-muted)]">Applicants</dt>
+                          <dd className="font-bold tabular-nums text-[var(--ink)]">{r.applications}</dd>
+                        </div>
+                        <div className="flex flex-col-reverse">
+                          <dt className="text-xs text-[var(--ink-muted)]">Confirmed</dt>
+                          <dd className="font-bold tabular-nums" style={{ color: "var(--stage-hired)" }}>
+                            {r.hires}
+                          </dd>
+                        </div>
+                      </dl>
+                    </>
+                  );
+                  // Closed jobs of recruiters who were deleted: no profile to open.
+                  return r.former ? (
+                    <div key={r.recruiterId} className="glass flex flex-col gap-2 p-5">
+                      {numbers}
+                    </div>
+                  ) : (
+                    <Link
+                      key={r.recruiterId}
+                      to={`/admin/recruiters/${r.recruiterId}`}
+                      className="glass glass-hover flex flex-col gap-2 p-5 no-underline"
+                    >
+                      {numbers}
+                    </Link>
+                  );
+                })}
               </div>
             </Section>
           </>

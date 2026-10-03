@@ -8,17 +8,17 @@
 > (auth, companies, approvals — the most detailed spec) · [architecture.md](architecture.md) (how) ·
 > [rules.md](rules.md) (do/avoid + UX rules) · [env-setup.md](env-setup.md) (every outside service,
 > already created and tested) · [pages-and-dataflow.md](pages-and-dataflow.md) · [design.md](design.md).
-> **Last updated:** 2026-10-03 (B10 + B11 built together — "As built" under Phases B10 and B11: jobs, pipelines, applications, moves and evaluations on the server; the job board is paged; apply uses the profile's resume or another file; the AI plan under B13) · 2026-10-03 (B9 built — "As built" under Phase B9: the admin's team management on the server; a temporary password works 7 days; emails on disable and reset) · 2026-10-03 (B8 built — "As built" under Phase B8: recruiter approvals, company profile and change requests, the super-admin screens, templates, the audit log and notifications on the server; the bell asks every 60 s) · 2026-10-03 (B7 built — "As built" under Phase B7: real email with HTML templates, the three signups, verify-email, the sweep, Turnstile and email limits pulled forward from B18; the Gemini key pool noted under B13) · 2026-10-03 (B6 built — "As built" under Phase B6: uploads, checks, compression, preview/download) · 2026-10-03 (B5 built — "As built" under Phase B5; the gate and invited setup moved into it; demo logins removed) · 2026-10-02 (B4 built — "As built" notes under Phases B3 and B4) · 2026-09-30 (re-planned: domain-by-domain switch, uploads early, clean production)
+> **Last updated:** 2026-10-03 (B12 built — "As built" under Phase B12: analytics counted in SQL, India days, drafts left out, top 10 jobs, the "Former recruiters" row, a 60-second refresh) · 2026-10-03 (B10 + B11 built together — "As built" under Phases B10 and B11: jobs, pipelines, applications, moves and evaluations on the server; the job board is paged; apply uses the profile's resume or another file; the AI plan under B13) · 2026-10-03 (B9 built — "As built" under Phase B9: the admin's team management on the server; a temporary password works 7 days; emails on disable and reset) · 2026-10-03 (B8 built — "As built" under Phase B8: recruiter approvals, company profile and change requests, the super-admin screens, templates, the audit log and notifications on the server; the bell asks every 60 s) · 2026-10-03 (B7 built — "As built" under Phase B7: real email with HTML templates, the three signups, verify-email, the sweep, Turnstile and email limits pulled forward from B18; the Gemini key pool noted under B13) · 2026-10-03 (B6 built — "As built" under Phase B6: uploads, checks, compression, preview/download) · 2026-10-03 (B5 built — "As built" under Phase B5; the gate and invited setup moved into it; demo logins removed) · 2026-10-02 (B4 built — "As built" notes under Phases B3 and B4) · 2026-09-30 (re-planned: domain-by-domain switch, uploads early, clean production)
 
 ---
 
-## 0. Where the project stands (2026-10-03, after B11)
+## 0. Where the project stands (2026-10-03, after B12)
 
 | Area | State |
 |---|---|
-| Frontend (`client/`) | **Complete on a mock API** that already behaves like the backend must: per-job pipelines, Kanban, exams + import, AI scoring (mock), two-step closing, **multi-company tenancy, company/recruiter/candidate signups with email codes, approvals, super-admin, audit log, pipeline templates in "DB", hidden super-admin gate, Terms/Privacy**. 382 tests (Vitest + RTL; 305 from the frontend phase + 15 for B4 + 9 for B5 + 22 for B6 + 10 for B8 + 5 for B9 + 16 for B10 / B11) green; typecheck, lint (0 errors), build green. HTTP layer + MSW fake server (B4). **Login, session, invited setup and the hidden gate run on the server (B5, 2026-10-03); file uploads, the candidate profile and resume, preview/download (B6, 2026-10-03); the three signups and email verification (B7, 2026-10-03 — the Dev inbox is deleted); recruiter approvals, the company profile and its change requests, every super-admin screen, pipeline templates, the audit log and notifications (B8, 2026-10-03); the company admin's team management (B9, 2026-10-03)**; jobs, applications, evaluations, analytics and exams are still on the in-app mock. |
+| Frontend (`client/`) | **Complete on a mock API** that already behaves like the backend must: per-job pipelines, Kanban, exams + import, AI scoring (mock), two-step closing, **multi-company tenancy, company/recruiter/candidate signups with email codes, approvals, super-admin, audit log, pipeline templates in "DB", hidden super-admin gate, Terms/Privacy**. 382 tests (Vitest + RTL; 305 from the frontend phase + 15 for B4 + 9 for B5 + 22 for B6 + 10 for B8 + 5 for B9 + 16 for B10 / B11) green; typecheck, lint (0 errors), build green. HTTP layer + MSW fake server (B4). **Login, session, invited setup and the hidden gate run on the server (B5, 2026-10-03); file uploads, the candidate profile and resume, preview/download (B6, 2026-10-03); the three signups and email verification (B7, 2026-10-03 — the Dev inbox is deleted); recruiter approvals, the company profile and its change requests, every super-admin screen, pipeline templates, the audit log and notifications (B8, 2026-10-03); the company admin's team management (B9, 2026-10-03); jobs, applications and evaluations (B10 + B11, 2026-10-03); analytics (B12, 2026-10-03)**; exams are still on the in-app mock. Since B12: 393 client tests. |
 | Mock "database" | `client/src/lib/api/store.ts` — every key is a table; seeds in `shared/demo/` (`mockData.ts` + `mockPlatform.ts` + `baseData.ts`, shared with the server seeds since B3). Resets on reload. |
-| Backend (`server/`) | **Skeleton (B1) + database (B3, 2026-10-02):** Express 5 app factory, env check, error shape, `validate`, `/api/health` with a DB ping; Prisma 7 schema (27 tables) migrated on Neon `dev`, base + demo seeds, enum mapper, id helper. **Auth (B5, 2026-10-03):** login, logout, session, RBAC guards + company scope, login rate limit, invited setup, the hidden gate. **Files (B6, 2026-10-03):** presigned uploads to Backblaze B2, the content checks (PDF / image), compression, the candidate profile and resume, access-checked file links. **Signups (B7, 2026-10-03):** real email (Gmail SMTP, HTML templates, sent after the response), the three signups, email verification, the expiry sweep, Turnstile and per-inbox / per-IP email limits. **Hiring (B10 + B11, 2026-10-03):** `/api/jobs/*`, `/api/admin/jobs/*`, `/api/applications/*`, `/api/evaluations` — the paged public board, per-job pipelines with stage moves, the two-step close, applying (profile resume or another file, 10 a day), the Kanban moves with a row lock per job, evaluations. **Platform screens (B8, 2026-10-03):** `/api/admin/{recruiter-requests,company}`, `/api/super/*`, `/api/templates`, `/api/audit`, `/api/notifications` — approvals, company changes, disable / enable, industries, templates, the audit log and each user's own notifications, with their emails, notices and audit rows in one transaction. **Team (B9, 2026-10-03):** `/api/admin/users`, `/api/admin/recruiters/*` — create (temporary password shown once, valid 7 days), edit, reset, disable / enable and delete with reassignment of every non-closed job. 547 tests (incl. normal + edge scenarios for every table, the auth routes, the files, 25 for signups, 47 for the B8 screens, 22 for the team, 27 for jobs, 25 for applications and evaluations). |
+| Backend (`server/`) | **Skeleton (B1) + database (B3, 2026-10-02):** Express 5 app factory, env check, error shape, `validate`, `/api/health` with a DB ping; Prisma 7 schema (27 tables) migrated on Neon `dev`, base + demo seeds, enum mapper, id helper. **Auth (B5, 2026-10-03):** login, logout, session, RBAC guards + company scope, login rate limit, invited setup, the hidden gate. **Files (B6, 2026-10-03):** presigned uploads to Backblaze B2, the content checks (PDF / image), compression, the candidate profile and resume, access-checked file links. **Signups (B7, 2026-10-03):** real email (Gmail SMTP, HTML templates, sent after the response), the three signups, email verification, the expiry sweep, Turnstile and per-inbox / per-IP email limits. **Hiring (B10 + B11, 2026-10-03):** `/api/jobs/*`, `/api/admin/jobs/*`, `/api/applications/*`, `/api/evaluations` — the paged public board, per-job pipelines with stage moves, the two-step close, applying (profile resume or another file, 10 a day), the Kanban moves with a row lock per job, evaluations. **Platform screens (B8, 2026-10-03):** `/api/admin/{recruiter-requests,company}`, `/api/super/*`, `/api/templates`, `/api/audit`, `/api/notifications` — approvals, company changes, disable / enable, industries, templates, the audit log and each user's own notifications, with their emails, notices and audit rows in one transaction. **Team (B9, 2026-10-03):** `/api/admin/users`, `/api/admin/recruiters/*` — create (temporary password shown once, valid 7 days), edit, reset, disable / enable and delete with reassignment of every non-closed job. 547 tests (incl. normal + edge scenarios for every table, the auth routes, the files, 25 for signups, 47 for the B8 screens, 22 for the team, 27 for jobs, 25 for applications and evaluations). **Analytics (B12, 2026-10-03):** `/api/analytics/{recruiter,jobs/:id,org}` — counts only, in SQL, scoped to the session's recruiter or company. 562 tests since B12 (13 for analytics). |
 | Outside services | All created and tested (Neon `production` + `dev` + `test`, Backblaze B2, Gmail SMTP, Resend key, Gemini `gemini-3.5-flash-lite`, Turnstile, Vercel project `hire-lens`) — [env-setup.md](env-setup.md). |
 | Hosting decision | **Vercel for frontend AND backend** (Express as Vercel Functions, `sin1`), Neon Postgres (Singapore), Backblaze B2 (files), Gmail SMTP (email) — architecture.md §1. |
 | Who builds | **Claude, one phase per chat**; the owner reviews and commits after each phase. |
@@ -122,7 +122,7 @@
 | B9 ✅ | `users.ts`: team functions (`getUsers`, `getRecruiters`, `getRecruiter`, `createRecruiter`, `updateRecruiter`, `resetRecruiterPassword`, `setUserStatus`, `deleteRecruiter`) — no actor argument | `/api/admin/users`, `/api/admin/recruiters/*` |
 | B10 ✅ | `jobs.ts` — no actor argument; `getJobs` answers one page | `/api/jobs/*`, `/api/admin/jobs/*` |
 | B11 ✅ | `applications.ts`, `evaluations.ts` — no actor argument; `applyToJob({ jobId, coverNote?, resumeKey? })`, `updateApplicationStage(…, { fromStageId })` | `/api/applications/*`, `/api/jobs/:id/applications`, `/api/evaluations` |
-| B12 | `analytics.ts` | `/api/analytics/*` |
+| B12 ✅ | `analytics.ts` — no actor argument: `getRecruiterAnalytics()`, `getJobPipelineAnalytics(jobId)`, `getOrgAnalytics()` | `/api/analytics/{recruiter,jobs/:id,org}` |
 | B13 | `users.ts`: `scoreResume`, `rescoreResume` (Gemini replaces the interim heuristic) | `/api/resumes/*` |
 | B14 | `exams.ts` (+ `client/src/lib/exam/mockOcr.ts` replaced by a server call) | `/api/jobs/:id/exam-*` |
 | B16 | — (nothing left on the in-app mock; it moves wholly to `test/fake-server/`) | — |
@@ -149,6 +149,7 @@ profile or in company signup shows its local preview only (claimed in B7/B8).
 (1) **Analytics (B12) still read the in-app mock:** the recruiter's and the company's analytics show the demo seed's numbers, not what the server holds.
 (2) **Exam results and imports (B14) still read the in-app mock:** an exam import works only on the seeded demo jobs (their ids are the same in both), its results vanish on reload, and a job created on the server answers "We couldn't find that job" at import. The server does refuse removing an exam stage that has results or an import batch in Postgres.
 (3) **The mocked analytics' job-owner lists** know a recruiter only as the mock last saw them.
+Closed by B12 (2026-10-03): gaps (1) and (3). Gap (2) stays until B14.
 Closed by B10 + B11: gaps (1)–(3) of the B9 list, gaps (1) and (4) of the B8 list (hiring notices reach the bell; a disabled company's jobs leave the board), and the "nothing claims the upload" gap of the apply modal.
 
 **Gaps after B9 (the team is real; jobs and applications are not) — closed by B10 + B11, kept for history:**
@@ -1214,6 +1215,51 @@ fake server); other company's data never counted; super-admin overview has count
 numbers.
 **Done when:** tests green. **Docs to update:** memory.md.
 
+**As built (2026-10-03) — what later phases must know** (detail: architecture.md §9.2, "Analytics").
+Owner decisions of 2026-10-03 are marked ★. They change the mock's rules, so the numbers are **not**
+the old mock's any more; the test fake server follows the same new rules.
+- **Routes (3).** `GET /api/analytics/recruiter` (a recruiter's own jobs; an admin gets `403`) ·
+  `GET /api/analytics/jobs/:id` (the job's owner or its company's admin; a colleague, another
+  company and a missing id get the same `404` "We couldn't find that job.", like the board) ·
+  `GET /api/analytics/org` (the company's admin). Layout: `routes/analytics.ts` →
+  `services/analytics.ts`; shared rules in `shared/analytics.ts`.
+- **Counted in SQL, scoped in the query.** Buckets by `GROUP BY` on where an application sits now;
+  average days from `StageEvent` with `LEAD(at)` per application (the last event runs to now, each
+  visit counts once). Every query filters on the session's company (and recruiter) — never an id
+  from the request.
+- **Platform counts for the super-admin** were already built in B8 (`GET /api/super/overview`) —
+  nothing added.
+- ★ **A day is a day in India** (`Asia/Kolkata`): an application at 1:00 am IST is on that IST date
+  (the mock cut days at UTC midnight). Trend labels are "03 Oct".
+- ★ **Drafts aren't jobs:** "Total jobs", a recruiter row's "Jobs posted" and "Applicants per job"
+  count published, closing and closed jobs only.
+- ★ **"Applicants per job" = the 10 jobs with the most applicants** (`TOP_JOBS`; the newest first
+  among equals).
+- ★ **A job in "closing" is open:** the recruiter's "Open jobs" = published + closing.
+- ★ **"Former recruiters" row:** jobs whose owner isn't on the team any more (a deleted recruiter
+  keeps their closed jobs) come as one last row (`former: true`, id `former`), so the rows add up
+  to the totals. "Recruiters" counts the team only. Recruiter rows are ordered by name.
+- ★ **Open screens keep up:** the three analytics queries refetch every 60 s and on window focus
+  (`ANALYTICS_REFETCH_MS`, `hooks/useAnalytics.ts`) — the admin gets no notice for a new applicant
+  or an ordinary move, so the bell alone didn't refresh them.
+- **Unchanged from the mock** (offered, not picked): hires follow a job's current owner after a
+  reassignment; the average wait is all-time and includes people still waiting; no date filter.
+- **Client.** `analytics.ts` is HTTP with no actor argument; the hooks keep their signatures, so the
+  pages didn't change for the switch. Mock body → `test/fake-server/analytics.ts` + three handlers.
+  **Page changes (text only):** `RecruiterAnalytics.tsx` ("Open jobs" hint, "Your ten roles…"),
+  `AdminDashboard.tsx` (the "Former recruiters" card is not a link). `OrgAnalyticsData` gained
+  `former?: true`.
+- **No schema change, no migration.**
+- **Tests:** `server/test/analytics.test.ts` (13 — the SQL numbers against the same numbers worked
+  out in plain code from the demo seed, the company scope, every refusal, the India day, a new
+  applicant and a move showing at once, top 10, the former row); client
+  `lib/api/analytics.test.ts` (+8). Server 562, client 393. One browser pass on the dev servers
+  (headless Edge, 12 of 12): each tile equals the admin job list / the recruiter's applications /
+  the Kanban columns, and after a move into the final stage "Hires" changed on Org Analytics, the
+  Admin Dashboard and Recruiter Analytics without a reload (within 46 s). It left two applications
+  of Priya in the dev database ("QA Engineer" in Exam, "Graduate Engineer Trainee" in the final
+  stage).
+
 ---
 
 ## Phase B13 — AI resume scoring (Gemini) · M
@@ -1458,7 +1504,7 @@ codes, approvals + flags, hidden gate and why the passphrase is only a server-si
 - [x] B9 team management (temporary password shown once, valid 7 days; reassignment on disable / delete; emails on disable and reset)
 - [x] B10 jobs & pipelines (paged public board, owner-only edits, closing locks the job's details, job audit rows)
 - [x] B11 applications, moves, evaluations (profile resume or another file, 10 applications a day, "moved meanwhile" → 409, no evaluation after a close)
-- [ ] B12 analytics
+- [x] B12 analytics (counted in SQL; India days, drafts left out, top 10 jobs, "Former recruiters" row, 60 s refresh)
 - [ ] B13 Gemini scoring
 - [ ] B14 exams + OCR
 - [ ] B15 event emails

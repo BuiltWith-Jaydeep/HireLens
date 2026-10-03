@@ -72,8 +72,11 @@ export interface OrgAnalytics {
   totalRecruiters: number;
   bucketCounts: BucketCount[];
   trend: TrendPoint[];
-  /** Per-recruiter breakdown — admin-only oversight. */
+  /** Per-recruiter breakdown — admin-only oversight. The closed jobs of
+   *  deleted recruiters come as one last row (`former`), so the rows add up
+   *  to the totals. */
   recruiterBreakdown: {
+    former?: true;
     recruiterId: string;
     recruiterName: string;
     jobs: number;
