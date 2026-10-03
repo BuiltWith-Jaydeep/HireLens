@@ -19,6 +19,10 @@ import { QueryProvider } from "./app/QueryProvider";
 import { Toaster } from "./components/ui";
 import { RoleRoute } from "./routes/RoleRoute";
 import { PublicAppLayout } from "./layouts/PublicAppLayout";
+import { MarketingLayout } from "./layouts/MarketingLayout";
+import AboutPage from "./pages/public/AboutPage";
+import ContactPage from "./pages/public/ContactPage";
+import HelpPage from "./pages/public/HelpPage";
 import {
   AdminLayout,
   CandidateLayout,
@@ -82,6 +86,13 @@ export default function App() {
 
         {/* Post-login entry point used by the existing auth forms. */}
         <Route path="/dashboard" element={<DashboardRouter />} />
+
+        {/* ---------- Public information pages ---------- */}
+        <Route element={<MarketingLayout />}>
+          <Route path="/about" element={<AboutPage />} />
+          <Route path="/contact" element={<ContactPage />} />
+          <Route path="/help" element={<HelpPage />} />
+        </Route>
 
         {/* ---------- Public job board ---------- */}
         <Route element={<PublicAppLayout />}>

@@ -88,9 +88,9 @@ Any middle stage can be marked as an **exam stage**, with its own max marks, pas
 
 <div align="center">
 
-<img src="docs/assets/screenshots/01-landing.png" alt="HireLens landing page with an interactive particle network hero" width="100%" />
+<img src="docs/assets/screenshots/01-landing.png" alt="HireLens landing page with a pixel-grid hero" width="100%" />
 
-<sub>Landing page: interactive particle-network hero, intro gate, 3D feature deck.</sub>
+<sub>Landing page: pixel-grid hero that can show the visitor through their own camera, after the intro gate.</sub>
 
 <br/><br/>
 
@@ -163,7 +163,7 @@ Any middle stage can be marked as an **exam stage**, with its own max marks, pas
 
 **HireLens super-admin** (amber, reached only through a hidden gate on the login page): reviews new companies and changes to a company's name, website or LinkedIn, disables or re-enables companies, manages the industry list and the global pipeline templates, and reads the full audit log. Never sees a company's candidates.
 
-**Landing experience:** interactive canvas hero with mouse-repulsion physics, an animated intro gate, a swipeable 3D feature deck, a 3D particle face-mesh team section and an animated 404 page.
+**Landing experience:** an animated intro gate, a pixel-grid hero that shows the visitor through their own camera (opt-in, nothing leaves the browser), a scroll timeline from the spreadsheet to HireLens, draggable role stories, three signup doors, a dot-portrait team section, hand-drawn signatures and an animated 404 page. About, Contact and Help pages share its navbar and footer with the job board.
 
 ### Rules the product enforces
 
