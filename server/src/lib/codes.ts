@@ -10,10 +10,11 @@ import { config } from "../config.js";
 import type { User } from "../generated/prisma/client.js";
 import type { Db } from "./accounts.js";
 import { prisma } from "./db.js";
-import { sendEmail } from "./email.js";
+import { assertCodeBudget, sendEmail } from "./email.js";
 import { enums } from "./enums.js";
 import { HttpError } from "./errors.js";
 import { newId } from "./ids.js";
+import { limitKey, lockedUntil, MAIL_DAY_RULE, MAIL_HOUR_RULE, spend, type LimitRule } from "./rateLimit.js";
 import { getSettings } from "./settings.js";
 
 type CodeUser = Pick<User, "id" | "email" | "name">;
@@ -51,14 +52,39 @@ function justSent(wait: number): HttpError {
   );
 }
 
+const tooManyCodes = () =>
+  new HttpError(429, "Too many codes were sent to this email address.", "Wait a while, then ask for a new code.");
+
+const inboxLimits = (email: string): [string, LimitRule][] => [
+  [limitKey.mailHour(email), MAIL_HOUR_RULE],
+  [limitKey.mailDay(email), MAIL_DAY_RULE],
+];
+
+/**
+ * Refuses when this inbox has had its share of codes, or no email can go out
+ * at all. A signup asks BEFORE it creates anything, so a flood leaves no rows.
+ */
+export async function assertCanEmailCode(email: string): Promise<void> {
+  const until = await lockedUntil(inboxLimits(email).map(([key]) => key));
+  if (until) {
+    const error = tooManyCodes();
+    error.retryAfter = Math.max(1, Math.ceil((until.getTime() - Date.now()) / 1000));
+    throw error;
+  }
+  await assertCodeBudget();
+}
+
 /**
  * Issue (and email) a new code, retiring any older one. Refused while the
- * resend wait runs, so nobody can flood an inbox.
+ * resend wait runs, and once the inbox has had its share for the hour or the
+ * day — so nobody can flood an inbox, however many signups they restart.
  */
 export async function issueCode(user: CodeUser, purpose: CodePurpose): Promise<void> {
   const settings = await getSettings();
   const wait = secondsLeft((await activeCode(user.id, purpose))?.sentAt, settings);
   if (wait > 0) throw justSent(wait);
+  await assertCodeBudget();
+  await spend(inboxLimits(user.email), tooManyCodes);
 
   const id = newId("verificationCode");
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
@@ -89,6 +115,7 @@ export async function issueCode(user: CodeUser, purpose: CodePurpose): Promise<v
             ? `Your HireLens code: ${code}`
             : `Finish setting up your HireLens account: ${code}`,
         text: `Hi ${user.name.split(" ")[0]},\n\nYour HireLens code is ${code}. It expires in ${settings.otpTtlMinutes} minutes.\n\nIf you didn't ask for this, ignore this email — nothing happens without the code.`,
+        code,
       });
     });
   } catch (err) {
@@ -96,16 +123,19 @@ export async function issueCode(user: CodeUser, purpose: CodePurpose): Promise<v
     if ((err as { code?: string }).code === "P2002") throw justSent(settings.otpResendSeconds);
     throw err;
   }
-  // No email leaves the server before B7, so local development reads the code here.
-  if (config.nodeEnv === "development") console.log(`[dev] ${purpose} code for ${user.email}: ${code}`);
+  // With EMAIL_MODE=log nothing leaves the server, so local development reads the code here.
+  if (config.nodeEnv === "development" && !config.email.send) {
+    console.log(`[dev] ${purpose} code for ${user.email}: ${code}`);
+  }
 }
 
-/** Send a code if the resend wait allows; a code already on its way is fine. */
+/** Send a code if the limits allow; a code already on its way (or an inbox
+ *  that has had enough for now) is fine — the caller's answer stays the same. */
 export async function tryIssueCode(user: CodeUser, purpose: CodePurpose): Promise<void> {
   try {
     await issueCode(user, purpose);
   } catch (err) {
-    if (!(err instanceof HttpError && err.status === 429)) throw err;
+    if (!(err instanceof HttpError && (err.status === 429 || err.status === 503))) throw err;
   }
 }
 

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   getApplications,
   getMyApplications,
-  getNotifications,
   getJob,
   requestJobClose,
   updateApplicationStage,
@@ -12,7 +11,7 @@ import {
   declineOffer,
   finalizeJobClose,
 } from "./index";
-import { applyMany, createJobs, stageId } from "../../test/fixtures";
+import { applyMany, createJobs, notificationsOf, stageId } from "../../test/fixtures";
 import { FINAL_STAGE_ID } from "@shared/pipeline";
 import { DECLINED_STAGE_ID, REJECTED_STAGE_ID, WITHDRAWN_STAGE_ID } from "@shared/types";
 import { db } from "./store";
@@ -72,7 +71,7 @@ describe("per-job pipelines on the board", () => {
     expect(rejected.stage.kind).toBe("rejected");
     expect(rejected.rejectionReason).toBeTruthy();
     await expect(updateApplicationStage(app.id, stageId(a, "Exam"))).rejects.toThrow(/final/);
-    const notes = await getNotifications(app.candidateId);
+    const notes = await notificationsOf(app.candidateId);
     expect(notes[0].message).toContain("not taken forward");
   });
 
@@ -80,7 +79,7 @@ describe("per-job pipelines on the board", () => {
     const { a } = await createJobs();
     const [app] = await applyMany(a, 1);
     await advanceToFinal(app.id, ["Applied", "Exam", "Selected"], a);
-    const adminNotes = await getNotifications("u-admin-1");
+    const adminNotes = await notificationsOf("u-admin-1");
     expect(adminNotes.some((n) => n.kind === "candidate-hired" && n.jobId === a.id)).toBe(true);
   });
 });
@@ -91,7 +90,7 @@ describe("capacity: never auto-closes, notifies owner + admins once", () => {
     const apps = await applyMany(b, 7);
     const stages = ["Applied", "Technical Interview", "Coding Round", "HR Interview", "Selected"];
     const capacityNotes = async (userId: string) =>
-      (await getNotifications(userId)).filter((n) => n.kind === "capacity-reached" && n.jobId === b.id);
+      (await notificationsOf(userId)).filter((n) => n.kind === "capacity-reached" && n.jobId === b.id);
 
     for (const app of apps.slice(0, 4)) await advanceToFinal(app.id, stages, b);
     expect(await capacityNotes("u-rec-1")).toHaveLength(0);
@@ -154,7 +153,7 @@ describe("withdraw", () => {
     const w = await withdrawApplication(app.id, app.candidateId);
     expect(w.stage.kind).toBe("withdrawn");
     expect((await getApplications(a.id)).find((x) => x.id === app.id)).toBeDefined();
-    const recNotes = await getNotifications("u-rec-1");
+    const recNotes = await notificationsOf("u-rec-1");
     expect(recNotes[0].kind).toBe("application-withdrawn");
   });
 
@@ -187,8 +186,8 @@ describe("offer declined", () => {
     expect(d.stage.kind).toBe("declined");
     expect(d.declineReason).toBe("Took another offer");
     expect(d.timeline.at(-1)?.label).toBe("You declined the offer");
-    expect((await getNotifications("u-rec-1"))[0].kind).toBe("offer-declined");
-    expect((await getNotifications("u-admin-1"))[0].kind).toBe("offer-declined");
+    expect((await notificationsOf("u-rec-1"))[0].kind).toBe("offer-declined");
+    expect((await notificationsOf("u-admin-1"))[0].kind).toBe("offer-declined");
     // The seat is free again: nobody is confirmed.
     expect((await getApplications(a.id)).filter((x) => x.stageId === FINAL_STAGE_ID)).toHaveLength(0);
   });
@@ -208,7 +207,7 @@ describe("offer declined", () => {
     const d = await updateApplicationStage(app.id, DECLINED_STAGE_ID, { reason: "Relocation" });
     expect(d.stage.kind).toBe("declined");
     expect(d.declineReason).toBe("Relocation");
-    expect((await getNotifications(app.candidateId))[0].message).toMatch(/offer declined/);
+    expect((await notificationsOf(app.candidateId))[0].message).toMatch(/offer declined/);
     // Declined is final.
     await expect(updateApplicationStage(app.id, FINAL_STAGE_ID)).rejects.toThrow(/final/);
   });

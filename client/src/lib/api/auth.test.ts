@@ -2,6 +2,7 @@ import { fakeAccountStatus } from "../../test/fake-server/auth";
 import { setFakeSession } from "../../test/fake-server/session";
 import { describe, expect, it } from "vitest";
 import { latestCode, refusal } from "../../test/fixtures";
+import { uploadResume } from "./upload";
 import {
   completeAccountSetup,
   createRecruiter,
@@ -25,7 +26,6 @@ const signup = {
   location: "Surat",
   jobTitle: "Frontend Developer",
   skills: ["React", "TypeScript"],
-  resume: { fileName: "neel-resume.pdf", sizeBytes: 250000 },
 };
 
 
@@ -95,7 +95,10 @@ describe("login reads the live accounts", () => {
 
 describe("candidate signup: account → email code → signed in", () => {
   it("creates the candidate, profile and scored resume; login is refused until the code is entered", async () => {
-    const result = await registerCandidate(signup);
+    // The resume is uploaded (and checked) on the signup page; the signup claims it by key.
+    const uploaded = await uploadResume(new File([new Uint8Array(250000)], "neel-resume.pdf", { type: "application/pdf" }), () => {});
+    if (uploaded.status !== "ok") throw new Error("expected the upload to be accepted");
+    const result = await registerCandidate({ ...signup, resumeKey: uploaded.file.key });
     expect(result.email).toBe("neel.shah@example.com");
     expect((await refusal(signInWithPassword("neel.shah@example.com", "Secret#123"))).code).toBe("verify-email");
 

@@ -2,7 +2,9 @@
 //   Job A: Applied → Exam → Selected
 //   Job B: Applied → Technical Interview → Coding Round → HR Interview → Selected
 
-import { applyToJob, createJob, getOutbox, type ApiError } from "../lib/api";
+import { applyToJob, createJob, type ApiError } from "../lib/api";
+import { db } from "../lib/api/store";
+import { fakeGetNotifications } from "./fake-server/notifications";
 import { buildPipeline, pipelineFromTemplate } from "@shared/pipeline";
 import { mockTemplates } from "@shared/demo/mockPlatform";
 import type { Job, JobInput, User } from "@shared/types";
@@ -68,9 +70,16 @@ export async function applyMany(job: Job, count: number) {
 
 export const stageId = (job: Job, name: string) => job.pipeline.find((s) => s.name === name)!.id;
 
-/** The 6-digit code in the newest email sent to `to` (the Dev inbox). */
+/** Every email the fake server "sent", newest first (no email ever leaves a test). */
+export const outbox = () => db.outbox;
+
+/** A user's notifications as their bell would list them — read straight from
+ *  the fake server, for tests that check who was told what. */
+export const notificationsOf = async (userId: string) => fakeGetNotifications(userId);
+
+/** The 6-digit code in the newest email sent to `to`. */
 export async function latestCode(to: string): Promise<string> {
-  const mail = (await getOutbox()).find((m) => m.to === to.toLowerCase() && /\d{6}/.test(m.subject));
+  const mail = outbox().find((m) => m.to === to.toLowerCase() && /\d{6}/.test(m.subject));
   if (!mail) throw new Error(`no code emailed to ${to}`);
   return mail.subject.match(/(\d{6})/)![1];
 }

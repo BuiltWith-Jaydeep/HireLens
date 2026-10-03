@@ -19,6 +19,7 @@ import {
   recordFailure,
 } from "../lib/rateLimit.js";
 import { getSettings } from "../lib/settings.js";
+import { sweepExpired } from "./sweep.js";
 
 const SETUP_TICKET_MINUTES = 30;
 
@@ -46,10 +47,10 @@ const dateTime = new Intl.DateTimeFormat("en-IN", {
   minute: "2-digit",
   timeZone: "Asia/Kolkata",
 });
-const formatDateTime = (d: Date) => `${dateTime.format(d)} IST`;
+export const formatDateTime = (d: Date) => `${dateTime.format(d)} IST`;
 
 /** The user's newest signup request (not company changes). */
-function latestSignupRequest(userId: string) {
+export function latestSignupRequest(userId: string) {
   return prisma.accessRequest.findFirst({
     where: { userId, kind: { not: "company_change" } },
     orderBy: { createdAt: "desc" },
@@ -131,6 +132,8 @@ export async function login(input: LoginInput, ip: string): Promise<UserWithComp
   // — the right password too, until the lock ends.
   const locked = await lockedUntil([emailKey, ipKey]);
   if (locked) throw tooManyAttempts(locked);
+  // A late cron must never let an expired signup or request log in.
+  await sweepExpired();
 
   const found = await findLiveUserByEmail(input.email);
   // The super-admin never logs in here: the hidden gate is its only door.

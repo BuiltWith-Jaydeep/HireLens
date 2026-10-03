@@ -23,6 +23,14 @@ process.env.STORAGE_PREFIX = "test";
 process.env.DATABASE_URL = pooled;
 process.env.DIRECT_URL = direct;
 
+// Tests never send an email (they read EmailLog), and the seeded super-admin
+// is always the documented fallback, whatever the owner's .env says.
+process.env.EMAIL_MODE = "log";
+delete process.env.SUPERADMIN_EMAIL;
+delete process.env.SUPERADMIN_NAME;
+export const TEST_CRON_SECRET = "test-cron-secret-0123456789";
+process.env.CRON_SECRET = TEST_CRON_SECRET;
+
 // The hidden gate's passphrase for the tests (never a real one). Cost 4 keeps
 // the bcrypt comparison fast; the value is base64-encoded like `bun run gate:hash` prints it.
 import bcrypt from "bcryptjs";

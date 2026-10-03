@@ -175,8 +175,7 @@ As a Tailwind utility (add to `index.css` `@layer components`):
   (scale pulse) when closed, spins while checking, turns gold on success, and the passphrase
   pill dissolves (fade + blur + scale) on failure. `prefers-reduced-motion` disables the pulse and
   spin. Nothing in the idle UI hints at it.
-- **Dev inbox** (mock mode only): a small dark pill bottom-left, opening a dark panel; codes are
-  large monospace chips with a copy button.
+- **Emails** (B7): one HTML layout for every email — dark gradient header with the lens drawn in CSS, a white card, the role-free accent of its kind, the code as six large boxes. Motion (lens pulse, digits rising in, header sweep, button glow) plays in Apple Mail / iOS Mail and is ignored by Gmail and Outlook, where the same email is a still. `server/src/lib/emailTemplate.ts`.
 - **Legal pages** use the light glass public layout with a readable measure (`max-w-3xl`).
 
 ## 4. Typography
@@ -266,9 +265,9 @@ The UML set in `Resources/UML` (use case, activity, sequence and class diagrams,
 | 6 | Candidate notified on stage change | Same, plus candidates moved because a stage was removed, and applicants rejected at close (with a reason) | Follows #1 and #3 |
 | 7 | Resume scoring not modelled | **AI scoring**: a general score (candidate-visible) and a per-application match score (recruiter/admin only) with a score filter | New requirement |
 | 8 | Guest diagram: no public recruiter signup; admin creates recruiters | **Company-aware recruiter signup** *and* admin creation: a signup is matched to an active or pending company (website → name → LinkedIn page; no match = refused), verified by an email code and approved by **that company's admin**, with impersonation flags; an admin-created recruiter verifies their email and sets their own password at first login | Companies bring their own team; the admin stays in control |
-| 9 | Email verification before login; no demo accounts | **Email verification built** (6-digit code, 10 min, 5 tries, resend after 60 s) for every account; signup emails appear in the Dev inbox (mock) until B7. **No demo logins:** the 1-click buttons and the role switcher were removed when login moved to the server (B5) — the dev database's demo accounts log in by typing their password; never one for the super-admin | S1 — stops email squatting |
+| 9 | Email verification before login; no demo accounts | **Email verification built** (6-digit code, 10 min, 5 tries, resend after 60 s) for every account; the code arrives by real email since B7 (Gmail SMTP; at most 5 codes an hour to one inbox). **No demo logins:** the 1-click buttons and the role switcher were removed when login moved to the server (B5) — the dev database's demo accounts log in by typing their password; never one for the super-admin | S1 — stops email squatting |
 | 10 | Save Job, Schedule Interview, Email Candidate, Export, Change Password, Delete Account | Not built yet (Change Password planned in B17) | Out of this phase's scope |
-| 11 | Notifications in-app only | In-app everywhere; signup/approval emails built (mock outbox → real Gmail in B7); event emails in B15 | Approvals need email: the applicant can't log in yet |
+| 11 | Notifications in-app only | In-app everywhere; signup emails are real since B7 (Gmail SMTP, branded HTML); approval, rejection and company-disabled emails since B8; event emails in B15 | Approvals need email: the applicant can't log in yet |
 | 12 | No exams and no result import | **Exam stage type** with per-stage config; Excel/CSV import with mapping, matching (ID → email → name), preview and confirm; attempts kept; nothing auto-moves. PDF/OCR simulated until B14 | Campus/exam hiring |
 | 13 | Delete recruiter reassigns active jobs; disable not modelled | Disabling **or** deleting a recruiter is blocked until every non-closed job (published, closing **and draft**) is reassigned to another **active recruiter of the same company** | Nothing is left with someone who can't log in |
 | 14 | One organisation; one seeded admin | **Multi-company platform** for companies of any field: each company has exactly one admin (CEO/owner) who registers it publicly (`/signup/company`, one company per website); every admin read/write is scoped to their company; candidates are global | HireLens serves many companies |

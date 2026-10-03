@@ -6,13 +6,12 @@ import {
   getApplications,
   getJob,
   getJobs,
-  getNotifications,
   requestJobClose,
   updateApplicationStage,
   updateJob,
   createJob,
 } from "./index";
-import { applyMany, createJobs, jobInput, stageId, STAGES_A } from "../../test/fixtures";
+import { applyMany, createJobs, jobInput, notificationsOf, stageId, STAGES_A } from "../../test/fixtures";
 import { FINAL_STAGE_ID, buildPipeline, newStageId, normalizeOrder, sorted } from "@shared/pipeline";
 
 describe("creating jobs with their own pipeline", () => {
@@ -87,7 +86,7 @@ describe("editing a pipeline that already has applications", () => {
     const after = (await getApplications(b.id))[0];
     expect(after.stage.name).toBe("Coding Round");
     expect(after.timeline.at(-1)!.label).toContain("was removed");
-    expect((await getNotifications(app.candidateId))[0].message).toContain("moved to Coding Round");
+    expect((await notificationsOf(app.candidateId))[0].message).toContain("moved to Coding Round");
   });
 
   it("removing an empty stage just works", async () => {
@@ -104,11 +103,11 @@ describe("closing is manual and two-step", () => {
     const closing = await requestJobClose(a.id, "u-rec-1");
     expect(closing.status).toBe("closing");
     expect((await getJobs()).some((j) => j.id === a.id)).toBe(false);
-    expect((await getNotifications("u-admin-1"))[0].kind).toBe("close-requested");
+    expect((await notificationsOf("u-admin-1"))[0].kind).toBe("close-requested");
 
     const reopened = await cancelJobCloseRequest(a.id, "u-rec-1");
     expect(reopened.status).toBe("published");
-    expect((await getNotifications("u-admin-1"))[0].kind).toBe("close-cancelled");
+    expect((await notificationsOf("u-admin-1"))[0].kind).toBe("close-cancelled");
   });
 
   it("only the owner can request the close", async () => {
@@ -140,8 +139,8 @@ describe("closing is manual and two-step", () => {
       expect(r.stage.kind).toBe("rejected");
       expect(r.rejectionReason).toBe("This position has been closed.");
     }
-    expect((await getNotifications(y.candidateId))[0].kind).toBe("job-closed");
-    expect((await getNotifications("u-rec-1"))[0].kind).toBe("job-closed");
+    expect((await notificationsOf(y.candidateId))[0].kind).toBe("job-closed");
+    expect((await notificationsOf("u-rec-1"))[0].kind).toBe("job-closed");
     // Closed boards are read-only.
     await expect(updateApplicationStage(x.id, FINAL_STAGE_ID)).rejects.toThrow();
   });
@@ -189,7 +188,7 @@ describe("vacancies", () => {
     const lowered = await updateJob("job-2", { vacancies: 3 }); // 4 confirmed
     expect(lowered.status).toBe("published");
     expect(lowered.capacityNotifiedAt).toBeTruthy();
-    const notes = await getNotifications("u-rec-1");
+    const notes = await notificationsOf("u-rec-1");
     expect(notes[0]).toMatchObject({ kind: "capacity-reached", jobId: "job-2" });
     expect(notes[0].message).toContain("4 of 3");
   });

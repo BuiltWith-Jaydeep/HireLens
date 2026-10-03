@@ -6,7 +6,6 @@ import {
   createRecruiter,
   deleteRecruiter,
   getAllJobs,
-  getNotifications,
   getProfile,
   getRecruiter,
   getRecruiters,
@@ -19,6 +18,7 @@ import {
   uploadResume,
   acceptUpload,
 } from "./index";
+import { notificationsOf } from "../../test/fixtures";
 
 const input = { name: "Raj Patel", email: "raj@hirelens.com", designation: "Recruiter", phone: "9876543210" };
 const NEHA = "u-admin-1"; // HireLens Labs (co-1)
@@ -63,7 +63,7 @@ describe("company admin → recruiter management (UML 3.2.6, company-scoped)", (
     expect(await getAllJobs(NEHA, { ownerId: "u-rec-1", status: "published" })).toHaveLength(0);
     expect(await getAllJobs(NEHA, { ownerId: "u-rec-1", status: "draft" })).toHaveLength(0);
     expect((await getAllJobs(NEHA, { ownerId: "u-rec-2", status: "draft" })).length).toBe(1);
-    expect((await getNotifications("u-rec-2"))[0].kind).toBe("job-reassigned");
+    expect((await notificationsOf("u-rec-2"))[0].kind).toBe("job-reassigned");
 
     await setUserStatus(NEHA, "u-rec-1", "active");
     expect(await fakeAccountStatus("u-rec-1")).toBe("active");
@@ -91,7 +91,7 @@ describe("company admin → recruiter management (UML 3.2.6, company-scoped)", (
     expect(moved.map((j) => j.id)).toEqual(expect.arrayContaining(["job-3", "job-4"]));
     // History stays with the deleted recruiter.
     expect((await getAllJobs(NEHA, { ownerId: "u-rec-2" })).map((j) => j.id)).toEqual(["job-7"]);
-    expect((await getNotifications("u-rec-1"))[0].kind).toBe("job-reassigned");
+    expect((await notificationsOf("u-rec-1"))[0].kind).toBe("job-reassigned");
   });
 
   it("delete moves drafts too; an invited recruiter can't receive them", async () => {

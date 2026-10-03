@@ -8,9 +8,8 @@
 > **Status:** built in the frontend + mock API (every rule is enforced by the mock adapters exactly
 > as the backend must enforce it; tests in §22). **The tables behind it exist since B3** (§15 — as
 > built in [architecture.md §6.1](architecture.md)). **On the server since B5 (2026-10-03):** login, logout, the session, RBAC + company
-> scope, an invited recruiter's setup and the hidden gate (§8, §5, §11, §16). Signups, email verification and approvals follow in
-> B7–B8 of [phases.md](phases.md) (S2 in B17).
-> **Last updated:** 2026-10-03 (B5: login, sessions, setup and the gate on the server; demo logins removed) · 2026-10-02 (§15 as built, §21/§22 paths after the move to `shared/`) · 2026-09-30
+> scope, an invited recruiter's setup and the hidden gate (§8, §5, §11, §16). The three signups and email verification followed in B7 (2026-10-03, with real email, Turnstile and per-inbox limits). **Approvals, the company profile and its change requests, the super-admin screens, templates, the audit log and notifications are on the server since B8 (2026-10-03)** (§9–§11, §16–§18). Still to come: S2 (B17).
+> **Last updated:** 2026-10-03 (B8: approvals, company profile and changes, super-admin screens, templates, audit log and notifications on the server — §9, §10, §16–§18, §21–§23) · 2026-10-03 (B7: signups, verify-email and real email on the server; Dev inbox deleted; inbox limits + Turnstile) · 2026-10-03 (B5: login, sessions, setup and the gate on the server; demo logins removed) · 2026-10-02 (§15 as built, §21/§22 paths after the move to `shared/`) · 2026-09-30
 
 ---
 
@@ -98,6 +97,8 @@ A **rejected** company frees its website after the cooldown.
 | User management | — | — | own team + candidates who applied to own jobs (read-only) | — |
 | Company profile | — | read (name on jobs) | **edit** (key fields via request) | review changes |
 | Audit log | — | — | **own company rows** | **all rows** |
+| Pipeline templates | — | global + own company's; saves company ones (edits / deletes **the ones they created**) | global + own company's; edits / deletes **any of the company's** (at most 20 per company) | **global only** — never a company's |
+| Notifications | ✅ own only | ✅ own only | ✅ own only | ✅ own only |
 | Companies, industries, global templates | — | — | — | ✅ |
 | Platform counts | — | — | — | ✅ counts only |
 
@@ -114,7 +115,7 @@ Same 3-card design as the other wizards (dark gradient, dot stepper, sliding gla
 | Card | Fields | Rules |
 |---|---|---|
 | **1 · You** | Full name · Work email · Mobile · Password · Designation | Name: letters of any language + `' ’ - .` (D'Souza ✓). Mobile: Indian 10-digit (6–9 first). Password: 8+, a number, a symbol (live checklist). Designation ∈ Founder / Co-founder / CEO / Owner / Managing Director / Director |
-| **2 · Company** | Logo (optional) · Company name · Industry · Company size · Head-office city · Year founded (optional) | Logo PNG/JPG/WebP ≤ 1 MB — since B6 uploaded to B2 and checked by the server when picked (a real image, ≤ 4000 px; stored as a WebP ≤ 512 px); the signup claims it from B7. Industry from the **Industry table** + "Other (type it)". Size ∈ `1-10 · 11-50 · 51-200 · 201-500 · 501-1000 · 1000+` (non-overlapping). Founded 1800…this year |
+| **2 · Company** | Logo (optional) · Company name · Industry · Company size · Head-office city · Year founded (optional) | Logo PNG/JPG/WebP ≤ 1 MB — since B6 uploaded to B2 and checked by the server when picked (a real image, ≤ 4000 px; stored as a WebP ≤ 512 px); the signup claims it (B7). Industry from the **Industry table** + "Other (type it)". Size ∈ `1-10 · 11-50 · 51-200 · 201-500 · 501-1000 · 1000+` (non-overlapping). Founded 1800…this year |
 | **3 · Web presence** | Website (required) · LinkedIn (required) · About (required) · Terms | Website: any form (`acme.com` is fine). LinkedIn: company page **or** personal profile (both accepted for now). About: 50–1,000 characters. Terms + Privacy links open `/terms`, `/privacy` |
 
 **Server steps** (`registerCompany` → `POST /api/auth/company-signup`):
@@ -229,7 +230,7 @@ Admin → Recruiters → **Create recruiter** (name, email, designation, mobile 
 it is always the admin's own). → status `invited`, a temporary password shown **once**, an email
 ("ask your admin for the temporary password"; the password is never emailed), audit.
 
-**First login** (decision: yes, they verify too — **on the server since B5**; until real email in B7 the code is written to `EmailLog` and, in local development, printed in the server terminal): temporary password → the API refuses with
+**First login** (decision: yes, they verify too — **on the server since B5**; the code arrives by real email since B7): temporary password → the API refuses with
 `setup-account` + a 30-minute setup ticket and emails a code → `/setup-account`: code + **own
 password** (not the temporary one) → `active`, `emailVerifiedAt` set, audit, signed in.
 **Reset password** puts them back to `invited` (setup again). Matching doesn't apply to this path.
@@ -238,7 +239,7 @@ password** (not the temporary one) → `active`, `emailVerifiedAt` set, audit, s
 
 ## 6. Flow D — Candidate signup `/signup/candidate` (unchanged wizard)
 
-Wizard as before (name fix: `D'Souza` now accepted). The resume is **PDF only** (B6 — the picker used to offer .doc/.docx), uploaded to B2 and checked by the server when picked, with the same "upload anyway?" warnings as the profile; the signup claims it from B7. Submit → account (`active`,
+Wizard as before (name fix: `D'Souza` now accepted). The resume is **PDF only** (B6 — the picker used to offer .doc/.docx), uploaded to B2 and checked by the server when picked, with the same "upload anyway?" warnings as the profile; the signup claims it (B7). Submit → account (`active`,
 `emailVerifiedAt = null`) + profile + scored resume → **code** → `/verify-email` → **signed in**.
 Login before the code → routed to `/verify-email`. Unverified for 24 h → removed, email freed.
 
@@ -254,8 +255,8 @@ Login before the code → routed to `/verify-email`. Unverified for 24 h → rem
 | Resend | after `otpResendSeconds` = **60** (button counts down) |
 | Purposes | `verify-email` (signups, re-verification after an email change) · `account-setup` (invited first login) |
 | Probing | `POST /verify-email/send` answers the same whether or not the email exists |
-| Backend | store only a **hash** of the code (built in B5: `server/src/lib/codes.ts`, used by invited setup; `verify-email` routes in B7); rate-limit per IP + email in Postgres; Turnstile on send |
-| Frontend phase | no email leaves the browser — the **Dev inbox** (bottom-left, mock mode only) shows every email the backend would send, codes copyable. **Deleted in phases.md B7** (owner decision: real emails only, also locally) |
+| Backend | store only a **hash** of the code (built in B5: `server/src/lib/codes.ts`, used by invited setup; `verify-email` routes since B7); limits in Postgres: 20 code requests per IP an hour, 5 codes an hour and 10 a day per **inbox** (across every signup restart, login and resend); Turnstile on send |
+| Delivery | real email since B7 (Gmail SMTP), sent after the response; the Dev inbox is deleted. With `EMAIL_MODE=log` nothing is sent and the code is printed in the server terminal. In send mode the stored email shows `••••••` instead of the code |
 
 The page (`/verify-email`) auto-submits when 6 digits are typed or pasted; "Wrong email?" lets the
 person retype it; the result is either **signed in** (candidates, re-verification) or an
@@ -267,7 +268,7 @@ person retype it; the result is either **signed in** (candidates, re-verificatio
 
 ### 8.1 Order of checks
 
-1. Sweep expiries (server: from B7). Find the non-deleted user by email (the demo aliases exist only in the client tests' fake server). **Server:** a locked email or address is refused first — 5 wrong tries per email in 15 min lock it for 15 min, 20 per IP likewise (`429`, the right password too).
+1. Sweep expiries (server: since B7, after the lock check). Find the non-deleted user by email (the demo aliases exist only in the client tests' fake server). **Server:** a locked email or address is refused first — 5 wrong tries per email in 15 min lock it for 15 min, 20 per IP likewise (`429`, the right password too).
 2. **Super-admin → "Invalid credentials"** (same as a wrong password — the hidden gate is its only door).
 3. Wrong password → "Invalid credentials" (same message as unknown email).
 4. **Only now** (so status never leaks to a bad guess) — the account's state:
@@ -289,8 +290,8 @@ person retype it; the result is either **signed in** (candidates, re-verificatio
 change**, and signs out with a plain reason for: `missing`, `deleted`, `disabled`, `invited` (password
 reset), `pending`, `rejected`, `company-disabled`. Every other route runs the same checks in
 `requireAuth` on each request (one silent `401`), so the change bites on the next call — not after the
-cookie expires. A `tokenVersion` bump (logout, setup, and from B8/B9 disable / delete / password reset /
-company disable) refuses every cookie issued before it. **Sign out bumps it** (owner decision
+cookie expires. A `tokenVersion` bump (logout, setup, **company disable — since B8**, and from B9 a recruiter's disable /
+delete / password reset) refuses every cookie issued before it. **Sign out bumps it** (owner decision
 2026-10-03): the cookie is dead on the server at once, and the user is signed out on every device.
 
 ### 8.3 One email, one account (`claimEmail`, decision A6)
@@ -311,7 +312,7 @@ company disable) refuses every cookie issued before it. **Sign out bumps it** (o
 
 | Field | Who changes it | How |
 |---|---|---|
-| Logo, industry, size, HQ city, founded year, about | company admin | **Save profile** — immediate, audited |
+| Logo, industry, size, HQ city, founded year, about | company admin | **Save profile** — immediate, audited. The logo is uploaded and checked on the page first (B6); Save sends its key (`logoKey`: a key = the new logo, `null` = remove it, left out = keep it) and the server claims it. About is 50–1,000 characters; the founding year 1800–this year or empty |
 | **Name, website, LinkedIn** | company admin **asks**, super-admin **decides** | **Request a change** → `company-change` request (one open at a time, 5-day expiry, flags) → super-admin approves (applied at once; jobs/applications show the new name) or rejects (reason, email). The old values stay live meanwhile. A website held by another company is refused up front **and** re-checked at approval. |
 | Recruiters' company | nobody | always the recruiter's own company; the job form's Company field is **read-only** and ignored by the API |
 
@@ -325,8 +326,13 @@ recruiter of the same company** (not invited, not pending, not disabled, never a
 The receiver is notified; closed jobs stay as history; audit rows written. A candidate's account
 can't be disabled by a company (reject the application instead). An admin can't be disabled here.
 
-**A company (super-admin):** reason required (emailed to the admin); effects in §2.3. Enable brings
+**A company (super-admin):** reason required (5–300 characters, emailed to the admin); effects in §2.3. Enable brings
 it back. Pending/rejected companies can't be disabled (review them instead).
+**As built (B8):** disabling bumps `tokenVersion` for every user of the company (signed out on every
+device, refused at login), closes its waiting recruiter requests — **those people are emailed "your
+request was closed"** (owner decision 2026-10-03; the mock closed them silently) — and writes
+`company.disabled`. Enabling emails the admin, leaves them an in-app notice and writes
+`company.enabled`. Not yet: hiding its jobs from the public board (the board is mocked until B10).
 
 ---
 
@@ -403,7 +409,7 @@ nothing about the *person*. What protects each case now, and what is planned:
 | T4 | Look-alike domain (`acme-careers.com`) | `website-differs` / `matched-by-name` flags | S2, edit-distance flag |
 | T5 | Ex-employee keeps access | Admin disables (reassign first) | S11 periodic re-verification |
 | T6 | Approved recruiter switches company / posts as another company | **S12**: company fields locked, job company from the company record | — |
-| T7 | Bots flood requests | expiries + resend cooldown | Turnstile + rate limits (backend) |
+| T7 | Bots flood requests, or use HireLens to flood someone's inbox | **Built in B7:** Turnstile on the three signups and "send code"; 10 signups and 20 code requests per IP an hour; 5 codes an hour / 10 a day per inbox however many signups are restarted; a daily budget that keeps Gmail's last 80 emails for codes; expiries + resend cooldown | Turnstile on login, the gate and forgot-password (B18) |
 | T8 | Fake CEO registers a real company first | **Super-admin review** with flags (`similar-company-name`, shared host, free email…) + manual checks (call the number on the website) | S6 DNS/website proof for new companies |
 
 Seed demo of T1+T2: request `req-4` — "Amit Verma", `amit.verma.hiring@gmail.com`, same mobile as
@@ -479,7 +485,7 @@ VerificationCode{ id, userId, email, purpose: verify-email|account-setup, codeHa
 SetupTicket     { id(token hash), userId, expiresAt }            ← invited first login
 AuditLog        { id, actorId?, actorName, actorRole, companyId?, action, targetType, targetId,
                   summary, createdAt }                           ← append-only, no candidate data
-EmailLog        { id, to, kind, subject, text, status, error?, createdAt }   ← the Dev inbox today
+EmailLog        { id, to, kind, subject, text, status, error?, createdAt }   ← every email the platform sends
 Industry        { id, name (unique), active, order, createdAt }
 PipelineTemplate{ id, name, description, stages[], examStages[], scope: global|company,
                   companyId?, createdById?, isDefault, createdAt }  (name unique within scope)
@@ -496,28 +502,32 @@ Notification    kind + "access-requested"
 
 | Adapter (`client/src/lib/api`) | Route | Who |
 |---|---|---|
-| `registerCandidate` | `POST /api/auth/signup` | public |
-| `registerCompany` | `POST /api/auth/company-signup` | public (Turnstile) |
-| `requestRecruiterAccess` | `POST /api/auth/recruiter-requests` | public (Turnstile) |
-| `sendVerificationCode` · `verifyEmail` | `POST /api/auth/verify-email/send` · `POST /api/auth/verify-email` | public |
+| `registerCandidate` ✅ B7 | `POST /api/auth/signup` | public (Turnstile) |
+| `registerCompany` ✅ B7 | `POST /api/auth/company-signup` | public (Turnstile) |
+| `requestRecruiterAccess` ✅ B7 | `POST /api/auth/recruiter-requests` | public (Turnstile) |
+| `sendVerificationCode` · `verifyEmail` ✅ B7 | `POST /api/auth/verify-email/send` (Turnstile) · `POST /api/auth/verify-email` | public |
 | `signInWithPassword` ✅ B5 | `POST /api/auth/login` | public, rate-limited |
 | `signOutSession` ✅ B5 | `POST /api/auth/logout` | public (never errors on "not signed in") |
 | `getSession` ✅ B5 | `GET /api/auth/me` | signed in |
 | `getAccountStatus` ✅ B5 | `GET /api/me/account-status` | the cookie's own user |
 | `resendSetupCode` · `completeAccountSetup` ✅ B5 | `POST /api/auth/setup/resend` · `POST /api/auth/setup` | setup ticket |
 | `unlockSuperAdmin` ✅ B5 | `POST /api/auth/superadmin` | public, rate-limited |
-| `getSignupOptions` | `GET /api/lookups/signup` | public |
-| `getRecruiterRequests` · `approveRecruiterRequest` · `rejectRecruiterRequest` | `GET /api/admin/recruiter-requests` · `POST …/:id/approve` · `POST …/:id/reject` | company admin |
-| `getMyCompany` · `updateCompanyProfile` · `requestCompanyChange` | `GET/PATCH /api/admin/company` · `POST /api/admin/company/change-requests` | company admin |
+| `getSignupOptions` ✅ B7 | `GET /api/lookups/signup` | public |
+| `getRecruiterRequests` · `approveRecruiterRequest` · `rejectRecruiterRequest` ✅ B8 | `GET /api/admin/recruiter-requests` · `POST …/:id/approve` · `POST …/:id/reject` (reason 5–300) | company admin — own company only |
+| `getMyCompany` · `updateCompanyProfile` · `requestCompanyChange` ✅ B8 | `GET/PATCH /api/admin/company` · `POST /api/admin/company/change-requests` | company admin — own company only |
 | `createRecruiter` … `deleteRecruiter`, `getUsers`, `getAllJobs`, `getJobOverview`, `getOrgAnalytics`, `finalizeJobClose` | `/api/admin/*` | company admin — **scoped to their company** |
-| `getPlatformOverview` · `getCompanyRequests` · `approveCompanyRequest` · `rejectCompanyRequest` · `getCompanies` · `setCompanyStatus` · `getAllIndustries` · `addIndustry` · `updateIndustry` | `/api/super/*` | super-admin |
-| `getPipelineTemplates` · `createPipelineTemplate` · `updatePipelineTemplate` · `deletePipelineTemplate` | `/api/templates` | recruiter, admin, super-admin |
-| `getAuditLog` | `GET /api/audit` | admin (own company) · super-admin (all) |
-| `getOutbox` | — (mock only) | Dev inbox |
+| `getPlatformOverview` · `getCompanyRequests` · `approveCompanyRequest` · `rejectCompanyRequest` · `getCompanies` · `setCompanyStatus` · `getAllIndustries` · `addIndustry` · `updateIndustry` ✅ B8 | `GET /api/super/overview` · `GET /api/super/requests` · `POST …/requests/:id/approve` · `POST …/requests/:id/reject` · `GET /api/super/companies` · `PATCH /api/super/companies/:id/status` · `GET/POST /api/super/industries` · `PATCH /api/super/industries/:id` | super-admin |
+| `getPipelineTemplates` · `createPipelineTemplate` · `updatePipelineTemplate` · `deletePipelineTemplate` ✅ B8 | `GET/POST /api/templates` · `PATCH/DELETE /api/templates/:id` | recruiter and admin of an active company (global + their company's; at most 20 of their own) · super-admin (global only) |
+| `getAuditLog` ✅ B8 | `GET /api/audit?q=` (newest 200) | admin (own company) · super-admin (all) |
+| `getNotifications` · `markNotificationRead` · `markNotificationsUnread` · `markAllNotificationsRead` ✅ B8 | `GET /api/notifications` (newest 100) · `PATCH /api/notifications/:id/read` · `POST /api/notifications/unread` · `POST /api/notifications/read-all` | every signed-in user — their own notifications only |
 
 **Actor rule:** in the mock, admin/super endpoints take the acting user's id as their first argument
 (hooks pass the signed-in user). The backend reads the actor **from the JWT cookie** and ignores any id
-in the request — the signatures stay, the parameter just becomes unused. (As built, B5:
+in the request. **As built (B8): a switched adapter has no actor argument at all** — the B8 rows above
+take only their own data; the still-mocked rows (`createRecruiter` … `finalizeJobClose`) keep theirs until
+their phase. Each prefix has one guard for everything under it (`/api/admin`, `/api/super`,
+`/api/templates`, `/api/audit`, `/api/notifications`). Another company's request or template, and
+another user's notification, answer the same 404 as a missing id. (As built, B5:
 `middleware/requireAuth.ts` — `actorOf(res)` is the actor, `assertSameCompany(actor, row.companyId)`
 answers another company's row with the same 404 as a missing one.)
 
@@ -531,14 +541,30 @@ answers another company's row with the same 404 as a missing one.)
 | Company registration verified | every super-admin (`access-requested`) | super-admins + "received" to applicant |
 | Recruiter request verified | **that company's admin** (`access-requested`) — for a pending company, only once it's approved | admin + "sent" to applicant |
 | Pending company rejected / expired | — | each waiting recruiter ("your request was closed") |
+| Company approved while recruiters were waiting to join it | its admin (`access-requested`, "N recruiters are waiting") | — |
 | Request approved | applicant (`account`) | applicant |
 | Request rejected | — | applicant, with the reason |
 | Request expired | — | applicant (if it was pending) |
 | Recruiter created by admin | — | recruiter ("ask your admin for the temporary password") |
 | Company change requested | super-admins | super-admins |
 | Company change decided | admin (`account`) | admin |
-| Company disabled / enabled | — | admin (with reason) |
+| Company disabled | — | admin (with the reason) · **each recruiter whose request was waiting ("your request was closed")** — owner decision 2026-10-03 |
+| Company enabled again | admin (`account`) — owner decision 2026-10-03 | admin |
 | Close requested, capacity reached, hire, offer declined | **only the job's company admin** (was: every admin) | — (event emails in the backend phase) |
+
+**As built (B8).** The rows above the last one are written by the server, each in the same transaction
+as the change (`lib/notify.ts`, `lib/email.ts`); the last row and every other hiring event (new
+applicant, stage change, job closed, jobs reassigned) still come from the in-app mock and reach the real
+list with B9–B11. A rejection or an expiry is **email only** — the person has no account to log into
+(owner, confirmed 2026-10-03).
+
+**Reading them (`/api/notifications`, B8).** Every role has the bell and a notifications page; each
+person sees **only their own** — the user comes from the cookie, another person's id answers the same
+404 as a missing one (for the super-admin too), and no route creates or deletes a notice. The list is
+the **newest 100**; "Mark all read" marks those 100 and its Undo restores exactly them. Read / unread
+is saved in the database, so a refresh or another device shows the same state. The bell asks the
+server again every **60 seconds**. The daily sweep deletes notices that are **read and older than 90
+days**; an unread one is never deleted.
 
 ---
 
@@ -550,6 +576,15 @@ answers another company's row with the same 404 as a missing one.)
 `industry.added/updated`, `template.created/updated/deleted`, `superadmin.login`,
 `superadmin.login-failed`, `superadmin.gate-locked` (the last two: server only, since B5).
 Pages: `/admin/audit` (own company), `/super/audit` (all). Searchable. Never contains candidate data.
+
+**As built (B8).** Written by the server today: `company.registered/approved/rejected/disabled/enabled/profile-updated/change-requested/change-approved/change-rejected`,
+`recruiter.requested/approved/rejected`, `user.email-verified/setup-completed`, `request.expired`,
+`industry.added/updated`, `template.created/updated/deleted` and the three `superadmin.*` actions —
+each in the transaction of the change it records. `recruiter.created/updated/password-reset/deleted`,
+`user.disabled/enabled` and `jobs.reassigned` come with team management (B9). **`user.email-verified`
+is not written for a candidate** (owner decision 2026-10-03): the log never holds candidate data and
+the super-admin reads every row. `GET /api/audit?q=` answers the newest 200 rows; `q` is searched in the
+summary, the actor's name and the action, ignoring case.
 
 ---
 
@@ -644,13 +679,14 @@ Pages: `/admin/audit` (own company), `/super/audit` (all). Searchable. Never con
 | Tables, constraints, seeds | `server/prisma/schema.prisma`, `server/prisma/migrations/`, `server/prisma/seed/{base,demo}.ts` |
 | Hidden-gate gesture (pure) | `client/src/lib/gesture/loop.ts`; the passphrase check: `server/src/services/gate.ts` |
 | Auth on the server (B5) | `server/src/routes/{auth,me}.ts`, `services/{login,setup,gate,accountStatus}.ts`, `middleware/{requireAuth,sameOrigin}.ts`, `lib/{session,password,rateLimit,codes,email,audit,accounts}.ts`; shared rules `shared/validation/auth.ts` |
-| Adapters | `client/src/lib/api/{auth,access,companies,superadmin,templates,audit,users,jobs,applications,analytics}.ts`; helpers `internal.ts` (tenancy, codes, audit, email, expiry), `views.ts` |
+| Adapters | `client/src/lib/api/{auth,access,companies,superadmin,templates,audit,notifications,users,jobs,applications,analytics}.ts` (the first seven are HTTP); mock helpers `internal.ts` (tenancy, codes, audit, email, expiry) for the still-mocked domains and the fake server (`views.ts` moved into `test/fake-server/platform.ts` in B8) |
 | Seed | `shared/demo/baseData.ts` (settings, lookups, industries, global templates — every environment), `shared/demo/mockPlatform.ts` (companies, requests, company template, audit), `shared/demo/mockData.ts` (people, jobs) — one copy for the client mock and the server seeds |
 | Hooks | `client/src/hooks/usePlatform.ts` (+ actor ids in `useUsers`, `useJobs`, `useAnalytics`, `useApplications`) |
 | Signup UI | `features/auth/{RoleSelector,CompanySignupForm,RecruiterSignupForm,CandidateSignupForm,OtpInput,LensGate,LoginForm}.tsx`, `features/auth/signup/{SignupKit.tsx,signupHelpers.ts}`, `pages/{VerifyEmailPage,SetupAccountPage}.tsx` |
 | Company admin UI | `pages/admin/{Recruiters (Access requests tab),CompanyProfile,UserManagement,RecruiterDetail}.tsx`, `features/access/{RequestCard,RejectRequestModal}.tsx`, `pages/shared/AuditLogPage.tsx` |
 | Super-admin UI | `pages/super/{SuperDashboard,SuperRequests,SuperCompanies,SuperIndustries,SuperTemplates}.tsx` |
-| Dev inbox | `components/shared/DevInbox.tsx` |
+| Signups on the server (B7) | `server/src/services/{signup,verifyEmail,sweep}.ts`, `lib/{email,emailTemplate,turnstile}.ts`, `routes/{auth,lookups,internal}.ts`; shared rules `shared/validation/signup.ts`; the widget `client/src/features/auth/Turnstile.tsx` |
+| Approvals, company, super-admin, templates, audit, notifications on the server (B8) | `server/src/routes/{admin,super,templates,audit,notifications}.ts`, `services/{recruiterRequests,company,superadmin,views,templates,audit,notifications}.ts`, `lib/notify.ts`, the guards in `middleware/requireAuth.ts`; shared rules `shared/validation/platform.ts`; fake server `client/src/test/fake-server/{platform,templates,audit,notifications}.ts` |
 | Legal | `pages/legal/{TermsPage,PrivacyPage}.tsx`, `features/legal/LegalDocument.tsx` |
 
 ## 22. Tests covering it
@@ -667,6 +703,13 @@ Server routes (B5): `auth.login.test.ts` (every login state, identical answers f
 `auth.session.test.ts` (forged / stale tokens, sessions ending mid-way, account status, logout, the RBAC matrix, company scope / IDOR, same-origin check) ·
 `auth.setup.test.ts` (invited first login end to end, codes, resend, tickets, races) · `auth.gate.test.ts` (the hidden gate, lock, audit).
 
+Server routes (B7): `signup.test.ts` (the three signups, verify-email, limits, the sweep).
+
+Server routes (B8): `approvals.test.ts` (who may call what; recruiter requests — own company only, approve → login, reject with reason and cooldown, two decisions at once, expiry; the company profile and its logo; name / website / LinkedIn changes incl. the re-check at approval; company registrations; the company list and overview as counts only; disable / enable; industries) ·
+`templates.audit.notifications.test.ts` (templates: scope, creator-or-admin, names, the 20 limit, the default; the audit log: scope, search, the 200 cap; notifications: own rows only, read state saved, the newest 100, mark-all and Undo, the "enabled again" notice, the 90-day clean-up).
+
+Client (B8): `pages/admin/companyProfile.test.tsx` (the logo as a checked upload; no candidate in the audit log) and the sign-out reason cases in `routes/session.test.tsx`.
+
 Server tables (`server/test/…`, since B3):
 `db.tables.accounts.test.ts` (User, Company, AccessRequest, VerificationCode, SetupTicket,
 SuperadminGate, RateLimit — normal and edge scenarios incl. simultaneous signups) ·
@@ -675,7 +718,7 @@ request) · `seed.guard.test.ts`.
 
 ## 23. Not built yet
 
-Real email, the signup / verify-email / approval routes on the real database (login, sessions, invited setup and the gate are on the server since B5 — the rest is phases.md B7–B8), **S2** domain rule (flag only today — B17), admin transfer (B17), Turnstile
+Everything in this document runs on the real database except what follows (login, sessions, invited setup and the gate since B5; real email, the three signups and email verification since B7; approvals, the company profile and changes, the super-admin screens, templates, the audit log and notifications since B8). Still on the in-app mock: an admin creating / editing / disabling / deleting recruiters and the reassignment rule of §10 (B9), and hiding a disabled company's jobs from the board (B10). Not built: **S2** domain rule (flag only today — B17), admin transfer (B17), Turnstile
 (B18), password reset/change (B17), super-admin UI for the matching lookups and settings (B17) —
 all scheduled in [phases.md](phases.md). **Not planned** (owner, 2026-09-30): S4/S13 colleague
 vouching/notices, S6 DNS proof, S9 job reports, S11 re-verification.

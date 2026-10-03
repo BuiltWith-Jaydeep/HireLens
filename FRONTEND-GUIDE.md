@@ -112,7 +112,7 @@ client/src/
 │   │   ├── views.ts          Response shapes for requests / companies (not exported)
 │   │   ├── auth.ts           signInWithPassword, registerCandidate, registerCompany, requestRecruiterAccess,
 │   │   │                     sendVerificationCode, verifyEmail, resendSetupCode, completeAccountSetup,
-│   │   │                     unlockSuperAdmin, getSignupOptions, getOutbox (Dev inbox)
+│   │   │                     unlockSuperAdmin, getSignupOptions — all on the server (signups + verify-email since B7)
 │   │   ├── access.ts         getRecruiterRequests, approveRecruiterRequest, rejectRecruiterRequest
 │   │   ├── companies.ts      getMyCompany, updateCompanyProfile, requestCompanyChange
 │   │   ├── superadmin.ts     getPlatformOverview, getCompanyRequests, approve/rejectCompanyRequest,
@@ -148,7 +148,7 @@ client/src/
 │   ├── useExams.ts           useExamResults, useExamImports, useCommitExamImport
 │   ├── useNotifications.ts   useNotifications, useUnreadCount, useMarkNotificationRead, useMarkAllRead, useMarkUnread
 │   ├── useAnalytics.ts       useRecruiterAnalytics, useJobPipelineAnalytics, useOrgAnalytics
-│   ├── usePlatform.ts        Signup options, Dev inbox, recruiter requests, company profile + change request,
+│   ├── usePlatform.ts        Signup options, recruiter requests, company profile + change request,
 │   │                         pipeline templates, audit log, and every super-admin query/mutation
 │   ├── useLatest.ts          Latest value in a ref (Undo restores into the CURRENT state)
 │   └── useUsers.ts           useUsers, useRecruiters, useRecruiter, useCreateRecruiter,
@@ -175,7 +175,6 @@ client/src/
 │       ├── navConfig.tsx     Per-role nav definition (one source of truth)
 │       ├── NotificationBell.tsx  Bell + unread badge + dropdown
 │       ├── JobCard.tsx       Job card for the listings grid
-│       └── DevInbox.tsx      Mock mode only: the emails the backend would send (deleted in B7)
 │
 ├── features/               ← Feature-scoped composite components
 │   ├── auth/               ← LoginForm, LensGate (hidden super-admin gate), OtpInput, RoleSelector,
@@ -258,7 +257,7 @@ The router is **HashRouter**, so URLs look like `http://localhost:5173/#/jobs`.
 | `/signup/candidate` | CandidateSignupForm | Inline AI resume score preview; ends at the email code |
 | `/signup/recruiter` | RecruiterSignupForm | Matched to a company (website → name → LinkedIn); ends at the email code; company admin approves |
 | `/signup/company` | CompanySignupForm | CEO registers the company; ends at the email code; HireLens approves |
-| `/verify-email` | VerifyEmailPage | 6-digit code (Dev inbox in demo mode) |
+| `/verify-email` | VerifyEmailPage | 6-digit code (real email since B7) |
 | `/setup-account` | SetupAccountPage | Invited recruiter's first login: code + own password |
 | `/terms`, `/privacy` | TermsPage, PrivacyPage | Legal pages inside the public layout |
 | `/forgot-password` | ForgotPasswordPage | Pre-existing |
@@ -517,7 +516,7 @@ backend will read it from the cookie) and work only inside that admin's company.
 **Accounts.** Candidates and company admins sign up; recruiters sign up (matched to a
 company, approved by its admin) or are created by their admin with a temporary password
 (first login = email code + own password). Every account enters a 6-digit email code before
-it can log in — the codes appear in the **Dev inbox** (bottom-left) in demo mode.
+it can log in — the code arrives by real email (since B7; with `EMAIL_MODE=log` it is printed in the server terminal instead).
 
 **Login is real since B5.** `signInWithPassword` posts to `/api/auth/login`; the server sets an
 httpOnly session cookie, and a page load restores the session with `GET /api/auth/me`
@@ -606,7 +605,7 @@ by phase, is [docs/phases.md](docs/phases.md) (B0–B20). Where it stands:
 | Client HTTP layer + MSW fake server for the tests | ✅ B4 ([architecture.md §3.1](docs/architecture.md)) |
 | Real auth (JWT in an httpOnly cookie), sessions, RBAC + company scope → `sessionStore` restores from `/api/auth/me` | ⏳ B5 |
 | Files: presigned uploads to **Backblaze B2** replace `upload.ts`'s simulated progress; server checks, "upload anyway?" (`features/upload/useFileUpload`), preview / download (`features/upload/StoredResume`) | ✅ B6 |
-| Real emails (Gmail SMTP), hashed codes, the three signups; the Dev inbox is deleted | ⏳ B7 |
+| Real emails (Gmail SMTP), hashed codes, the three signups; the Dev inbox is deleted; Turnstile on signups and "send code" | ✅ B7 |
 | Approvals, company profile, super-admin, templates, audit, notifications, server-side gate | ⏳ B8 |
 | Team management · jobs & pipelines · applications, moves, evaluations · analytics | ⏳ B9–B12 |
 | Gemini (`gemini-3.5-flash-lite`) replaces the heuristic; real PDF text + OCR replaces `lib/exam/mockOcr.ts` | ⏳ B13–B14 |
@@ -635,9 +634,9 @@ The UML set in `Resources/UML` (use case, activity, sequence and class diagrams,
 | 6 | Candidate notified on stage change | Same, plus candidates moved because a stage was removed, and applicants rejected at close (with a reason) | Follows #1 and #3 |
 | 7 | Resume scoring not modelled | **AI scoring**: a general score (candidate-visible) and a per-application match score (recruiter/admin only) with a score filter | New requirement |
 | 8 | Guest diagram: no public recruiter signup; admin creates recruiters | **Company-aware recruiter signup** *and* admin creation: a signup is matched to an active or pending company (website → name → LinkedIn page; no match = refused), verified by an email code and approved by **that company's admin**, with impersonation flags; an admin-created recruiter verifies their email and sets their own password at first login | Companies bring their own team; the admin stays in control |
-| 9 | Email verification before login; no demo accounts | **Email verification built** (6-digit code, 10 min, 5 tries, resend after 60 s) for every account; signup emails appear in the Dev inbox (mock) until B7. **No demo logins:** the 1-click buttons and the role switcher were removed when login moved to the server (B5) — the dev database's demo accounts log in by typing their password; never one for the super-admin | S1 — stops email squatting |
+| 9 | Email verification before login; no demo accounts | **Email verification built** (6-digit code, 10 min, 5 tries, resend after 60 s) for every account; the code arrives by real email since B7 (Gmail SMTP; at most 5 codes an hour to one inbox). **No demo logins:** the 1-click buttons and the role switcher were removed when login moved to the server (B5) — the dev database's demo accounts log in by typing their password; never one for the super-admin | S1 — stops email squatting |
 | 10 | Save Job, Schedule Interview, Email Candidate, Export, Change Password, Delete Account | Not built yet (Change Password planned in B17) | Out of this phase's scope |
-| 11 | Notifications in-app only | In-app everywhere; signup/approval emails built (mock outbox → real Gmail in B7); event emails in B15 | Approvals need email: the applicant can't log in yet |
+| 11 | Notifications in-app only | In-app everywhere; signup emails are real since B7 (Gmail SMTP, branded HTML); approval emails follow with B8; event emails in B15 | Approvals need email: the applicant can't log in yet |
 | 12 | No exams and no result import | **Exam stage type** with per-stage config; Excel/CSV import with mapping, matching (ID → email → name), preview and confirm; attempts kept; nothing auto-moves. PDF/OCR simulated until B14 | Campus/exam hiring |
 | 13 | Delete recruiter reassigns active jobs; disable not modelled | Disabling **or** deleting a recruiter is blocked until every non-closed job (published, closing **and draft**) is reassigned to another **active recruiter of the same company** | Nothing is left with someone who can't log in |
 | 14 | One organisation; one seeded admin | **Multi-company platform** for companies of any field: each company has exactly one admin (CEO/owner) who registers it publicly (`/signup/company`, one company per website); every admin read/write is scoped to their company; candidates are global | HireLens serves many companies |

@@ -3,7 +3,8 @@
 //   resume — the candidate it belongs to · the recruiter who owns a job it was
 //            applied to · the admin of that job's company. Nobody else, and
 //            never the super-admin (governs companies, never reads candidates).
-//   logo   — anyone, while its company is active.
+//   logo   — anyone, while its company is active; the super-admin always
+//            (a company it reviews or has disabled is not live).
 //
 // The answer is a link that works for a minute; the bytes never pass through
 // the API.
@@ -40,9 +41,10 @@ export async function resumeLink(actor: Actor, key: string, download: boolean): 
   return storage().presignGet(key, { fileName: resume.fileName, contentType: "application/pdf", inline: !download });
 }
 
-/** GET /api/files/logos/… — public, but only for a company that is live. */
-export async function logoLink(key: string): Promise<string> {
-  const company = await prisma.company.findFirst({ where: { logoKey: key, status: "active" }, select: { id: true } });
-  if (!company) throw notFound();
+/** GET /api/files/logos/… — public for a company that is live. A company that
+ *  is waiting for review or disabled shows its logo only to the super-admin. */
+export async function logoLink(key: string, actor: Actor | null): Promise<string> {
+  const company = await prisma.company.findFirst({ where: { logoKey: key }, select: { status: true } });
+  if (!company || (company.status !== "active" && actor?.role !== "superadmin")) throw notFound();
   return storage().presignGet(key, { fileName: "logo.webp", contentType: "image/webp", inline: true });
 }

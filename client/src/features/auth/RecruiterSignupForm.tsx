@@ -17,6 +17,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { z } from "zod";
 import { Eye, EyeOff, Globe, Lock, Mail, Phone } from "lucide-react";
 import { ApiError, requestRecruiterAccess } from "../../lib/api";
+import { HUMAN_CHECK_PENDING, useTurnstile } from "./Turnstile";
 import { humanizeError } from "../../components/ui/humanizeError";
 import { useSignupOptions } from "../../hooks/usePlatform";
 import { linkedInKey, parseWebUrl } from "@shared/company/normalize";
@@ -94,6 +95,7 @@ export default function RecruiterSignupForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<{ message: string; action?: string; notFound?: boolean } | null>(null);
+  const human = useTurnstile();
 
   const step1Form = useForm<Step1Values>({
     resolver: zodResolver(step1Schema),
@@ -123,6 +125,10 @@ export default function RecruiterSignupForm() {
 
   const onFinalSubmit = async (values: Step3Values) => {
     setSubmitError(null);
+    if (!human.ready) {
+      setSubmitError({ message: HUMAN_CHECK_PENDING });
+      return;
+    }
     setSubmitting(true);
     const s1 = step1Form.getValues();
     const s2 = step2Form.getValues();
@@ -143,11 +149,13 @@ export default function RecruiterSignupForm() {
           hqCity: s2.location,
           about: values.aboutCompany ?? "",
         },
+        turnstileToken: human.token,
       });
       navigate("/verify-email", { state: { email: result.email, reason: "signup-recruiter", resendIn: result.resendIn } });
     } catch (err) {
       const { message, action } = humanizeError(err);
       setSubmitError({ message, action, notFound: err instanceof ApiError && err.code === "company-not-found" });
+      human.reset();
     } finally {
       setSubmitting(false);
     }
@@ -322,6 +330,8 @@ export default function RecruiterSignupForm() {
             </label>
             <FieldError message={e3.acceptTerms?.message} />
           </div>
+
+          {human.widget}
 
           {submitError && (
             <div role="alert" className="rounded-2xl border border-rose-500/25 bg-rose-500/10 px-4 py-3 text-xs leading-relaxed text-rose-300">

@@ -9,6 +9,7 @@ import { RESUME_ACCEPT, registerCandidate, validateResume, type UploadedFile } f
 import { useFileUpload } from "../upload/useFileUpload";
 import { humanizeError } from "../../components/ui/humanizeError";
 import { PERSON_NAME_MESSAGE, isPersonName } from "@shared/validation/names";
+import { HUMAN_CHECK_PENDING, useTurnstile } from "./Turnstile";
 
 // Form schemas
 const step1Schema = z.object({
@@ -82,12 +83,12 @@ export default function CandidateSignupForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [resumePreviewUrl, setResumePreviewUrl] = useState<string | null>(null);
-  // B6: the resume goes to storage and is checked by the server as soon as it
-  // is picked; the signup itself claims it from B7 (until then the mock signup
-  // keeps only its name and size, and the unclaimed upload is swept).
+  // The resume goes to storage and is checked by the server as soon as it is
+  // picked (B6); the signup then claims that upload by its key (B7).
   const { upload: uploadFile, warningModal } = useFileUpload("resume");
   const [checkingResume, setCheckingResume] = useState(false);
-  const [, setUploadedResume] = useState<UploadedFile | null>(null);
+  const [uploadedResume, setUploadedResume] = useState<UploadedFile | null>(null);
+  const human = useTurnstile();
   const [submitState, setSubmitState] = useState("idle");
   const [submitMessage, setSubmitMessage] = useState("Creating your account…");
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -222,6 +223,10 @@ export default function CandidateSignupForm() {
   // Submission handler
   const onFinalSubmit = async (values: Step3Values) => {
     setSubmitError(null);
+    if (!human.ready) {
+      setSubmitError(HUMAN_CHECK_PENDING);
+      return;
+    }
     setSubmitState("submitting");
     setSubmitMessage("Creating your account…");
 
@@ -232,8 +237,8 @@ export default function CandidateSignupForm() {
     const step1 = step1Form.getValues();
     const step2 = step2Form.getValues();
     try {
-      // Creates the (in-memory) candidate account, unverified, and emails a
-      // 6-digit code; the account is usable once the code is entered.
+      // Creates the candidate account, unverified, and emails a 6-digit
+      // code; the account is usable once the code is entered.
       const result = await registerCandidate({
         firstName: step1.firstName,
         surname: step1.surname,
@@ -245,7 +250,8 @@ export default function CandidateSignupForm() {
         skills: step2.skills,
         linkedIn: values.linkedIn,
         portfolio: values.portfolio,
-        resume: values.resume ? { fileName: values.resume.name, sizeBytes: values.resume.size } : null,
+        resumeKey: uploadedResume?.key ?? null,
+        turnstileToken: human.token,
       });
       navigate("/verify-email", {
         state: { email: result.email, reason: "signup-candidate", resendIn: result.resendIn },
@@ -254,6 +260,7 @@ export default function CandidateSignupForm() {
       const { message, action } = humanizeError(err);
       setSubmitError(action ? `${message} ${action}` : message);
       setSubmitState("idle");
+      human.reset();
     } finally {
       clearTimeout(timer);
     }
@@ -829,6 +836,8 @@ export default function CandidateSignupForm() {
                     <p className="text-[10px] text-rose-500 font-mono mt-0.5">{step3Form.formState.errors.acceptTerms.message}</p>
                   )}
                 </div>
+
+                {human.widget}
 
                 {submitError && (
                   <div className="rounded-xl border border-rose-500/20 bg-rose-500/10 px-4 py-3 text-xs text-rose-500 font-mono tracking-wide leading-relaxed text-left">

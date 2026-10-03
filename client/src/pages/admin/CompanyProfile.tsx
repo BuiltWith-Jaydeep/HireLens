@@ -68,7 +68,6 @@ function CompanyBody({ company: c }: { company: CompanyView }) {
   const [changing, setChanging] = useState(false);
 
   const initial: CompanyProfileInput = {
-    logoUrl: c.logoUrl,
     size: c.size,
     industryId: c.industryId,
     industryOther: c.industryOther,
@@ -78,6 +77,9 @@ function CompanyBody({ company: c }: { company: CompanyView }) {
   };
   const [form, setForm] = useState(initial);
   const [founded, setFounded] = useState(c.foundedYear ? String(c.foundedYear) : "");
+  // The logo shown, and what saving does with it: `key` left out = keep the
+  // stored one, a key = the file just uploaded, null = remove it.
+  const [logo, setLogo] = useState<{ url: string | null; key?: string | null }>({ url: c.logoUrl });
   const [logoError, setLogoError] = useState<string | null>(null);
   const [logoChecking, setLogoChecking] = useState(false);
 
@@ -89,7 +91,8 @@ function CompanyBody({ company: c }: { company: CompanyView }) {
     aboutLen >= ABOUT_MIN &&
     aboutLen <= ABOUT_MAX &&
     (form.industryId !== OTHER_INDUSTRY_ID || Boolean(form.industryOther?.trim()));
-  const dirty = JSON.stringify({ ...form, foundedYear: founded ? +founded : null }) !== JSON.stringify(initial);
+  const dirty =
+    logo.key !== undefined || JSON.stringify({ ...form, foundedYear: founded ? +founded : null }) !== JSON.stringify(initial);
 
   const industries = [
     ...(options.data?.industries ?? []).map((i) => ({ value: i.id, label: i.name })),
@@ -99,9 +102,8 @@ function CompanyBody({ company: c }: { company: CompanyView }) {
     { value: OTHER_INDUSTRY_ID, label: "Other (type it)" },
   ];
 
-  // B6: the logo goes to storage and the server checks it as soon as it is
-  // picked; saving the profile claims it from B8 (until then the mock keeps
-  // the local preview).
+  // The logo goes to storage and the server checks it as soon as it is
+  // picked (B6); "Save profile" then attaches that upload to the company (B8).
   const onLogo = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = "";
@@ -110,8 +112,11 @@ function CompanyBody({ company: c }: { company: CompanyView }) {
     if (!check.ok) return setLogoError(check.error ?? "Use a PNG, JPG or WebP image.");
     setLogoError(null);
     setLogoChecking(true);
+    let key: string;
     try {
-      await uploadLogo(file, () => {});
+      const uploaded = await uploadLogo(file, () => {});
+      if (uploaded.status !== "ok") return;
+      key = uploaded.file.key;
     } catch (err) {
       const { message, action } = humanizeError(err);
       return setLogoError(`${message} ${action ?? ""}`.trim());
@@ -119,13 +124,17 @@ function CompanyBody({ company: c }: { company: CompanyView }) {
       setLogoChecking(false);
     }
     const reader = new FileReader();
-    reader.onloadend = () => setForm((f) => ({ ...f, logoUrl: String(reader.result) }));
+    reader.onloadend = () => setLogo({ url: String(reader.result), key });
     reader.readAsDataURL(file);
   };
 
   const save = async () => {
     try {
-      await update.mutateAsync({ ...form, foundedYear: founded ? Number(founded) : null });
+      await update.mutateAsync({
+        ...form,
+        foundedYear: founded ? Number(founded) : null,
+        ...(logo.key !== undefined ? { logoKey: logo.key } : {}),
+      });
       toast.success("Profile saved", "Candidates see the new details on your jobs.");
     } catch (err) {
       const { message, action } = humanizeError(err);
@@ -137,7 +146,7 @@ function CompanyBody({ company: c }: { company: CompanyView }) {
     <>
       <Card className="flex flex-wrap items-center gap-4">
         <div className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-2xl border border-[var(--glass-border-soft)] bg-white/60">
-          {form.logoUrl ? <img src={form.logoUrl} alt={`${c.name} logo`} className="h-full w-full object-cover" /> : <BuildingIcon size={26} />}
+          {logo.url ? <img src={logo.url} alt={`${c.name} logo`} className="h-full w-full object-cover" /> : <BuildingIcon size={26} />}
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-xl font-bold text-[var(--ink)]">{c.name}</p>
@@ -207,10 +216,10 @@ function CompanyBody({ company: c }: { company: CompanyView }) {
         <div className="flex flex-wrap items-center gap-3">
           <input id="company-logo" type="file" accept={LOGO_ACCEPT} className="hidden" onChange={(e) => void onLogo(e)} />
           <Button variant="secondary" size="sm" loading={logoChecking} onClick={() => document.getElementById("company-logo")?.click()}>
-            {form.logoUrl ? "Replace logo" : "Upload logo"}
+            {logo.url ? "Replace logo" : "Upload logo"}
           </Button>
-          {form.logoUrl && (
-            <Button variant="ghost" size="sm" onClick={() => setForm((f) => ({ ...f, logoUrl: null }))}>
+          {logo.url && (
+            <Button variant="ghost" size="sm" onClick={() => setLogo({ url: null, key: null })}>
               Remove logo
             </Button>
           )}
@@ -263,6 +272,7 @@ function CompanyBody({ company: c }: { company: CompanyView }) {
             disabled={!dirty}
             onClick={() => {
               setForm(initial);
+              setLogo({ url: c.logoUrl });
               setFounded(c.foundedYear ? String(c.foundedYear) : "");
             }}
           >

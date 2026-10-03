@@ -38,9 +38,13 @@ function useSessionCheck(userId: string | undefined) {
     let cancelled = false;
     getAccountStatus()
       .then((status) => {
-        if (cancelled || status === "active") return;
+        if (status === "active") return;
+        // Stale (the user moved on) — unless it is stale only because a 401
+        // from the page's own data ended the session first: this answer is
+        // the one that knows why, so it still replaces the general notice.
+        if (cancelled && useSessionStore.getState().user) return;
         void signOutSession().catch(() => {});
-        signOut();
+        signOut(SIGNED_OUT_NOTICE[status]);
         navigate("/login", {
           replace: true,
           state: { notice: SIGNED_OUT_NOTICE[status] },
@@ -71,15 +75,18 @@ interface RoleRouteProps {
 export function RoleRoute({ role, children }: RoleRouteProps) {
   const user = useSessionStore((s) => s.user);
   const hydrated = useSessionStore((s) => s.hydrated);
+  const endedNotice = useSessionStore((s) => s.endedNotice);
   const location = useLocation();
   useSessionCheck(user?.id);
 
   if (!hydrated) return <SessionLoading />;
 
   // Not signed in → send to login, remembering where they were headed so the
-  // login can return them here (pages-and-dataflow.md §3).
+  // login can return them here (pages-and-dataflow.md §3). This redirect also
+  // runs when a session was just ended, so it carries the reason: without it
+  // the redirect would replace the notice the sign-out navigated with.
   if (!user) {
-    return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+    return <Navigate to="/login" replace state={{ from: location.pathname, notice: endedNotice ?? undefined }} />;
   }
 
   // Signed in as the wrong role → send to their own home rather than showing a
@@ -95,11 +102,12 @@ export function RoleRoute({ role, children }: RoleRouteProps) {
 export function ProtectedRoute({ children }: { children: ReactNode }) {
   const user = useSessionStore((s) => s.user);
   const hydrated = useSessionStore((s) => s.hydrated);
+  const endedNotice = useSessionStore((s) => s.endedNotice);
   const location = useLocation();
 
   if (!hydrated) return <SessionLoading />;
   if (!user) {
-    return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+    return <Navigate to="/login" replace state={{ from: location.pathname, notice: endedNotice ?? undefined }} />;
   }
   return <>{children}</>;
 }

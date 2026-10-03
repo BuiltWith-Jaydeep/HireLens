@@ -1,10 +1,18 @@
 import { Router } from "express";
+import { emailOutbox } from "../lib/email.js";
 import { HttpError } from "../lib/errors.js";
+import { internalRouter } from "./internal.js";
+import { lookupsRouter } from "./lookups.js";
 import { sameOrigin } from "../middleware/sameOrigin.js";
+import { adminRouter } from "./admin.js";
+import { auditRouter } from "./audit.js";
 import { authRouter } from "./auth.js";
 import { filesRouter } from "./files.js";
 import { healthRouter } from "./health.js";
 import { meRouter } from "./me.js";
+import { notificationsRouter } from "./notifications.js";
+import { superRouter } from "./super.js";
+import { templatesRouter } from "./templates.js";
 import { uploadsRouter } from "./uploads.js";
 
 /** Everything under /api. Each phase mounts its domain's router here. */
@@ -22,10 +30,19 @@ export function createApiRouter(): Router {
     next();
   });
   api.use(sameOrigin);
+  // Emails a request queues are delivered once it has answered (lib/email.ts).
+  api.use(emailOutbox);
   api.use("/health", healthRouter);
   api.use("/auth", authRouter);
+  api.use("/lookups", lookupsRouter);
+  api.use("/internal", internalRouter);
   api.use("/me", meRouter);
   api.use("/uploads", uploadsRouter);
   api.use("/files", filesRouter);
+  api.use("/admin", adminRouter);
+  api.use("/super", superRouter);
+  api.use("/templates", templatesRouter);
+  api.use("/audit", auditRouter);
+  api.use("/notifications", notificationsRouter);
   return api;
 }

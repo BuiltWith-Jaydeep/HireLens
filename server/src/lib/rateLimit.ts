@@ -3,6 +3,7 @@
 // every cold start and never be seen by the next instance.
 import type { Request } from "express";
 import { prisma } from "./db.js";
+import type { HttpError } from "./errors.js";
 
 export interface LimitRule {
   /** Failures allowed inside one window. Reaching it locks the key. */
@@ -25,12 +26,29 @@ export const UPLOAD_GUEST_RULE: LimitRule = { limit: 20, windowMs: 15 * MINUTE, 
 /** Uploads asked for by one signed-in user. */
 export const UPLOAD_USER_RULE: LimitRule = { limit: 60, windowMs: 15 * MINUTE, lockMs: 15 * MINUTE };
 
+const HOUR = 60 * MINUTE;
+
+// Email abuse (B7, owner decision 2026-10-03). The resend wait in lib/codes.ts
+// is per ACCOUNT; a signup restarted with the same address makes a new account,
+// so these are counted per INBOX and per address instead.
+/** Code emails to one inbox, across every signup, login and resend. */
+export const MAIL_HOUR_RULE: LimitRule = { limit: 5, windowMs: HOUR, lockMs: HOUR };
+export const MAIL_DAY_RULE: LimitRule = { limit: 10, windowMs: 24 * HOUR, lockMs: 24 * HOUR };
+/** Signups started by one address. */
+export const SIGNUP_IP_RULE: LimitRule = { limit: 10, windowMs: HOUR, lockMs: HOUR };
+/** "Send me a code" asked by one address. */
+export const CODE_IP_RULE: LimitRule = { limit: 20, windowMs: HOUR, lockMs: HOUR };
+
 export const limitKey = {
   loginEmail: (email: string) => `login:email:${email}`,
   loginIp: (ip: string) => `login:ip:${ip}`,
   gateIp: (ip: string) => `gate:ip:${ip}`,
   uploadIp: (ip: string) => `upload:ip:${ip}`,
   uploadUser: (userId: string) => `upload:user:${userId}`,
+  mailHour: (email: string) => `mail:hour:${email}`,
+  mailDay: (email: string) => `mail:day:${email}`,
+  signupIp: (ip: string) => `signup:ip:${ip}`,
+  codeIp: (ip: string) => `code:ip:${ip}`,
 };
 
 /** The caller's address. `trust proxy` is on only behind Vercel (app.ts), so a
@@ -77,6 +95,20 @@ export async function recordFailure(key: string, rule: LimitRule): Promise<void>
         WHEN (CASE WHEN r."windowStart" <= ${staleBefore}::timestamptz THEN 1 ELSE r."count" + 1 END) >= ${rule.limit}::int THEN ${lockUntil}::timestamptz
         ELSE r."lockedUntil" END,
       "updatedAt" = ${now}::timestamptz`;
+}
+
+/**
+ * Count one use against each key, or refuse with `tooMany` (429 + Retry-After)
+ * when any of them is already used up.
+ */
+export async function spend(uses: [key: string, rule: LimitRule][], tooMany: () => HttpError): Promise<void> {
+  const until = await lockedUntil(uses.map(([key]) => key));
+  if (until) {
+    const error = tooMany();
+    error.retryAfter = Math.max(1, Math.ceil((until.getTime() - Date.now()) / 1000));
+    throw error;
+  }
+  await Promise.all(uses.map(([key, rule]) => recordFailure(key, rule)));
 }
 
 /** Forget a key's failures (a successful login). A running lock is left alone. */

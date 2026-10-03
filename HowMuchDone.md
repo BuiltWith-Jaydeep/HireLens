@@ -13,7 +13,7 @@ This document is the developer manual for the whole project: what is built, wher
 | Area | Status |
 | :--- | :--- |
 | Landing page, intro gate, 404 | ✅ Built |
-| Login, **three signups** (candidate · recruiter · company admin), **email codes**, invited-recruiter setup, forgot password | ✅ Built. **On the server since B5:** login, sessions, invited-recruiter setup, the hidden gate (no demo logins). Still mock until B7: the three signups and email verification (emails shown in the Dev inbox) |
+| Login, **three signups** (candidate · recruiter · company admin), **email codes**, invited-recruiter setup, forgot password | ✅ Built. **On the server since B5:** login, sessions, invited-recruiter setup, the hidden gate (no demo logins). **On the server since B7:** the three signups and email verification (real emails, Turnstile, per-inbox limits) |
 | **Multi-company platform**: companies as tenants, company approval by the HireLens super-admin, recruiter approval by their company admin, impersonation flags, company profile with locked key fields, audit log, hidden super-admin gate | ✅ Built on mock data — [docs/signup-and-approval-flow.md](docs/signup-and-approval-flow.md) |
 | Super-admin portal (overview, requests, companies, industries, pipeline templates, audit log) | ✅ Built on mock data |
 | Terms of Use + Privacy Policy (India, DPDP Act 2023) | ✅ Built |
@@ -86,7 +86,7 @@ PROJECT/
 │   │   ├── assets/
 │   │   ├── components/
 │   │   │   ├── features/ footer/ hero/ intro/ section4/ team/ work/   # Landing sections
-│   │   │   ├── shared/               # navConfig, NotificationBell, JobCard, DevInbox
+│   │   │   ├── shared/               # navConfig, NotificationBell, JobCard
 │   │   │   └── ui/                   # Design system: Button, Card, Badge, Modal, DataTable,
 │   │   │                             #   StateWrapper, EmptyState, ErrorState, Banner, CapacityMeter …
 │   │   ├── features/
@@ -344,7 +344,7 @@ Two panes: a glass form card on the left and a dark brand banner on the right.
 *   Same 3-card design (shared [SignupKit.tsx](client/src/features/auth/signup/SignupKit.tsx)). You (name, work email, mobile, password, designation) · Company (logo, name, industry, size, HQ city, founded) · Web presence (website, LinkedIn, about 50–1,000 chars, terms) → email code → HireLens review.
 
 #### D3. Verify email / Set up account ([VerifyEmailPage.tsx](client/src/pages/VerifyEmailPage.tsx), [SetupAccountPage.tsx](client/src/pages/SetupAccountPage.tsx))
-*   Six code boxes (paste works), 60 s resend countdown, attempts left; the **Dev inbox** (bottom-left, demo only) shows the emails.
+*   Six code boxes (paste works), 60 s resend countdown, attempts left; the code arrives by real email (since B7).
 
 #### E. Login ([LoginForm.tsx](client/src/features/auth/LoginForm.tsx))
 *   Live validation indicators, show/hide password.
@@ -352,7 +352,7 @@ Two panes: a glass form card on the left and a dark brand banner on the right.
 *   Pending, rejected, unverified, invited and company-disabled accounts get a message or are routed to the code / setup screen.
 *   The dev database's demo accounts (e.g. `amit@hirelens.com`, `neha@hirelens.com`, `priya@example.com`) log in with the one `DEMO_PASSWORD` from `server/.env`, typed by hand.
 *   A **disabled or deleted** account is refused with a clear message (checked after the credentials match).
-*   Until signups move to the server (B7), an account created by a signup in the app lives only in the browser's memory and can't log in on the server.
+*   Since B7 a signup creates a real account in Postgres (email code first). Approving a company or recruiter is still on the mock until B8.
 
 #### F. Password Recovery ([ForgotPasswordPage.tsx](client/src/pages/ForgotPasswordPage.tsx))
 *   Zod-validated email; on submit a toast says *"An email with reset instructions has been sent."* (auto-closes after 5 s). No email is actually sent yet.
@@ -451,9 +451,9 @@ The UML set in `Resources/UML` (use case, activity, sequence and class diagrams,
 | 6 | Candidate notified on stage change | Same, plus candidates moved because a stage was removed, and applicants rejected at close (with a reason) | Follows #1 and #3 |
 | 7 | Resume scoring not modelled | **AI scoring**: a general score (candidate-visible) and a per-application match score (recruiter/admin only) with a score filter | New requirement |
 | 8 | Guest diagram: no public recruiter signup; admin creates recruiters | **Company-aware recruiter signup** *and* admin creation: a signup is matched to an active or pending company (website → name → LinkedIn page; no match = refused), verified by an email code and approved by **that company's admin**, with impersonation flags; an admin-created recruiter verifies their email and sets their own password at first login | Companies bring their own team; the admin stays in control |
-| 9 | Email verification before login; no demo accounts | **Email verification built** (6-digit code, 10 min, 5 tries, resend after 60 s) for every account; signup emails appear in the Dev inbox (mock) until B7. **No demo logins:** the 1-click buttons and the role switcher were removed when login moved to the server (B5) — the dev database's demo accounts log in by typing their password; never one for the super-admin | S1 — stops email squatting |
+| 9 | Email verification before login; no demo accounts | **Email verification built** (6-digit code, 10 min, 5 tries, resend after 60 s) for every account; the code arrives by real email since B7 (Gmail SMTP; at most 5 codes an hour to one inbox). **No demo logins:** the 1-click buttons and the role switcher were removed when login moved to the server (B5) — the dev database's demo accounts log in by typing their password; never one for the super-admin | S1 — stops email squatting |
 | 10 | Save Job, Schedule Interview, Email Candidate, Export, Change Password, Delete Account | Not built yet (Change Password planned in B17) | Out of this phase's scope |
-| 11 | Notifications in-app only | In-app everywhere; signup/approval emails built (mock outbox → real Gmail in B7); event emails in B15 | Approvals need email: the applicant can't log in yet |
+| 11 | Notifications in-app only | In-app everywhere; signup emails are real since B7 (Gmail SMTP, branded HTML); approval emails follow with B8; event emails in B15 | Approvals need email: the applicant can't log in yet |
 | 12 | No exams and no result import | **Exam stage type** with per-stage config; Excel/CSV import with mapping, matching (ID → email → name), preview and confirm; attempts kept; nothing auto-moves. PDF/OCR simulated until B14 | Campus/exam hiring |
 | 13 | Delete recruiter reassigns active jobs; disable not modelled | Disabling **or** deleting a recruiter is blocked until every non-closed job (published, closing **and draft**) is reassigned to another **active recruiter of the same company** | Nothing is left with someone who can't log in |
 | 14 | One organisation; one seeded admin | **Multi-company platform** for companies of any field: each company has exactly one admin (CEO/owner) who registers it publicly (`/signup/company`, one company per website); every admin read/write is scoped to their company; candidates are global | HireLens serves many companies |

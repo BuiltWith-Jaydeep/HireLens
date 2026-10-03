@@ -3,41 +3,43 @@
 
 import { fakeAccountStatus, setFakeGatePassphrase } from "../../test/fake-server/auth";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { latestCode, refusal } from "../../test/fixtures";
+import { latestCode, notificationsOf, outbox, refusal } from "../../test/fixtures";
 import {
   applyToJob,
-  approveCompanyRequest,
-  approveRecruiterRequest,
-  createPipelineTemplate,
-  deletePipelineTemplate,
-  getAuditLog,
-  getCompanyRequests,
   getJob,
   getJobOverview,
   getJobs,
-  getMyCompany,
-  getNotifications,
-  getOutbox,
-  getPipelineTemplates,
-  getPlatformOverview,
-  getRecruiterRequests,
   getApplications,
   registerCandidate,
   registerCompany,
-  rejectCompanyRequest,
-  rejectRecruiterRequest,
-  requestCompanyChange,
   requestRecruiterAccess,
   sendVerificationCode,
-  setCompanyStatus,
   signInWithPassword,
   unlockSuperAdmin,
-  updateCompanyProfile,
-  updatePipelineTemplate,
   verifyEmail,
   type CompanySignupInput,
   type RecruiterSignupInput,
 } from "./index";
+import * as api from "./index";
+import { withActor } from "../../test/withActor";
+
+// Switched to HTTP in B8: the actor is the session, so each call names who acts.
+const approveCompanyRequest = withActor(api.approveCompanyRequest);
+const approveRecruiterRequest = withActor(api.approveRecruiterRequest);
+const createPipelineTemplate = withActor(api.createPipelineTemplate);
+const deletePipelineTemplate = withActor(api.deletePipelineTemplate);
+const getAuditLog = withActor(api.getAuditLog);
+const getPipelineTemplates = withActor(api.getPipelineTemplates);
+const updatePipelineTemplate = withActor(api.updatePipelineTemplate);
+const getCompanyRequests = withActor(api.getCompanyRequests);
+const getMyCompany = withActor(api.getMyCompany);
+const getPlatformOverview = withActor(api.getPlatformOverview);
+const getRecruiterRequests = withActor(api.getRecruiterRequests);
+const rejectCompanyRequest = withActor(api.rejectCompanyRequest);
+const rejectRecruiterRequest = withActor(api.rejectRecruiterRequest);
+const requestCompanyChange = withActor(api.requestCompanyChange);
+const setCompanyStatus = withActor(api.setCompanyStatus);
+const updateCompanyProfile = withActor(api.updateCompanyProfile);
 
 const SUPER = "u-super-1";
 const NEHA = "u-admin-1"; // HireLens Labs (co-1)
@@ -107,8 +109,8 @@ describe("company signup → email code → HireLens super-admin", () => {
 
     const outcome = await verifyEmail("kiran@loomcraft.in", await latestCode("kiran@loomcraft.in"));
     expect(outcome).toEqual({ outcome: "awaiting-approval", reviewer: "hirelens", companyName: "Loomcraft Textiles" });
-    expect((await getNotifications(SUPER))[0]).toMatchObject({ kind: "access-requested" });
-    expect((await getOutbox()).some((m) => m.to === "rhea@hirelens.app" && /New company to review/.test(m.subject))).toBe(true);
+    expect((await notificationsOf(SUPER))[0]).toMatchObject({ kind: "access-requested" });
+    expect((outbox()).some((m) => m.to === "rhea@hirelens.app" && /New company to review/.test(m.subject))).toBe(true);
     expect((await refusal(signInWithPassword("kiran@loomcraft.in", "Loom#2026"))).code).toBe("pending-approval");
 
     const req = await companyRequestFor("kiran@loomcraft.in");
@@ -116,7 +118,7 @@ describe("company signup → email code → HireLens super-admin", () => {
     await approveCompanyRequest(SUPER, req.id);
     const kiran = await signInWithPassword("kiran@loomcraft.in", "Loom#2026");
     expect(kiran).toMatchObject({ role: "admin", status: "active", company: "Loomcraft Textiles" });
-    expect((await getOutbox())[0]).toMatchObject({ to: "kiran@loomcraft.in", kind: "request-approved" });
+    expect((outbox())[0]).toMatchObject({ to: "kiran@loomcraft.in", kind: "request-approved" });
   });
 
   it("allows only ONE admin per website", async () => {
@@ -177,7 +179,7 @@ describe("recruiter signup → matched company → email code → THAT company's
     expect((await refusal(signInWithPassword("asha@greenleaf.co.in", "Pooja#2026"))).code).toBe("pending-approval");
 
     await approveCompanyRequest(SUPER, (await companyRequestFor("mohan@greenleaf.co.in")).id);
-    expect((await getNotifications("u-admin-4"))[0].message).toMatch(/1 recruiter is waiting/);
+    expect((await notificationsOf("u-admin-4"))[0].message).toMatch(/1 recruiter is waiting/);
     const [req] = await getRecruiterRequests("u-admin-4");
     await approveRecruiterRequest("u-admin-4", req.id);
     expect((await signInWithPassword("asha@greenleaf.co.in", "Pooja#2026")).company).toBe("GreenLeaf Organics");
@@ -187,7 +189,7 @@ describe("recruiter signup → matched company → email code → THAT company's
     await requestRecruiterAccess(recruiter("asha@greenleaf.co.in", { name: "GreenLeaf Organics", website: "greenleaf.co.in" }));
     await verifyEmail("asha@greenleaf.co.in", await latestCode("asha@greenleaf.co.in"));
     await rejectCompanyRequest(SUPER, (await companyRequestFor("mohan@greenleaf.co.in")).id, "We couldn't reach the company.");
-    expect((await getOutbox()).some((m) => m.to === "asha@greenleaf.co.in" && m.kind === "request-expired")).toBe(true);
+    expect((outbox()).some((m) => m.to === "asha@greenleaf.co.in" && m.kind === "request-expired")).toBe(true);
     await expect(signInWithPassword("asha@greenleaf.co.in", "Pooja#2026")).rejects.toThrow(/Invalid credentials/);
   });
 
@@ -196,8 +198,8 @@ describe("recruiter signup → matched company → email code → THAT company's
     const outcome = await verifyEmail("pooja@threadline.in", await latestCode("pooja@threadline.in"));
     expect(outcome).toMatchObject({ reviewer: "company-admin", companyName: "Threadline Apparel" });
 
-    expect((await getNotifications(RITU))[0]).toMatchObject({ kind: "access-requested" });
-    expect((await getNotifications(NEHA)).some((n) => /Pooja/.test(n.message))).toBe(false);
+    expect((await notificationsOf(RITU))[0]).toMatchObject({ kind: "access-requested" });
+    expect((await notificationsOf(NEHA)).some((n) => /Pooja/.test(n.message))).toBe(false);
     expect((await getRecruiterRequests(NEHA)).some((r) => r.applicant.email === "pooja@threadline.in")).toBe(false);
 
     const [req] = await getRecruiterRequests(RITU);
@@ -213,7 +215,7 @@ describe("recruiter signup → matched company → email code → THAT company's
     await verifyEmail("pooja@threadline.in", await latestCode("pooja@threadline.in"));
     const [req] = await getRecruiterRequests(RITU);
     await rejectRecruiterRequest(RITU, req.id, "You don't work in our HR team.");
-    expect((await getOutbox())[0]).toMatchObject({ to: "pooja@threadline.in", kind: "request-rejected" });
+    expect((outbox())[0]).toMatchObject({ to: "pooja@threadline.in", kind: "request-rejected" });
     expect((await refusal(signInWithPassword("pooja@threadline.in", "Pooja#2026"))).message).toMatch(/HR team/);
   });
 
@@ -247,14 +249,18 @@ describe("expiry (unverified 24 h, unreviewed 5 days)", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(Date.now() + 6 * 24 * HOUR);
     expect(await getRecruiterRequests(NEHA)).toEqual([]);
-    expect((await getOutbox()).some((m) => m.to === "nikhil@hirelens.com" && m.kind === "request-expired")).toBe(true);
+    expect((outbox()).some((m) => m.to === "nikhil@hirelens.com" && m.kind === "request-expired")).toBe(true);
     expect(await fakeAccountStatus("u-rec-7")).toBe("deleted");
   });
 
   it("codes expire and resends are rate-limited", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     await registerCandidate({ firstName: "Neel", surname: "Shah", email: "neel@example.com", mobile: "9876543210", password: "Secret#123", location: "Surat", skills: ["React"] });
-    await expect(sendVerificationCode("neel@example.com")).rejects.toThrow(/just sent/);
+    // Inside the resend wait nothing new is sent — and the answer doesn't say so
+    // (it is the same for an email that doesn't exist).
+    await expect(sendVerificationCode("neel@example.com")).resolves.toEqual({ resendIn: 60 });
+    await expect(sendVerificationCode("nobody@example.com")).resolves.toEqual({ resendIn: 60 });
+    expect(outbox().filter((m) => m.to === "neel@example.com").length).toBe(1);
     const old = await latestCode("neel@example.com");
     vi.setSystemTime(Date.now() + 11 * 60000);
     await expect(verifyEmail("neel@example.com", old)).rejects.toThrow(/expired/);
@@ -268,7 +274,6 @@ describe("expiry (unverified 24 h, unreviewed 5 days)", () => {
 describe("company profile: admin edits; name/website/LinkedIn need HireLens", () => {
   it("saves profile fields at once (audited)", async () => {
     const c = await updateCompanyProfile(RITU, {
-      logoUrl: null,
       size: "51-200",
       industryId: "retail-fashion",
       industryOther: null,
@@ -376,11 +381,28 @@ describe("tenancy: companies never see each other", () => {
     expect((await getPipelineTemplates("u-rec-1")).some((x) => x.id === t.id)).toBe(false);
     expect((await getPipelineTemplates("u-rec-6")).some((x) => x.id === "tpl-co3-crew")).toBe(true);
 
-    await expect(updatePipelineTemplate("u-rec-1", t.id, { name: "Hijack", description: "", stages: ["Applied", "Hired"] })).rejects.toThrow(/can't change/);
+    await expect(updatePipelineTemplate("u-rec-1", t.id, { name: "Hijack", description: "", stages: ["Applied", "Hired"] })).rejects.toThrow(/couldn't find/);
     await expect(updatePipelineTemplate("u-rec-1", "standard", { name: "Mine", description: "", stages: ["Applied", "Hired"] })).rejects.toThrow(/can't change/);
     await expect(deletePipelineTemplate(SUPER, "standard")).rejects.toThrow(/default/);
     await expect(createPipelineTemplate("u-rec-5", { name: "Standard", description: "", stages: ["Applied", "Hired"] })).rejects.toThrow(/already exists/);
     expect((await createPipelineTemplate(SUPER, { name: "Clinic staff", description: "", stages: ["Applied", "Interview", "Hired"] })).scope).toBe("global");
     await expect(getPipelineTemplates("u-cand-1")).rejects.toThrow(/access/);
+  });
+
+  it("notifications are the signed-in user's own: read state is saved, and nobody else's can be touched", async () => {
+    const markRead = withActor(api.markNotificationRead);
+    const markUnread = withActor(api.markNotificationsUnread);
+    const list = withActor(api.getNotifications);
+    const mine = (await list(NEHA)).find((n) => !n.read)!;
+    expect((await list(NEHA)).every((n) => n.userId === NEHA)).toBe(true);
+
+    await expect(markRead(RITU, mine.id)).rejects.toMatchObject({ status: 404 });
+    await expect(markRead(SUPER, mine.id)).rejects.toMatchObject({ status: 404 });
+    expect((await list(NEHA)).find((n) => n.id === mine.id)!.read).toBe(false);
+
+    await markRead(NEHA, mine.id);
+    expect((await list(NEHA)).find((n) => n.id === mine.id)!.read).toBe(true); // still read when loaded again
+    await markUnread(RITU, [mine.id]); // somebody else's Undo changes nothing
+    expect((await list(NEHA)).find((n) => n.id === mine.id)!.read).toBe(true);
   });
 });
