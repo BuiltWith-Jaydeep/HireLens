@@ -4,7 +4,7 @@
 > Part A = engineering do/avoid. Part B = the UI/UX rules (loading, empty, error,
 > forms, etc.) — follow these on **every** page. Companion to [prd.md](prd.md),
 > [architecture.md](architecture.md), [design.md](design.md).
-> **Last updated:** 2026-10-04 (B14: exam results on the server) · 2026-10-04 (B13a + B13b: search rules) · 2026-10-03 (B8: one guard per router, one event one transaction, notification and template rules) · 2026-10-03 (B7: email rules) · 2026-10-03 (B6: upload rules) · 2026-10-03 (B5: server auth rules — guards, company scope, sessions, the gate's hash) · 2026-10-02 (B3: database rules for the server; every file path now names the real location) · 2026-09-30 (multi-company rules — see [signup-and-approval-flow.md](signup-and-approval-flow.md))
+> **Last updated:** 2026-10-04 (UI rules 14–16: Fitts's law, disabled buttons, the six button states; Rule 7.1 rewritten) · 2026-10-04 (B14: exam results on the server) · 2026-10-04 (B13a + B13b: search rules) · 2026-10-03 (B8: one guard per router, one event one transaction, notification and template rules) · 2026-10-03 (B7: email rules) · 2026-10-03 (B6: upload rules) · 2026-10-03 (B5: server auth rules — guards, company scope, sessions, the gate's hash) · 2026-10-02 (B3: database rules for the server; every file path now names the real location) · 2026-09-30 (multi-company rules — see [signup-and-approval-flow.md](signup-and-approval-flow.md))
 
 ---
 
@@ -135,7 +135,7 @@ Pick the right surface for the error's severity and context:
 
 ## Rule 7 — Forms logic
 
-**7.1 — Don't let the user submit until everything is filled out correctly.** Keep the submit button disabled until required fields are valid — **but make it obvious what's missing.** A greyed-out button with no explanation is the worst version. Show which fields still need attention (inline hints, a "2 fields remaining" note, or highlighting the incomplete fields).
+**7.1 — Keep the submit button clickable, and make it obvious what's missing.** Don't disable submit just because a required field is empty or wrong — after a long form, a greyed-out button with no explanation leaves the user thinking they already filled everything. When they submit with missing or invalid info: show a clear message, highlight the fields that need attention, and **take them straight to the first one** (scroll + focus) so they never hunt for it. Nothing is sent until the form is valid. (See Rule 15 for when a disabled button is right.)
 
 **7.2 — Validate inline, live.** Nothing is more frustrating than filling out a whole form and only learning at submit that something's wrong. Validate each field as the user interacts (on blur / on change), showing errors and successes dynamically. (RHF + Zod + `@hookform/resolvers/zod` gives this for free.)
 
@@ -216,6 +216,40 @@ Build a shared `<StateWrapper>` that takes the query's `isLoading / isError / da
 - **Mock API must simulate latency and failures** during the frontend phase so all four states are actually built and testable before a real backend exists.
 - Later (backend): the API returns **safe, human-readable error messages** with proper HTTP status codes — never raw DB errors — and the frontend maps status → message + action.
 
+## Rule 14 — Fitts's law (make targets easy to hit)
+
+**Larger targets, and targets closer to where the finger or cursor already is, are faster and easier to select.** That is why navigation sits at the bottom on a phone — it's where the thumb already rests.
+
+- **The tappable area can be bigger than what you see.** A button or icon doesn't have to *look* bigger — give it invisible padding around it that is also clickable, so the area that responds to a tap is a little larger than the icon.
+- **Make the label clickable too.** For a checkbox (or radio, or switch), a tap on the label does the same as a tap on the box.
+- **A scroll is not a tap.** A larger tappable area must never fire while the user is scrolling or dragging across it — the action runs only on a real tap or click.
+
+## Rule 15 — Disabled buttons (use them sparingly)
+
+A disabled button says "this can't be pressed right now, for some reason." It is not always the best UX:
+
+- **It hides the reason.** The user can't tell *what* is missing — after a long form they may think everything is already filled.
+- **It is an accessibility problem.** A disabled button is skipped when someone navigates with the keyboard or a screen reader, so they may never learn it exists.
+
+So for a form with missing info, don't disable submit — let the click happen and follow Rule 7.1 (clear message, highlight the fields, jump to the first one).
+
+**That doesn't make a disabled button always wrong.** Use it when the action truly isn't available, and then make the reason visible next to it.
+
+## Rule 16 — The six states of a button
+
+Every button is designed for all six:
+
+| # | State | What it tells the user |
+|---|---|---|
+| 1 | **Default** | It looks like it can be pressed. |
+| 2 | **Hover** | The cursor is over it — a slight visual change, usually the colour or the outline. Desktop only: a phone has no cursor, so never put meaning in hover alone. |
+| 3 | **Focus** | A clear outline shows which button you are on. Essential for anyone navigating with the keyboard or a screen reader — never remove it. |
+| 4 | **Pressed** | Feedback that the tap did something: on desktop the button darkens or animates; on a phone a ripple or a small haptic buzz. |
+| 5 | **Loading** | Starts right after pressed: "you clicked, I'm working on it in the background." Put the loader **inside the button** — the user is already looking there, and it doesn't disrupt the page like a full-page loader. |
+| 6 | **Disabled** | The button isn't available and looks like something that can't be pressed (Rule 15). |
+
+- **A button with zero feedback gets pressed again and again** — pressed and loading states are what stop that.
+
 ---
 
 ## Quick per-page checklist (paste this into every new page)
@@ -227,7 +261,9 @@ Build a shared `<StateWrapper>` that takes the query's `isLoading / isError / da
 - [ ] Empty state (Rule 3/4/5 — helpful, not blank).
 - [ ] Error state with what/why/action + retry (Rule 6/9).
 - [ ] Section-level graceful degradation (Rule 1) if the page has multiple data sections.
-- [ ] Forms: disabled-until-valid + obvious missing fields, inline live validation, prefill, char count where relevant, forgiving formatting (Rule 7).
+- [ ] Forms: submit stays clickable and a submit with missing info shows a message, highlights the fields and jumps to the first one; inline live validation, prefill, char count where relevant, forgiving formatting (Rule 7).
+- [ ] Tap targets: tappable area larger than the icon, labels clickable, a scroll never triggers a tap (Rule 14).
+- [ ] Buttons: all six states — default, hover, focus, pressed, loading (loader inside the button), disabled only when truly unavailable (Rules 15/16).
 - [ ] Glassmorphism styling per [design.md](design.md); role accent applied.
 - [ ] Role protection correct (right layout/route).
 - [ ] Scores/notes hidden from candidates; stage names come from the job's own pipeline.
