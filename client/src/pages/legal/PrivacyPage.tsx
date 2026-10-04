@@ -71,6 +71,11 @@ export default function PrivacyPage() {
             sent the same way. The text read from your resume is also kept, so that a recruiter can find a word that is in
             it; it is deleted when the resume is. Suggested roles never show a score.
           </li>
+          <li>
+            To import exam results — a recruiter of a company you applied to may upload the result sheet of an exam you
+            took there. A scanned sheet is read by Google Gemini (your name, email and marks as written on it). The
+            uploaded file is deleted when the job closes; you are never shown another candidate's result.
+          </li>
           <li>To prevent fraud and misuse, and to meet legal duties.</li>
         </ul>
       ),

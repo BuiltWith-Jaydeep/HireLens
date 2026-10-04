@@ -30,7 +30,7 @@ const DAMAGED = refuse("This PDF is damaged and can't be opened.", "Export your 
 
 const name = (dict: PDFDict, key: string) => dict.get(PDFName.of(key))?.toString();
 
-function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
+export function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(() => reject(new Error("timeout")), ms);
@@ -50,7 +50,7 @@ export async function pdfText(bytes: Uint8Array): Promise<string> {
 }
 
 /** Scripts, launch actions and files attached inside the PDF. */
-function hasActiveContent(doc: PDFDocument): boolean {
+export function hasActiveContent(doc: PDFDocument): boolean {
   for (const [, object] of doc.context.enumerateIndirectObjects()) {
     const dict = object instanceof PDFDict ? object : object instanceof PDFRawStream ? object.dict : undefined;
     if (!dict) continue;
@@ -70,7 +70,7 @@ function hasActiveContent(doc: PDFDocument): boolean {
 const isImage = (object: unknown): object is PDFRawStream =>
   object instanceof PDFRawStream && name(object.dict, "Subtype") === "/Image";
 
-function hasPictures(doc: PDFDocument): boolean {
+export function hasPictures(doc: PDFDocument): boolean {
   for (const [, object] of doc.context.enumerateIndirectObjects()) if (isImage(object)) return true;
   return false;
 }

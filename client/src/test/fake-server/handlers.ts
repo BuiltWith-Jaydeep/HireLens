@@ -59,6 +59,7 @@ import {
   fakeUpdateJob,
 } from "./jobs";
 import { fakeGetJobPipelineAnalytics, fakeGetOrgAnalytics, fakeGetRecruiterAnalytics } from "./analytics";
+import { fakeCommitExamImport, fakeGetExamImports, fakeGetExamResults, fakeReadExamPdf, fakeRemoveExamImport } from "./exams";
 import { respond } from "./respond";
 import {
   fakeRecommendedJobs,
@@ -402,7 +403,25 @@ export const analyticsHandlers: HttpHandler[] = [
   http.get(`${API}/analytics/jobs/:id`, ({ params }) => respond(() => fakeGetJobPipelineAnalytics(me(), idOf(params)))),
   http.get(`${API}/analytics/org`, () => respond(() => fakeGetOrgAnalytics(me()))),
 ];
-export const examHandlers: HttpHandler[] = []; // B14
+// B14 — exam results, their imports and reading an exam PDF.
+export const examHandlers: HttpHandler[] = [
+  http.get(`${API}/jobs/:id/exam-results`, ({ params }) => respond(() => fakeGetExamResults(me(), idOf(params)))),
+  http.get(`${API}/jobs/:id/exam-imports`, ({ params }) => respond(() => fakeGetExamImports(me(), idOf(params)))),
+  http.post(`${API}/jobs/:id/stages/:stageId/exam-imports`, async ({ params, request }) => {
+    const body = await anyBodyOf(request);
+    return respond(
+      () => fakeCommitExamImport(me(), idOf(params), String(params.stageId), body as Parameters<typeof fakeCommitExamImport>[3]),
+      201
+    );
+  }),
+  http.delete(`${API}/jobs/:id/exam-imports/:importId`, ({ params }) =>
+    respond(() => fakeRemoveExamImport(me(), idOf(params), String(params.importId)))
+  ),
+  http.post(`${API}/exam-text`, async ({ request }) => {
+    const { key } = await bodyOf(request);
+    return respond(() => fakeReadExamPdf(me(), key));
+  }),
+];
 
 export const handlers: HttpHandler[] = [
   ...authHandlers,

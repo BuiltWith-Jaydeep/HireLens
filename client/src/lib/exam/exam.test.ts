@@ -8,7 +8,7 @@ import { categorize, defaultExamConfig, passFail, resolveScore, validateExamConf
 import { matchRows, type MatchCandidate } from "@shared/exam/matching";
 import { buildPreview, tableFromSheet } from "@shared/exam/preview";
 import { checkEligibility } from "@shared/exam/eligibility";
-import { parseTextTable, simulateExtraction } from "./mockOcr";
+import { parseTextTable } from "@shared/exam/textTable";
 import type { Application, ExamConfig, PipelineStage } from "@shared/types";
 
 const cfg = (over: Partial<ExamConfig> = {}): ExamConfig => ({ ...defaultExamConfig(), ...over });
@@ -273,26 +273,37 @@ describe("preview", () => {
   });
 });
 
-// ------------------------------------------------------ simulated OCR ---
+// ------------------------------------------------- PDF text and OCR text ---
 
-describe("simulated OCR / PDF text (scenario 11)", () => {
-  const roster = [
-    { name: "Priya Sharma", email: "priya@example.com" },
-    { name: "Rohan Mehta", email: "rohan@example.com" },
-    { name: "Ananya Rao", email: "ananya@example.com" },
-  ];
-  it("produces text that goes through the same table/mapping flow", () => {
-    const rows = parseTextTable(simulateExtraction("pdf-text", { name: "r.pdf", size: 1000 }, roster, 50));
+describe("text read from a PDF (scenario 11)", () => {
+  // What the server hands back: a PDF's own text, and what OCR typically does
+  // to a scan — an upper-cased name, a dropped email, a digit read as a letter,
+  // a row nobody can read.
+  const PDF_TEXT = [
+    "Exam Result Sheet",
+    "",
+    "Candidate Name | Email | Marks Obtained | Total Marks",
+    "Priya Sharma | priya@example.com | 45 | 50",
+    "Rohan Mehta | rohan@example.com | 30 | 50",
+    "Ananya Rao | ananya@example.com | 21 | 50",
+  ].join("\n");
+  const OCR_TEXT = [
+    "Candidate Name | Email | Marks Obtained | Total Marks",
+    "  PRIYA SHARMA  | priya@example.com | 45 | 50",
+    "Rohan Mehta | | 30 | 50",
+    "Ananya Rao | ananya@example.com | 2O | 50",
+    "R@hu1 K. | | 41 | 50",
+  ].join("\n");
+  it("goes through the same table/mapping flow as a spreadsheet", () => {
+    const rows = parseTextTable(PDF_TEXT);
     const table = tableFromSheet({ name: "t", rows, rowNumbers: rows.map((_, i) => i + 1) });
     const d = detectMapping(table.headers);
     expect(validateMapping(d.mapping, { maxMarks: 50, headers: table.headers }).filter((i) => i.level === "error")).toEqual([]);
     expect(table.rows).toHaveLength(3);
   });
 
-  it("OCR output is deterministic and carries noise that validation catches", () => {
-    const a = simulateExtraction("ocr", { name: "scan.pdf", size: 5000 }, roster, 50);
-    expect(simulateExtraction("ocr", { name: "scan.pdf", size: 5000 }, roster, 50)).toBe(a);
-    const rows = parseTextTable(a);
+  it("OCR misreads are caught by validation, never silently fixed", () => {
+    const rows = parseTextTable(OCR_TEXT);
     const table = tableFromSheet({ name: "t", rows, rowNumbers: rows.map((_, i) => i + 1) });
     const parsed = parseRows(table.rows, detectMapping(table.headers).mapping, table.rowNumbers);
     expect(parsed.some((r) => r.errors.some((e) => /isn't a number/.test(e)))).toBe(true);

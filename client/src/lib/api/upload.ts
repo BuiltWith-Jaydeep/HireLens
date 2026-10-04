@@ -18,6 +18,7 @@ import {
   declaredType,
   logoProblem,
   resumeProblem,
+  uploadProblem,
   type ConfirmResult,
   type PresignResult,
   type ResumeWarning,
@@ -106,7 +107,7 @@ export async function uploadFile(
   onProgress: (percent: number) => void,
   signal?: AbortSignal
 ): Promise<UploadOutcome> {
-  const problem = kind === "resume" ? resumeProblem(file) : logoProblem(file);
+  const problem = uploadProblem(kind, file);
   if (problem) throw new ApiError(problem, 400);
 
   onProgress(0);
@@ -126,6 +127,15 @@ export const uploadResume = (file: File, onProgress: (percent: number) => void, 
 
 export const uploadLogo = (file: File, onProgress: (percent: number) => void, signal?: AbortSignal) =>
   uploadFile("logo", file, onProgress, signal);
+
+/** An exam results file (B14): uploaded and checked by its content. Returns the
+ *  temporary key the import (or the PDF reader) is given. */
+export async function uploadExamFile(file: File, onProgress: (percent: number) => void, signal?: AbortSignal): Promise<string> {
+  const outcome = await uploadFile("exam", file, onProgress, signal);
+  // An exam file has no "upload anyway?" question: it is accepted or refused.
+  if (outcome.status !== "ok") throw new ApiError("We couldn't keep that file.", 409, "Choose the file again.");
+  return outcome.file.key;
+}
 
 /** "Upload anyway": keep a file the server had a doubt about. */
 export async function acceptUpload(key: string): Promise<UploadedFile> {

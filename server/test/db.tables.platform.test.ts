@@ -435,12 +435,12 @@ describe("the database as a whole", () => {
     for (const [name, values] of pairs) expect(db[name], name).toEqual([...values]);
   }, T);
 
-  test("69 CHECK constraints and 7 partial unique indexes are in place", async () => {
+  test("70 CHECK constraints and 7 partial unique indexes are in place", async () => {
     const [checks] = await prisma.$queryRaw<{ n: number }[]>`
       SELECT count(*)::int AS n FROM pg_constraint WHERE contype = 'c' AND connamespace = 'public'::regnamespace`;
     const [partial] = await prisma.$queryRaw<{ n: number }[]>`
       SELECT count(*)::int AS n FROM pg_indexes WHERE schemaname = 'public' AND indexdef LIKE '%WHERE%'`;
-    expect([checks?.n, partial?.n]).toEqual([69, 7]);
+    expect([checks?.n, partial?.n]).toEqual([70, 7]);
   }, T);
 
   test("dates keep their exact instant across time zones", async () => {

@@ -9,6 +9,7 @@ import { analyticsRouter } from "./analytics.js";
 import { applicationsRouter, evaluationsRouter } from "./applications.js";
 import { auditRouter } from "./audit.js";
 import { authRouter } from "./auth.js";
+import { examTextRouter } from "./exams.js";
 import { filesRouter } from "./files.js";
 import { healthRouter } from "./health.js";
 import { jobsRouter } from "./jobs.js";
@@ -51,6 +52,7 @@ export function createApiRouter(): Router {
   api.use("/jobs", jobsRouter);
   api.use("/applications", applicationsRouter);
   api.use("/evaluations", evaluationsRouter);
+  api.use("/exam-text", examTextRouter);
   api.use("/analytics", analyticsRouter);
   api.use("/search", searchRouter);
   return api;

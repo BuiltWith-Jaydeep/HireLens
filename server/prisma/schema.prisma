@@ -121,6 +121,8 @@ enum TemplateScope {
 enum UploadKind {
   resume
   logo
+  /// An exam results file a recruiter imports (B14).
+  exam
 }
 
 /// A doubt the upload checks had, which the candidate chose to ignore (B6).
@@ -671,6 +673,11 @@ model ExamImport {
   excluded     Int
   invalid      Int
   importedById String
+  /// The imported file in storage (exams/…) — null once the job is closed and
+  /// the file was deleted, and for rows older than B14.
+  fileKey      String?    @unique
+  /// SHA-256 of the file as it was uploaded: the same file is recognised again.
+  fileSha256   String?
   createdAt    DateTime   @default(now()) @db.Timestamptz(3)
 
   job        Job           @relation(fields: [jobId], references: [id], onDelete: Restrict)

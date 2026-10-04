@@ -33,7 +33,7 @@ import type * as Db from "../generated/prisma/enums.js";
 
 /** Values with no shared type yet (server-only columns). */
 export type EmailStatus = "logged" | "queued" | "sent" | "failed";
-export type UploadKind = "resume" | "logo";
+export type UploadKind = "resume" | "logo" | "exam";
 export type PassFail = "pass" | "fail";
 
 export interface EnumMap<Api extends string, Prisma extends string> {
@@ -114,7 +114,7 @@ const auditTargetType = {
 } as const satisfies Record<AuditEntry["targetType"], Db.AuditTargetType>;
 const emailStatus = { logged: "logged", queued: "queued", sent: "sent", failed: "failed" } as const satisfies Record<EmailStatus, Db.EmailStatus>;
 const templateScope = { global: "global", company: "company" } as const satisfies Record<TemplateScope, Db.TemplateScope>;
-const uploadKind = { resume: "resume", logo: "logo" } as const satisfies Record<UploadKind, Db.UploadKind>;
+const uploadKind = { resume: "resume", logo: "logo", exam: "exam" } as const satisfies Record<UploadKind, Db.UploadKind>;
 const resumeWarning = {
   scanned: "scanned",
   "not-resume": "not_resume",

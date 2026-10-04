@@ -14,8 +14,9 @@ import { db } from "../lib/api/store";
 import { fakeGetApplications, fakeGetEvaluations } from "./fake-server/applications";
 import { fakeGetJob } from "./fake-server/jobs";
 import { fakeSession, setFakeSession } from "./fake-server/session";
+import { fakeCheckedUpload } from "./fake-server/uploads";
 import type { CloseChoice } from "@shared/pipeline";
-import type { Job, JobInput, StageMoves } from "@shared/types";
+import type { ExamImportInput, Job, JobInput, StageMoves } from "@shared/types";
 
 /** Run one call as this user (null = a guest), then restore the session. */
 async function as<T>(actorId: string | null, run: () => Promise<T>): Promise<T> {
@@ -115,3 +116,15 @@ export const getEvaluations = async (applicationId: string) => fakeGetEvaluation
 
 export const addEvaluation = (input: { applicationId: string; score: number; note: string }, recruiterId: string) =>
   as(recruiterId, () => api.addEvaluation(input));
+
+// ------------------------------------------------------------------ exams ---
+
+/** A confirmed import as `recruiterId`, with a checked upload standing for the file. */
+export const commitExamImport = (input: Omit<ExamImportInput, "fileKey">, recruiterId: string) =>
+  as(recruiterId, () => api.commitExamImport({ ...input, fileKey: fakeCheckedUpload(recruiterId, "exam", input.fileName) }));
+
+/** Read as the job's owner. */
+export const getExamResults = (jobId: string) => as(ownerOfJob(jobId), () => api.getExamResults(jobId));
+export const getExamImports = (jobId: string) => as(ownerOfJob(jobId), () => api.getExamImports(jobId));
+export const removeExamImport = (jobId: string, importId: string, recruiterId: string) =>
+  as(recruiterId, () => api.removeExamImport(jobId, importId));

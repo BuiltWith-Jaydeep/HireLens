@@ -8,11 +8,13 @@
 
 import { z } from "zod";
 
-export type UploadKind = "resume" | "logo";
+export type UploadKind = "resume" | "logo" | "exam";
 
 export const MAX_RESUME_BYTES = 5 * 1024 * 1024;
 export const MAX_RESUME_PAGES = 5;
 export const MAX_LOGO_BYTES = 1024 * 1024;
+/** An exam results file (Excel, CSV or PDF) a recruiter imports (B14). */
+export const MAX_EXAM_BYTES = 10 * 1024 * 1024;
 /** A display name longer than this is cut, not refused. */
 export const MAX_FILE_NAME = 120;
 
@@ -21,6 +23,14 @@ export const LOGO_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;
 
 const RESUME_EXT = [".pdf"];
 const LOGO_EXT = [".png", ".jpg", ".jpeg", ".webp"];
+
+/** What an exam results file is declared as — always from its extension. */
+export const EXAM_TYPE_BY_EXT: Record<string, string> = {
+  ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  ".xls": "application/vnd.ms-excel",
+  ".csv": "text/csv",
+  ".pdf": "application/pdf",
+};
 
 const LOGO_TYPE_BY_EXT: Record<string, (typeof LOGO_TYPES)[number]> = {
   ".png": "image/png",
@@ -61,12 +71,24 @@ export function logoProblem(file: FileMeta): string | null {
   return null;
 }
 
+/** Why this file can't be imported as exam results, or null when it can.
+ *  Checked before anything is read, so the recruiter learns immediately. */
+export function examFileProblem(file: Pick<FileMeta, "name" | "size">): string | null {
+  if (!EXAM_TYPE_BY_EXT[extOf(file.name)]) {
+    return "That file type isn't supported. Upload an Excel (.xlsx, .xls), CSV or PDF export — a photo of a result sheet must be saved as a PDF first.";
+  }
+  if (file.size <= 0) return "That file is empty. Export the results again and upload the new file.";
+  if (file.size > MAX_EXAM_BYTES) return `That file is ${megabytes(file.size)} MB — the limit is 10 MB.`;
+  return null;
+}
+
 export const uploadProblem = (kind: UploadKind, file: FileMeta) =>
-  kind === "resume" ? resumeProblem(file) : logoProblem(file);
+  kind === "resume" ? resumeProblem(file) : kind === "logo" ? logoProblem(file) : examFileProblem(file);
 
 /** The type to declare for an upload: what the browser reported, else the extension's. */
 export function declaredType(kind: UploadKind, file: Pick<FileMeta, "name" | "type">): string {
   if (kind === "resume") return "application/pdf";
+  if (kind === "exam") return EXAM_TYPE_BY_EXT[extOf(file.name)] ?? file.type;
   if ((LOGO_TYPES as readonly string[]).includes(file.type)) return file.type;
   return LOGO_TYPE_BY_EXT[extOf(file.name)] ?? file.type;
 }
@@ -85,7 +107,7 @@ export function displayFileName(name: string): string {
 /** POST /api/uploads/presign */
 export const presignSchema = z
   .object({
-    kind: z.enum(["resume", "logo"], { error: "Choose what you are uploading." }),
+    kind: z.enum(["resume", "logo", "exam"], { error: "Choose what you are uploading." }),
     fileName: z.string({ error: "The file needs a name." }).max(1000, "That file name is too long."),
     contentType: z.string({ error: "The file's type is missing." }).max(100),
     size: z.number({ error: "The file's size is missing." }).int("The file's size isn't valid."),

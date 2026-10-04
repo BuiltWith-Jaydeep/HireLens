@@ -32,6 +32,8 @@ export type AuditAction =
   | "job.close-requested"
   | "job.close-withdrawn"
   | "job.closed"
+  | "exam.imported"
+  | "exam.import-removed"
   | "request.expired"
   | "industry.added"
   | "industry.updated"

@@ -14,6 +14,8 @@
 //     NOTIFICATION_KEEP_DAYS → deleted. An unread one is never deleted;
 //   • (daily run only) resumes and applications that were saved without an AI
 //     score get one (B13), and old AI day counters are removed;
+//   • (daily run only) exam files of closed jobs that the close itself didn't
+//     manage to delete (B14);
 //   • (daily run only) jobs and resumes that have no numbers for search by
 //     meaning get them, and searches nobody repeated in 30 days are forgotten (B13b).
 import type { AccessRequest } from "../generated/prisma/client.js";
@@ -24,6 +26,7 @@ import { prisma } from "../lib/db.js";
 import { sendEmail } from "../lib/email.js";
 import { getSettings } from "../lib/settings.js";
 import { storage } from "../lib/storage.js";
+import { sweepExamFiles } from "./exams.js";
 import { fillEmbeddings, fillResumeTexts, sweepEmbeddings, type FillResult } from "./embeddings.js";
 import { retryScores } from "./scoring.js";
 
@@ -149,6 +152,7 @@ export async function sweepExpired(options: { uploads?: boolean } = {}): Promise
   if (options.uploads) await sweepAiCounters(now);
   const uploads = options.uploads ? await sweepUploads() : 0;
   const notifications = options.uploads ? await sweepNotifications(now) : 0;
+  if (options.uploads) await sweepExamFiles();
   const scored = options.uploads ? await retryScores(now) : { resumes: 0, applications: 0 };
   // After the scores: a scanned resume is found through the summary just written.
   if (options.uploads) await sweepEmbeddings(now);

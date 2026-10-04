@@ -5,7 +5,8 @@
 //
 // Stand-in for the server's content check: a PDF under MIN_READABLE_BYTES is
 // treated as a scan (a "warning"), like the old mock treated it as unreadable.
-// A file whose name contains "refuse-me" is refused, to drive the error path.
+// A file whose name contains "refuse-me" is refused, to drive the error path;
+// an exam file named "locked" is refused as password-protected.
 
 import type { CandidateProfile, ResumeFile } from "@shared/types";
 import { MIN_READABLE_BYTES, scoreResumeGeneral } from "@shared/scoring";
@@ -21,6 +22,7 @@ import {
 import { ApiError, nextId } from "../../lib/api/client";
 import type { ProfileInput } from "../../lib/api/users";
 import { db } from "../../lib/api/store";
+import { fakeExamFileUrl } from "./exams";
 
 /** Where the fake bucket lives (an MSW handler answers its PUTs). */
 export const FAKE_STORAGE = "http://storage.test";
@@ -47,7 +49,10 @@ export function fakePresign(
   ownerId: string | null,
   body: { kind?: string; fileName?: string; contentType?: string; size?: number }
 ): PresignResult {
-  const kind = body.kind === "logo" ? "logo" : "resume";
+  const kind: UploadKind = body.kind === "logo" ? "logo" : body.kind === "exam" ? "exam" : "resume";
+  if (kind === "exam" && db.users.find((u) => u.id === ownerId)?.role !== "recruiter") {
+    throw new ApiError("Only a recruiter can upload exam results.", 403, "Sign in as the job's owner.");
+  }
   const problem = uploadProblem(kind, { name: body.fileName ?? "", type: body.contentType ?? "", size: Number(body.size) });
   if (problem) throw new ApiError(problem, 400);
   const key = `tmp/${nextId("upl").replace(/[^a-z0-9]/g, "").padEnd(32, "0")}`;
@@ -74,6 +79,10 @@ function findUpload(key: string, actorId: string | null): FakeUpload {
 
 export function fakeConfirm(actorId: string | null, key: string, acceptWarning?: boolean): ConfirmResult {
   const upload = findUpload(key, actorId);
+  if (upload.kind === "exam" && upload.fileName.includes("locked")) {
+    uploads.delete(key);
+    throw new ApiError("This PDF is password-protected.", 422, "Remove the password and upload it again.");
+  }
   if (upload.fileName.includes("refuse-me")) {
     uploads.delete(key);
     throw new ApiError("This PDF is damaged and can't be opened.", 422, "Export your resume again and upload the new file.");
@@ -95,6 +104,21 @@ export function fakeClaimUpload(key: string, kind: UploadKind, ownerId: string |
   if (!upload.confirmed) throw new ApiError("That file hasn't been checked yet.", 400, "Upload it again.");
   upload.claimed = true;
   return { fileName: upload.fileName, sizeBytes: upload.sizeBytes };
+}
+
+/** The name of a checked upload its owner may still attach (B14: an exam file). */
+export function fakeUploadName(key: string, kind: UploadKind, ownerId: string): string {
+  const upload = findUpload(key, ownerId);
+  if (upload.kind !== kind || upload.ownerId !== ownerId) throw new ApiError("We couldn't find that upload.", 404, "Choose the file again.");
+  if (!upload.confirmed) throw new ApiError("That file hasn't been checked yet.", 400, "Upload it again.");
+  return upload.fileName;
+}
+
+/** A checked upload made directly — for a test that doesn't go through the picker. */
+export function fakeCheckedUpload(ownerId: string, kind: UploadKind, fileName: string): string {
+  const { key } = fakePresign(ownerId, { kind, fileName, contentType: "", size: 1000 });
+  fakeConfirm(ownerId, key, true);
+  return key;
 }
 
 /** A signup (B7) claims the guest upload made on its page. */
@@ -186,6 +210,8 @@ export function fakeRescore(userId: string): ResumeFile {
 
 /** GET /api/files/<key>?as=json — the owner, or the recruiter/admin of a job it was sent to. */
 export function fakeFileUrl(actorId: string, key: string, download: boolean): { url: string } {
+  const exam = fakeExamFileUrl(actorId, key);
+  if (exam) return exam;
   const own = db.profiles.some((p) => p.userId === actorId && p.resume?.key === key);
   const actor = db.users.find((u) => u.id === actorId);
   const viaApplication = db.applications.some((a) => {

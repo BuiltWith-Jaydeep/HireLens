@@ -46,6 +46,7 @@ import { newId } from "../lib/ids.js";
 import { notify, notifyMany } from "../lib/notify.js";
 import type { Actor } from "../middleware/requireAuth.js";
 import { embedJobLater } from "./embeddings.js";
+import { deleteExamFilesLater } from "./exams.js";
 import { companyAdminIds, jobInclude, lockJob, stageIdOf, syncCapacity, toApiJob, toPipeline, type JobRow } from "./hiring.js";
 import { companyIdOf } from "./views.js";
 
@@ -593,6 +594,8 @@ export async function finalizeJobClose(actor: Actor, id: string, body: JobCloseB
       summary: `Closed the job "${job.title}": ${plan.keep.length} confirmed, ${plural(rejected, "applicant")} rejected.`,
     });
   }, LONG_TX);
+  // The imported exam files go with the close; the results stay (owner decision 2026-10-04).
+  deleteExamFilesLater(id);
   return loadJob(id);
 }
 

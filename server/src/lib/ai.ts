@@ -30,6 +30,8 @@ export interface AiRequest {
   schema: Record<string, unknown>;
   /** Give up at this moment (ms since epoch); default: AI_TIMEOUT_MS from now. */
   deadline?: number;
+  /** The longest answer to accept; default AI_MAX_OUTPUT_TOKENS (a table read from a PDF needs more). */
+  maxOutputTokens?: number;
 }
 
 export type AiProvider = "gemini" | "groq";
@@ -57,6 +59,7 @@ export type AiTransport = (call: AiCall) => Promise<AiResponse>;
 export const AI_TIMEOUT_MS = 12_000;
 /** Keys of one provider tried for one request before it moves on. */
 export const AI_KEYS_PER_REQUEST = 3;
+const AI_MAX_OUTPUT_TOKENS = 1200;
 const MINUTE = 60_000;
 const SERVER_ERROR_REST_MS = 30_000;
 const REFUSED_REST_MS = 24 * 60 * MINUTE;
@@ -212,7 +215,7 @@ function geminiBody(request: AiRequest): unknown {
         ),
       },
     ],
-    generationConfig: { responseMimeType: "application/json", responseSchema: request.schema, temperature: 0.2, maxOutputTokens: 1200 },
+    generationConfig: { responseMimeType: "application/json", responseSchema: request.schema, temperature: 0.2, maxOutputTokens: request.maxOutputTokens ?? AI_MAX_OUTPUT_TOKENS },
   };
 }
 
@@ -276,7 +279,8 @@ export async function askAi(request: AiRequest): Promise<unknown> {
         // Any other refusal is about the request itself — this provider's other keys would say the same.
         if (errorCode(res.body) !== "json_validate_failed") tried[key.provider] = AI_KEYS_PER_REQUEST;
       }
-    }    await count(dayRow(day, "failures"));
+    }
+    await count(dayRow(day, "failures"));
     return null;
   } catch (err) {
     console.error(`[ai] ${request.feature} was not asked: ${err instanceof Error ? err.name : "unknown error"}`);

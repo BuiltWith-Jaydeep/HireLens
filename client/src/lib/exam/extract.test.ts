@@ -1,11 +1,15 @@
 // File inspection + extraction on REAL spreadsheet bytes (built with SheetJS
-// in the test), and PDF routing: text layer vs scanned vs invalid.
+// in the test), and PDFs: uploaded and read by the (fake) server.
 
 import { describe, expect, it } from "vitest";
 import * as XLSX from "xlsx";
 import { ExamFileError, extractExamFile, validateExamFile } from "./extract";
+import { db } from "../api/store";
+import { setFakeSession } from "../../test/fake-server/session";
 
-const opts = { roster: [{ name: "Priya Sharma", email: "priya@example.com" }], maxMarks: 50 };
+const opts = {};
+/** A PDF is uploaded, so somebody must be signed in: the recruiter Amit. */
+const asRecruiter = () => setFakeSession(db.users.find((u) => u.id === "u-rec-1") ?? null);
 
 function workbook(sheets: Record<string, unknown[][]>, bookType: "xlsx" | "xls"): ArrayBuffer {
   const wb = XLSX.utils.book_new();
@@ -24,7 +28,7 @@ describe("structured files (scenario 6) — no OCR", () => {
       "xlsx"
     );
     const out = await extractExamFile(file(bytes, "results.xlsx"), opts);
-    expect(out).toMatchObject({ source: "excel", simulated: false });
+    expect(out).toMatchObject({ source: "excel", fileKey: null });
     expect(out.sheets.map((s) => s.name)).toEqual(["Results", "Summary"]);
     expect(out.sheets[0].rows[2]).toEqual(["Priya Sharma", "45"]);
     expect(out.sheets[0].rowNumbers).toEqual([1, 3, 4, 5]); // the blank row 2 is skipped, numbering kept
@@ -38,7 +42,7 @@ describe("structured files (scenario 6) — no OCR", () => {
 
   it("reads UTF-8 CSV with a BOM", async () => {
     const out = await extractExamFile(file("﻿Name,Marks\nZoë Das,40\n", "r.csv"), opts);
-    expect(out).toMatchObject({ source: "csv", simulated: false });
+    expect(out).toMatchObject({ source: "csv", fileKey: null });
     expect(out.sheets[0].rows).toEqual([["Name", "Marks"], ["Zoë Das", "40"]]);
   });
 });
@@ -55,18 +59,28 @@ describe("bad files get a clear message", () => {
   it("a damaged .xlsx", () => fails(file(new Uint8Array([0x50, 0x4b, 3, 4, 1, 2, 3, 4]), "broken.xlsx")));
   it("a workbook with no data", () => fails(file(workbook({ S: [] }, "xlsx"), "blank.xlsx")));
   it("a renamed non-PDF", () => fails(file("hello", "results.pdf")));
-  it("an encrypted PDF", () => fails(file("%PDF-1.4\n1 0 obj << /Encrypt 2 0 R >> endobj", "locked.pdf")));
+  it("an encrypted PDF is refused by the server, with its message", async () => {
+    asRecruiter();
+    await expect(extractExamFile(file("%PDF-1.4\n1 0 obj << /Encrypt 2 0 R >> endobj", "locked.pdf"), opts)).rejects.toThrow(/password-protected/);
+  });
 });
 
-describe("PDF → simulated text extraction or OCR (scenario 11)", () => {
-  it("a PDF with a text layer is extracted without OCR", async () => {
+describe("a PDF is uploaded and read on the server (scenario 11)", () => {
+  it("a PDF with a text layer comes back as its own text, with the upload it was read from", async () => {
+    asRecruiter();
     const out = await extractExamFile(file("%PDF-1.4\n<< /Type /Font /Subtype /Type1 >>", "digital.pdf"), opts);
-    expect(out).toMatchObject({ source: "pdf-text", simulated: true });
-    expect(out.notice).toMatch(/SIMULATED/);
+    expect(out.source).toBe("pdf-text");
+    expect(out.fileKey).toMatch(/^tmp\//);
+    expect(out.notice).toMatch(/no OCR needed/);
   });
-  it("an image-only PDF goes to OCR", async () => {
+  it("a scanned PDF comes back as OCR text", async () => {
+    asRecruiter();
     const out = await extractExamFile(file("%PDF-1.4\n<< /Type /XObject /Subtype /Image >>", "scan.pdf"), opts);
     expect(out.source).toBe("ocr");
     expect(out.sheets[0].rows.some((r) => r.includes("Candidate Name"))).toBe(true);
+  });
+  it("a busy reader's message reaches the recruiter", async () => {
+    asRecruiter();
+    await expect(extractExamFile(file("%PDF-1.4", "busy.pdf"), opts)).rejects.toThrow(/OCR reader is busy/);
   });
 });
