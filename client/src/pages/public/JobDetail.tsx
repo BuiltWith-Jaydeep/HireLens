@@ -6,6 +6,8 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useJob } from "../../hooks/useJobs";
+import { useSimilarJobs } from "../../hooks/useSearch";
+import { JobCard } from "../../components/shared/JobCard";
 import { useMyApplications } from "../../hooks/useApplications";
 import { useSessionStore } from "../../stores/sessionStore";
 import { ApplyModal } from "../../features/apply/ApplyModal";
@@ -34,6 +36,9 @@ export default function JobDetail() {
   const navigate = useNavigate();
   const user = useSessionStore((s) => s.user);
   const jobQuery = useJob(id);
+  // Similar roles (B13b): an extra — shown only when there are some, and its
+  // failure never touches the job's own page (rules.md Rule 1).
+  const similar = useSimilarJobs(jobQuery.data ? id : undefined);
   const [applyOpen, setApplyOpen] = useState(false);
 
   // Has this candidate already applied? Drives the apply button's state.
@@ -237,6 +242,24 @@ export default function JobDetail() {
           );
         }}
       </StateWrapper>
+
+      {jobQuery.data && (similar.data?.length ?? 0) > 0 && (
+        <section aria-labelledby="similar-roles" className="flex flex-col gap-4">
+          <div>
+            <h2 id="similar-roles" className="text-lg font-semibold text-[var(--ink)]">
+              Similar roles
+            </h2>
+            <p className="text-sm text-[var(--ink-2)]">Other open roles like this one.</p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {similar.data!.map((job) => (
+              <JobCard key={job.id} job={job} />
+            ))}
+          </div>
+          {/* Keeps the phone's sticky apply bar off the last card. */}
+          <div className="h-16 lg:hidden" aria-hidden />
+        </section>
+      )}
     </div>
   );
 }

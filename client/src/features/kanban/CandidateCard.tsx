@@ -15,6 +15,7 @@ import { Avatar, MatchScoreBadge, ScoreBadge } from "../../components/ui";
 import { GripIcon, LockIcon } from "../../components/ui/icons";
 import { timeAgo } from "../../lib/utils/format";
 import { cn } from "../../lib/utils";
+import { useCardHighlight } from "./boardHighlight";
 
 interface CandidateCardProps {
   app: Application;
@@ -31,10 +32,15 @@ export function CandidateCard({ app, onOpen, isDragging, readOnly, exam }: Candi
   const { attributes, listeners, setNodeRef, transform, transition, isDragging: sorting } =
     useSortable({ id: app.id, data: { app }, disabled: readOnly });
 
+  // A board search (B13b) rings the matches and dims the rest; the copy that
+  // follows the cursor while dragging always looks as usual.
+  const found = useCardHighlight(app.id);
+  const look = isDragging ? null : found;
+
   const style = {
     transform: CSS.Translate.toString(transform),
     transition,
-    opacity: sorting ? 0.4 : 1,
+    ...(sorting ? { opacity: 0.4 } : {}),
   };
 
   return (
@@ -42,9 +48,12 @@ export function CandidateCard({ app, onOpen, isDragging, readOnly, exam }: Candi
       ref={setNodeRef}
       style={style}
       data-app-id={app.id}
+      data-search={look ?? undefined}
       className={cn(
         "glass flex flex-col gap-2.5 p-3",
-        isDragging && "shadow-[var(--glass-shadow-lg)]"
+        isDragging && "shadow-[var(--glass-shadow-lg)]",
+        look === "match" && "hl-card-match",
+        look === "dim" && "hl-card-dim"
       )}
     >
       <div className="flex items-start gap-2.5">

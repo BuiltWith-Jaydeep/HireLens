@@ -7,6 +7,7 @@
 import type { UserWithCompany } from "../lib/accounts.js";
 import { findLiveUserByEmail, findUserById } from "../lib/accounts.js";
 import { audit } from "../lib/audit.js";
+import { runInBackground } from "../lib/background.js";
 import { checkCode, resendSeconds, tryIssueCode, useCode } from "../lib/codes.js";
 import { prisma } from "../lib/db.js";
 import { sendEmail } from "../lib/email.js";
@@ -15,6 +16,8 @@ import { notify } from "../lib/notify.js";
 import { CODE_IP_RULE, limitKey, spend } from "../lib/rateLimit.js";
 import { getSettings } from "../lib/settings.js";
 import { formatDateTime, latestSignupRequest } from "./login.js";
+import { embedResume } from "./embeddings.js";
+import { scoreStoredResume } from "./scoring.js";
 import { sweepExpired } from "./sweep.js";
 
 const first = (name: string) => name.split(" ")[0] ?? name;
@@ -157,6 +160,18 @@ export async function verifyEmail(email: string, entered: string): Promise<Verif
   if (!awaiting || !company) {
     const signedIn = await findUserById(user.id);
     if (!signedIn) throw new HttpError(404, "There's nothing to verify for this email.", "Sign up again.");
+    // The resume that came with the signup is analysed now that the email is
+    // proved — after the answer, so verifying never waits for the AI (B13).
+    if (signedIn.role === "candidate") {
+      const profile = await prisma.candidateProfile.findUnique({ where: { userId: signedIn.id }, select: { resumeId: true } });
+      const resumeId = profile?.resumeId;
+      if (resumeId) {
+        runInBackground("signup resume score", async () => {
+          // A file both checks reject is removed: only one that stays is read for search (B13b).
+          if ((await scoreStoredResume(resumeId, { countUser: true })) !== "removed") await embedResume(resumeId);
+        });
+      }
+    }
     return { outcome: "signed-in", user: signedIn };
   }
   if (awaiting.kind === "company_registration") {

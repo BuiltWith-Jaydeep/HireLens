@@ -3,7 +3,7 @@
 > The visual language for HireLens. **Glassmorphism only. ONE fixed theme — no
 > dark/light toggle.** Built on Tailwind + shadcn/ui, with shadcn's tokens
 > overridden to a glass look. Companion to [rules.md](rules.md) (glass styling is
-> required on every page). **Last updated:** 2026-10-02 (file paths after the move to `shared/`; four role accents) · 2026-09-27
+> required on every page). **Last updated:** 2026-10-04 (B13a + B13b: the command palette and the search components in §6) · 2026-10-02 (file paths after the move to `shared/`; four role accents) · 2026-09-27
 
 ---
 
@@ -216,6 +216,10 @@ As a Tailwind utility (add to `index.css` `@layer components`):
 | **Skeletons** | Translucent shimmer blocks matching the glass surface (not solid grey) |
 | **Banner** | Inline glass strip with a status-colored edge — capacity reached, job closing, closed (read-only) |
 | **Score badge / ring** | Match score pill on Kanban cards; ring + verdict + tips on the resume score card |
+| **Command palette** (B13a, `components/shared/CommandPalette.tsx`) | Ctrl+K / ⌘K, or the top bar's search button (it shows the shortcut; an icon on a phone). `.glass-strong` panel over the page, **dimmed and blurred — the page stays visible**. A typing row, then groups with small uppercase headings (Recent · Pages · Actions · Jobs). A row: icon · name with the typed letters in bold · a quiet hint on the right (the job's place and status badge, "You are here", "On this page"). The chosen row is filled with `--role-soft` and its icon takes `--role`. A footer strip with the keys (`↑ ↓` move · `Enter` open · `Esc` close). While jobs load: three skeleton rows in the Jobs group only; nothing found: one line. Motion: fade + slight scale, 160 ms, none under `prefers-reduced-motion`. Phone: a full-width sheet from the top, rows at least 44 px, no key strip. Focus goes into the box and back to where it was. |
+| **Board search** (B13b, `features/kanban/BoardSearch.tsx`) | One glass strip above the score filter: a search field, a small `--role-soft` "Smart search" mark and a "Search resumes" button. Under it one status line: a chip "3 matches · Clear", where the matches sit ("Applied (1) · Screening (2)"), and — in `--warning` — "Smart search is busy…". On the board a matching card gets a 2 px `--role` ring (`.hl-card-match`), the others dim to 40% (`.hl-card-dim`, back to 85% on hover / focus). **Cards never move or disappear.** |
+| **Find candidates** (B13b) | A large search field with a Search button, one hint line and three example chips while it is empty; results in the shared `DataTable` (cards on a phone) with a `StageBadge` and a "Found by" badge (Name / Resume); `Pagination`; the busy / limit message as a warning `Banner`. |
+| **Recommended for you · Similar roles** (B13b) | The existing `JobCard`s under one heading — never a score or a percentage. No resume / nothing close: one `.glass-subtle` line with a link, not an empty block. On the public board, jobs found by meaning sit under a small "Related to what you meant" heading after the word matches. |
 
 ---
 

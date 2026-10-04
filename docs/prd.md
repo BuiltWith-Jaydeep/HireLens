@@ -3,8 +3,8 @@
 > **Project:** HireLens — a Recruitment Pipeline Tracker
 > **Author / Owner:** Jayadip (MCA Sem 3, GTU) — solo developer
 > **Document status:** Living document — update as scope changes (see [memory.md](memory.md))
-> **Current build phase:** Frontend done on a mock API that behaves like the backend — now a **multi-company platform** (companies, 4 roles, signups with email codes, approvals, super-admin). Outside services set up and tested ([env-setup.md](env-setup.md)). **Backend in progress:** the server skeleton (B1), the shared rules (B2), the database — 27 tables on Neon with base + demo seeds (B3) — and **auth (B5: login, sessions in an httpOnly cookie, RBAC + company scope, an invited recruiter's setup, the hidden gate)**, **files (B6)** and **signups with real email (B7: the three signups, email verification, Turnstile, per-inbox limits)** and **the platform screens (B8: recruiter approvals, the company profile and its change requests, every super-admin page, pipeline templates, the audit log and notifications)** and **team management (B9)** and **hiring (B10 + B11: jobs and their pipelines, the paged job board, applications, Kanban moves, evaluations)** are built; analytics and exams still run on the mock and are switched one per phase. The plan is [phases.md](phases.md).
-> **Last updated:** 2026-10-03 (status after B11: the team, jobs, applications and evaluations on the server) · 2026-10-03 (status after B8: approvals, company changes, templates, audit log and notifications on the server) · 2026-10-03 (status after B7: real signups and email) · 2026-10-03 (status after B6: real file uploads) · 2026-10-03 (status after B5: real login and sessions) · 2026-10-02 (status after B3; notices go to the company's admin, not "all admins") · 2026-09-30 (multi-company platform: company admin signup, recruiter signup matched to a company + admin approval, email verification, super-admin, audit log — full spec in [signup-and-approval-flow.md](signup-and-approval-flow.md))
+> **Current build phase:** Frontend done on a mock API that behaves like the backend — now a **multi-company platform** (companies, 4 roles, signups with email codes, approvals, super-admin). Outside services set up and tested ([env-setup.md](env-setup.md)). **Backend in progress:** the server skeleton (B1), the shared rules (B2), the database — 27 tables on Neon with base + demo seeds (B3; 28 since B13b) — and **auth (B5: login, sessions in an httpOnly cookie, RBAC + company scope, an invited recruiter's setup, the hidden gate)**, **files (B6)** and **signups with real email (B7: the three signups, email verification, Turnstile, per-inbox limits)** and **the platform screens (B8: recruiter approvals, the company profile and its change requests, every super-admin page, pipeline templates, the audit log and notifications)** and **team management (B9)** and **hiring (B10 + B11: jobs and their pipelines, the paged job board, applications, Kanban moves, evaluations)** are built; analytics and exams still run on the mock and are switched one per phase. The plan is [phases.md](phases.md).
+> **Last updated:** 2026-10-04 (B13a + B13b: the command palette, Find candidates and search by meaning in §7) · 2026-10-03 (status after B11: the team, jobs, applications and evaluations on the server) · 2026-10-03 (status after B8: approvals, company changes, templates, audit log and notifications on the server) · 2026-10-03 (status after B7: real signups and email) · 2026-10-03 (status after B6: real file uploads) · 2026-10-03 (status after B5: real login and sessions) · 2026-10-02 (status after B3; notices go to the company's admin, not "all admins") · 2026-09-30 (multi-company platform: company admin signup, recruiter signup matched to a company + admin approval, email verification, super-admin, audit log — full spec in [signup-and-approval-flow.md](signup-and-approval-flow.md))
 
 ---
 
@@ -138,6 +138,7 @@ A **Kanban board** is the visual version — each stage is a column, each candid
 | Landing | Must | Hero, value prop, "Browse jobs" + "Login/Signup" CTAs |
 | Public Job Listings | Must | Card grid of open jobs, search + filters (no login needed) |
 | Job Detail (public) | Must | Full job description; "Apply" (prompts login if not authed) |
+| Similar roles (on Job Detail) | Might | Up to 4 open jobs close in meaning to the one shown (B13b) |
 | Login | Must | Email + password, inline validation, error state |
 | Signup — choose a path (`/signup`) | Must | Three cards: looking for a job · I recruit for a company · I run a company |
 | Candidate signup (`/signup/candidate`) | Must | 3-card wizard; role auto-assigned; ends at the email code |
@@ -152,6 +153,7 @@ A **Kanban board** is the visual version — each stage is a column, each candid
 | Page | Priority | What's on it |
 |---|---|---|
 | Candidate Dashboard | Must | Summary of their applications and current stages |
+| Recommended for you (on the dashboard) | Might | Up to 5 open jobs close to the resume on the profile, not applied to yet — jobs only, never a score (B13b) |
 | Apply flow (modal/page) | Must | Resume upload with progress bar; confirm application |
 | My Applications | Must | List of applications + stage badges + detail |
 | Application Detail | Should | That job's real stages as a stepper + timeline; withdraw; rejection reason (no scores/notes shown) |
@@ -168,6 +170,9 @@ A **Kanban board** is the visual version — each stage is a column, each candid
 | Import Exam Results (dialog) | Should | File → progress → parsing → column mapping → preview with per-row fixes → confirm → summary |
 | Candidate Evaluation panel | Must | Opens as a modal from a card: resume, AI match score + feedback, exam results per exam stage (with attempts), stage actions, score + note |
 | Recruiter Analytics | Should | Their metrics: applications per stage, time-in-stage (Recharts) |
+| Find candidates (`/recruiter/candidates`) | Should | Search everyone who applied to their jobs by name, by the exact words in a resume, or by what the resume means; one row per person; opens the board (B13b) |
+| Board search (on the Kanban board) | Should | A name lights a card up at once; Enter finds resumes by their exact words and by meaning; matches ring, the rest dim, nothing moves (B13b) |
+| Command palette (Ctrl+K, every signed-in role) | Should | Jump to a page, run an action, open a job (B13a) |
 | Notifications | Should | Recruiter-relevant events |
 
 ### Admin
@@ -179,6 +184,7 @@ A **Kanban board** is the visual version — each stage is a column, each candid
 | Recruiters (`/admin/recruiters`) | Must | **Team** tab: recruiter list; create (temporary password shown once, valid 7 days), edit, reset password, disable/enable, delete with reassignment. **Access requests** tab: verified signups asking to join, with warnings; approve / reject with a reason |
 | Company profile (`/admin/company`) | Must | Logo, industry, size, city, founded, about (saved at once); name/website/LinkedIn via a change request HireLens approves |
 | Audit log (`/admin/audit`) | Should | The company's approvals, account and profile changes |
+| Find candidates (`/admin/candidates`) | Should | The same search over every applicant of the company (B13b); the read-only board has the same search box |
 | Recruiter detail (`/admin/recruiters/:id`) | Should | One recruiter's profile, status, jobs and actions |
 | User Management | Must | The company's team + the newest 200 candidates who applied to its jobs (read-only: name, email, status); search/filter; disable/enable recruiters |
 | Org Analytics | Should | Aggregated charts (Recharts) across the org |
@@ -192,6 +198,7 @@ A **Kanban board** is the visual version — each stage is a column, each candid
 | Companies (`/super/companies`) | Must | Every company with counts; disable (reason) / enable |
 | Industries (`/super/industries`) | Should | The industry list used by every signup; add, rename, hide |
 | Pipeline templates (`/super/templates`) | Should | Global templates for companies of any field; create, edit, delete (not the default) |
+| AI usage (`/super/ai`) | Should | Scoring: today's calls, keys by position, the two limits (B13). Smart search: its own calls, keys and two limits (B13b). Counts only |
 | Audit log (`/super/audit`) · Notifications | Should | Every audit row; review notices |
 
 ---

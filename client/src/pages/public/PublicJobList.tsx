@@ -7,10 +7,18 @@
 // The board is paged on the server (phases.md B10): 24 jobs a page, numbered
 // pages, the page number in the URL (`/jobs?page=2`) so a page can be shared
 // and Back works. Search and filters run on the server over every job.
+//
+// SEARCH BY MEANING (phases.md B13b): typing searches by words, as before.
+// A signed-in person who presses Enter also gets the roles that MEAN the same
+// ("payments" finds a "Razorpay integration" role) — listed after the word
+// matches, never instead of them. A guest keeps the word search (no AI for a
+// guest), and when the AI can't be asked the board simply answers by words.
 
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useJobLocations, useJobs } from "../../hooks/useJobs";
+import { useSessionStore } from "../../stores/sessionStore";
+import { SMART_Q_MIN } from "../../lib/api";
 import { JobCard } from "../../components/shared/JobCard";
 import {
   Card,
@@ -21,7 +29,7 @@ import {
   SkeletonGrid,
   StateWrapper,
 } from "../../components/ui";
-import { BriefcaseIcon, SearchIcon } from "../../components/ui/icons";
+import { BriefcaseIcon, SearchIcon, SparklesIcon } from "../../components/ui/icons";
 import type { JobType } from "@shared/types";
 import { JOB_TYPE_LABEL } from "@shared/types";
 
@@ -44,6 +52,10 @@ export default function PublicJobList() {
   const [query, setQuery] = useState("");
   const [location, setLocation] = useState("");
   const [type, setType] = useState<JobType | "all">("all");
+  // Meaning search is asked for with Enter, by a signed-in person only.
+  const signedIn = useSessionStore((s) => Boolean(s.user));
+  const [smart, setSmart] = useState(false);
+  const canAskSmart = signedIn && search.trim().length >= SMART_Q_MIN;
 
   const goToPage = (next: number) => {
     setParams(
@@ -68,7 +80,10 @@ export default function PublicJobList() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search, query]);
 
-  const filters = useMemo(() => ({ q: query, location, type, page }), [query, location, type, page]);
+  const filters = useMemo(
+    () => ({ q: query, location, type, page, smart: smart && signedIn }),
+    [query, location, type, page, smart, signedIn]
+  );
   const jobsQuery = useJobs(filters);
   // The location filter has its own query, so if it fails the grid still works.
   const locationsQuery = useJobLocations();
@@ -76,6 +91,7 @@ export default function PublicJobList() {
   const hasFilters = query.trim() !== "" || location !== "" || type !== "all";
 
   const clearFilters = () => {
+    setSmart(false);
     setSearch("");
     setQuery("");
     setLocation("");
@@ -101,7 +117,17 @@ export default function PublicJobList() {
 
       {/* ---- Filter row (its own section — Rule 1) ---- */}
       <Card className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <div className="relative flex-1">
+        <form
+          role="search"
+          className="relative flex-1"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!canAskSmart) return;
+            setQuery(search);
+            setSmart(true);
+            goToPage(1);
+          }}
+        >
           <SearchIcon
             size={17}
             aria-hidden
@@ -110,12 +136,16 @@ export default function PublicJobList() {
           <input
             type="search"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              // Typing again is a word search; Enter asks for the meaning.
+              setSmart(false);
+            }}
             placeholder="Search by title, company or keyword"
             aria-label="Search jobs"
             className="hl-input pl-10"
           />
-        </div>
+        </form>
 
         <select
           value={location}
@@ -151,6 +181,20 @@ export default function PublicJobList() {
         </select>
       </Card>
 
+      {/* A quiet line, only for someone who can use it (design: no new control). */}
+      {signedIn && query.trim().length >= SMART_Q_MIN && (
+        <p className="-mt-3 inline-flex items-center gap-1.5 text-xs text-[var(--ink-muted)]" role="status">
+          <SparklesIcon size={13} aria-hidden />
+          {data?.smart === "used" && (data.related?.length ?? 0) > 0
+            ? "Also showing roles that match what you meant."
+            : data?.smart === "used"
+              ? "Nothing else matches what you meant — these are the word matches."
+              : smart
+                ? "Searching by meaning…"
+                : "Press Enter to also find roles that match what you mean."}
+        </p>
+      )}
+
       {/* ---- Results grid ---- */}
       <StateWrapper
         isLoading={jobsQuery.isLoading}
@@ -182,6 +226,7 @@ export default function PublicJobList() {
       >
         {(jobs) => {
           const total = data?.total ?? jobs.length;
+          const related = new Set(data?.related ?? []);
           const first = (page - 1) * (data?.pageSize ?? jobs.length) + 1;
           return (
             <div className="flex flex-col gap-4">
@@ -191,10 +236,27 @@ export default function PublicJobList() {
                 {pageCount > 1 ? ` — showing ${first}–${first + jobs.length - 1}` : ""}
               </p>
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                {jobs.map((job) => (
-                  <JobCard key={job.id} job={job} />
-                ))}
+                {jobs
+                  .filter((job) => !related.has(job.id))
+                  .map((job) => (
+                    <JobCard key={job.id} job={job} />
+                  ))}
               </div>
+              {jobs.some((job) => related.has(job.id)) && (
+                <>
+                  <h2 className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--ink-2)]">
+                    <SparklesIcon size={15} aria-hidden />
+                    Related to what you meant
+                  </h2>
+                  <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                    {jobs
+                      .filter((job) => related.has(job.id))
+                      .map((job) => (
+                        <JobCard key={job.id} job={job} />
+                      ))}
+                  </div>
+                </>
+              )}
               <Pagination
                 page={page}
                 pageCount={pageCount}

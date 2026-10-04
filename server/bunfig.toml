@@ -1,3 +1,4 @@
 [test]
 # Points every test at the Neon `test` branch (or refuses to run).
-preload = ["./test/helpers/env.ts"]
+# …and at a stand-in AI: a test never calls Gemini or Groq.
+preload = ["./test/helpers/env.ts", "./test/helpers/ai.ts"]

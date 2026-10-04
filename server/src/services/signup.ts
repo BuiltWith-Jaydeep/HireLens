@@ -32,7 +32,6 @@ import { limitKey, SIGNUP_IP_RULE, spend } from "../lib/rateLimit.js";
 import { getSettings } from "../lib/settings.js";
 import { storage } from "../lib/storage.js";
 import { formatDateTime, latestSignupRequest } from "./login.js";
-import { scoreOf } from "./profile.js";
 import { sweepExpired } from "./sweep.js";
 import { confirmedUpload, randomKeyPart } from "./uploads.js";
 
@@ -188,7 +187,8 @@ export async function registerCandidate(input: CandidateSignupBody, ip: string):
       });
       let resumeId: string | null = null;
       if (upload && finalKey) {
-        const score = scoreOf(upload);
+        // Not scored here: the AI reads it once the email is verified (B13), so
+        // a signup nobody finishes never costs a call.
         resumeId = newId("resume");
         await tx.resume.create({
           data: {
@@ -199,9 +199,6 @@ export async function registerCandidate(input: CandidateSignupBody, ip: string):
             sizeBytes: upload.sizeBytes,
             sha256: upload.sha256,
             warning: upload.warning,
-            generalScore: score?.score ?? null,
-            generalFeedback: score?.feedback ?? [],
-            scoredAt: score ? new Date() : null,
           },
         });
         await tx.upload.update({ where: { key: upload.key }, data: { claimedAt: new Date(), ownerId: userId } });

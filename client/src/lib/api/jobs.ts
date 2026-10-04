@@ -15,7 +15,7 @@
 // reads and the final close are limited to the admin's own company; the
 // public board shows only ACTIVE companies' published jobs.
 
-import type { Job, JobInput, JobStatus, JobType, StageMoves } from "@shared/types";
+import type { Job, JobInput, JobStatus, JobType, SmartSearchState, StageMoves } from "@shared/types";
 import type { CapacityState, CloseChoice } from "@shared/pipeline";
 import { http } from "./http";
 
@@ -28,6 +28,9 @@ export interface JobFilters {
   type?: JobType | "all";
   /** 1-based page of the board (JOBS_PAGE_SIZE jobs each). */
   page?: number;
+  /** Also ask for jobs that match the MEANING of `q` (B13b). The server
+   *  ignores it for a guest. */
+  smart?: boolean;
 }
 
 /** One page of the public board. */
@@ -39,6 +42,10 @@ export interface JobPage {
   pageSize: number;
   /** "Did you mean…" for a search that found nothing. */
   suggestion: string | null;
+  /** Set when meaning search was asked for by a signed-in person (B13b). */
+  smart?: SmartSearchState;
+  /** Ids on this page found by meaning — listed after the word matches. */
+  related?: string[];
 }
 
 const id = (value: string) => encodeURIComponent(value);
@@ -52,6 +59,7 @@ export async function getJobs(filters: JobFilters = {}): Promise<JobPage> {
       location: filters.location?.trim() || undefined,
       type: filters.type && filters.type !== "all" ? filters.type : undefined,
       page: filters.page && filters.page > 1 ? filters.page : undefined,
+      smart: filters.smart && filters.q?.trim() ? "1" : undefined,
     },
   });
 }

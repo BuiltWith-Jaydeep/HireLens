@@ -12,6 +12,7 @@
 
 import { create } from "zustand";
 import type { Role, User } from "@shared/types";
+import { clearRecent } from "../lib/recent";
 
 interface SessionState {
   user: User | null;
@@ -33,8 +34,16 @@ export const useSessionStore = create<SessionState>()((set) => ({
   hydrated: false,
   endedNotice: null,
   signIn: (user) => set({ user, hydrated: true, endedNotice: null }),
-  signOut: (notice) => set({ user: null, hydrated: true, endedNotice: notice ?? null }),
-  restore: (user) => set((s) => (s.hydrated ? s : { user, hydrated: true })),
+  signOut: (notice) => {
+    // The palette's Recent list never outlives the session (B13a).
+    clearRecent();
+    set({ user: null, hydrated: true, endedNotice: notice ?? null });
+  },
+  restore: (user) => {
+    // Nobody is signed in any more (the cookie ran out while the tab was closed).
+    if (!user) clearRecent();
+    set((s) => (s.hydrated ? s : { user, hydrated: true }));
+  },
 }));
 
 /** Where each role lands after login (used by RoleRoute + the login redirect). */

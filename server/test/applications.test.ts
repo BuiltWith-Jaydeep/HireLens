@@ -15,7 +15,7 @@ import { refund } from "../src/lib/rateLimit.js";
 import { clearRateLimits, loginAs, mkLoginUser, sessionCookieOf } from "./helpers/auth.js";
 import { DB_TIMEOUT, prisma, resetAndSeed } from "./helpers/db.js";
 import { mkResume, newId } from "./helpers/factory.js";
-import { useFakeStorage, type FakeStorage } from "./helpers/fakeStorage.js";
+import { mustFixture, useFakeStorage, type FakeStorage } from "./helpers/fakeStorage.js";
 
 const app = createApp();
 const T = DB_TIMEOUT;
@@ -78,6 +78,8 @@ async function mkCandidate(name = "Test Candidate", withResume = true): Promise<
   const user = await mkLoginUser({ name });
   if (withResume) {
     const resume = await mkResume(user.id);
+    // The AI reads the stored file at apply (B13).
+    fake.browserPut(resume.key, mustFixture("resume", "A01_standard_one_page.pdf"), "application/pdf");
     await prisma.candidateProfile.create({ data: { userId: user.id, resumeId: resume.id, headline: "React developer", skills: ["React", "TypeScript"] } });
   }
   return { id: user.id, name, cookie: await sessionCookieOf(user.id) };
@@ -98,7 +100,7 @@ async function advance(id: string, job: Job, names: string[]) {
 const board = async (job: Job, cookie = amit) => (await get(`/api/jobs/${job.id}/applications`, cookie)).body as Application[];
 const notesOf = (userId: string, jobId: string) =>
   prisma.notification.findMany({ where: { userId, jobId }, orderBy: [{ createdAt: "desc" }, { id: "desc" }] });
-const PRIVATE = ["matchScore", "matchFeedback", "latestScore"];
+const PRIVATE = ["matchScore", "matchFeedback", "latestScore", "aiSummary", "aiStrengths", "aiGaps"];
 function expectNoPrivate(body: unknown) {
   const text = JSON.stringify(body);
   for (const key of PRIVATE) expect(text.includes(`"${key}"`)).toBe(false);

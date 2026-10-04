@@ -10,3 +10,4 @@ export * from "./company.js";
 export * from "./access.js";
 export * from "./platform.js";
 export * from "./template.js";
+export * from "./search.js";

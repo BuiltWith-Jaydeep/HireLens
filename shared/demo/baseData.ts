@@ -17,6 +17,10 @@ export const BASE_SETTINGS: PlatformSettings = {
   rejectCooldownHours: 24,
   superadminMaxAttempts: 3,
   superadminLockMinutes: 5,
+  aiDailyCalls: 1000,
+  aiResumeFilesPerDay: 5,
+  aiDailyEmbeds: 1500,
+  aiSearchesPerHour: 30,
 };
 
 export const BASE_LOOKUPS: MatchingLookups = {

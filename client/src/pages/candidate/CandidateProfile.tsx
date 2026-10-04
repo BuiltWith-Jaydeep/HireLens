@@ -165,7 +165,7 @@ export default function CandidateProfile() {
       toast.success(
         "Resume updated",
         saved.generalScore == null
-          ? `${uploaded.fileName} is on file — it couldn't be scored.`
+          ? `${uploaded.fileName} is on file — it will be analyzed shortly.`
           : `${uploaded.fileName} is on file — AI score ${saved.generalScore}/100.`
       );
     } catch (err) {
@@ -175,8 +175,8 @@ export default function CandidateProfile() {
 
   const showScoreError = (err: unknown) => {
     const { message, action } = humanizeError(err);
-    // An unreadable PDF won't get better by retrying; a dropped connection will.
-    setScoreError({ message, action, retryable: !(err instanceof ApiError && err.status === 422) });
+    // A refused file or a used-up daily limit won't get better by retrying; a busy AI will.
+    setScoreError({ message, action, retryable: !(err instanceof ApiError && (err.status === 422 || err.status === 429)) });
   };
 
   const retryScore = async () => {

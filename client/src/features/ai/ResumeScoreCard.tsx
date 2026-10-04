@@ -1,6 +1,7 @@
 // General AI resume score (0–100) + 2–3 actionable tips, judged on the
-// resume alone. Shown on the candidate's Profile & resume page; re-computed
-// on every upload/replace and stored, so it's shown again without re-scoring.
+// resume alone. Shown on the candidate's Profile & resume page; computed once
+// for each new file and stored, so it's shown again without re-scoring. A file
+// the AI couldn't be asked about yet shows "Analyze resume".
 //
 // Rule 11 (labor illusion): "Analyzing your resume…" steps through what the
 // analysis looks at — it's a wait where perceived effort builds trust.
@@ -51,27 +52,12 @@ export function ResumeScoreCard({ resume, analyzing, error, onRetry }: ResumeSco
 
   if (!resume) return null;
 
-  // Kept although we couldn't read it (the candidate chose "upload anyway").
-  if (resume.warning === "scanned" && resume.generalScore == null) {
-    return (
-      <div className="glass-subtle flex flex-col gap-2 rounded-xl p-4">
-        <p className="flex items-start gap-2 text-sm font-medium text-[var(--ink)]">
-          <span className="mt-0.5 shrink-0" style={{ color: "var(--warning)" }}>
-            <WarningIcon size={15} aria-hidden />
-          </span>
-          We couldn't read any text in this PDF, so it has no AI score.
-        </p>
-        <p className="text-xs text-[var(--ink-2)]">
-          It looks like a scan or a photo. Export your resume from Word or Google Docs as a PDF and upload that for a score.
-        </p>
-      </div>
-    );
-  }
-
   if (resume.generalScore == null) {
     return (
       <div className="glass-subtle flex flex-col gap-2 rounded-xl p-4">
-        <p className="text-sm text-[var(--ink-2)]">This resume hasn't been analyzed yet.</p>
+        <p className="text-sm text-[var(--ink-2)]">
+          This resume hasn't been analyzed yet. It happens automatically; you can also ask now.
+        </p>
         {onRetry && (
           <Button size="sm" variant="secondary" className="self-start" onClick={onRetry}>
             Analyze resume

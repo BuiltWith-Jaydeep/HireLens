@@ -102,6 +102,7 @@ enum AuditTargetType {
   industry
   template
   session
+  setting
 }
 
 enum EmailStatus {
@@ -594,6 +595,11 @@ model Application {
   /// AI job-match score — recruiter/admin only, never sent to the candidate.
   matchScore      Int?
   matchFeedback   String[]            @default([])
+  /// AI help for the recruiter, from the same call as the match score (B13) —
+  /// never sent to the candidate. Empty = not scored.
+  aiSummary       String?
+  aiStrengths     String[]            @default([])
+  aiGaps          String[]            @default([])
   createdAt       DateTime            @default(now()) @db.Timestamptz(3)
   updatedAt       DateTime            @updatedAt @db.Timestamptz(3)
 
@@ -771,4 +777,29 @@ model EmailLog {
 
   @@index([to, createdAt])
   @@index([createdAt])
+}
+
+// ============================================================ search (B13b) ===
+
+/// The numbers (an embedding) that stand for the meaning of a text: a job, a
+/// resume, a scanned resume's AI summary (kind "application") or a typed search
+/// (kind "query", refId = a hash of the words). A cache of what the AI answered:
+/// no foreign keys, written and read with raw SQL (Prisma has no vector type),
+/// never sent to a client. Rows whose owner is gone are removed by the sweep.
+/// CHECK Embedding_kind_check: a known kind, a real id, numbers present unless
+/// it is a resume with nothing to read.
+model Embedding {
+  kind      String
+  refId     String
+  /// The model that made the numbers — numbers of two models can't be compared.
+  model     String
+  /// SHA-256 of the text that was embedded: a job is read again only when its text changed.
+  textHash  String
+  embedding Unsupported("vector(768)")?
+  /// A resume's own text (kind = resume only), for the exact-word match. Never sent to a client.
+  text      String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  usedAt    DateTime @default(now()) @db.Timestamptz(3)
+
+  @@id([kind, refId])
 }

@@ -28,6 +28,9 @@ import {
   fakeRequestCompanyChange,
   fakeSetCompanyStatus,
   fakeUpdateCompanyProfile,
+  fakeGetAiUsage,
+  fakeUpdateAiSearchSettings,
+  fakeUpdateAiSettings,
   fakeUpdateIndustry,
 } from "./platform";
 import {
@@ -57,6 +60,13 @@ import {
 } from "./jobs";
 import { fakeGetJobPipelineAnalytics, fakeGetOrgAnalytics, fakeGetRecruiterAnalytics } from "./analytics";
 import { respond } from "./respond";
+import {
+  fakeRecommendedJobs,
+  fakeSearchApplicants,
+  fakeSearchCandidates,
+  fakeSearchPaletteJobs,
+  fakeSimilarJobs,
+} from "./search";
 import {
   fakeGetSignupOptions,
   fakeRegisterCandidate,
@@ -271,6 +281,15 @@ export const superadminHandlers: HttpHandler[] = [
     const input = await anyBodyOf(request);
     return respond(() => fakeUpdateIndustry(me(), idOf(params), input));
   }),
+  http.get(`${API}/super/ai`, () => respond(() => fakeGetAiUsage(me()))),
+  http.patch(`${API}/super/ai/settings`, async ({ request }) => {
+    const input = await anyBodyOf(request);
+    return respond(() => fakeUpdateAiSettings(me(), input as Parameters<typeof fakeUpdateAiSettings>[1]));
+  }),
+  http.patch(`${API}/super/ai/search-settings`, async ({ request }) => {
+    const input = await anyBodyOf(request);
+    return respond(() => fakeUpdateAiSearchSettings(me(), input));
+  }),
 ];
 export const templateHandlers: HttpHandler[] = [
   http.get(`${API}/templates`, () => respond(() => fakeGetTemplates(me()))),
@@ -304,8 +323,12 @@ export const notificationHandlers: HttpHandler[] = [
 const queryOf = (request: Request) => Object.fromEntries(new URL(request.url).searchParams);
 export const jobHandlers: HttpHandler[] = [
   http.get(`${API}/jobs`, ({ request }) => {
-    const { q, location, type, page } = queryOf(request);
-    return respond(() => fakeGetJobs({ q, location, type: type as never, page: page ? Number(page) : 1 }));
+    const { q, location, type, page, smart } = queryOf(request);
+    return respond(() => {
+      const board = fakeGetJobs({ q, location, type: type as never, page: page ? Number(page) : 1 });
+      // Meaning search is for a signed-in person; the fake server finds nothing more than the words.
+      return smart === "1" && fakeSession() && q ? { ...board, smart: "used" as const, related: [] } : board;
+    });
   }),
   http.get(`${API}/jobs/locations`, () => respond(() => fakeGetJobLocations())),
   http.get(`${API}/jobs/mine`, () => respond(() => fakeGetMyJobs(me()))),
@@ -332,6 +355,22 @@ export const jobHandlers: HttpHandler[] = [
   }),
 ];
 // B11 — applications: a candidate's own, a job's board, the moves.
+// B13a + B13b — search. A word match stands in for "by meaning".
+export const searchHandlers: HttpHandler[] = [
+  http.get(`${API}/search/jobs`, ({ request }) => {
+    const { q, ids } = queryOf(request);
+    return respond(() => fakeSearchPaletteJobs(me(), { q, ids }));
+  }),
+  http.get(`${API}/search/candidates`, ({ request }) => {
+    const { q, page } = queryOf(request);
+    return respond(() => fakeSearchCandidates(me(), q ?? "", page ? Number(page) : 1));
+  }),
+  http.get(`${API}/jobs/:id/applications/search`, ({ params, request }) =>
+    respond(() => fakeSearchApplicants(me(), idOf(params), queryOf(request).q ?? ""))
+  ),
+  http.get(`${API}/jobs/:id/similar`, ({ params }) => respond(() => fakeSimilarJobs(fakeSession()?.id ?? null, idOf(params)))),
+  http.get(`${API}/me/recommended-jobs`, () => respond(() => fakeRecommendedJobs(me()))),
+];
 export const applicationHandlers: HttpHandler[] = [
   http.get(`${API}/applications`, () => respond(() => fakeGetRecruiterApplications(me()))),
   http.get(`${API}/applications/mine`, () => respond(() => fakeGetMyApplications(me()))),
@@ -376,6 +415,7 @@ export const handlers: HttpHandler[] = [
   ...templateHandlers,
   ...auditHandlers,
   ...notificationHandlers,
+  ...searchHandlers,
   ...jobHandlers,
   ...applicationHandlers,
   ...evaluationHandlers,

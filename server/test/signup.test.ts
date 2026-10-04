@@ -136,7 +136,7 @@ describe("candidate signup", () => {
     expect((await verify(email, "123456")).status).toBe(404);
   }, T);
 
-  test("claims the resume uploaded on the signup page: tmp → resumes/<user>/…, scored, tmp gone", async () => {
+  test("claims the resume uploaded on the signup page: tmp → resumes/<user>/…, not scored yet (B13), tmp gone", async () => {
     const email = `${uid()}@example.com`;
     const key = await guestUpload("resume", mustFixture("resume", "A01_standard_one_page.pdf"), "my cv.pdf", "application/pdf");
     const res = await post("signup", candidateBody(email, { resumeKey: key }));
@@ -145,7 +145,7 @@ describe("candidate signup", () => {
     const user = await userOf(email);
     const profile = await prisma.candidateProfile.findUnique({ where: { userId: user!.id }, include: { resume: true } });
     expect(profile!.resume!.key).toMatch(new RegExp(`^resumes/${user!.id}/[a-z0-9]{24}\\.pdf$`));
-    expect(profile!.resume!.generalScore).not.toBeNull();
+    expect(profile!.resume!.generalScore).toBeNull();
     expect(fake.keys("tmp/")).toEqual([]);
     expect(fake.keys("resumes/")).toEqual([profile!.resume!.key]);
     expect((await prisma.upload.findUnique({ where: { key } }))!.claimedAt).not.toBeNull();

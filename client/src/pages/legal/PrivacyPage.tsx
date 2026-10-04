@@ -60,7 +60,17 @@ export default function PrivacyPage() {
           <li>To create and secure your account, including one-time email codes.</li>
           <li>To check that people who register a company, or join one, are who they say they are.</li>
           <li>To run hiring: show jobs, deliver applications to the right company, move them through its stages, and notify you.</li>
-          <li>To score resumes with AI — the score only informs a person and never decides anything.</li>
+          <li>
+            To score resumes with AI — the score only informs a person and never decides anything. For this, the full text
+            of your resume (which includes your contact details) is sent to the AI provider.
+          </li>
+          <li>
+            To search by meaning — so a recruiter of a company you applied to can find your application by what your
+            resume says, and so we can suggest open roles to you. For this, the text of your resume and the text of each
+            job are sent once to Google Gemini, which answers a list of numbers that we store. A search someone types is
+            sent the same way. The text read from your resume is also kept, so that a recruiter can find a word that is in
+            it; it is deleted when the resume is. Suggested roles never show a score.
+          </li>
           <li>To prevent fraud and misuse, and to meet legal duties.</li>
         </ul>
       ),
@@ -98,7 +108,8 @@ export default function PrivacyPage() {
       body: (
         <p>
           HireLens runs on Vercel (application, Singapore region), Neon (database, Singapore), Backblaze B2 (files such as
-          resumes, EU Central) and Google Gemini (AI resume scoring). Emails are sent through Gmail. Some of these are outside
+          resumes, EU Central), and Google Gemini with Groq as a backup (AI resume scoring; they may use what they receive to
+          improve their services). Emails are sent through Gmail. Some of these are outside
           India; we use them only for the purposes above.
         </p>
       ),

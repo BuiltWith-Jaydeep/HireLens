@@ -2,7 +2,7 @@
 
 > How to create every outside account the backend needs, and exactly which value goes
 > into which env variable. Companion to [architecture.md](architecture.md) and [memory.md](memory.md).
-> **Last updated:** 2026-10-03 (B8: no new variable; the daily sweep also clears old read notifications) · 2026-10-03 (B7: `EMAIL_MODE` / `EMAIL_PROVIDER`, `CRON_SECRET`, Turnstile now checked, `GEMINI_API_KEYS` pool) · 2026-10-03 (B6: §2 CORS rule set, the `tmp/` lifecycle rule to add, `db:seed:files`, storage variables now required) · 2026-10-03 (B5: §7 the gate's hash moved to the server — `SUPERADMIN_PASSPHRASE_HASH`, `bun run gate:hash`; the client variable is gone) · 2026-10-02 (B3: §8 database commands and seeds; `DEMO_PASSWORD`, `SUPERADMIN_EMAIL`, `SUPERADMIN_NAME`) · 2026-09-29
+> **Last updated:** 2026-10-04 (B13b: `GEMINI_EMBED_MODEL`, the `vector` extension, `bun run ai:embed`; B13: `GROQ_API_KEYS`) · 2026-10-03 (B8: no new variable; the daily sweep also clears old read notifications) · 2026-10-03 (B7: `EMAIL_MODE` / `EMAIL_PROVIDER`, `CRON_SECRET`, Turnstile now checked, `GEMINI_API_KEYS` pool) · 2026-10-03 (B6: §2 CORS rule set, the `tmp/` lifecycle rule to add, `db:seed:files`, storage variables now required) · 2026-10-03 (B5: §7 the gate's hash moved to the server — `SUPERADMIN_PASSPHRASE_HASH`, `bun run gate:hash`; the client variable is gone) · 2026-10-02 (B3: §8 database commands and seeds; `DEMO_PASSWORD`, `SUPERADMIN_EMAIL`, `SUPERADMIN_NAME`) · 2026-09-29
 
 **Never paste a secret into chat, a commit or a screenshot.** Put values only into
 `server/.env` / `client/.env` (both git-ignored). `*.env.example` files hold names and dummy values only.
@@ -90,6 +90,8 @@ Resend can't send *as* an `@gmail.com` address (gmail.com's DMARC policy is quar
 3. **Several keys (owner decision 2026-10-03):** keys from different Google accounts go into `GEMINI_API_KEYS`, comma-separated, in the order they should be tried; from B13 the server moves to the next key when one is out of quota or refused. Put the least trusted account's key last. Add the same variable in Vercel (Production and Preview, Sensitive) by hand.
 4. Leave billing off, so you stay on the free tier. AI Studio's **Rate limits** page shows your exact quota for `gemini-3.5-flash-lite`.
 5. Read Google's Gemini API terms for the free tier: free-tier prompts may be used to improve Google products. That matters because resumes contain personal data.
+6. **Backup provider — Groq (B13):** create a key at **console.groq.com** → **API Keys** and put it in `GROQ_API_KEYS` (several keys comma-separated, same rules as above). Groq is asked only when no Gemini key can answer, and only for text (a scanned PDF waits for Gemini). `GROQ_MODEL` must be a model your account lists (`openai/gpt-oss-120b` today — the free tier allowed 1,000 requests a day and 8,000 tokens a minute per key on 2026-10-04).
+7. **Check the keys:** `cd server && bun run ai:check` asks every key one small question and prints its position and the result (never a key). `bun run ai:check --real` puts each key, alone, through the real scoring work (3–4 requests per key).
 
 ## 5. Cloudflare Turnstile (CAPTCHA) → `VITE_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`
 
@@ -146,6 +148,9 @@ All from `server/`, all with **bun**. The Prisma CLI reads the **direct** URL (`
 | `bun run db:studio` | Prisma Studio (browse the tables) |
 | `bun run gate:hash` | prints the `SUPERADMIN_PASSPHRASE_HASH=…` line for the hidden gate (§7) |
 | `bun run db:seed:files` | (B6, dev) uploads a generated PDF for every demo resume row that has no file yet, under `dev/` — needs the whole `server/.env` (storage keys) |
+| `bun run db:seed:files --refresh` | (B13b, dev) writes the generated demo resumes again — each demo candidate now has a background of their own. Follow with `bun run ai:embed --reread` |
+| `bun run ai:check` · `--real` | (B13) asks every AI key one small question · puts each key alone through the real scoring work |
+| `bun run ai:embed` | (B13b) reads every published job and every resume that has no numbers yet for search by meaning — run once after the B13b migration and after changing `GEMINI_EMBED_MODEL`. It also keeps the text of resumes read before the exact-word match existed (no AI call). `--check` asks every Gemini key for one embedding; `--reread` reads every resume again |
 | `bun test` | server tests (425, about 15 minutes) — **they empty and re-seed the Neon `test` branch** (`TEST_DATABASE_URL` + `TEST_DIRECT_URL` in `server/.env`; `test/helpers/env.ts`, preloaded through `bunfig.toml`, swaps them in). Your `dev` data is never touched. Without both variables — or if they equal `DATABASE_URL` / `DIRECT_URL` — the tests refuse to start (owner decision 2026-10-02; before that they wiped `dev`). One file: `bun test test/db.tables.hiring.test.ts`. After a run, `bun run db:reset:dev && bun run db:seed` gives a clean demo world again |
 | `bunx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script` | drift check — must print "This is an empty migration" |
 
@@ -179,6 +184,9 @@ All from `server/`, all with **bun**. The Prisma CLI reads the **direct** URL (`
 | server | `GEMINI_API_KEY` | Gemini §4 | **yes** |
 | server | `GEMINI_API_KEYS` | Gemini §4: a pool of keys, comma-separated, tried left to right (the next one when a key is out of quota or refused; least trusted last). Read from B13 | **yes** |
 | server | `GEMINI_MODEL` | preset `gemini-3.5-flash-lite` | no |
+| server | `GROQ_API_KEYS` | Gemini §4 step 6: the backup provider's pool, comma-separated. Empty = no backup | **yes** |
+| server | `GROQ_MODEL` | preset `openai/gpt-oss-120b` | no |
+| server | `GEMINI_EMBED_MODEL` | preset `gemini-embedding-2` — search by meaning (B13b). It uses the Gemini keys above with its own free quota (per Google project, not per key). After changing it run `bun run ai:embed` | no |
 | server | `TURNSTILE_SECRET_KEY` | Turnstile §5. Checked since B7 on the three signups and "send code"; empty = every check fails. The always-pass test secret is `1x0000000000000000000000000000000AA` | **yes** |
 | client | `VITE_API_BASE_URL` | preset `/api` | no (public) |
 | client | `VITE_TURNSTILE_SITE_KEY` | Turnstile §5 (test key preset) | no (public) |

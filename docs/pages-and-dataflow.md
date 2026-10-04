@@ -5,7 +5,7 @@
 > are grouped by priority — **Must → Should → May → Might.** The last section is a
 > real-life data-flow walkthrough with concrete scenarios.
 > Companion to [prd.md](prd.md), [rules.md](rules.md), [design.md](design.md).
-> **Last updated:** 2026-10-03 (B8: approvals, company profile, super-admin pages, templates, audit log and notifications read and write the server; the bell refreshes every 60 s) · 2026-10-03 (B7: signups and verify-email on the server, real email, Turnstile on the signup forms) · 2026-10-03 (B6: real uploads with server checks, the "upload anyway?" warning, preview and download) · 2026-10-03 (B5: the login page runs on the server; demo logins and the role switcher removed) · 2026-10-02 (paths after the move to `shared/`; Backblaze B2 and Gmail SMTP instead of R2 and Resend; notices go to the company's admin) · 2026-09-30 (multi-company: signups with email codes, company/recruiter approvals, super-admin pages, company profile, audit log, legal pages — rules in [signup-and-approval-flow.md](signup-and-approval-flow.md))
+> **Last updated:** 2026-10-04 (B13a + B13b: the Ctrl+K palette, Find candidates, search by meaning on the board, the job board, the dashboard and a job's page — Scenario O) · 2026-10-03 (B8: approvals, company profile, super-admin pages, templates, audit log and notifications read and write the server; the bell refreshes every 60 s) · 2026-10-03 (B7: signups and verify-email on the server, real email, Turnstile on the signup forms) · 2026-10-03 (B6: real uploads with server checks, the "upload anyway?" warning, preview and download) · 2026-10-03 (B5: the login page runs on the server; demo logins and the role switcher removed) · 2026-10-02 (paths after the move to `shared/`; Backblaze B2 and Gmail SMTP instead of R2 and Resend; notices go to the company's admin) · 2026-09-30 (multi-company: signups with email codes, company/recruiter approvals, super-admin pages, company profile, audit log, legal pages — rules in [signup-and-approval-flow.md](signup-and-approval-flow.md))
 
 **Legend**
 - **Access:** 🌐 Public · 🧑 Candidate · 🧑‍💼 Recruiter · 🛡️ Company admin · 👑 Super-admin (HireLens)
@@ -37,11 +37,14 @@
   - Each section (search vs grid) degrades independently (Rule 1).
   - **On the server since B10** (`GET /api/jobs`): **24 jobs a page with numbered pages** (Previous · 1 … 4 5 6 … 12 · Next), the page in the URL (`/jobs?page=2`) so it can be shared and Back works; search, location and type run on the server over every job (the search box waits 300 ms); "did you mean" comes from the server; a page past the end goes to the last one.
 
+  - **Search by meaning since B13b:** typing searches by words, as before. A **signed-in** person who presses Enter also gets the roles that mean the same (`GET /api/jobs?q=…&smart=1`), under a "Related to what you meant" heading **after** the word matches; a quiet line under the box says so ("Press Enter to also find roles that match what you mean." → "Also showing roles that match what you meant."). A guest's Enter stays a word search — no AI for a guest. When the AI can't be asked the board answers by words, without a word about it.
+
 ### 3. Job Detail — 🌐 Public (apply requires 🧑 login)
 - **Purpose:** full job info + entry to apply.
 - **Structure:** back link → job header (title, company, location, type, salary) → full description / responsibilities / requirements → sticky "Apply" button.
 - **Design:** one main glass panel; sticky glass apply bar on scroll.
 - **UX/states:** Loading = skeleton; Error = "Couldn't load this job — Retry"; if the job id doesn't exist → friendly not-found. **Apply while logged out → prompt to log in / sign up**, then return here.
+- **Similar roles (B13b):** up to 4 open jobs close in meaning to this one, as job cards under the job (`GET /api/jobs/:id/similar`, public — stored numbers are compared, no AI call). Shown only when there are some; its failure never touches the job's own page.
 
 ### 4. Login — 🌐 Public
 - **Purpose:** authenticate candidates, recruiters and company admins through one form (the super-admin enters through the hidden gate below).
@@ -93,6 +96,8 @@
   - **Loading:** skeleton tiles + rows.
   - **Empty (no applications yet):** helpful empty state — "You haven't applied to any jobs yet. Browse open roles →" (Rule 3), NOT a blank area.
   - **Error:** section-level retry; other sections still render (Rule 1).
+
+- **Recommended for you (B13b):** its own section under the applications — up to 5 open jobs close to the resume on the profile that the candidate hasn't applied to (`GET /api/me/recommended-jobs`), as plain job cards: **never a score or a percentage**. No resume → one line inviting an upload; the resume isn't read yet or is a scan → one line saying so; nothing close → "No close matches right now" with a link to the board. It fails on its own (Rule 1).
 
 ### 7. Apply Flow (modal or page) — 🧑 Candidate
 - **Purpose:** apply to a job with a resume.
@@ -147,6 +152,14 @@
   - **Empty column:** "No candidates in this stage yet" placeholder, not blank (Rule 3).
   - **Empty board (no applicants):** "No one's applied to this job yet" (Rule 3).
   - **Error:** retry; a failed drag never leaves the UI in a wrong state.
+
+- **Search box (B13b):** above the score filter (also on the admin's read-only board). A typed name or email lights that card up at once; **Enter** asks the server which resumes MEAN the same (`GET /api/jobs/:id/applications/search`). Matching cards get an accent ring and the rest dim — **no card moves or disappears**, so drag-and-drop and the stage counts stay true. A chip "N matches · Clear", where the matches sit, how many resumes can't be compared, and "Smart search is busy — showing name matches only" when the AI can't be asked.
+- **Ctrl+K on this page (B13a):** *Edit this job*, *View public posting*, *Copy job link*. `?candidate=<application id>` in the address opens that person's panel (Find candidates links here).
+
+### 12b. Find candidates — 🧑‍💼 Recruiter (`/recruiter/candidates`) · 🛡️ Admin (`/admin/candidates`)
+- **Purpose:** find someone among everyone who ever applied — a recruiter searches the applicants of their own jobs, an admin the whole company's; rejected, withdrawn and closed-job applicants included.
+- **Structure:** a large search field + Search button, one hint line, three example chips while empty → a table (cards on a phone): candidate · applied to (+N other applications) · stage · found by (Name / Resume) → numbered pages. One row per **person** (their best-matching application); a row opens that job's board with the person's panel open.
+- **UX/states:** the search runs when submitted (Enter / the button), never while typing; the words and the page are in the URL (`?q=&page=`). Empty before a search: what the page is for. Nobody found: other words / a name / Clear. Busy or over the hourly limit: a warning banner, results by name and email only. **No score is shown** — the list only orders.
 
 ### 12a. Import Exam Results (dialog) — 🧑‍💼 Recruiter
 - **Purpose:** attach an external exam's results to ONE exam stage of ONE job.
@@ -226,6 +239,7 @@
 
 ### 22. Global Search (jobs) — 🌐/🧑
 - A search surface with the "did you mean" recovery (Rule 4). Can be part of the listings page rather than a separate route.
+- **Built in B13a as the command palette** (signed-in roles): Ctrl+K / ⌘K or the top bar's search button → Recent · Pages (the sidebar's own list) · Actions (*Create job*, *Add recruiter*, *Log out*, plus the open page's own actions) · Jobs (`GET /api/search/jobs?q=`, after two letters: a recruiter's own jobs → the board, an admin's company → the admin job page, a candidate's public board → the job page; none for the super-admin). Recruiters and admins also get "Find candidates matching …". Recent lives in the browser and is wiped at sign-out. Leaving a changed job form asks "Discard your changes?". The job search failing leaves pages and actions working.
 
 ---
 
@@ -396,12 +410,14 @@ UI-only state (modal open, selected filter, dragged card, current mock user) liv
 3. Because 3 > 2 the modal **requires a choice**: *Keep all 3* or *Pick exactly 2*. She filters by match score, ticks two, confirms → `finalizeJobClose(jobId, nehaId, { mode: "select", keepIds })`.
 4. Result: the unpicked confirmed candidate → Rejected, reason "The position has been filled."; everyone still in an open stage → Rejected, "This position has been closed."; each is notified (`job-closed`); Amit is notified; status **closed**, the board becomes read-only. *(Future — phases.md B15: email the closing stats to the company's admin.)*
 
-### Scenario I — AI resume scoring (mock now, Gemini later)
+### Scenario I — AI resume scoring (real since B13: Gemini, Groq as backup)
 
-1. **General score:** Priya uploads/replaces her resume on **Profile** → `updateResume()` stores the file and runs `scoreResumeGeneral()` → the card shows "Analyzing…" then 0–100 + tips. Stored on the resume (`generalScore`, `generalFeedback`, `scoredAt`). The same scorer previews inline in the signup wizard (not stored).
-2. **Match score:** when she applies, `applyToJob()` runs `scoreJobMatch()` against the job's title, requirements and responsibilities **once** and stores `matchScore` + `matchFeedback` on the application.
-3. Amit sees the pill on her card, filters the board to "80–100", and reads the feedback in the Evaluation panel. **Priya never sees the match score** — `getMyApplications()` / `getApplication()` strip it.
-4. Backend phase: the same adapter calls hit `POST /api/resumes/score-general` and `POST /api/applications`, which call Gemini — see [architecture.md](architecture.md) §9.1.
+1. **General score:** Priya uploads/replaces her resume on **Profile** → `updateResume()` → the server asks the AI about a **new** file once (is it a resume, 0–100, 2–3 tips) → the card shows "Analyzing…" then the score and tips. Stored on the resume (`generalScore`, `generalFeedback`, `scoredAt`). The same file again reuses the stored score. When the AI can't be asked (keys resting, the day's budget, her 5 files a day) the file is stored unscored and the card offers **Analyze resume**; the nightly retry also fills it in.
+2. **Not a resume:** a file is refused and deleted only when the rule check **and** the AI both say it isn't a resume. If only one doubts it, it is kept with the "not a resume" badge.
+3. **Signup:** nothing is analysed for a guest. The resume uploaded in the wizard is scored in the background once the email is verified; if rules and AI both reject it, the file is removed and she gets a notice asking for her resume.
+4. **Match score:** when she applies, the server asks the AI **once**, before saving (she waits a few seconds, at most 12): score, feedback and — for the recruiter — a short summary, strengths and gaps, stored on the application. A busy AI never blocks the application: it is saved unscored and the nightly retry fills it in.
+5. Amit sees the pill on her card, filters the board to "80–100", and reads the feedback, summary, strengths and gaps in the Evaluation panel. **Priya never sees any of it** — `getMyApplications()` / `getApplication()` strip the fields.
+6. The super-admin's **AI usage** page (`/super/ai`) shows the day's calls, each key by position, what waits for the retry, and sets the two limits — see [architecture.md](architecture.md) §9.1.
 
 ### Scenario J — Editing a pipeline that already has candidates
 
@@ -441,6 +457,17 @@ UI-only state (modal open, selected filter, dragged card, current mock user) liv
 1. Rhea → `/super/companies` → *Threadline Apparel* → Disable (reason required, emailed to Ritu).
 2. Its jobs vanish from `/jobs`; applying is refused; Ritu's and Sanjay's sessions end (`company-disabled`) and login explains why; its open recruiter requests expire. Candidates still see their applications.
 3. Enable → everything is back.
+
+---
+
+### Scenario O — Search by meaning (B13b)
+
+1. **Stored once:** Amit publishes "QA Engineer" → after the answer the server sends the job's text to Gemini's embedding model **once** and stores the numbers (`Embedding`, kind `job`). Tanvi uploads her resume → its text is stored the same way (kind `resume`), once per file. A scan has no text: it is remembered as "nothing to read", and her application is found through the summary the AI wrote at apply.
+2. **A search:** Amit types "tests software for bugs" on a board and presses Enter → the words become numbers (one call; the same search again is answered from the table) → Postgres (`pgvector`) finds the applications of **that job** whose numbers are closest → Tanvi's card gets a ring, the others dim. Her resume never used those words.
+3. **Words first:** typing "Tanvi" lights her card up at once, without any request. On Enter the server also looks for the typed words **in the resumes** (every word must be there, from the start of a word; for a scan: in the AI's summary and strengths) — "chess" finds the one resume that says chess, without asking the AI — and lists those before the meaning matches. On the public board the word matches stay on top and the meaning matches come after them.
+4. **Find candidates:** the same search over every applicant Amit may see (his own jobs; Neha: the company's) — one row per person, marked **Name**, **Found in resume** (the exact words) or **Meaning**, in that order; a row opens the board with her panel.
+5. **No AI call at all:** "Recommended for you" compares Priya's stored resume numbers with the stored job numbers; "Similar roles" compares a job with the others. Neither shows a score.
+6. **When the AI can't be asked** (the day's embedding budget, every key resting, this person's 30 new searches an hour): the answer is by words and the screen says so on the recruiter pages. Scoring is not touched — search has its own budget and its own key states ([architecture.md](architecture.md) §9.1c).
 
 ---
 

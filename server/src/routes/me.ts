@@ -9,6 +9,7 @@ import { actorOf, requireRole } from "../middleware/requireAuth.js";
 import { validate } from "../middleware/validate.js";
 import { accountStatus } from "../services/accountStatus.js";
 import { getProfile, rescoreResume, setResume, updateProfile } from "../services/profile.js";
+import { recommendedJobs } from "../services/search.js";
 
 export const meRouter = Router();
 
@@ -36,4 +37,9 @@ meRouter.put("/resume", candidate, validate({ body: uploadKeySchema }), async (r
 
 meRouter.post("/resume/score", candidate, async (_req: Request, res: Response) => {
   res.json(await rescoreResume(actorOf(res)));
+});
+
+// Open jobs close to the resume on the profile — jobs only, never a score (B13b).
+meRouter.get("/recommended-jobs", candidate, async (_req: Request, res: Response) => {
+  res.json(await recommendedJobs(actorOf(res)));
 });

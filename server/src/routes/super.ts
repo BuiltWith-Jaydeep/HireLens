@@ -4,16 +4,20 @@
 // Route table: docs/signup-and-approval-flow.md §16.
 import { Router, type Request, type Response } from "express";
 import {
+  aiSettingsSchema,
   companyStatusSchema,
   idParamSchema,
   industryCreateSchema,
   industryUpdateSchema,
   rejectSchema,
+  type AiSettingsBody,
   type CompanyStatusBody,
   type IndustryUpdateBody,
 } from "@shared/validation/platform.js";
 import { actorOf, requireSuperAdmin } from "../middleware/requireAuth.js";
 import { validate } from "../middleware/validate.js";
+import { aiSearchSettingsSchema, type AiSearchSettingsBody } from "@shared/validation/search.js";
+import { getAiUsage, updateAiSearchSettings, updateAiSettings } from "../services/aiUsage.js";
 import {
   addIndustry,
   approveCompanyRequest,
@@ -84,3 +88,19 @@ superRouter.patch(
     res.json(await updateIndustry(actorOf(res), idOf(req), req.body as IndustryUpdateBody));
   }
 );
+
+// ----------------------------------------------------------------- AI use ---
+// Counts, key positions and the two limits — never a key, a resume or a candidate.
+
+superRouter.get("/ai", async (_req: Request, res: Response) => {
+  res.json(await getAiUsage());
+});
+
+superRouter.patch("/ai/settings", validate({ body: aiSettingsSchema }), async (req: Request, res: Response) => {
+  res.json(await updateAiSettings(actorOf(res), req.body as AiSettingsBody));
+});
+
+// The two limits of search by meaning (B13b) — their own budget, never scoring's.
+superRouter.patch("/ai/search-settings", validate({ body: aiSearchSettingsSchema }), async (req: Request, res: Response) => {
+  res.json(await updateAiSearchSettings(actorOf(res), req.body as AiSearchSettingsBody));
+});

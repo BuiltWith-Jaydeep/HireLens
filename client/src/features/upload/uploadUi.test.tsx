@@ -59,7 +59,9 @@ describe("candidate profile — resume", () => {
 
     expect(await screen.findByText("scan.pdf")).toBeInTheDocument();
     expect(screen.getByText("Scanned — text unreadable")).toBeInTheDocument();
-    expect(screen.getByText(/couldn't read any text in this PDF, so it has no AI score/)).toBeInTheDocument();
+    // Unscored for now: the AI reads a scan when it has room (B13), and the candidate can ask.
+    expect(screen.getByText(/hasn't been analyzed yet/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Analyze resume" })).toBeInTheDocument();
     expect(db.profiles.find((p) => p.userId === "u-cand-1")?.resume?.warning).toBe("scanned");
   });
 

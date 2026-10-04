@@ -10,7 +10,6 @@ import {
   getUsers,
   rescoreResume,
   resetRecruiterPassword,
-  scoreResume,
   setUserStatus,
   updateProfile,
   updateRecruiter,
@@ -143,12 +142,5 @@ export function useRescoreResume(userId: string) {
     onSettled: () => {
       qc.invalidateQueries({ queryKey: qk.profile(userId) });
     },
-  });
-}
-
-/** Score a resume without storing it (signup wizard preview). */
-export function useScoreResume() {
-  return useMutation({
-    mutationFn: (file: { fileName: string; sizeBytes: number }) => scoreResume(file),
   });
 }

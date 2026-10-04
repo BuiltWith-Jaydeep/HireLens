@@ -14,6 +14,7 @@ import { healthRouter } from "./health.js";
 import { jobsRouter } from "./jobs.js";
 import { meRouter } from "./me.js";
 import { notificationsRouter } from "./notifications.js";
+import { searchRouter } from "./search.js";
 import { superRouter } from "./super.js";
 import { templatesRouter } from "./templates.js";
 import { uploadsRouter } from "./uploads.js";
@@ -51,5 +52,6 @@ export function createApiRouter(): Router {
   api.use("/applications", applicationsRouter);
   api.use("/evaluations", evaluationsRouter);
   api.use("/analytics", analyticsRouter);
+  api.use("/search", searchRouter);
   return api;
 }

@@ -38,6 +38,7 @@ import { CandidateCard } from "./CandidateCard";
 import { ScoreFilterBar } from "./ScoreFilterBar";
 import { boardColumns, filterAndSort, type CardSort } from "./boardModel";
 import { StageColumn } from "./StageColumn";
+import { BoardHighlight } from "./boardHighlight";
 
 interface PipelineBoardProps {
   job: Pick<Job, "pipeline" | "status">;
@@ -50,6 +51,9 @@ interface PipelineBoardProps {
   examResults?: ExamResult[];
   /** Opens the import flow for an exam stage; omitted = no Import action. */
   onImportExam?: (stageId: string) => void;
+  /** A board search's matches (B13b): those cards get a ring, the rest dim.
+   *  null / omitted = no search. Cards never move or disappear because of it. */
+  highlight?: ReadonlySet<string> | null;
 }
 
 /** Cards grouped by the column they sit in (only this job's columns). */
@@ -67,6 +71,7 @@ export function PipelineBoard({
   readOnly,
   examResults = [],
   onImportExam,
+  highlight = null,
 }: PipelineBoardProps) {
   const [band, setBand] = useState<ScoreBand>("all");
   const [sort, setSort] = useState<CardSort>("newest");
@@ -179,6 +184,7 @@ export function PipelineBoard({
   );
 
   return (
+    <BoardHighlight.Provider value={highlight}>
     <div className="flex flex-col gap-4">
       <ScoreFilterBar apps={apps} band={band} onBand={setBand} sort={sort} onSort={setSort} />
 
@@ -205,5 +211,6 @@ export function PipelineBoard({
         </DndContext>
       )}
     </div>
+    </BoardHighlight.Provider>
   );
 }

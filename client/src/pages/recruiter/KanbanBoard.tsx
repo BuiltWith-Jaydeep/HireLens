@@ -15,7 +15,7 @@
 // everything and writes only exam data — no card is moved by an import.
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useApplications, useUpdateStage } from "../../hooks/useApplications";
 import { invalidateHiring } from "../../hooks/queryKeys";
@@ -27,7 +27,10 @@ import { isExamStage } from "@shared/exam/eligibility";
 import { useSessionStore } from "../../stores/sessionStore";
 import { UNDO_MS, toast } from "../../stores/uiStore";
 import { PipelineBoard } from "../../features/kanban/PipelineBoard";
+import { BoardSearch } from "../../features/kanban/BoardSearch";
 import { EvaluationPanel } from "../../features/kanban/EvaluationPanel";
+import { usePageActions } from "../../hooks/usePalette";
+import { copyJobLink, publicJobUrl } from "../../lib/utils/jobLink";
 import { MoveConfirmModal } from "../../features/kanban/MoveConfirmModal";
 import { CloseRequestModal } from "../../features/jobs/CloseRequestModal";
 import {
@@ -44,7 +47,7 @@ import {
   StateWrapper,
   humanizeError,
 } from "../../components/ui";
-import { ArrowLeftIcon, PencilIcon, UsersIcon } from "../../components/ui/icons";
+import { ArrowLeftIcon, CopyIcon, EyeIcon, PencilIcon, UsersIcon } from "../../components/ui/icons";
 import { capacity, checkMove, needsConfirm, stageInfo } from "@shared/pipeline";
 import type { Application, ExamResult, Job, StageInfo } from "@shared/types";
 
@@ -175,7 +178,37 @@ function Board({ job, apps: storedApps, examResults }: { job: Job; apps: Applica
   const requestClose = useRequestJobClose();
   const cancelClose = useCancelJobClose();
 
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Find candidates (B13b) links here with ?candidate=<application id>: that card's panel opens.
+  const [params, setParams] = useSearchParams();
+  const [selectedId, setSelectedId] = useState<string | null>(() => params.get("candidate"));
+  const closePanel = () => {
+    setSelectedId(null);
+    if (params.has("candidate")) {
+      setParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.delete("candidate");
+          return next;
+        },
+        { replace: true }
+      );
+    }
+  };
+  /** The board search's matches (B13b); null = no search. */
+  const [highlight, setHighlight] = useState<ReadonlySet<string> | null>(null);
+  const navigate = useNavigate();
+  // What Ctrl+K offers on this page (B13a) — nothing that needs a confirm.
+  usePageActions([
+    ...(job.status === "draft" || job.status === "published"
+      ? [{ id: "edit-job", label: "Edit this job", icon: <PencilIcon size={18} />, keywords: "pipeline stages", run: () => navigate(`/recruiter/jobs/${job.id}/edit`) }]
+      : []),
+    ...(job.status === "published"
+      ? [
+          { id: "view-posting", label: "View public posting", icon: <EyeIcon size={18} />, keywords: "job board candidate view", run: () => navigate(`/jobs/${job.id}`) },
+          { id: "copy-link", label: "Copy job link", icon: <CopyIcon size={18} />, keywords: "share url", run: () => copyJobLink(job.id) },
+        ]
+      : []),
+  ]);
   const [pending, setPending] = useState<{ app: Application; target: StageInfo } | null>(null);
   const [closing, setClosing] = useState(false);
   const [importStageId, setImportStageId] = useState<string | null>(null);
@@ -377,21 +410,25 @@ function Board({ job, apps: storedApps, examResults }: { job: Job; apps: Applica
           }
         >
           {job.status === "published" && (
-            <Button variant="secondary" onClick={() => window.open(`/jobs/${job.id}`, "_blank")}>
+            <Button variant="secondary" onClick={() => window.open(publicJobUrl(job.id), "_blank")}>
               View the public posting
             </Button>
           )}
         </EmptyState>
       ) : (
-        <PipelineBoard
-          job={job}
-          apps={apps}
-          onOpen={(a) => setSelectedId(a.id)}
-          onMove={requestMove}
-          readOnly={readOnly}
-          examResults={examResults}
-          onImportExam={canImport ? setImportStageId : undefined}
-        />
+        <>
+          <BoardSearch jobId={job.id} apps={apps} onHighlight={setHighlight} />
+          <PipelineBoard
+            job={job}
+            apps={apps}
+            onOpen={(a) => setSelectedId(a.id)}
+            onMove={requestMove}
+            readOnly={readOnly}
+            examResults={examResults}
+            onImportExam={canImport ? setImportStageId : undefined}
+            highlight={highlight}
+          />
+        </>
       )}
 
       {isExamStage(importStage) && (
@@ -409,7 +446,7 @@ function Board({ job, apps: storedApps, examResults }: { job: Job; apps: Applica
         app={selected}
         job={job}
         open={Boolean(selected)}
-        onClose={() => setSelectedId(null)}
+        onClose={closePanel}
         onStageChange={requestMove}
         readOnly={readOnly}
         examResults={examResults}
