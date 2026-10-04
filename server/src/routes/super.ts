@@ -4,16 +4,19 @@
 // Route table: docs/signup-and-approval-flow.md §16.
 import { Router, type Request, type Response } from "express";
 import {
+  aiSettingsSchema,
   companyStatusSchema,
   idParamSchema,
   industryCreateSchema,
   industryUpdateSchema,
   rejectSchema,
+  type AiSettingsBody,
   type CompanyStatusBody,
   type IndustryUpdateBody,
 } from "@shared/validation/platform.js";
 import { actorOf, requireSuperAdmin } from "../middleware/requireAuth.js";
 import { validate } from "../middleware/validate.js";
+import { getAiUsage, updateAiSettings } from "../services/aiUsage.js";
 import {
   addIndustry,
   approveCompanyRequest,
@@ -84,3 +87,14 @@ superRouter.patch(
     res.json(await updateIndustry(actorOf(res), idOf(req), req.body as IndustryUpdateBody));
   }
 );
+
+// ----------------------------------------------------------------- AI use ---
+// Counts, key positions and the two limits — never a key, a resume or a candidate.
+
+superRouter.get("/ai", async (_req: Request, res: Response) => {
+  res.json(await getAiUsage());
+});
+
+superRouter.patch("/ai/settings", validate({ body: aiSettingsSchema }), async (req: Request, res: Response) => {
+  res.json(await updateAiSettings(actorOf(res), req.body as AiSettingsBody));
+});

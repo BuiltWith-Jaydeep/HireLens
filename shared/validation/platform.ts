@@ -73,6 +73,28 @@ export const industryUpdateSchema = z.object({
 });
 export type IndustryUpdateBody = z.infer<typeof industryUpdateSchema>;
 
+// ---------------------------------------------------------------- AI use ---
+
+export const AI_DAILY_CALLS_MAX = 100_000;
+export const AI_RESUME_FILES_MAX = 50;
+/** From this share of the day's budget on, only match scores still run. */
+export const AI_LOW_BUDGET_SHARE = 0.8;
+
+/** PATCH /api/super/ai/settings — the two limits the super-admin sets. */
+export const aiSettingsSchema = z.object({
+  aiDailyCalls: z
+    .number({ error: "Enter the daily limit as a number." })
+    .int("Enter a whole number.")
+    .min(1, "The daily limit must be at least 1.")
+    .max(AI_DAILY_CALLS_MAX, `The daily limit can be at most ${AI_DAILY_CALLS_MAX.toLocaleString("en-IN")}.`),
+  aiResumeFilesPerDay: z
+    .number({ error: "Enter the limit as a number." })
+    .int("Enter a whole number.")
+    .min(1, "A candidate must be allowed at least 1 file a day.")
+    .max(AI_RESUME_FILES_MAX, `A candidate can be allowed at most ${AI_RESUME_FILES_MAX} files a day.`),
+});
+export type AiSettingsBody = z.infer<typeof aiSettingsSchema>;
+
 // ------------------------------------------------------------- templates ---
 
 export const TEMPLATE_NAME_MAX = 40;

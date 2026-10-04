@@ -9,6 +9,8 @@
 import type {
   AccessRequest,
   AccessRequestView,
+  AiSettings,
+  AiUsage,
   Company,
   CompanyChange,
   CompanyKeyFieldsInput,
@@ -20,9 +22,10 @@ import type {
   PlatformOverview,
 } from "@shared/types";
 import { COMPANY_SIZES, OTHER_INDUSTRY_ID } from "@shared/types";
+import { trendDays } from "@shared/analytics";
 import { companyRequestFlags } from "@shared/company/matching";
 import { companyNameKey, linkedInKey, normalizeWebsite, parseWebUrl, websiteKey } from "@shared/company/normalize";
-import { ABOUT_MAX, ABOUT_MIN, REASON_MAX, REASON_MIN } from "@shared/validation/platform";
+import { ABOUT_MAX, ABOUT_MIN, REASON_MAX, REASON_MIN, aiSettingsSchema } from "@shared/validation/platform";
 import { ApiError, clone, nextId } from "../../lib/api/client";
 import {
   audit,
@@ -535,6 +538,50 @@ export function fakeSetCompanyStatus(superId: string, companyId: string, status:
   }
   company.updatedAt = now;
   return companyView(company);
+}
+
+// ---------------------------------------------------------------- AI use ---
+// The fake server scores with the heuristic and calls no AI, so the counters
+// are zero; the two limits are real rows of the settings "table".
+
+/** GET /api/super/ai */
+export function fakeGetAiUsage(superId: string): AiUsage {
+  requireSuperAdmin(superId);
+  const days = trendDays(7);
+  const day = days[days.length - 1]!.key;
+  return {
+    models: { gemini: "gemini-3.5-flash-lite", groq: "openai/gpt-oss-120b" },
+    day,
+    calls: 0,
+    failures: 0,
+    byFeature: { match: 0, general: 0, vision: 0 },
+    history: days.map((d) => ({ day: d.key, label: d.label, calls: 0, failures: 0 })),
+    keys: [
+      { position: 1, provider: "gemini", state: "working", until: null },
+      { position: 2, provider: "groq", state: "working", until: null },
+    ],
+    waiting: { resumes: 0, applications: 0 },
+    settings: { aiDailyCalls: db.settings.aiDailyCalls, aiResumeFilesPerDay: db.settings.aiResumeFilesPerDay },
+  };
+}
+
+/** PATCH /api/super/ai/settings */
+export function fakeUpdateAiSettings(superId: string, input: unknown): AiSettings {
+  const reviewer = requireSuperAdmin(superId);
+  const checked = aiSettingsSchema.safeParse(input);
+  if (!checked.success) throw new ApiError(checked.error.issues[0]!.message, 400, "Fix it and save again.");
+  const changed = checked.data.aiDailyCalls !== db.settings.aiDailyCalls || checked.data.aiResumeFilesPerDay !== db.settings.aiResumeFilesPerDay;
+  Object.assign(db.settings, checked.data);
+  if (changed) {
+    audit(reviewer, {
+      companyId: null,
+      action: "settings.updated",
+      targetType: "setting",
+      targetId: "ai",
+      summary: `Changed the AI limits: ${checked.data.aiDailyCalls} calls a day, ${checked.data.aiResumeFilesPerDay} resume files a day per candidate.`,
+    });
+  }
+  return { ...checked.data };
 }
 
 // ------------------------------------------------------------ industries ---

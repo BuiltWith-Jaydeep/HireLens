@@ -28,6 +28,8 @@ import {
   fakeRequestCompanyChange,
   fakeSetCompanyStatus,
   fakeUpdateCompanyProfile,
+  fakeGetAiUsage,
+  fakeUpdateAiSettings,
   fakeUpdateIndustry,
 } from "./platform";
 import {
@@ -270,6 +272,11 @@ export const superadminHandlers: HttpHandler[] = [
   http.patch(`${API}/super/industries/:id`, async ({ params, request }) => {
     const input = await anyBodyOf(request);
     return respond(() => fakeUpdateIndustry(me(), idOf(params), input));
+  }),
+  http.get(`${API}/super/ai`, () => respond(() => fakeGetAiUsage(me()))),
+  http.patch(`${API}/super/ai/settings`, async ({ request }) => {
+    const input = await anyBodyOf(request);
+    return respond(() => fakeUpdateAiSettings(me(), input as Parameters<typeof fakeUpdateAiSettings>[1]));
   }),
 ];
 export const templateHandlers: HttpHandler[] = [

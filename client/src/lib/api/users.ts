@@ -26,12 +26,9 @@ import type {
   RecruiterSummary,
   RecruiterWithPassword,
   ResumeFile,
-  ResumeScore,
   User,
   UserStatus,
 } from "@shared/types";
-import { scoreResumeGeneral, UnreadableResumeError } from "@shared/scoring";
-import { ApiError, latency, maybeFail } from "./client";
 import { http } from "./http";
 
 export type { CreateRecruiterInput, RecruiterSummary, RecruiterWithPassword };
@@ -142,42 +139,16 @@ export async function updateProfile(_userId: string, input: ProfileInput): Promi
 }
 
 // ----------------------------------------------------- AI resume scoring ---
-
-function unreadable(): ApiError {
-  return new ApiError(
-    "We couldn't read any text in this PDF.",
-    422,
-    "Scanned or image-only PDFs aren't supported yet — upload a PDF exported from a text editor."
-  );
-}
-
-/**
- * POST /api/resumes/score-general
- * Backend: extract text with pdf-parse; if empty, return the error above
- * WITHOUT calling Gemini; otherwise ask Gemini for strict JSON
- * { score, feedback[2-3] } judging the resume on its own merits (no job).
- * Frontend phase: the deterministic heuristic in lib/scoring.ts.
- */
-export async function scoreResume(file: {
-  fileName: string;
-  sizeBytes: number;
-}): Promise<ResumeScore> {
-  // Rule 11: "Analyzing your resume…" is a wait that should feel earned.
-  await latency(1400, 2200);
-  maybeFail("analyze your resume", "Try again in a moment.");
-  try {
-    return scoreResumeGeneral(file);
-  } catch (err) {
-    if (err instanceof UnreadableResumeError) throw unreadable();
-    throw err;
-  }
-}
+// On the server since phases.md B13 (server/src/services/scoring.ts): the AI
+// reads a NEW file once and the score is stored. A signup's resume is analysed
+// after the email is verified, so there is no scoring call for a guest.
 
 /**
  * PUT /api/me/resume { key } — the checked upload (see upload.ts) becomes the
- * resume on file; the server stores it, scores it (interim heuristic until
- * B13) and deletes the replaced one unless an application was sent with it.
- * A scanned PDF is stored unscored, with its warning.
+ * resume on file; the server asks the AI about a new file (score, tips, "is it
+ * a resume?"), stores it and deletes the replaced one unless an application
+ * was sent with it. When the AI can't be asked the file is stored unscored and
+ * `rescoreResume` fills the score in later.
  */
 export async function updateResume(
   _userId: string,
@@ -186,8 +157,8 @@ export async function updateResume(
   return http.put<ResumeFile>("/me/resume", { key: file.key });
 }
 
-/** POST /api/me/resume/score — re-run the general score on the resume on
- *  file (the retry path when the first analysis failed). */
+/** POST /api/me/resume/score — analyse the resume on file when it has no
+ *  score yet. A resume that already has one is answered as it is. */
 export async function rescoreResume(): Promise<ResumeFile> {
   return http.post<ResumeFile>("/me/resume/score");
 }

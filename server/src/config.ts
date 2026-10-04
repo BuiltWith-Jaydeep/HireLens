@@ -22,6 +22,11 @@ function decodePassphraseHash(value: string): string {
   return Buffer.from(value, "base64").toString("utf8");
 }
 
+/** "a, b,a" (+ more lists) → ["a", "b"]: trimmed, no blanks, no repeats. */
+function keyList(...lists: (string | undefined)[]): string[] {
+  return [...new Set(lists.flatMap((list) => (list ?? "").split(",")).map((key) => key.trim()).filter(Boolean))];
+}
+
 const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().min(1).max(65535).default(5000),
@@ -67,6 +72,14 @@ const schema = z.object({
   TURNSTILE_SECRET_KEY: z.string().trim().optional(),
   // Protects /api/internal/sweep. Empty = the route refuses everyone.
   CRON_SECRET: z.string().trim().optional(),
+  // AI (B13). GEMINI_API_KEYS is a pool, tried left to right; GEMINI_API_KEY
+  // (single) joins it at the end. No key at all = nothing is scored.
+  GEMINI_API_KEYS: z.string().trim().optional(),
+  GEMINI_API_KEY: z.string().trim().optional(),
+  GEMINI_MODEL: z.string().trim().min(1).default("gemini-3.5-flash-lite"),
+  // The backup provider: asked only when no Gemini key can answer. Text only.
+  GROQ_API_KEYS: z.string().trim().optional(),
+  GROQ_MODEL: z.string().trim().min(1).default("openai/gpt-oss-120b"),
 });
 
 export interface Config {
@@ -108,6 +121,12 @@ export interface Config {
   turnstileSecret: string | null;
   /** null = the sweep route refuses everyone. */
   cronSecret: string | null;
+  ai: {
+    /** The key pool, in the order to try: every Gemini key, then the backup's.
+     *  A key is never logged, and is sent only to its own provider. */
+    keys: { provider: "gemini" | "groq"; key: string }[];
+    models: { gemini: string; groq: string };
+  };
 }
 
 type Env = Record<string, string | undefined>;
@@ -175,6 +194,13 @@ export function loadConfig(env: Env): Config {
     },
     turnstileSecret: e.TURNSTILE_SECRET_KEY || null,
     cronSecret: e.CRON_SECRET || null,
+    ai: {
+      keys: [
+        ...keyList(e.GEMINI_API_KEYS, e.GEMINI_API_KEY).map((key) => ({ provider: "gemini" as const, key })),
+        ...keyList(e.GROQ_API_KEYS).map((key) => ({ provider: "groq" as const, key })),
+      ],
+      models: { gemini: e.GEMINI_MODEL, groq: e.GROQ_MODEL },
+    },
   };
 }
 

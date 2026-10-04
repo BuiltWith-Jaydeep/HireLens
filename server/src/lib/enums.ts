@@ -110,6 +110,7 @@ const auditTargetType = {
   industry: "industry",
   template: "template",
   session: "session",
+  setting: "setting",
 } as const satisfies Record<AuditEntry["targetType"], Db.AuditTargetType>;
 const emailStatus = { logged: "logged", queued: "queued", sent: "sent", failed: "failed" } as const satisfies Record<EmailStatus, Db.EmailStatus>;
 const templateScope = { global: "global", company: "company" } as const satisfies Record<TemplateScope, Db.TemplateScope>;

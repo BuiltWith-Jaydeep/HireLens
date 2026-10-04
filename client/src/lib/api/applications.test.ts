@@ -113,8 +113,12 @@ describe("apply", () => {
     expect(recruiterView.matchFeedback?.length).toBeGreaterThan(0);
     // Candidate-facing reads strip every score.
     expect(app.matchScore).toBeUndefined();
+    // …and the AI's summary, strengths and gaps (B13) stay with the recruiter.
+    expect(recruiterView.aiSummary).toBeTruthy();
+    expect([app.aiSummary, app.aiStrengths, app.aiGaps]).toEqual([undefined, undefined, undefined]);
     const mine = (await getMyApplications(app.candidateId)).find((x) => x.id === app.id)!;
     expect(mine.matchScore).toBeUndefined();
+    expect(mine.aiSummary).toBeUndefined();
     expect(mine.latestScore).toBeUndefined();
     expect((await getApplication(app.id, app.candidateId)).matchScore).toBeUndefined();
   });

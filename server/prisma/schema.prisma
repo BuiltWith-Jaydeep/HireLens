@@ -102,6 +102,7 @@ enum AuditTargetType {
   industry
   template
   session
+  setting
 }
 
 enum EmailStatus {
@@ -594,6 +595,11 @@ model Application {
   /// AI job-match score — recruiter/admin only, never sent to the candidate.
   matchScore      Int?
   matchFeedback   String[]            @default([])
+  /// AI help for the recruiter, from the same call as the match score (B13) —
+  /// never sent to the candidate. Empty = not scored.
+  aiSummary       String?
+  aiStrengths     String[]            @default([])
+  aiGaps          String[]            @default([])
   createdAt       DateTime            @default(now()) @db.Timestamptz(3)
   updatedAt       DateTime            @updatedAt @db.Timestamptz(3)
 

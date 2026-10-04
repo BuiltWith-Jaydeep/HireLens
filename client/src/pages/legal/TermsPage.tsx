@@ -96,7 +96,10 @@ export default function TermsPage() {
         <p>
           HireLens can score a resume with AI and import exam results. These only <strong>inform</strong> people: an AI score
           or an imported result never moves, rejects or hides a candidate by itself. Scores can be wrong — recruiters are
-          expected to use their own judgement.
+          expected to use their own judgement. To produce a score, the contents of a resume (and, when you apply, the job's
+          text and your cover note) are sent to an AI provider — Google Gemini, or Groq when Gemini is unavailable. By
+          uploading a resume you agree to this. These providers may keep and use what they receive to improve their
+          services, as their own terms allow.
         </p>
       ),
     },

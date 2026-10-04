@@ -62,6 +62,7 @@ import CompanyProfile from "./pages/admin/CompanyProfile";
 import SuperDashboard from "./pages/super/SuperDashboard";
 import SuperRequests from "./pages/super/SuperRequests";
 import SuperCompanies from "./pages/super/SuperCompanies";
+import SuperAiUsage from "./pages/super/SuperAiUsage";
 import SuperIndustries from "./pages/super/SuperIndustries";
 import SuperTemplates from "./pages/super/SuperTemplates";
 
@@ -175,6 +176,7 @@ export default function App() {
           <Route path="/super/requests" element={<SuperRequests />} />
           <Route path="/super/companies" element={<SuperCompanies />} />
           <Route path="/super/industries" element={<SuperIndustries />} />
+          <Route path="/super/ai" element={<SuperAiUsage />} />
           <Route path="/super/templates" element={<SuperTemplates />} />
           <Route path="/super/audit" element={<AuditLogPage />} />
           <Route path="/super/notifications" element={<NotificationsPage />} />

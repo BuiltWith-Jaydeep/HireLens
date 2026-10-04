@@ -5,12 +5,13 @@
 //   • review company registrations and company-change requests;
 //   • disable / enable a whole company (its team is signed out);
 //   • manage the Industry list;
-//   • platform counts and the full audit log (audit.ts).
+//   • platform counts and the full audit log (audit.ts);
+//   • AI usage: counts, key positions and the two limits (never a key).
 //
 // On the server since phases.md B8 (server/src/services/superadmin.ts): every
 // route checks the session cookie's user is the super-admin.
 
-import type { AccessRequestView, CompanyListItem, CompanyView, Industry, PlatformOverview } from "@shared/types";
+import type { AccessRequestView, AiSettings, AiUsage, CompanyListItem, CompanyView, Industry, PlatformOverview } from "@shared/types";
 import { http } from "./http";
 
 export type { CompanyListItem, PlatformOverview };
@@ -68,4 +69,16 @@ export async function addIndustry(name: string): Promise<Industry> {
  *  industries stay on companies that use them but aren't offered at signup. */
 export async function updateIndustry(industryId: string, input: { name?: string; active?: boolean }): Promise<Industry> {
   return http.patch<Industry>(`/super/industries/${id(industryId)}`, input);
+}
+
+/** GET /api/super/ai — how much AI the platform used, which keys work (by
+ *  position), what waits for the nightly retry, and the two limits. */
+export async function getAiUsage(): Promise<AiUsage> {
+  return http.get<AiUsage>("/super/ai");
+}
+
+/** PATCH /api/super/ai/settings — the platform's daily AI calls and the
+ *  resume files one candidate may have analysed in a day. */
+export async function updateAiSettings(input: AiSettings): Promise<AiSettings> {
+  return http.patch<AiSettings>("/super/ai/settings", input);
 }

@@ -90,6 +90,8 @@ Resend can't send *as* an `@gmail.com` address (gmail.com's DMARC policy is quar
 3. **Several keys (owner decision 2026-10-03):** keys from different Google accounts go into `GEMINI_API_KEYS`, comma-separated, in the order they should be tried; from B13 the server moves to the next key when one is out of quota or refused. Put the least trusted account's key last. Add the same variable in Vercel (Production and Preview, Sensitive) by hand.
 4. Leave billing off, so you stay on the free tier. AI Studio's **Rate limits** page shows your exact quota for `gemini-3.5-flash-lite`.
 5. Read Google's Gemini API terms for the free tier: free-tier prompts may be used to improve Google products. That matters because resumes contain personal data.
+6. **Backup provider — Groq (B13):** create a key at **console.groq.com** → **API Keys** and put it in `GROQ_API_KEYS` (several keys comma-separated, same rules as above). Groq is asked only when no Gemini key can answer, and only for text (a scanned PDF waits for Gemini). `GROQ_MODEL` must be a model your account lists (`openai/gpt-oss-120b` today — the free tier allowed 1,000 requests a day and 8,000 tokens a minute per key on 2026-10-04).
+7. **Check the keys:** `cd server && bun run ai:check` asks every key one small question and prints its position and the result (never a key). `bun run ai:check --real` puts each key, alone, through the real scoring work (3–4 requests per key).
 
 ## 5. Cloudflare Turnstile (CAPTCHA) → `VITE_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`
 
@@ -179,6 +181,8 @@ All from `server/`, all with **bun**. The Prisma CLI reads the **direct** URL (`
 | server | `GEMINI_API_KEY` | Gemini §4 | **yes** |
 | server | `GEMINI_API_KEYS` | Gemini §4: a pool of keys, comma-separated, tried left to right (the next one when a key is out of quota or refused; least trusted last). Read from B13 | **yes** |
 | server | `GEMINI_MODEL` | preset `gemini-3.5-flash-lite` | no |
+| server | `GROQ_API_KEYS` | Gemini §4 step 6: the backup provider's pool, comma-separated. Empty = no backup | **yes** |
+| server | `GROQ_MODEL` | preset `openai/gpt-oss-120b` | no |
 | server | `TURNSTILE_SECRET_KEY` | Turnstile §5. Checked since B7 on the three signups and "send code"; empty = every check fails. The always-pass test secret is `1x0000000000000000000000000000000AA` | **yes** |
 | client | `VITE_API_BASE_URL` | preset `/api` | no (public) |
 | client | `VITE_TURNSTILE_SITE_KEY` | Turnstile §5 (test key preset) | no (public) |

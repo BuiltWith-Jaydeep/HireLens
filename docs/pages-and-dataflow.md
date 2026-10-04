@@ -396,12 +396,14 @@ UI-only state (modal open, selected filter, dragged card, current mock user) liv
 3. Because 3 > 2 the modal **requires a choice**: *Keep all 3* or *Pick exactly 2*. She filters by match score, ticks two, confirms → `finalizeJobClose(jobId, nehaId, { mode: "select", keepIds })`.
 4. Result: the unpicked confirmed candidate → Rejected, reason "The position has been filled."; everyone still in an open stage → Rejected, "This position has been closed."; each is notified (`job-closed`); Amit is notified; status **closed**, the board becomes read-only. *(Future — phases.md B15: email the closing stats to the company's admin.)*
 
-### Scenario I — AI resume scoring (mock now, Gemini later)
+### Scenario I — AI resume scoring (real since B13: Gemini, Groq as backup)
 
-1. **General score:** Priya uploads/replaces her resume on **Profile** → `updateResume()` stores the file and runs `scoreResumeGeneral()` → the card shows "Analyzing…" then 0–100 + tips. Stored on the resume (`generalScore`, `generalFeedback`, `scoredAt`). The same scorer previews inline in the signup wizard (not stored).
-2. **Match score:** when she applies, `applyToJob()` runs `scoreJobMatch()` against the job's title, requirements and responsibilities **once** and stores `matchScore` + `matchFeedback` on the application.
-3. Amit sees the pill on her card, filters the board to "80–100", and reads the feedback in the Evaluation panel. **Priya never sees the match score** — `getMyApplications()` / `getApplication()` strip it.
-4. Backend phase: the same adapter calls hit `POST /api/resumes/score-general` and `POST /api/applications`, which call Gemini — see [architecture.md](architecture.md) §9.1.
+1. **General score:** Priya uploads/replaces her resume on **Profile** → `updateResume()` → the server asks the AI about a **new** file once (is it a resume, 0–100, 2–3 tips) → the card shows "Analyzing…" then the score and tips. Stored on the resume (`generalScore`, `generalFeedback`, `scoredAt`). The same file again reuses the stored score. When the AI can't be asked (keys resting, the day's budget, her 5 files a day) the file is stored unscored and the card offers **Analyze resume**; the nightly retry also fills it in.
+2. **Not a resume:** a file is refused and deleted only when the rule check **and** the AI both say it isn't a resume. If only one doubts it, it is kept with the "not a resume" badge.
+3. **Signup:** nothing is analysed for a guest. The resume uploaded in the wizard is scored in the background once the email is verified; if rules and AI both reject it, the file is removed and she gets a notice asking for her resume.
+4. **Match score:** when she applies, the server asks the AI **once**, before saving (she waits a few seconds, at most 12): score, feedback and — for the recruiter — a short summary, strengths and gaps, stored on the application. A busy AI never blocks the application: it is saved unscored and the nightly retry fills it in.
+5. Amit sees the pill on her card, filters the board to "80–100", and reads the feedback, summary, strengths and gaps in the Evaluation panel. **Priya never sees any of it** — `getMyApplications()` / `getApplication()` strip the fields.
+6. The super-admin's **AI usage** page (`/super/ai`) shows the day's calls, each key by position, what waits for the retry, and sets the two limits — see [architecture.md](architecture.md) §9.1.
 
 ### Scenario J — Editing a pipeline that already has candidates
 

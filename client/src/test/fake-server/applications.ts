@@ -168,6 +168,10 @@ export function fakeApplyToJob(actorId: string, input: ApplyInput): Application 
     });
     record.matchScore = match.matchScore;
     record.matchFeedback = match.feedback;
+    // The server's AI also writes these for the recruiter (B13).
+    record.aiSummary = `${user.name} applied for ${job.title}.`;
+    record.aiStrengths = profile?.skills?.slice(0, 3) ?? [];
+    record.aiGaps = [];
   } catch {
     // leave unscored
   }

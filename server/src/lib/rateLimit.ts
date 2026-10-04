@@ -79,7 +79,8 @@ export async function lockedUntil(keys: string[]): Promise<Date | null> {
 /**
  * Count one failure. One atomic statement, so simultaneous requests can't
  * slip past the limit: a stale window restarts at 1, and the failure that
- * reaches the limit locks the key and restarts the count.
+ * reaches the limit locks the key and restarts the count (a limit of 1 locks
+ * on the very first one).
  */
 export async function recordFailure(key: string, rule: LimitRule): Promise<void> {
   const now = new Date();
@@ -87,7 +88,8 @@ export async function recordFailure(key: string, rule: LimitRule): Promise<void>
   const lockUntil = new Date(now.getTime() + rule.lockMs);
   await prisma.$executeRaw`
     INSERT INTO "RateLimit" AS r ("key", "count", "windowStart", "lockedUntil", "updatedAt")
-    VALUES (${key}, 1, ${now}::timestamptz, NULL, ${now}::timestamptz)
+    VALUES (${key}, CASE WHEN ${rule.limit}::int <= 1 THEN 0 ELSE 1 END, ${now}::timestamptz,
+            CASE WHEN ${rule.limit}::int <= 1 THEN ${lockUntil}::timestamptz ELSE NULL END, ${now}::timestamptz)
     ON CONFLICT ("key") DO UPDATE SET
       "count" = CASE
         WHEN (CASE WHEN r."windowStart" <= ${staleBefore}::timestamptz THEN 1 ELSE r."count" + 1 END) >= ${rule.limit}::int THEN 0

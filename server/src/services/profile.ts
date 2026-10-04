@@ -1,9 +1,9 @@
 // The candidate's own profile and resume (phases.md B6) — the server side of
 // getProfile / updateProfile / updateResume / rescoreResume in
 // client/src/lib/api/users.ts.
-import { UnreadableResumeError, scoreResumeGeneral } from "@shared/scoring.js";
 import type { CandidateProfile, ResumeFile } from "@shared/types/index.js";
 import type { ProfileInputValues } from "@shared/validation/formSchemas.js";
+import { MAX_RESUME_BYTES } from "@shared/validation/upload.js";
 import type { Resume } from "../generated/prisma/client.js";
 import { prisma } from "../lib/db.js";
 import { enums } from "../lib/enums.js";
@@ -11,7 +11,8 @@ import { HttpError } from "../lib/errors.js";
 import { newId } from "../lib/ids.js";
 import { storage } from "../lib/storage.js";
 import type { Actor } from "../middleware/requireAuth.js";
-import { confirmedUpload, randomKeyPart } from "./uploads.js";
+import { judgeResume, refusedAsNotResume, resumeScoreData, scoreStoredResume, type ResumeVerdict } from "./scoring.js";
+import { confirmedUpload, randomKeyPart, removeUpload } from "./uploads.js";
 
 export function toResumeFile(r: Resume): ResumeFile {
   return {
@@ -59,20 +60,6 @@ export async function updateProfile(actor: Actor, input: ProfileInputValues): Pr
   return getProfile({ ...actor, user: { ...actor.user, phone } });
 }
 
-/**
- * INTERIM scoring until Gemini (B13): the deterministic heuristic of
- * shared/scoring.ts — same numbers as the mock. A scan can't be scored.
- */
-export function scoreOf(resume: Pick<Resume, "fileName" | "sizeBytes" | "warning">) {
-  if (resume.warning === "scanned") return null;
-  try {
-    return scoreResumeGeneral({ fileName: resume.fileName, sizeBytes: resume.sizeBytes }, true);
-  } catch (err) {
-    if (err instanceof UnreadableResumeError) return null;
-    throw err;
-  }
-}
-
 /** A resume no profile and no application points at any more: row and file both go. */
 async function dropIfUnused(resumeId: string): Promise<void> {
   const resume = await prisma.resume.findUnique({
@@ -84,10 +71,15 @@ async function dropIfUnused(resumeId: string): Promise<void> {
   await storage().delete(resume.key);
 }
 
+const notAResume = () =>
+  new HttpError(422, "That file doesn't look like a resume.", "Upload your resume as a PDF and try again.");
+
 /**
  * PUT /api/me/resume { key } — the checked upload becomes the resume on file.
- * The old one is kept until the new one is stored, then deleted — unless an
- * application was sent with it (that application keeps its resume).
+ * A NEW file is read by the AI first (general score + "is it a resume?"); the
+ * same file again reuses its stored score. The old one is kept until the new
+ * one is stored, then deleted — unless an application was sent with it (that
+ * application keeps its resume).
  */
 export async function setResume(actor: Actor, uploadKey: string): Promise<ResumeFile> {
   const upload = await confirmedUpload(uploadKey, "resume", actor.id);
@@ -95,13 +87,25 @@ export async function setResume(actor: Actor, uploadKey: string): Promise<Resume
 
   // The same file again (same bytes): point at the copy that already exists.
   const same = await prisma.resume.findFirst({ where: { candidateId: actor.id, sha256: upload.sha256 } });
+  let verdict: ResumeVerdict = { kind: "unscored", why: "busy" };
+  if (!same) {
+    const bytes = await storage().get(upload.key, MAX_RESUME_BYTES);
+    if (bytes) verdict = await judgeResume(actor.id, bytes);
+    if (refusedAsNotResume(verdict, upload.warning)) {
+      // A refused file is never kept.
+      await removeUpload(upload.key);
+      throw notAResume();
+    }
+  }
   const finalKey = same?.key ?? `resumes/${actor.id}/${randomKeyPart(24)}.pdf`;
   if (!same) await storage().copy(upload.key, finalKey);
 
   let resume: Resume;
   try {
     resume = await prisma.$transaction(async (tx) => {
-      const score = scoreOf(upload);
+      // Two requests for one upload (a double click): the claim lets one through.
+      const claimed = await tx.upload.updateMany({ where: { key: upload.key, claimedAt: null }, data: { claimedAt: new Date() } });
+      if (claimed.count !== 1) throw new HttpError(404, "We couldn't find that upload.", "Choose the file again.");
       const saved =
         same ??
         (await tx.resume.create({
@@ -112,10 +116,7 @@ export async function setResume(actor: Actor, uploadKey: string): Promise<Resume
             fileName: upload.fileName,
             sizeBytes: upload.sizeBytes,
             sha256: upload.sha256,
-            warning: upload.warning,
-            generalScore: score?.score ?? null,
-            generalFeedback: score?.feedback ?? [],
-            scoredAt: score ? new Date() : null,
+            ...resumeScoreData(verdict, upload.warning),
           },
         }));
       await tx.candidateProfile.upsert({
@@ -123,7 +124,6 @@ export async function setResume(actor: Actor, uploadKey: string): Promise<Resume
         create: { userId: actor.id, resumeId: saved.id },
         update: { resumeId: saved.id },
       });
-      await tx.upload.update({ where: { key: upload.key }, data: { claimedAt: new Date() } });
       return saved;
     });
   } catch (err) {
@@ -134,24 +134,30 @@ export async function setResume(actor: Actor, uploadKey: string): Promise<Resume
 
   await storage().delete(upload.key);
   if (before?.resumeId && before.resumeId !== resume.id) await dropIfUnused(before.resumeId);
+  // The copy that already existed may never have been scored (the AI was busy
+  // then, or it is older than B13): a stored SCORE is reused, not its absence.
+  if (same && same.generalScore === null) {
+    if ((await scoreStoredResume(same.id, { countUser: true })) === "removed") throw notAResume();
+    resume = await prisma.resume.findUniqueOrThrow({ where: { id: same.id } });
+  }
   return toResumeFile(resume);
 }
 
-/** POST /api/me/resume/score — re-run the general score on the resume on file. */
+/**
+ * POST /api/me/resume/score — analyse the resume on file when it has no score
+ * yet (the AI was busy, or it came with a signup). A resume that already has
+ * one is answered as it is: a re-run never spends a call.
+ */
 export async function rescoreResume(actor: Actor): Promise<ResumeFile> {
   const profile = await prisma.candidateProfile.findUnique({ where: { userId: actor.id }, include: { resume: true } });
   if (!profile?.resume) throw new HttpError(404, "There's no resume on file to analyze.", "Upload a resume first.");
-  const score = scoreOf(profile.resume);
-  if (!score) {
-    throw new HttpError(
-      422,
-      "We couldn't read any text in this PDF.",
-      "Scanned or image-only PDFs aren't supported yet — upload a PDF exported from a text editor."
-    );
+  if (profile.resume.generalScore !== null) return toResumeFile(profile.resume);
+
+  const result = await scoreStoredResume(profile.resume.id, { countUser: true });
+  if (result === "removed") throw notAResume();
+  if (result === "limit") {
+    throw new HttpError(429, "You've reached today's limit for resume analysis.", "Come back tomorrow to analyze this resume.");
   }
-  const saved = await prisma.resume.update({
-    where: { id: profile.resume.id },
-    data: { generalScore: score.score, generalFeedback: score.feedback, scoredAt: new Date() },
-  });
-  return toResumeFile(saved);
+  if (result === "busy" || result === "missing") throw new HttpError(503, "Scoring is busy — try again.", "Your resume is saved. Analyze it again in a few minutes.");
+  return toResumeFile(await prisma.resume.findUniqueOrThrow({ where: { id: profile.resume.id } }));
 }

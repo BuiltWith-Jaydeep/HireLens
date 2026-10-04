@@ -10,6 +10,7 @@ import {
   approveRecruiterRequest,
   createPipelineTemplate,
   deletePipelineTemplate,
+  getAiUsage,
   getAllIndustries,
   getAuditLog,
   getCompanies,
@@ -24,10 +25,11 @@ import {
   requestCompanyChange,
   setCompanyStatus,
   updateCompanyProfile,
+  updateAiSettings,
   updateIndustry,
   updatePipelineTemplate,
 } from "../lib/api";
-import type { CompanyKeyFieldsInput, CompanyProfileInput, PipelineTemplateInput } from "@shared/types";
+import type { AiSettings, CompanyKeyFieldsInput, CompanyProfileInput, PipelineTemplateInput } from "@shared/types";
 import { useSessionStore } from "../stores/sessionStore";
 import { invalidateHiring, qk } from "./queryKeys";
 
@@ -220,5 +222,30 @@ export function useUpdateIndustry() {
     mutationFn: ({ industryId, input }: { industryId: string; input: { name?: string; active?: boolean } }) =>
       updateIndustry(industryId, input),
     onSuccess: invalidate,
+  });
+}
+
+/** The AI usage screen keeps itself current: counters move as people upload and apply. */
+export const AI_USAGE_REFETCH_MS = 60_000;
+
+export function useAiUsage() {
+  const id = useActorId();
+  return useQuery({
+    queryKey: qk.aiUsage(),
+    queryFn: () => getAiUsage(),
+    enabled: Boolean(id),
+    refetchInterval: AI_USAGE_REFETCH_MS,
+    refetchOnWindowFocus: true,
+  });
+}
+
+export function useUpdateAiSettings() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: AiSettings) => updateAiSettings(input),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qk.aiUsage() });
+      qc.invalidateQueries({ queryKey: [qk.audit()[0]] });
+    },
   });
 }

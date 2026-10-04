@@ -105,7 +105,7 @@ async function findUpload(key: string, actor: Actor | null): Promise<Upload> {
   return row;
 }
 
-async function removeUpload(key: string): Promise<void> {
+export async function removeUpload(key: string): Promise<void> {
   await storage().delete(key);
   await prisma.upload.deleteMany({ where: { key, claimedAt: null } });
 }

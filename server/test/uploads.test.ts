@@ -7,10 +7,10 @@
 // PUT to the presigned URL.
 import { beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import request from "supertest";
-import { scoreResumeGeneral } from "@shared/scoring.js";
 import { createApp } from "../src/app.js";
 import { clearRateLimits, cookieOf, expectNoSecrets, loginAs, mkLoginUser, postLogin, TEST_PASSWORD } from "./helpers/auth.js";
 import { DB_TIMEOUT, prisma, resetAndSeed } from "./helpers/db.js";
+import { FAKE_GENERAL, aiCalls, useFakeAi } from "./helpers/ai.js";
 import { TEST_GATE_PASSPHRASE } from "./helpers/env.js";
 import { mkApplication, mkJob, past } from "./helpers/factory.js";
 import { FAKE_HOST, mustFixture, useFakeStorage, type FakeStorage } from "./helpers/fakeStorage.js";
@@ -70,6 +70,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   fake = useFakeStorage();
+  useFakeAi();
   await clearRateLimits();
 });
 
@@ -352,8 +353,7 @@ describe("PUT /api/me/resume", () => {
     const res = await request(app).put("/api/me/resume").set("Cookie", me.cookie).send({ key: done.key });
     expect(res.status).toBe(200);
     expect(res.body.key).toMatch(new RegExp(`^resumes/${me.id}/[a-z0-9]{24}\\.pdf$`));
-    const expected = scoreResumeGeneral({ fileName: "Rohan CV.pdf", sizeBytes: done.sizeBytes }, true);
-    expect(res.body).toMatchObject({ fileName: "Rohan CV.pdf", sizeBytes: done.sizeBytes, generalScore: expected.score, generalFeedback: expected.feedback, warning: null });
+    expect(res.body).toMatchObject({ fileName: "Rohan CV.pdf", sizeBytes: done.sizeBytes, generalScore: FAKE_GENERAL.score, generalFeedback: FAKE_GENERAL.feedback, warning: null });
     expect(res.body.scoredAt).toBeTruthy();
     expect(fake.keys()).toEqual([res.body.key]); // only the final object remains
     const upl = await prisma.upload.findUniqueOrThrow({ where: { key: done.key } });
@@ -371,13 +371,15 @@ describe("PUT /api/me/resume", () => {
     expect(res.body.generalScore).toBeGreaterThan(0);
   }, T);
 
-  test("warning: a scan is stored unscored with its badge; 'not a resume' is stored, scored and badged", async () => {
+  test("warning: a scan is scored from the file itself and keeps its badge; 'not a resume' the AI accepts is stored, scored and badged", async () => {
     const me = await candidate();
     const scan = await setResume(me, pdf("C01_scanned_image_only.pdf"), "scan.pdf");
     expect(scan.status).toBe(200);
-    expect(scan.body).toMatchObject({ warning: "scanned", generalScore: null, generalFeedback: null, scoredAt: null });
+    expect(scan.body).toMatchObject({ warning: "scanned", generalScore: FAKE_GENERAL.score });
+    // A resume that has its score is answered as it is: a re-run costs no call.
+    const calls = aiCalls.length;
     const again = await request(app).post("/api/me/resume/score").set("Cookie", me.cookie);
-    expect([again.status, again.body.error.message]).toEqual([422, "We couldn't read any text in this PDF."]);
+    expect([again.status, again.body.generalScore, aiCalls.length]).toEqual([200, FAKE_GENERAL.score, calls]);
 
     const other = await setResume(me, pdf("D06_course_certificate.pdf"), "certificate.pdf");
     expect(other.body.warning).toBe("not-resume");
@@ -452,7 +454,7 @@ describe("PUT /api/me/resume", () => {
     expect(fake.keys(`resumes/${me.id}/`).length).toBe(1);
   }, T);
 
-  test("re-score: POST /api/me/resume/score recomputes the stored score", async () => {
+  test("re-score: POST /api/me/resume/score fills in a score that is missing", async () => {
     const me = await candidate();
     const saved = (await setResume(me, pdf())).body;
     await prisma.resume.update({ where: { key: saved.key }, data: { generalScore: null, scoredAt: null, generalFeedback: [] } });

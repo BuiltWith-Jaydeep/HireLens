@@ -70,6 +70,12 @@ export interface Application {
    *  only — candidate-facing adapters strip it. Separate from latestScore. */
   matchScore?: number | null;
   matchFeedback?: string[] | null;
+  /** AI help for the recruiter, stored with the match score (B13): a short
+   *  summary of the candidate for this job, their strengths and their gaps.
+   *  Recruiter/admin only, like the match score. */
+  aiSummary?: string | null;
+  aiStrengths?: string[] | null;
+  aiGaps?: string[] | null;
   createdAt: string;
   updatedAt: string;
 }

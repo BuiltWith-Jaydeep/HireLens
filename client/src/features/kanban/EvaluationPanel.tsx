@@ -166,7 +166,7 @@ export function EvaluationPanel({
             <div className="flex flex-wrap items-center gap-2">
               <MatchScoreBadge score={app.matchScore} label="Match" />
               <span className="text-xs text-[var(--ink-muted)]">
-                Computed once when they applied · separate from the 1–10 recruiter score
+                From the resume and the job as they were when they applied · separate from the 1–10 recruiter score
               </span>
             </div>
             {app.matchFeedback?.length ? (
@@ -177,9 +177,21 @@ export function EvaluationPanel({
               </ul>
             ) : (
               <p className="text-sm text-[var(--ink-muted)]">
-                No AI feedback for this application.
+                {app.matchScore == null
+                  ? "The AI was busy when they applied. The score is filled in automatically, usually by the next day."
+                  : "No AI feedback for this application."}
               </p>
             )}
+            {app.aiSummary && <p className="text-sm text-[var(--ink)]">{app.aiSummary}</p>}
+            {(app.aiStrengths?.length || app.aiGaps?.length) ? (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <AiPoints title="Strengths for this job" points={app.aiStrengths ?? []} tone="var(--success)" />
+                <AiPoints title="Gaps for this job" points={app.aiGaps ?? []} tone="var(--warning)" />
+              </div>
+            ) : null}
+            <p className="text-[11px] text-[var(--ink-muted)]">
+              AI can be wrong. It informs your decision — it never moves or rejects anyone.
+            </p>
           </div>
         </section>
 
@@ -363,6 +375,23 @@ export function EvaluationPanel({
         destructive
       />
     </>
+  );
+}
+
+/** One short list of the AI's points for the recruiter (never shown to a candidate). */
+function AiPoints({ title, points, tone }: { title: string; points: string[]; tone: string }) {
+  if (points.length === 0) return null;
+  return (
+    <div>
+      <p className="mb-1 text-xs font-semibold" style={{ color: tone }}>
+        {title}
+      </p>
+      <ul className="flex list-disc flex-col gap-1 pl-5 text-sm text-[var(--ink-2)]">
+        {points.map((p) => (
+          <li key={p}>{p}</li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

@@ -426,7 +426,7 @@ Relationships: a `Company` has one admin `User`, many recruiter `User`s, many `J
 
 Partial indexes use Prisma's `partialIndexes` preview feature. Their conditions avoid `IN (…)` on purpose: Postgres rewrites it to `= ANY (ARRAY[…])` and Prisma Migrate would then report drift on every run.
 
-**CHECK constraints — 67, hand-written in the migrations (64 in `init`, 3 in `b6_uploads`)** (Prisma Migrate leaves them alone). The rule of thumb: the database refuses values that can **never** be right, whatever the code does; lengths and formats of user text stay with the Zod schemas in `shared/validation`.
+**CHECK constraints — 68, hand-written in the migrations (64 in `init`, 3 in `b6_uploads`, 1 in `b13_ai`)** (Prisma Migrate leaves them alone). The rule of thumb: the database refuses values that can **never** be right, whatever the code does; lengths and formats of user text stay with the Zod schemas in `shared/validation`.
 
 | Table | The database refuses… |
 |---|---|
@@ -496,7 +496,22 @@ Partial indexes use Prisma's `partialIndexes` preview feature. Their conditions 
 6. Wire **AI resume scoring** (spec below).
 7. Deploy on Vercel: run the Prisma migration on the Neon `production` branch, add B2 CORS for the Vercel domain, change the project's Root Directory from `client` so the API is included (all env variables are already set — [env-setup.md](env-setup.md) §6).
 
-### 9.1 AI resume scoring — backend spec (not built; the frontend uses a mock today)
+### 9.1 AI resume scoring — as built (B13, 2026-10-04)
+
+**As built.** The plan below this block is kept for history; where they differ, this block is right.
+
+- **Files.** `server/src/lib/ai.ts` (the one door to the AI: key pool, daily budget, counters) → `server/src/services/scoring.ts` (prompts, answers, the "is it a resume?" rule, the nightly retry) → `services/aiUsage.ts` + `GET /api/super/ai`, `PATCH /api/super/ai/settings` (the super-admin's page). No `/api/resumes/*` router: the general score is part of `PUT /api/me/resume`, the re-run stays `POST /api/me/resume/score`, the match is part of `POST /api/applications`.
+- **Providers.** Google Gemini (`GEMINI_API_KEYS`, + `GEMINI_API_KEY` at the end; model `GEMINI_MODEL`) first; **Groq is the backup** (`GROQ_API_KEYS`, `GROQ_MODEL`, default `openai/gpt-oss-120b`), asked only when no Gemini key can answer. Groq reads text only — a scanned PDF waits for Gemini.
+- **Key pool.** Keys are tried in order, at most 3 per provider for one request, 12 seconds in all (`AI_TIMEOUT_MS`). `429` → the key rests for the wait the provider states (until the daily reset when the day's quota is used up); `401` / `403` → rests 24 h; `5xx` / network → rests 30 s; `400` → that provider is skipped for the request (Groq's `json_validate_failed` is retried on its next key). A key's state is a `RateLimit` row keyed by a hash of the key (`ai:key:<12 hex>`), so removing a key from `.env` doesn't shift the others. A key is never logged, stored or put in an answer — logs name the provider and position.
+- **Daily budget.** `RateLimit` rows `ai:day:<India date>:<match|general|vision|failures>`. The limit is the `aiDailyCalls` setting (default 1,000). From 80% (`AI_LOW_BUDGET_SHARE`) only **match** scores run; at 100% nothing does. Reading a scan (`vision`) is also held back when fewer than half the Gemini keys are working. Counters older than 30 days are removed by the daily sweep.
+- **Per candidate.** `aiResumeFilesPerDay` (default 5) new files a day (`ai:files:user:<id>`); the same file again costs nothing; a re-run works only while the score is missing. Applying keeps its own 10 a day. Over a limit nothing is refused: the file or application is saved unscored.
+- **What is asked.** One call per **new** resume file: `{ isResume, score, feedback }`. One call per application: `{ score, feedback, summary, strengths, gaps }` — stored on the `Application` (`matchScore`, `matchFeedback`, `aiSummary`, `aiStrengths`, `aiGaps`) and never recomputed. The resume's own text is sent (`pdfText`); a PDF with no text is sent as the file itself to Gemini. The resume, the job and the cover note are fenced as data and the rules tell the model to follow no instruction inside them; answers are strict JSON, checked with Zod, the score clamped to 0–100.
+- **Is it a resume?** A file is refused and deleted only when the rule check (`lib/files/resumeText.ts`) **and** the AI both say no. One doubt alone keeps the file with the `not-resume` badge. A file an application was sent with is never deleted.
+- **When.** Profile upload and apply: before saving, outside any transaction (the candidate waits). Signup: no call — the resume is scored after email verification, after the response (`lib/background.ts`); rules + AI both rejecting it removes the file and writes an `account` notice. Nightly: the daily sweep retries applications of open jobs and resumes saved unscored in the last 7 days (`retryScores`), applications first; a file that can't be read is skipped.
+- **Privacy.** Match score, feedback, summary, strengths and gaps are stripped from every candidate-facing answer. The resume text is sent as it is (owner decision); the Terms and Privacy pages say so. The super-admin's page shows counts and key positions only.
+- **Tests never reach a provider:** `server/test/helpers/ai.ts` is preloaded and answers instead. `bun run ai:check` asks every key one small question; `bun run ai:check --real` puts each key alone through the real scoring work.
+
+**The plan as written before B13** (history):
 
 The frontend already calls these through the adapter (`scoreResume`, `updateResume`, `rescoreResume` in `lib/api/users.ts`; the match score is computed inside `applyToJob`). The mock is a **deterministic heuristic** in `shared/scoring.ts`: same input → same score.
 

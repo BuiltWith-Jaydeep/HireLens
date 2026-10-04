@@ -38,6 +38,7 @@ export type AuditAction =
   | "template.created"
   | "template.updated"
   | "template.deleted"
+  | "settings.updated"
   | "superadmin.login"
   | "superadmin.login-failed"
   | "superadmin.gate-locked";
@@ -53,7 +54,7 @@ export interface AuditEntry {
   actorRole: Role | "system";
   companyId: string | null;
   action: AuditAction;
-  targetType: "company" | "user" | "request" | "job" | "industry" | "template" | "session";
+  targetType: "company" | "user" | "request" | "job" | "industry" | "template" | "session" | "setting";
   targetId: string;
   summary: string;
   createdAt: string;
@@ -119,7 +120,39 @@ export interface PlatformSettings {
   /** Hidden super-admin gate: wrong tries before it goes quiet. */
   superadminMaxAttempts: number;
   superadminLockMinutes: number;
+  /** AI calls the whole platform may make in one India day (B13). */
+  aiDailyCalls: number;
+  /** New resume files one candidate may have analysed in a day. */
+  aiResumeFilesPerDay: number;
 }
+
+// ---------------------------------------------------------------- AI use ---
+
+/** What an AI call was for. Listed in the order they are kept alive when the
+ *  day's budget runs low: match scores last longest. */
+export type AiFeature = "match" | "general" | "vision";
+export type AiProvider = "gemini" | "groq";
+
+/** The super-admin's AI usage screen — counts and key positions only: never a
+ *  key, a resume or a candidate. */
+export interface AiUsage {
+  /** The model each provider is asked with. Groq is the backup. */
+  models: Record<AiProvider, string>;
+  /** The India date the counters below belong to. */
+  day: string;
+  calls: number;
+  failures: number;
+  byFeature: Record<AiFeature, number>;
+  /** The last 7 India days, oldest first. */
+  history: { day: string; label: string; calls: number; failures: number }[];
+  /** One row per configured key, in the order they are tried. */
+  keys: { position: number; provider: AiProvider; state: "working" | "resting"; until: string | null }[];
+  /** Scores the nightly retry still has to fill in. */
+  waiting: { resumes: number; applications: number };
+  settings: AiSettings;
+}
+
+export type AiSettings = Pick<PlatformSettings, "aiDailyCalls" | "aiResumeFilesPerDay">;
 
 /** Word lists used by company matching (lib/company). Each is a table the
  *  super-admin can extend without a code change. */

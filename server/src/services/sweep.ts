@@ -11,14 +11,18 @@
 //   • unverified candidates older than unverifiedTtlHours → account closed;
 //   • (daily run only) uploads nobody claimed → row and file deleted;
 //   • (daily run only) notifications that were read and are older than
-//     NOTIFICATION_KEEP_DAYS → deleted. An unread one is never deleted.
+//     NOTIFICATION_KEEP_DAYS → deleted. An unread one is never deleted;
+//   • (daily run only) resumes and applications that were saved without an AI
+//     score get one (B13), and old AI day counters are removed.
 import type { AccessRequest } from "../generated/prisma/client.js";
 import type { Db } from "../lib/accounts.js";
+import { sweepAiCounters } from "../lib/ai.js";
 import { audit } from "../lib/audit.js";
 import { prisma } from "../lib/db.js";
 import { sendEmail } from "../lib/email.js";
 import { getSettings } from "../lib/settings.js";
 import { storage } from "../lib/storage.js";
+import { retryScores } from "./scoring.js";
 
 const first = (name: string) => name.split(" ")[0] ?? name;
 
@@ -111,6 +115,8 @@ export interface SweepResult {
   candidates: number;
   uploads: number;
   notifications: number;
+  /** Scores the daily run filled in (B13). */
+  scored: { resumes: number; applications: number };
 }
 
 export async function sweepExpired(options: { uploads?: boolean } = {}): Promise<SweepResult> {
@@ -135,10 +141,12 @@ export async function sweepExpired(options: { uploads?: boolean } = {}): Promise
   });
 
   // The daily run (options.uploads) also clears what is no longer needed.
+  if (options.uploads) await sweepAiCounters(now);
   return {
     requests: due.length,
     candidates: closed.count,
     uploads: options.uploads ? await sweepUploads() : 0,
     notifications: options.uploads ? await sweepNotifications(now) : 0,
+    scored: options.uploads ? await retryScores(now) : { resumes: 0, applications: 0 },
   };
 }

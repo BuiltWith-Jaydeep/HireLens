@@ -9,9 +9,9 @@
 // never an id from the request.
 //
 // PRIVACY: a candidate-facing answer never carries the match score, its
-// feedback or a recruiter's score (toCandidate strips them).
+// feedback, the AI's summary / strengths / gaps or a recruiter's score
+// (toCandidate strips them).
 import { checkMove, isOpenKind, stageInfo, APPLIED_STAGE_ID } from "@shared/pipeline.js";
-import { scoreJobMatch } from "@shared/scoring.js";
 import type { Application as ApiApplication, PipelineStage as ApiStage, ResumeFile, StageEvent } from "@shared/types/index.js";
 import { DECLINED_STAGE_ID, REJECTED_STAGE_ID, WITHDRAWN_STAGE_ID } from "@shared/types/index.js";
 import {
@@ -22,6 +22,7 @@ import {
   type ApplyBody,
   type MoveBody,
 } from "@shared/validation/jobs.js";
+import { MAX_RESUME_BYTES } from "@shared/validation/upload.js";
 import type { Application, Resume, StageEvent as EventRow } from "../generated/prisma/client.js";
 import type { Db } from "../lib/accounts.js";
 import { prisma } from "../lib/db.js";
@@ -43,8 +44,9 @@ import {
   toPipeline,
   type JobRow,
 } from "./hiring.js";
-import { scoreOf } from "./profile.js";
-import { confirmedUpload, randomKeyPart } from "./uploads.js";
+import { AI_TIMEOUT_MS } from "../lib/ai.js";
+import { NO_MATCH, judgeMatch, judgeResume, refusedAsNotResume, resumeScoreData, type ResumeVerdict } from "./scoring.js";
+import { confirmedUpload, randomKeyPart, removeUpload } from "./uploads.js";
 
 const DAY = 24 * 60 * 60_000;
 /** Applications one candidate sends in a day (owner decision 2026-10-03). */
@@ -112,6 +114,9 @@ function toApi(a: AppRow, job: JobView, latestScore: number | null): ApiApplicat
     latestScore,
     matchScore: a.matchScore,
     matchFeedback: a.matchScore === null ? null : a.matchFeedback,
+    aiSummary: a.aiSummary,
+    aiStrengths: a.matchScore === null ? null : a.aiStrengths,
+    aiGaps: a.matchScore === null ? null : a.aiGaps,
     createdAt: a.createdAt.toISOString(),
     updatedAt: a.updatedAt.toISOString(),
   };
@@ -126,6 +131,9 @@ function toCandidate(a: AppRow, job: JobView): ApiApplication {
   delete out.latestScore;
   delete out.matchScore;
   delete out.matchFeedback;
+  delete out.aiSummary;
+  delete out.aiStrengths;
+  delete out.aiGaps;
   return out;
 }
 
@@ -228,16 +236,21 @@ async function resumeForApply(actor: Actor, resumeKey: string | undefined) {
   // The same file again (same bytes): point at the copy that already exists.
   const same = await prisma.resume.findFirst({ where: { candidateId: actor.id, sha256: upload.sha256 } });
   if (same) return { existing: same, upload, copiedKey: null, setOnProfile: !profile?.resumeId };
-  const copiedKey = `resumes/${actor.id}/${randomKeyPart(24)}.pdf`;
-  await storage().copy(upload.key, copiedKey);
-  return { existing: null, upload, copiedKey, setOnProfile: !profile?.resumeId };
+  return { existing: null, upload, copiedKey: `resumes/${actor.id}/${randomKeyPart(24)}.pdf`, setOnProfile: !profile?.resumeId };
 }
+
+const notAResume = () =>
+  new HttpError(422, "That file doesn't look like a resume.", "Attach your resume as a PDF and apply again.");
 
 /**
  * POST /api/applications — a candidate applies.
  * One record per (job, candidate) pair — for good, also after a withdrawal —
- * and only to a published job of an active company. The job-match score is
- * computed ONCE here (the interim heuristic until Gemini, B13) and stored.
+ * and only to a published job of an active company. The AI is asked ONCE,
+ * here, BEFORE anything is saved (B13): the job-match score with the
+ * recruiter's summary, strengths and gaps, and — for a file it hasn't seen —
+ * the general score. The candidate waits for it, at most AI_TIMEOUT_MS; an
+ * answer that doesn't come leaves the application unscored (the nightly retry
+ * fills it in) and never blocks it.
  */
 export async function applyToJob(actor: Actor, body: ApplyBody): Promise<ApiApplication> {
   const job = await prisma.job.findUnique({ where: { id: body.jobId }, include: jobInclude });
@@ -251,6 +264,7 @@ export async function applyToJob(actor: Actor, body: ApplyBody): Promise<ApiAppl
   const picked = await resumeForApply(actor, body.resumeKey);
   const id = newId("application");
   let counted = false;
+  let copied = false;
   try {
     await spend(
       [[applyKey(actor.id), APPLY_RULE]],
@@ -262,6 +276,26 @@ export async function applyToJob(actor: Actor, body: ApplyBody): Promise<ApiAppl
         )
     );
     counted = true;
+
+    // Outside the transaction: a slow AI must never hold the job's lock.
+    const deadline = Date.now() + AI_TIMEOUT_MS;
+    const bytes = await storage().get(picked.upload && !picked.existing ? picked.upload.key : picked.existing!.key, MAX_RESUME_BYTES).catch(() => null);
+    let verdict: ResumeVerdict = { kind: "unscored", why: "busy" };
+    const [general, match] = await Promise.all([
+      bytes && !picked.existing ? judgeResume(actor.id, bytes, deadline) : verdict,
+      bytes ? judgeMatch(bytes, job, body.coverNote || null, deadline) : null,
+    ]);
+    verdict = general;
+    if (picked.upload && !picked.existing) {
+      if (refusedAsNotResume(verdict, picked.upload.warning)) {
+        // A refused file is never kept.
+        await removeUpload(picked.upload.key);
+        throw notAResume();
+      }
+      await storage().copy(picked.upload.key, picked.copiedKey!);
+      copied = true;
+    }
+
     await prisma.$transaction(async (tx) => {
       // Many candidates may apply at once, but never in the middle of a close.
       await lockJobShared(tx, job.id);
@@ -270,7 +304,6 @@ export async function applyToJob(actor: Actor, body: ApplyBody): Promise<ApiAppl
 
       let resume = picked.existing;
       if (!resume && picked.upload && picked.copiedKey) {
-        const score = scoreOf(picked.upload);
         resume = await tx.resume.create({
           data: {
             id: newId("resume"),
@@ -279,10 +312,7 @@ export async function applyToJob(actor: Actor, body: ApplyBody): Promise<ApiAppl
             fileName: picked.upload.fileName,
             sizeBytes: picked.upload.sizeBytes,
             sha256: picked.upload.sha256,
-            warning: picked.upload.warning,
-            generalScore: score?.score ?? null,
-            generalFeedback: score?.feedback ?? [],
-            scoredAt: score ? new Date() : null,
+            ...resumeScoreData(verdict, picked.upload.warning),
           },
         });
       }
@@ -296,24 +326,6 @@ export async function applyToJob(actor: Actor, body: ApplyBody): Promise<ApiAppl
         });
       }
 
-      // Job-match score — computed once, at submission. A scoring failure never
-      // blocks the application; the card simply shows "Not scored".
-      let match: { matchScore: number; feedback: string[] } | null = null;
-      try {
-        const profile = await tx.candidateProfile.findUnique({ where: { userId: actor.id } });
-        match = scoreJobMatch({
-          job,
-          candidate: {
-            ...(profile?.headline ? { headline: profile.headline } : {}),
-            ...(profile?.skills ? { skills: profile.skills } : {}),
-            ...(body.coverNote ? { coverNote: body.coverNote } : {}),
-            resumeFileName: resume.fileName,
-          },
-        });
-      } catch {
-        // leave unscored
-      }
-
       await tx.application.create({
         data: {
           id,
@@ -322,8 +334,7 @@ export async function applyToJob(actor: Actor, body: ApplyBody): Promise<ApiAppl
           stageId: APPLIED_STAGE_ID,
           resumeId: resume.id,
           coverNote: body.coverNote || null,
-          matchScore: match?.matchScore ?? null,
-          matchFeedback: match?.feedback ?? [],
+          ...(match ?? NO_MATCH),
         },
       });
       const applied = stageInfo(toPipeline(job.stages), APPLIED_STAGE_ID);
@@ -350,7 +361,7 @@ export async function applyToJob(actor: Actor, body: ApplyBody): Promise<ApiAppl
     });
   } catch (err) {
     // Nothing was saved: don't leave the copy behind.
-    if (picked.copiedKey) await storage().delete(picked.copiedKey).catch(() => undefined);
+    if (copied && picked.copiedKey) await storage().delete(picked.copiedKey).catch(() => undefined);
     // …and it doesn't use up one of today's applications (owner decision 2026-10-03).
     if (counted) await refund(applyKey(actor.id), APPLY_RULE).catch(() => undefined);
     // Two submits at the same moment: the database lets one through.

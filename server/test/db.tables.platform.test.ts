@@ -129,7 +129,7 @@ describe("PipelineTemplate", () => {
 
 // ========================================================== PlatformSetting ===
 describe("PlatformSetting", () => {
-  test("normal: the 8 seeded settings are numbers and can be changed", async () => {
+  test("normal: the 10 seeded settings are numbers and can be changed", async () => {
     const rows = await prisma.platformSetting.findMany();
     const map = Object.fromEntries(rows.map((r) => [r.key, r.value]));
     expect(map).toMatchObject({
@@ -141,8 +141,10 @@ describe("PlatformSetting", () => {
       rejectCooldownHours: 24,
       superadminMaxAttempts: 3,
       superadminLockMinutes: 5,
+      aiDailyCalls: 1000,
+      aiResumeFilesPerDay: 5,
     });
-    expect(rows.length).toBe(8); // no production marker in dev
+    expect(rows.length).toBe(10); // no production marker in dev
     const changed = await prisma.platformSetting.update({ where: { key: "otpTtlMinutes" }, data: { value: 15 } });
     expect(changed.value).toBe(15);
     await prisma.platformSetting.update({ where: { key: "otpTtlMinutes" }, data: { value: 10 } });
@@ -385,12 +387,12 @@ describe("the database as a whole", () => {
     for (const [name, values] of pairs) expect(db[name], name).toEqual([...values]);
   }, T);
 
-  test("67 CHECK constraints and 7 partial unique indexes are in place", async () => {
+  test("68 CHECK constraints and 7 partial unique indexes are in place", async () => {
     const [checks] = await prisma.$queryRaw<{ n: number }[]>`
       SELECT count(*)::int AS n FROM pg_constraint WHERE contype = 'c' AND connamespace = 'public'::regnamespace`;
     const [partial] = await prisma.$queryRaw<{ n: number }[]>`
       SELECT count(*)::int AS n FROM pg_indexes WHERE schemaname = 'public' AND indexdef LIKE '%WHERE%'`;
-    expect([checks?.n, partial?.n]).toEqual([67, 7]);
+    expect([checks?.n, partial?.n]).toEqual([68, 7]);
   }, T);
 
   test("dates keep their exact instant across time zones", async () => {

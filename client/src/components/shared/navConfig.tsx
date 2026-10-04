@@ -12,6 +12,7 @@ import {
   DashboardIcon,
   FileTextIcon,
   InboxIcon,
+  SparklesIcon,
   TagIcon,
   TemplateIcon,
   UserIcon,
@@ -63,6 +64,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: "/super/notifications", label: "Notifications", icon: <BellIcon size={size} />, badge: "notifications" },
     { to: "/super/industries", label: "Industries", icon: <TagIcon size={size} />, secondary: true },
     { to: "/super/templates", label: "Pipeline templates", icon: <TemplateIcon size={size} />, secondary: true },
+    { to: "/super/ai", label: "AI usage", icon: <SparklesIcon size={size} />, secondary: true },
     { to: "/super/audit", label: "Audit log", icon: <AuditIcon size={size} />, secondary: true },
   ],
 };

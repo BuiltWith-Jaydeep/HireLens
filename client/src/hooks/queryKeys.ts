@@ -42,6 +42,7 @@ export const qk = {
   companyRequests: () => ["company-requests"] as const,
   companies: () => ["companies"] as const,
   industries: () => ["industries"] as const,
+  aiUsage: () => ["ai-usage"] as const,
 };
 
 /**
