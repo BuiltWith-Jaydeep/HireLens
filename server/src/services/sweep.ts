@@ -13,7 +13,9 @@
 //   • (daily run only) notifications that were read and are older than
 //     NOTIFICATION_KEEP_DAYS → deleted. An unread one is never deleted;
 //   • (daily run only) resumes and applications that were saved without an AI
-//     score get one (B13), and old AI day counters are removed.
+//     score get one (B13), and old AI day counters are removed;
+//   • (daily run only) jobs and resumes that have no numbers for search by
+//     meaning get them, and searches nobody repeated in 30 days are forgotten (B13b).
 import type { AccessRequest } from "../generated/prisma/client.js";
 import type { Db } from "../lib/accounts.js";
 import { sweepAiCounters } from "../lib/ai.js";
@@ -22,6 +24,7 @@ import { prisma } from "../lib/db.js";
 import { sendEmail } from "../lib/email.js";
 import { getSettings } from "../lib/settings.js";
 import { storage } from "../lib/storage.js";
+import { fillEmbeddings, fillResumeTexts, sweepEmbeddings, type FillResult } from "./embeddings.js";
 import { retryScores } from "./scoring.js";
 
 const first = (name: string) => name.split(" ")[0] ?? name;
@@ -117,6 +120,8 @@ export interface SweepResult {
   notifications: number;
   /** Scores the daily run filled in (B13). */
   scored: { resumes: number; applications: number };
+  /** Jobs and resumes the daily run read for search by meaning (B13b). */
+  embedded: FillResult;
 }
 
 export async function sweepExpired(options: { uploads?: boolean } = {}): Promise<SweepResult> {
@@ -142,11 +147,13 @@ export async function sweepExpired(options: { uploads?: boolean } = {}): Promise
 
   // The daily run (options.uploads) also clears what is no longer needed.
   if (options.uploads) await sweepAiCounters(now);
-  return {
-    requests: due.length,
-    candidates: closed.count,
-    uploads: options.uploads ? await sweepUploads() : 0,
-    notifications: options.uploads ? await sweepNotifications(now) : 0,
-    scored: options.uploads ? await retryScores(now) : { resumes: 0, applications: 0 },
-  };
+  const uploads = options.uploads ? await sweepUploads() : 0;
+  const notifications = options.uploads ? await sweepNotifications(now) : 0;
+  const scored = options.uploads ? await retryScores(now) : { resumes: 0, applications: 0 };
+  // After the scores: a scanned resume is found through the summary just written.
+  if (options.uploads) await sweepEmbeddings(now);
+  // Resumes read before their text was kept (no AI call; nothing to do after the first run).
+  if (options.uploads) await fillResumeTexts();
+  const embedded = options.uploads ? await fillEmbeddings() : { jobs: 0, resumes: 0, applications: 0, busy: false };
+  return { requests: due.length, candidates: closed.count, uploads, notifications, scored, embedded };
 }

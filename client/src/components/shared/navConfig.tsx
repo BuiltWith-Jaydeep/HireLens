@@ -12,6 +12,7 @@ import {
   DashboardIcon,
   FileTextIcon,
   InboxIcon,
+  SearchIcon,
   SparklesIcon,
   TagIcon,
   TemplateIcon,
@@ -44,12 +45,15 @@ export const NAV: Record<Role, NavItem[]> = {
   recruiter: [
     { to: "/recruiter", label: "Dashboard", icon: <DashboardIcon size={size} />, end: true },
     { to: "/recruiter/jobs", label: "Manage jobs", icon: <BriefcaseIcon size={size} /> },
+    // secondary: the phone's bottom bar keeps its four tabs; it is in the drawer and in Ctrl+K.
+    { to: "/recruiter/candidates", label: "Find candidates", icon: <SearchIcon size={size} />, secondary: true },
     { to: "/recruiter/analytics", label: "Analytics", icon: <ChartIcon size={size} /> },
     { to: "/recruiter/notifications", label: "Notifications", icon: <BellIcon size={size} />, badge: "notifications" },
   ],
   admin: [
     { to: "/admin", label: "Dashboard", icon: <DashboardIcon size={size} />, end: true },
     { to: "/admin/jobs", label: "Jobs", icon: <BriefcaseIcon size={size} /> },
+    { to: "/admin/candidates", label: "Find candidates", icon: <SearchIcon size={size} />, secondary: true },
     { to: "/admin/recruiters", label: "Recruiters", icon: <UserIcon size={size} /> },
     { to: "/admin/users", label: "User management", icon: <UsersIcon size={size} /> },
     { to: "/admin/analytics", label: "Company analytics", icon: <ChartIcon size={size} />, secondary: true },

@@ -9,6 +9,7 @@
 import type {
   AccessRequest,
   AccessRequestView,
+  AiSearchSettings,
   AiSettings,
   AiUsage,
   Company,
@@ -26,6 +27,7 @@ import { trendDays } from "@shared/analytics";
 import { companyRequestFlags } from "@shared/company/matching";
 import { companyNameKey, linkedInKey, normalizeWebsite, parseWebUrl, websiteKey } from "@shared/company/normalize";
 import { ABOUT_MAX, ABOUT_MIN, REASON_MAX, REASON_MIN, aiSettingsSchema } from "@shared/validation/platform";
+import { aiSearchSettingsSchema } from "@shared/validation/search";
 import { ApiError, clone, nextId } from "../../lib/api/client";
 import {
   audit,
@@ -562,7 +564,35 @@ export function fakeGetAiUsage(superId: string): AiUsage {
     ],
     waiting: { resumes: 0, applications: 0 },
     settings: { aiDailyCalls: db.settings.aiDailyCalls, aiResumeFilesPerDay: db.settings.aiResumeFilesPerDay },
+    search: {
+      model: "gemini-embedding-2",
+      calls: 0,
+      failures: 0,
+      byUse: { search: 0, store: 0 },
+      keys: { working: 1, total: 1 },
+      waiting: 0,
+      settings: { aiDailyEmbeds: db.settings.aiDailyEmbeds, aiSearchesPerHour: db.settings.aiSearchesPerHour },
+    },
   };
+}
+
+/** PATCH /api/super/ai/search-settings */
+export function fakeUpdateAiSearchSettings(superId: string, input: unknown): AiSearchSettings {
+  const reviewer = requireSuperAdmin(superId);
+  const checked = aiSearchSettingsSchema.safeParse(input);
+  if (!checked.success) throw new ApiError(checked.error.issues[0]!.message, 400, "Fix it and save again.");
+  const changed = checked.data.aiDailyEmbeds !== db.settings.aiDailyEmbeds || checked.data.aiSearchesPerHour !== db.settings.aiSearchesPerHour;
+  Object.assign(db.settings, checked.data);
+  if (changed) {
+    audit(reviewer, {
+      companyId: null,
+      action: "settings.updated",
+      targetType: "setting",
+      targetId: "ai-search",
+      summary: `Changed the smart search limits: ${checked.data.aiDailyEmbeds} embedding calls a day, ${checked.data.aiSearchesPerHour} searches an hour per person.`,
+    });
+  }
+  return { ...checked.data };
 }
 
 /** PATCH /api/super/ai/settings */

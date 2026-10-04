@@ -16,6 +16,7 @@ import { notify } from "../lib/notify.js";
 import { CODE_IP_RULE, limitKey, spend } from "../lib/rateLimit.js";
 import { getSettings } from "../lib/settings.js";
 import { formatDateTime, latestSignupRequest } from "./login.js";
+import { embedResume } from "./embeddings.js";
 import { scoreStoredResume } from "./scoring.js";
 import { sweepExpired } from "./sweep.js";
 
@@ -164,7 +165,12 @@ export async function verifyEmail(email: string, entered: string): Promise<Verif
     if (signedIn.role === "candidate") {
       const profile = await prisma.candidateProfile.findUnique({ where: { userId: signedIn.id }, select: { resumeId: true } });
       const resumeId = profile?.resumeId;
-      if (resumeId) runInBackground("signup resume score", () => scoreStoredResume(resumeId, { countUser: true }));
+      if (resumeId) {
+        runInBackground("signup resume score", async () => {
+          // A file both checks reject is removed: only one that stays is read for search (B13b).
+          if ((await scoreStoredResume(resumeId, { countUser: true })) !== "removed") await embedResume(resumeId);
+        });
+      }
     }
     return { outcome: "signed-in", user: signedIn };
   }

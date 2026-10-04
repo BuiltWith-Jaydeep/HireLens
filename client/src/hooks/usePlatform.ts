@@ -25,11 +25,12 @@ import {
   requestCompanyChange,
   setCompanyStatus,
   updateCompanyProfile,
+  updateAiSearchSettings,
   updateAiSettings,
   updateIndustry,
   updatePipelineTemplate,
 } from "../lib/api";
-import type { AiSettings, CompanyKeyFieldsInput, CompanyProfileInput, PipelineTemplateInput } from "@shared/types";
+import type { AiSearchSettings, AiSettings, CompanyKeyFieldsInput, CompanyProfileInput, PipelineTemplateInput } from "@shared/types";
 import { useSessionStore } from "../stores/sessionStore";
 import { invalidateHiring, qk } from "./queryKeys";
 
@@ -243,6 +244,16 @@ export function useUpdateAiSettings() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: AiSettings) => updateAiSettings(input),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qk.aiUsage() });
+      qc.invalidateQueries({ queryKey: [qk.audit()[0]] });
+    },
+  });
+}
+export function useUpdateAiSearchSettings() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: AiSearchSettings) => updateAiSearchSettings(input),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: qk.aiUsage() });
       qc.invalidateQueries({ queryKey: [qk.audit()[0]] });

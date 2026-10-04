@@ -13,7 +13,7 @@
 // only its position in the pool and a short fingerprint of it.
 import { createHash } from "node:crypto";
 import { istDay } from "@shared/analytics.js";
-import type { AiFeature } from "@shared/types/index.js";
+import type { AiFeature, EmbedUse } from "@shared/types/index.js";
 import { AI_LOW_BUDGET_SHARE } from "@shared/validation/platform.js";
 import { config } from "../config.js";
 import { prisma } from "./db.js";
@@ -87,7 +87,7 @@ export function setAiTransport(fake: AiTransport | null, pool: AiKey[] = config.
 }
 const fingerprint = (key: string) => createHash("sha256").update(key).digest("hex").slice(0, 12);
 const keyRow = ({ key }: Pick<AiKey, "key">) => `ai:key:${fingerprint(key)}`;
-const dayRow = (day: string, what: AiFeature | "failures") => `ai:day:${day}:${what}`;
+const dayRow = (day: string, what: AiFeature | "failures" | `embed-${EmbedUse | "failures"}`) => `ai:day:${day}:${what}`;
 const FEATURES: AiFeature[] = ["match", "general", "vision"];
 
 async function count(key: string): Promise<void> {
@@ -280,6 +280,171 @@ export async function askAi(request: AiRequest): Promise<unknown> {
     return null;
   } catch (err) {
     console.error(`[ai] ${request.feature} was not asked: ${err instanceof Error ? err.name : "unknown error"}`);
+    return null;
+  }
+}
+
+// ------------------------------------------------------------- embeddings ---
+//
+// Search by meaning (phases.md B13b): embedText turns a text into the numbers
+// that stand for its meaning. It shares the Gemini KEYS with askAi and nothing
+// else (owner decision 2026-10-04: searching must never cost scoring its AI):
+//   • its own resting state per key — a key Google rate-limits for embeddings
+//     keeps answering scoring questions, and the other way round;
+//   • its own daily budget (aiDailyEmbeds) and counters — never aiDailyCalls;
+//   • past AI_LOW_BUDGET_SHARE of that budget only stored texts (a new job, a
+//     new resume) are still read: typed searches stop first and fall back to words.
+// null = nothing could be asked right now; the caller searches by words instead.
+
+export const EMBED_DIMENSIONS = 768;
+/** A search waits at most this long for its numbers. */
+export const EMBED_TIMEOUT_MS = 6_000;
+/** The model reads about 8,000 tokens; text beyond this is cut. */
+const EMBED_MAX_CHARS = 24_000;
+
+export interface EmbedCall {
+  key: string;
+  use: EmbedUse;
+  /** The text as it is sent (with its task prefix). */
+  text: string;
+  body: unknown;
+  signal: AbortSignal;
+}
+export type EmbedTransport = (call: EmbedCall) => Promise<AiResponse>;
+
+const realEmbedTransport: EmbedTransport = async ({ key, body, signal }) => {
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(config.ai.embedModel)}:embedContent`,
+    { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": key }, body: JSON.stringify(body), signal }
+  );
+  const wait = Number(res.headers.get("retry-after"));
+  return { status: res.status, body: await res.json().catch(() => null), ...(wait > 0 ? { retryAfterMs: wait * 1000 } : {}) };
+};
+
+const geminiKeys = () => config.ai.keys.filter((k) => k.provider === "gemini").map((k) => k.key);
+let embedTransport: EmbedTransport | null = config.isTest ? null : realEmbedTransport;
+let embedKeys: string[] = geminiKeys();
+export function setEmbedTransport(fake: EmbedTransport | null, pool: string[] = geminiKeys()): void {
+  embedTransport = fake ?? (config.isTest ? null : realEmbedTransport);
+  embedKeys = pool;
+}
+
+const embedKeyRow = (key: string) => `ai:embedkey:${fingerprint(key)}`;
+const EMBED_USES: EmbedUse[] = ["search", "store"];
+
+/** How the text is introduced to the model: a search and a stored text are
+ *  worded differently so that a short question lands near a long answer. */
+const embedInput = (text: string, kind: "document" | "query") =>
+  (kind === "query" ? `task: search result | query: ${text}` : `title: none | text: ${text}`).slice(0, EMBED_MAX_CHARS);
+
+export interface EmbedDay {
+  day: string;
+  calls: number;
+  failures: number;
+  byUse: Record<EmbedUse, number>;
+  /** Gemini keys that can be asked for an embedding right now, out of all of them. */
+  keys: { working: number; total: number };
+}
+
+/** A day's embedding counters, and how many keys can be asked for one now. */
+export async function embedState(day = istDay(Date.now())): Promise<EmbedDay> {
+  const dayKeys = [...EMBED_USES.map((u) => dayRow(day, `embed-${u}`)), dayRow(day, "embed-failures")];
+  const rows = await prisma.rateLimit.findMany({
+    where: { key: { in: [...dayKeys, ...embedKeys.map(embedKeyRow)] } },
+    select: { key: true, count: true, lockedUntil: true },
+  });
+  const counts = new Map(rows.map((r) => [r.key, r.count]));
+  const now = new Date();
+  const resting = new Set(rows.filter((r) => r.lockedUntil && r.lockedUntil > now).map((r) => r.key));
+  const byUse = Object.fromEntries(EMBED_USES.map((u) => [u, counts.get(dayRow(day, `embed-${u}`)) ?? 0])) as Record<EmbedUse, number>;
+  return {
+    day,
+    byUse,
+    calls: byUse.search + byUse.store,
+    failures: counts.get(dayRow(day, "embed-failures")) ?? 0,
+    keys: { working: embedKeys.filter((k) => !resting.has(embedKeyRow(k))).length, total: embedKeys.length },
+  };
+}
+
+async function restEmbedKey(key: string, position: number, ms: number, why: string): Promise<void> {
+  const until = new Date(Date.now() + ms);
+  console.warn(`[ai] gemini key #${position} is resting for embeddings until ${until.toISOString()}: ${why}`);
+  await prisma.rateLimit
+    .upsert({
+      where: { key: embedKeyRow(key) },
+      create: { key: embedKeyRow(key), count: 0, windowStart: new Date(), lockedUntil: until },
+      update: { lockedUntil: until },
+    })
+    .catch(() => undefined);
+}
+
+/** The model's numbers, scaled to length 1 (so closeness is a plain cosine). */
+function unitVector(body: unknown): number[] | null {
+  const values = (body as { embedding?: { values?: unknown } } | null)?.embedding?.values;
+  if (!Array.isArray(values) || values.length !== EMBED_DIMENSIONS) return null;
+  const numbers = values as unknown[];
+  if (!numbers.every((v): v is number => typeof v === "number" && Number.isFinite(v))) return null;
+  const length = Math.sqrt(numbers.reduce((sum, v) => sum + v * v, 0));
+  return length > 0 ? numbers.map((v) => v / length) : null;
+}
+
+/**
+ * The numbers that stand for this text's meaning, or null when they can't be
+ * asked for right now (budget, every key resting, a timeout, no keys).
+ */
+export async function embedText(
+  text: string,
+  kind: "document" | "query",
+  use: EmbedUse,
+  deadline = Date.now() + EMBED_TIMEOUT_MS
+): Promise<number[] | null> {
+  if (!embedTransport || embedKeys.length === 0 || !text.trim()) return null;
+  const day = istDay(Date.now());
+  try {
+    const [{ aiDailyEmbeds }, state] = await Promise.all([getSettings(), embedState(day)]);
+    if (state.calls >= aiDailyEmbeds) return null;
+    if (use === "search" && state.calls >= aiDailyEmbeds * AI_LOW_BUDGET_SHARE) return null;
+
+    const rows = await prisma.rateLimit.findMany({
+      where: { key: { in: embedKeys.map(embedKeyRow) }, lockedUntil: { gt: new Date() } },
+      select: { key: true },
+    });
+    const resting = new Set(rows.map((r) => r.key));
+    const pool = embedKeys.map((key, i) => ({ key, position: i + 1 })).filter((k) => !resting.has(embedKeyRow(k.key)));
+    if (pool.length === 0) return null;
+
+    await count(dayRow(day, `embed-${use}`));
+    const input = embedInput(text, kind);
+    const body = { content: { parts: [{ text: input }] }, outputDimensionality: EMBED_DIMENSIONS };
+    for (const { key, position } of pool.slice(0, AI_KEYS_PER_REQUEST)) {
+      const left = deadline - Date.now();
+      if (left <= 0) break;
+      let res: AiResponse;
+      try {
+        res = await embedTransport({ key, use, text: input, body, signal: AbortSignal.timeout(left) });
+      } catch (err) {
+        if ((err as { name?: string }).name === "TimeoutError" || (err as { name?: string }).name === "AbortError") break;
+        await restEmbedKey(key, position, SERVER_ERROR_REST_MS, "network error");
+        continue;
+      }
+      if (res.status === 200) {
+        const vector = unitVector(res.body);
+        if (vector) return vector;
+        console.warn(`[ai] gemini key #${position} gave an embedding of the wrong shape`);
+        break; // the model's answer, not the key's: another key would say the same
+      }
+      if (res.status === 429) await restEmbedKey(key, position, quotaRestMs(res), "quota (429)");
+      else if (res.status === 401 || res.status === 403) await restEmbedKey(key, position, REFUSED_REST_MS, `refused (${res.status})`);
+      else if (res.status >= 500) await restEmbedKey(key, position, SERVER_ERROR_REST_MS, `server error (${res.status})`);
+      else {
+        console.warn(`[ai] gemini key #${position} answered ${res.status} to an embedding (${errorCode(res.body)})`);
+        break; // about the request itself
+      }
+    }
+    await count(dayRow(day, "embed-failures"));
+    return null;
+  } catch (err) {
+    console.error(`[ai] an embedding was not asked: ${err instanceof Error ? err.name : "unknown error"}`);
     return null;
   }
 }

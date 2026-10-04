@@ -9,7 +9,7 @@
 //                    (email already verified). Approve, or reject with a
 //                    reason; the flags help spot someone posing as a colleague.
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useRecruiters } from "../../hooks/useUsers";
 import { useApproveRecruiterRequest, useRecruiterRequests, useRejectRecruiterRequest } from "../../hooks/usePlatform";
@@ -36,7 +36,20 @@ export default function Recruiters() {
   const [params, setParams] = useSearchParams();
   const tab = params.get("tab") === "requests" ? "requests" : "team";
   const requests = useRecruiterRequests();
-  const [creating, setCreating] = useState(false);
+  // Ctrl+K's "Add recruiter" lands here with ?new=1 (B13a): the dialog opens once.
+  const [creating, setCreating] = useState(() => params.get("new") === "1");
+  useEffect(() => {
+    if (params.get("new") !== "1") return;
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete("new");
+        return next;
+      },
+      { replace: true }
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [created, setCreated] = useState<{ user: User; password: string } | null>(null);
   const pending = requests.data?.length ?? 0;
 

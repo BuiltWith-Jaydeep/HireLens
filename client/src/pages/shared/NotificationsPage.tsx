@@ -14,6 +14,7 @@ import {
   useNotifications,
 } from "../../hooks/useNotifications";
 import { useSessionStore } from "../../stores/sessionStore";
+import { usePageActions } from "../../hooks/usePalette";
 import { toast } from "../../stores/uiStore";
 import {
   AchievementState,
@@ -48,6 +49,12 @@ export default function NotificationsPage() {
   };
 
   const unread = query.data?.filter((n) => !n.read).length ?? 0;
+  // Ctrl+K offers it too (B13a) — through this page's own handler, so the Undo stays.
+  usePageActions(
+    unread > 0
+      ? [{ id: "mark-all-read", label: "Mark all read", icon: <CheckIcon size={18} />, keywords: "notifications clear", run: markAllWithUndo }]
+      : []
+  );
 
   return (
     <div className="flex flex-col gap-6">

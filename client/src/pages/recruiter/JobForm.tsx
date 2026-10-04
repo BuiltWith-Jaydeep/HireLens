@@ -18,6 +18,7 @@ import { useCreateJob, useJob, useUpdateJob } from "../../hooks/useJobs";
 import { useApplications } from "../../hooks/useApplications";
 import { useExamResults } from "../../hooks/useExams";
 import { usePipelineTemplates } from "../../hooks/usePlatform";
+import { useUnsavedWork } from "../../hooks/usePalette";
 import { useSessionStore } from "../../stores/sessionStore";
 import { toast } from "../../stores/uiStore";
 import {
@@ -107,6 +108,8 @@ export default function JobForm() {
   const [dirty, setDirty] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const leave = () => (dirty ? setLeaving(true) : navigate("/recruiter/jobs"));
+  // Ctrl+K asks "Discard?" before it leaves a form with changes (B13a).
+  useUnsavedWork(dirty);
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();

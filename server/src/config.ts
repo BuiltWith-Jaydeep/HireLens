@@ -80,6 +80,9 @@ const schema = z.object({
   // The backup provider: asked only when no Gemini key can answer. Text only.
   GROQ_API_KEYS: z.string().trim().optional(),
   GROQ_MODEL: z.string().trim().min(1).default("openai/gpt-oss-120b"),
+  // Search by meaning (B13b): the Gemini model that turns a text into numbers.
+  // Changing it means every stored row must be made again (bun run ai:embed).
+  GEMINI_EMBED_MODEL: z.string().trim().min(1).default("gemini-embedding-2"),
 });
 
 export interface Config {
@@ -126,6 +129,8 @@ export interface Config {
      *  A key is never logged, and is sent only to its own provider. */
     keys: { provider: "gemini" | "groq"; key: string }[];
     models: { gemini: string; groq: string };
+    /** The embedding model (Gemini keys only — Groq has none). */
+    embedModel: string;
   };
 }
 
@@ -200,6 +205,7 @@ export function loadConfig(env: Env): Config {
         ...keyList(e.GROQ_API_KEYS).map((key) => ({ provider: "groq" as const, key })),
       ],
       models: { gemini: e.GEMINI_MODEL, groq: e.GROQ_MODEL },
+      embedModel: e.GEMINI_EMBED_MODEL,
     },
   };
 }

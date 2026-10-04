@@ -8,17 +8,17 @@
 > (auth, companies, approvals — the most detailed spec) · [architecture.md](architecture.md) (how) ·
 > [rules.md](rules.md) (do/avoid + UX rules) · [env-setup.md](env-setup.md) (every outside service,
 > already created and tested) · [pages-and-dataflow.md](pages-and-dataflow.md) · [design.md](design.md).
-> **Last updated:** 2026-10-04 (B13 built — "As built" under Phase B13: Gemini scoring with Groq as backup, no AI for guests, the two-vote "not a resume" rule, the match with summary / strengths / gaps at apply, the daily budget and the super-admin AI usage page) · 2026-10-04 (planned, not built: two new phases after B13 — **B13a** Ctrl+K command palette and **B13b** search by meaning) · 2026-10-03 (B12 built — "As built" under Phase B12: analytics counted in SQL, India days, drafts left out, top 10 jobs, the "Former recruiters" row, a 60-second refresh) · 2026-10-03 (B10 + B11 built together — "As built" under Phases B10 and B11: jobs, pipelines, applications, moves and evaluations on the server; the job board is paged; apply uses the profile's resume or another file; the AI plan under B13) · 2026-10-03 (B9 built — "As built" under Phase B9: the admin's team management on the server; a temporary password works 7 days; emails on disable and reset) · 2026-10-03 (B8 built — "As built" under Phase B8: recruiter approvals, company profile and change requests, the super-admin screens, templates, the audit log and notifications on the server; the bell asks every 60 s) · 2026-10-03 (B7 built — "As built" under Phase B7: real email with HTML templates, the three signups, verify-email, the sweep, Turnstile and email limits pulled forward from B18; the Gemini key pool noted under B13) · 2026-10-03 (B6 built — "As built" under Phase B6: uploads, checks, compression, preview/download) · 2026-10-03 (B5 built — "As built" under Phase B5; the gate and invited setup moved into it; demo logins removed) · 2026-10-02 (B4 built — "As built" notes under Phases B3 and B4) · 2026-09-30 (re-planned: domain-by-domain switch, uploads early, clean production)
+> **Last updated:** 2026-10-04 (B13a + B13b built — "As built" under both phases: the Ctrl+K palette; search by meaning with its own embedding budget, words first, closeness measured from the corpus average) · 2026-10-04 (B13 built — "As built" under Phase B13: Gemini scoring with Groq as backup, no AI for guests, the two-vote "not a resume" rule, the match with summary / strengths / gaps at apply, the daily budget and the super-admin AI usage page) · 2026-10-04 (planned, not built: two new phases after B13 — **B13a** Ctrl+K command palette and **B13b** search by meaning) · 2026-10-03 (B12 built — "As built" under Phase B12: analytics counted in SQL, India days, drafts left out, top 10 jobs, the "Former recruiters" row, a 60-second refresh) · 2026-10-03 (B10 + B11 built together — "As built" under Phases B10 and B11: jobs, pipelines, applications, moves and evaluations on the server; the job board is paged; apply uses the profile's resume or another file; the AI plan under B13) · 2026-10-03 (B9 built — "As built" under Phase B9: the admin's team management on the server; a temporary password works 7 days; emails on disable and reset) · 2026-10-03 (B8 built — "As built" under Phase B8: recruiter approvals, company profile and change requests, the super-admin screens, templates, the audit log and notifications on the server; the bell asks every 60 s) · 2026-10-03 (B7 built — "As built" under Phase B7: real email with HTML templates, the three signups, verify-email, the sweep, Turnstile and email limits pulled forward from B18; the Gemini key pool noted under B13) · 2026-10-03 (B6 built — "As built" under Phase B6: uploads, checks, compression, preview/download) · 2026-10-03 (B5 built — "As built" under Phase B5; the gate and invited setup moved into it; demo logins removed) · 2026-10-02 (B4 built — "As built" notes under Phases B3 and B4) · 2026-09-30 (re-planned: domain-by-domain switch, uploads early, clean production)
 
 ---
 
-## 0. Where the project stands (2026-10-04, after B13)
+## 0. Where the project stands (2026-10-04, after B13b)
 
 | Area | State |
 |---|---|
-| Frontend (`client/`) | **Complete on a mock API** that already behaves like the backend must: per-job pipelines, Kanban, exams + import, AI scoring (mock), two-step closing, **multi-company tenancy, company/recruiter/candidate signups with email codes, approvals, super-admin, audit log, pipeline templates in "DB", hidden super-admin gate, Terms/Privacy**. 382 tests (Vitest + RTL; 305 from the frontend phase + 15 for B4 + 9 for B5 + 22 for B6 + 10 for B8 + 5 for B9 + 16 for B10 / B11) green; typecheck, lint (0 errors), build green. HTTP layer + MSW fake server (B4). **Login, session, invited setup and the hidden gate run on the server (B5, 2026-10-03); file uploads, the candidate profile and resume, preview/download (B6, 2026-10-03); the three signups and email verification (B7, 2026-10-03 — the Dev inbox is deleted); recruiter approvals, the company profile and its change requests, every super-admin screen, pipeline templates, the audit log and notifications (B8, 2026-10-03); the company admin's team management (B9, 2026-10-03); jobs, applications and evaluations (B10 + B11, 2026-10-03); analytics (B12, 2026-10-03)**; exams are still on the in-app mock. Since B12: 393 client tests. **AI scoring is real since B13 (2026-10-04)**; 395 client tests. |
+| Frontend (`client/`) | **Complete on a mock API** that already behaves like the backend must: per-job pipelines, Kanban, exams + import, AI scoring (mock), two-step closing, **multi-company tenancy, company/recruiter/candidate signups with email codes, approvals, super-admin, audit log, pipeline templates in "DB", hidden super-admin gate, Terms/Privacy**. 382 tests (Vitest + RTL; 305 from the frontend phase + 15 for B4 + 9 for B5 + 22 for B6 + 10 for B8 + 5 for B9 + 16 for B10 / B11) green; typecheck, lint (0 errors), build green. HTTP layer + MSW fake server (B4). **Login, session, invited setup and the hidden gate run on the server (B5, 2026-10-03); file uploads, the candidate profile and resume, preview/download (B6, 2026-10-03); the three signups and email verification (B7, 2026-10-03 — the Dev inbox is deleted); recruiter approvals, the company profile and its change requests, every super-admin screen, pipeline templates, the audit log and notifications (B8, 2026-10-03); the company admin's team management (B9, 2026-10-03); jobs, applications and evaluations (B10 + B11, 2026-10-03); analytics (B12, 2026-10-03)**; exams are still on the in-app mock. Since B12: 393 client tests. **AI scoring is real since B13 (2026-10-04)**; 395 client tests. **Ctrl+K command palette (B13a) and search by meaning — the Kanban box, Find candidates, the public board, Recommended for you, Similar roles (B13b) — since 2026-10-04**; 425 client tests. |
 | Mock "database" | `client/src/lib/api/store.ts` — every key is a table; seeds in `shared/demo/` (`mockData.ts` + `mockPlatform.ts` + `baseData.ts`, shared with the server seeds since B3). Resets on reload. |
-| Backend (`server/`) | **Skeleton (B1) + database (B3, 2026-10-02):** Express 5 app factory, env check, error shape, `validate`, `/api/health` with a DB ping; Prisma 7 schema (27 tables) migrated on Neon `dev`, base + demo seeds, enum mapper, id helper. **Auth (B5, 2026-10-03):** login, logout, session, RBAC guards + company scope, login rate limit, invited setup, the hidden gate. **Files (B6, 2026-10-03):** presigned uploads to Backblaze B2, the content checks (PDF / image), compression, the candidate profile and resume, access-checked file links. **Signups (B7, 2026-10-03):** real email (Gmail SMTP, HTML templates, sent after the response), the three signups, email verification, the expiry sweep, Turnstile and per-inbox / per-IP email limits. **Hiring (B10 + B11, 2026-10-03):** `/api/jobs/*`, `/api/admin/jobs/*`, `/api/applications/*`, `/api/evaluations` — the paged public board, per-job pipelines with stage moves, the two-step close, applying (profile resume or another file, 10 a day), the Kanban moves with a row lock per job, evaluations. **Platform screens (B8, 2026-10-03):** `/api/admin/{recruiter-requests,company}`, `/api/super/*`, `/api/templates`, `/api/audit`, `/api/notifications` — approvals, company changes, disable / enable, industries, templates, the audit log and each user's own notifications, with their emails, notices and audit rows in one transaction. **Team (B9, 2026-10-03):** `/api/admin/users`, `/api/admin/recruiters/*` — create (temporary password shown once, valid 7 days), edit, reset, disable / enable and delete with reassignment of every non-closed job. 547 tests (incl. normal + edge scenarios for every table, the auth routes, the files, 25 for signups, 47 for the B8 screens, 22 for the team, 27 for jobs, 25 for applications and evaluations). **Analytics (B12, 2026-10-03):** `/api/analytics/{recruiter,jobs/:id,org}` — counts only, in SQL, scoped to the session's recruiter or company. 562 tests since B12 (13 for analytics). **AI scoring (B13, 2026-10-04):** `lib/ai.ts` (Gemini key pool, Groq backup, daily budget), `services/scoring.ts` (general score, "is it a resume?", match with summary / strengths / gaps, nightly retry), `/api/super/ai` (usage + limits). 589 tests since B13 (27 for AI). |
+| Backend (`server/`) | **Skeleton (B1) + database (B3, 2026-10-02):** Express 5 app factory, env check, error shape, `validate`, `/api/health` with a DB ping; Prisma 7 schema (27 tables) migrated on Neon `dev`, base + demo seeds, enum mapper, id helper. **Auth (B5, 2026-10-03):** login, logout, session, RBAC guards + company scope, login rate limit, invited setup, the hidden gate. **Files (B6, 2026-10-03):** presigned uploads to Backblaze B2, the content checks (PDF / image), compression, the candidate profile and resume, access-checked file links. **Signups (B7, 2026-10-03):** real email (Gmail SMTP, HTML templates, sent after the response), the three signups, email verification, the expiry sweep, Turnstile and per-inbox / per-IP email limits. **Hiring (B10 + B11, 2026-10-03):** `/api/jobs/*`, `/api/admin/jobs/*`, `/api/applications/*`, `/api/evaluations` — the paged public board, per-job pipelines with stage moves, the two-step close, applying (profile resume or another file, 10 a day), the Kanban moves with a row lock per job, evaluations. **Platform screens (B8, 2026-10-03):** `/api/admin/{recruiter-requests,company}`, `/api/super/*`, `/api/templates`, `/api/audit`, `/api/notifications` — approvals, company changes, disable / enable, industries, templates, the audit log and each user's own notifications, with their emails, notices and audit rows in one transaction. **Team (B9, 2026-10-03):** `/api/admin/users`, `/api/admin/recruiters/*` — create (temporary password shown once, valid 7 days), edit, reset, disable / enable and delete with reassignment of every non-closed job. 547 tests (incl. normal + edge scenarios for every table, the auth routes, the files, 25 for signups, 47 for the B8 screens, 22 for the team, 27 for jobs, 25 for applications and evaluations). **Analytics (B12, 2026-10-03):** `/api/analytics/{recruiter,jobs/:id,org}` — counts only, in SQL, scoped to the session's recruiter or company. 562 tests since B12 (13 for analytics). **AI scoring (B13, 2026-10-04):** `lib/ai.ts` (Gemini key pool, Groq backup, daily budget), `services/scoring.ts` (general score, "is it a resume?", match with summary / strengths / gaps, nightly retry), `/api/super/ai` (usage + limits). 589 tests since B13 (27 for AI). **Search (B13a + B13b, 2026-10-04):** `/api/search/{jobs,candidates}`, `/api/jobs/:id/applications/search`, `/api/jobs/:id/similar`, `/api/jobs?smart=1`, `/api/me/recommended-jobs`, `/api/super/ai/search-settings`; `lib/ai.ts → embedText`, `services/{embeddings,search}.ts`; a 28th table (`Embedding`, pgvector). 629 tests since B13b (37 for search, 3 for the table). |
 | Outside services | All created and tested (Neon `production` + `dev` + `test`, Backblaze B2, Gmail SMTP, Resend key, Gemini `gemini-3.5-flash-lite`, Turnstile, Vercel project `hire-lens`) — [env-setup.md](env-setup.md). |
 | Hosting decision | **Vercel for frontend AND backend** (Express as Vercel Functions, `sin1`), Neon Postgres (Singapore), Backblaze B2 (files), Gmail SMTP (email) — architecture.md §1. |
 | Who builds | **Claude, one phase per chat**; the owner reviews and commits after each phase. |
@@ -124,8 +124,8 @@
 | B11 ✅ | `applications.ts`, `evaluations.ts` — no actor argument; `applyToJob({ jobId, coverNote?, resumeKey? })`, `updateApplicationStage(…, { fromStageId })` | `/api/applications/*`, `/api/jobs/:id/applications`, `/api/evaluations` |
 | B12 ✅ | `analytics.ts` — no actor argument: `getRecruiterAnalytics()`, `getJobPipelineAnalytics(jobId)`, `getOrgAnalytics()` | `/api/analytics/{recruiter,jobs/:id,org}` |
 | B13 ✅ | `users.ts`: `scoreResume` deleted (no AI for a guest), `updateResume` / `rescoreResume` unchanged for callers · `superadmin.ts`: `getAiUsage`, `updateAiSettings` | AI inside `PUT /api/me/resume`, `POST /api/me/resume/score`, `POST /api/applications`; `GET /api/super/ai`, `PATCH /api/super/ai/settings` |
-| B13a | new `search.ts`: `searchJobs(q)` (the Ctrl+K palette; never on the mock) | `/api/search/jobs` |
-| B13b | `search.ts`: `searchApplicants`, `searchCandidates`, `getRecommendedJobs` (never on the mock) | `/api/jobs/:id/applications/search`, `/api/search/candidates`, `/api/me/recommended-jobs`; `/api/jobs?q=` ordered by meaning |
+| B13a ✅ | new `search.ts`: `searchJobs(q)`, `getOpenableJobs(ids)` (the Ctrl+K palette; never on the mock) | `/api/search/jobs?q=` / `?ids=` |
+| B13b ✅ | `search.ts`: `searchApplicants`, `searchCandidates`, `getRecommendedJobs`, `getSimilarJobs` (never on the mock) · `jobs.ts`: `getJobs({ smart })` · `superadmin.ts`: `updateAiSearchSettings` | `/api/jobs/:id/applications/search`, `/api/search/candidates`, `/api/me/recommended-jobs`, `/api/jobs/:id/similar`; `/api/jobs?q=&smart=1` (word matches, then meaning matches); `/api/super/ai/search-settings` |
 | B14 | `exams.ts` (+ `client/src/lib/exam/mockOcr.ts` replaced by a server call) | `/api/jobs/:id/exam-*` |
 | B16 | — (nothing left on the in-app mock; it moves wholly to `test/fake-server/`) | — |
 
@@ -1445,7 +1445,7 @@ open on the public pages for a guest (proposal: no — signed-in roles only); (3
   hint strip hidden.
 - Accessibility: focus goes into the box on open and back to where it was on close; arrow keys,
   Enter and Esc work without a mouse; `role="dialog"` with a label; contrast per design.md §8 in
-  both themes.
+  the app's one theme (design.md has no dark / light switch).
 - The top-bar button shows the shortcut (`Ctrl K` / `⌘K` by platform) so people learn it exists.
 
 **Automated tests** — server: each role gets only its own scope; another company's job is never
@@ -1453,9 +1453,44 @@ returned; a draft never reaches a candidate; `q` too short → 400; no cookie �
 opens and Esc closes; typing filters pages; Enter navigates; a job from the fake server is listed and
 opens the right route for the role; the server failing still lists pages.
 **Manual scenarios** (one pass, each role once): open with the keys and with the button; jump to a
-page; open a job; run *Log out*; phone width; dark and light.
+page; open a job; run *Log out*; phone width.
 **Done when:** tests green; the four roles work in the browser. **Docs to update:** design.md
 (§6 — the palette as a component), pages-and-dataflow.md, FRONTEND-GUIDE, memory.md.
+
+**As built (2026-10-04) — what later phases must know.** Owner decisions of 2026-10-04 are marked ★.
+Where they differ from the plan above, these are right.
+- **Files.** `client/src/components/shared/CommandPalette.tsx` (`CommandPalette` + `PaletteButton`),
+  mounted once in `AppShell`; `lib/api/search.ts`, `hooks/useSearch.ts`, `hooks/usePalette.ts`,
+  `lib/recent.ts`; styles at the end of `styles/glass.css`. Server: `routes/search.ts` →
+  `services/search.ts → searchPaletteJobs`. New dependency: `cmdk` (used with `shouldFilter={false}` —
+  the filtering and the bold letters are ours).
+- ★ **Signed-in roles only**; a guest has no palette (the public layouts don't mount it).
+- **Groups:** Recent (only while nothing is typed) · Pages (`NAV[role]`) · Actions · Jobs.
+  ★ **Actions = the plan's list + the page's own.** A role action that is already a page of the
+  sidebar is not listed twice (*Company profile*, *Browse jobs*, *My profile*, *Notifications* are
+  found under Pages) — so the role actions are *Create job* (recruiter), *Add recruiter* (admin, opens
+  `/admin/recruiters?new=1`) and *Log out* (everyone). **Mine**, told to the owner.
+- **A page's own actions:** a page registers them with `usePageActions([...])` and they are run by the
+  page's own handler, so a confirm or an Undo is never skipped. Registered today: the recruiter's
+  board (*Edit this job*, *View public posting*, *Copy job link*), the admin's job page (*View public
+  posting*, *Copy job link*), Notifications (*Mark all read*, with its Undo). Nothing destructive.
+- ★ **Recent** = the last 5 pages / jobs opened THROUGH the palette, in `localStorage`
+  (`hl:recent:<user id>`), **wiped at sign-out and when a session has ended** (`sessionStore`). On
+  open, `GET /api/search/jobs?ids=` says which recent jobs can still be opened; the rest drop out.
+- ★ **Unsaved work:** a page calls `useUnsavedWork(dirty)` (the job form does); a palette choice that
+  leaves the page, or *Log out*, asks "Discard your changes?" first. The sidebar is unchanged.
+- **It never opens on top of another dialog**; Ctrl+K is always swallowed inside the app (the
+  browser's own shortcut never fires).
+- **Server:** `GET /api/search/jobs?q=` (2–60 letters) → up to 8 `{ id, title, location, status,
+  companyName }`, title matches first, then location (a candidate: also the company's name). Scope from
+  the session: recruiter = own jobs of every status; admin = the company's; candidate = published jobs
+  of active companies; super-admin = `[]`. 120 a minute per person (`search:user:<id>`, shared with the
+  B13b searches) → `429`.
+- **Tests:** server `search.test.ts` (7 of its 31); client `CommandPalette.test.tsx` (13). cmdk needs
+  `ResizeObserver` and `scrollIntoView` in jsdom — stubbed in `src/test/setup.ts`.
+- **Fixed on the way (owner said yes):** the board's existing "View the public posting" button opened
+  `/jobs/:id` without the `#` (it landed on the landing page); it now opens `publicJobUrl(job.id)`
+  (`lib/utils/jobLink.ts` — B19 changes that one helper when the URLs become normal).
 
 ---
 
@@ -1550,7 +1585,7 @@ the same way and asks Postgres for the closest rows. Comparing stored numbers co
 - **Recommended for you (#4):** a row of the existing job cards on the candidate dashboard under one
   heading; no resume → a single line inviting an upload, not an empty block.
 - Every one of them: a skeleton while loading, the existing `EmptyState` / `ErrorState`, the busy
-  message as a `Banner`; glass panel recipe, both themes, phone width, keyboard reachable
+  message as a `Banner`; glass panel recipe, phone width, keyboard reachable
   (design.md §3, §7, §8). Use the `frontend-design` skill for the new page.
 
 **Automated tests** (embedding transport faked, like B13's AI helper) — a job published → one embed
@@ -1567,6 +1602,75 @@ words.
 **Done when:** tests green; the four places work locally with real embeddings. **Docs to update:**
 architecture.md §9.1 (embeddings "as built"), env-setup.md (`GEMINI_EMBED_MODEL`, pgvector on the
 three Neon branches), prd.md, pages-and-dataflow.md, design.md, memory.md.
+
+**As built (2026-10-04) — what later phases must know.** Owner decisions of 2026-10-04 are marked ★.
+Where they differ from the plan above, these are right.
+- **Model:** `GEMINI_EMBED_MODEL` = `gemini-embedding-2`, 768 numbers. Tested on all 7 keys. It reads
+  8,192 tokens (`gemini-embedding-001` reads 2,048 and would cut a long resume); more numbers (1,536 /
+  3,072) did not separate matches any better. It has no task type: a search is sent as
+  `task: search result | query: …`, a stored text as `title: none | text: …`.
+- ★ **Searching can never cost scoring its AI** (`lib/ai.ts → embedText`): the Gemini keys are shared
+  and nothing else is — its own resting state per key (`ai:embedkey:<hash>`: a key that Google
+  rate-limits for embeddings keeps scoring), its own budget (`aiDailyEmbeds`, 1,500) and counters
+  (`ai:day:<India date>:embed-search|embed-store|embed-failures`), never `aiDailyCalls`. Past 80% of
+  the budget typed searches stop (words only) and only stored texts are still read.
+- **One table, not three:** `Embedding (kind, refId, model, textHash, embedding vector(768)?, createdAt,
+  usedAt)`, `kind` = `job | resume | application | query`. No foreign keys (every other FK is
+  RESTRICT and a replaced resume IS deleted) — rows whose owner is gone are removed by the sweep.
+  Migration `20261004120000_b13b_embeddings` (hand-written, `CREATE EXTENSION vector`, deployed to dev
+  and test by me): 28 tables, 69 CHECKs. Written and read with raw SQL. **Mine.**
+- ★ **A scanned resume is found through its AI summary:** the resume's row is stored without numbers
+  ("nothing to read"), and the application gets a row (`kind = application`) made from
+  `aiSummary` + `aiStrengths` — never the gaps (they name what the resume does NOT show).
+- **When numbers are made** (`services/embeddings.ts`, always after the response): a job when it is
+  published and when its text changes (`textHash`); a resume once per file (profile upload, apply, a
+  signup's file after email verification); the daily sweep fills what is missing (`fillEmbeddings`,
+  15 s) and forgets searches unused for 30 days. `bun run ai:embed` does it once for what exists
+  (`--check` asks every key, `--reread` reads every resume again).
+- ★ **Words first, meaning below.** Names / emails (applicants) and the board's word search are
+  answered as before; meaning matches are added after them. Meaning is asked for with **Enter**
+  (never while typing), and a search someone already made is answered from the table (no AI call, no
+  limit).
+- ★ **No AI for a guest:** the public board's meaning search needs a login (`?smart=1` is ignored for
+  a guest). **Similar roles** works for a guest because it compares stored numbers only.
+- ★ **Limits** (both set on `/super/ai`, `PATCH /api/super/ai/search-settings`): `aiSearchesPerHour`
+  (30 new searches an hour per person; a search that wasn't asked is given back) and `aiDailyEmbeds`
+  (1,500 a day). Over a limit nothing is refused: the answer says `smart: "limit" | "busy"` and is by
+  words.
+- **Closeness is measured from the average** (`services/search.ts → centre`, `fit`): every text of one
+  model is close to every other (a gibberish search scored 0.62 against a resume, a right one 0.63), so
+  the average of all stored rows of that kind is taken away first. Floors in
+  `shared/validation/search.ts`, tuned on the demo data: jobs 0.20, resumes 0.14, job↔job and
+  resume↔job 0.15; with fewer than 8 stored rows the plain cosine is used (0.65 / 0.78). **Mine.**
+- **The four places + one:** (1) `BoardSearch` on the recruiter's board and the admin's read-only one —
+  matches get a ring, the rest dim, nothing moves; (2) **Find candidates** (`/recruiter/candidates`,
+  `/admin/candidates`) — ★ everyone who ever applied, ★ one row per person (best application; equally
+  close: one still in the pipeline, then the newest), a row opens the board with `?candidate=<application
+  id>`; (3) the public board — a quiet line and a "Related to what you meant" block; (4) **Recommended
+  for you** on the candidate dashboard — 5 jobs, no score, a line for no resume / not read yet / nothing
+  close; ★ (5) **Similar roles** on a job's page (up to 4). ★ The palette offers "Find candidates
+  matching …".
+- ★ **Exact words in a resume** (added the same day, after the browser pass showed that "chess" found
+  nobody — meaning is of the whole resume): the text read from a resume file is kept on its
+  `Embedding` row (`text`, migration `20261004130000_b13b_resume_text`). On the Kanban box and Find
+  candidates an applicant whose resume contains ★ **every** typed word (case-blind, from the start of a
+  word; up to 8 words of 2+ letters) is listed **after names and before meaning**; ★ for a scan the AI's
+  summary + strengths stand in; ★ Find candidates marks the row "Found in resume" — no snippet, the
+  text never leaves the server. No AI call: it answers when the AI is busy or the hour's searches are
+  used up. The text is deleted with the resume (`forgetResume`, at once). Older rows get their text
+  from `fillResumeTexts` (daily sweep, `bun run ai:embed`) — the file is read again, the AI isn't.
+- ★ **Demo resumes were made different** (`prisma/seed/files.ts`, `--refresh`): every demo candidate
+  has one background (from a job they applied to) and one line of their own — forty copies of one page
+  gave search nothing to tell apart.
+- **Tests:** server `search.test.ts` (37; the embedding stand-in is `useFakeEmbeddings` in
+  `test/helpers/ai.ts` — one direction per topic), 3 table tests for `Embedding`; client
+  `smartSearch.test.tsx` (17). Server 629, client 425. One browser pass on the dev servers with real
+  embeddings (headless Edge).
+- **For B14 / B19:** Vercel needs `GEMINI_EMBED_MODEL` only if the default changes. ★ **Production is
+  left for B19** (owner, 2026-10-04): its database is still empty (no migration has ever run there), so
+  B19's `bun run db:deploy` applies every migration at once (this phase's create the `vector` extension),
+  then the base seed and one `bun run ai:embed`. The embedding free
+  quota is per Google project, not per key.
 
 ---
 
@@ -1676,13 +1780,34 @@ demo role switcher in `layouts/AppShell.tsx`, env-setup.md §5 (Turnstile).
 5. `helmet`, body limits, no stack traces; dependency audit; run the `/security-review` skill on the
    branch and fix what it finds.
 6. Real-latency pass: every page's loading / empty / error state against the real API.
+7. **Speed** (decided 2026-10-04; measured in B19's Lighthouse pass):
+   - **Pages on demand.** Today the build is one 1,679 KB JS file because `App.tsx` imports every
+     page up front. Load each role's pages with `React.lazy` + one `<Suspense>` per layout (public,
+     candidate, recruiter, admin, super), so the landing page ships only landing code. The fallback
+     is the existing page skeleton, not a spinner. Also fix the stale "tuned for the mock adapter"
+     comment in `app/QueryProvider.tsx`.
+   - **Fonts.** `index.html` asks Google for 11 weights of two families in a render-blocking
+     stylesheet. Check which weights each family really uses, drop the rest; if Lighthouse still
+     flags the request, self-host the files that remain.
+   - **Logos.** Every logo view is a function call + a 302 to a 60-second link in Amsterdam, never
+     cached (`routes/files.ts`, the `no-store` rule in `routes/index.ts`). Logo keys are already
+     unique per upload (`logos/<companyId>/<random>.webp` in `services/company.ts`), so a logo's
+     address never shows a different image: let the browser keep it for a long time. This is the
+     **one exception** to "every `/api` answer is `no-store`" — logos only, never resumes.
+     **❓ ask first:** once cached, a logo stays visible in browsers that already loaded it after
+     its company is disabled, for as long as the cache lasts — agree the cache length with the
+     owner before building.
+   - **Not doing:** a CDN cache for the guest job list (new and closed jobs would show late), Redis
+     or any server cache store, a service worker.
 
 **Automated tests:** missing/invalid Turnstile token → 400; each rate limit trips; a request without
-a cookie to every protected route → 401 (generated from the route table).
+a cookie to every protected route → 401 (generated from the route table); a logo answer carries the
+agreed cache header and a resume answer is still `no-store`.
 **Manual scenarios:** login page has no demo buttons or switcher; a bot-like rapid signup loop is
-throttled; slow network (DevTools "Slow 4G") shows proper loading states.
+throttled; slow network (DevTools "Slow 4G") shows proper loading states; the landing page's Network
+tab shows no Kanban, chart or super-admin code; a logo seen once is not requested again on reload.
 **Done when:** checklist complete; security review clean. **Docs to update:** README, FRONTEND-GUIDE,
-HowMuchDone (demo logins gone), rules.md, memory.md.
+HowMuchDone (demo logins gone), rules.md, architecture.md (the logo exception to `no-store`), memory.md.
 
 ---
 
@@ -1699,7 +1824,39 @@ HowMuchDone (demo logins gone), rules.md, memory.md.
    `VITE_SUPPORT_EMAIL`; `VITE_SUPERADMIN_PASSPHRASE_SHA256` must not exist. Function region `sin1`;
    the cron for the sweep.
 3. B2 CORS for the Vercel domains; Turnstile hostnames; Gmail sender name.
-4. Email links point at the production URL with the hash router.
+4. **Normal URLs** (decided 2026-10-04 — Google ignores everything after `#`, so with the hash router
+   the whole site is one page to it): `HashRouter` → `BrowserRouter` in `main.tsx`; the server's email
+   links and the browser scripts change from `/#/x` to `/x`; the public job link built in
+   `client/src/lib/utils/jobLink.ts` (origin + pathname + `#/jobs/:id`, added in B13a/B13b) changes
+   the same way; fix the comment in
+   `components/site/navigation.ts`; the catch-all rewrite to `/index.html` in `vercel.json` stays, but
+   must not swallow `/api`, `/robots.txt` or `/sitemap.xml`. Email links point at the production URL.
+5. **Search engines** — public pages only: `/`, `/about`, `/contact`, `/help`, `/jobs`, `/terms`,
+   `/privacy`. Single jobs (`/jobs/:id`) are **not** listed and get no job markup (decided 2026-10-04).
+   - `client/public/robots.txt`: allow all; `Disallow` `/app`, `/recruiter`, `/admin`, `/super`,
+     `/dashboard`, `/api`; a `Sitemap:` line.
+   - `client/public/sitemap.xml`: the seven URLs above, written by hand (they don't change).
+   - One small hook (e.g. `usePageMeta`) replacing the scattered `document.title = …` lines: sets the
+     title, the meta description and `<link rel="canonical">` for each public page. Write one
+     description (≤ 160 characters) per page. `index.html` carries the homepage's as the default,
+     plus Open Graph / Twitter tags and one 1200×630 share image.
+   - Check that each public page has exactly one `<h1>` and that the landing page or footer links to
+     all seven (no orphan pages).
+   - Broken links: after the router switch, click every link in the nav, the footer, the landing
+     page and the Help page once on the live URL; fix or remove any that 404 or still point at `/#/`.
+   - Images: move the logo on the auth and 404 pages from `noBgColor.png` (106 KB) to WebP with
+     `width`/`height`; delete the unused files (`public/photoes/logo.png` 3.8 MB, `whiteBgColor.png`,
+     `src/assets/hero.png`, `hirelens_logo.jpg`, `react.svg`, `vite.svg`) after confirming nothing uses
+     them; meaningful images get `alt` text, decorative ones keep `alt=""`.
+   - Speed: run Lighthouse (mobile) on `/` and `/jobs` on the live URL; fix whatever keeps the largest
+     paint over 2.5 s or the layout shift over 0.1 (usual suspects: the Google Fonts request, images
+     without sizes, the landing page's canvas).
+   - Google Search Console: add the live URL, verify, submit `sitemap.xml`, and "Inspect URL" on `/`
+     to confirm Google sees the rendered page.
+   - **Left out on purpose:** full server-side rendering (needs a rewrite of the Vite app; Google
+     renders the JavaScript), breadcrumbs, FAQ schema, author bio, bought or chased backlinks, URL
+     slug changes (the seven public URLs are already short and lowercase; single jobs aren't listed). No
+     `noindex` tags or redirect chains exist to remove.
 
 **Manual scenarios (live URL, Chrome + Edge + a phone)**
 | Scenario | Expected |
@@ -1709,9 +1866,13 @@ HowMuchDone (demo logins gone), rules.md, memory.md.
 | Recruiter signup to it → approve | recruiter logs in, creates a job from a template |
 | Candidate signup + resume + apply | score shown; card on the board; stage email arrives |
 | Exam import, close request, finalize | as in B10/B11/B14 |
+| Open `/about` directly, then reload | the page loads (no 404); an old `/#/about` link still lands somewhere sensible |
+| Open `/robots.txt` and `/sitemap.xml` | plain text / XML, not the app |
+| Paste the live URL into WhatsApp or Slack | title, description and share image show |
+| Search Console → Inspect URL on `/` | "URL is available to Google"; the screenshot shows the landing page |
 
 **Done when:** the full scenario passes live. **Docs to update:** env-setup.md §6, README (live URL
-section), memory.md.
+section), architecture.md (routing row: BrowserRouter), FRONTEND-GUIDE, memory.md.
 
 ---
 
@@ -1748,16 +1909,16 @@ codes, approvals + flags, hidden gate and why the passphrase is only a server-si
 - [x] B11 applications, moves, evaluations (profile resume or another file, 10 applications a day, "moved meanwhile" → 409, no evaluation after a close)
 - [x] B12 analytics (counted in SQL; India days, drafts left out, top 10 jobs, "Former recruiters" row, 60 s refresh)
 - [x] B13 Gemini scoring (+ Groq backup, the super-admin AI usage page) — 2026-10-04
-- [ ] B13a Ctrl+K command palette (pages, actions, jobs)
-- [ ] B13b search by meaning (Kanban box, Find candidates, public board, Recommended for you)
+- [x] B13a Ctrl+K command palette (pages, actions incl. the page's own, jobs, Recent wiped at sign-out) — 2026-10-04
+- [x] B13b search by meaning (Kanban box, Find candidates, public board, Recommended for you, Similar roles; its own embedding budget) — 2026-10-04
 - [ ] B14 exams + OCR
 - [ ] B15 event emails
 
 **Finish (B16–B20)**
 - [ ] B16 in-app mock retired (test-only fake server)
 - [ ] B17 password reset/change, admin transfer, S2, lookups/settings UI
-- [ ] B18 Turnstile on login / the gate / forgot password, rate limits on every public write, security review (demo logins removed: done in B5; Turnstile + limits on signups and "send code": done in B7)
-- [ ] B19 deployed on Vercel, clean production, smoke-tested live
+- [ ] B18 Turnstile on login / the gate / forgot password, rate limits on every public write, security review, speed (pages on demand, fonts, cached logos) (demo logins removed: done in B5; Turnstile + limits on signups and "send code": done in B7)
+- [ ] B19 deployed on Vercel, clean production, smoke-tested live (+ normal URLs, robots.txt, sitemap.xml, page titles / descriptions / canonical tags, Search Console)
 - [ ] B20 docs + viva notes
 
 ---

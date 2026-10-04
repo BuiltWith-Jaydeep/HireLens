@@ -43,6 +43,14 @@ export const qk = {
   companies: () => ["companies"] as const,
   industries: () => ["industries"] as const,
   aiUsage: () => ["ai-usage"] as const,
+
+  // Search (B13a + B13b). The answers depend on who asks, so keys carry the viewer.
+  paletteJobs: (viewerId: string, q: string) => ["palette-jobs", viewerId, q] as const,
+  openableJobs: (viewerId: string, ids: string[]) => ["openable-jobs", viewerId, ids.join(",")] as const,
+  applicantSearch: (jobId: string, q: string) => ["applicant-search", jobId, q] as const,
+  candidateSearch: (viewerId: string, q: string, page: number) => ["candidate-search", viewerId, q, page] as const,
+  recommendedJobs: (candidateId: string) => ["recommended-jobs", candidateId] as const,
+  similarJobs: (jobId: string) => ["similar-jobs", jobId] as const,
 };
 
 /**
@@ -68,6 +76,11 @@ const HIRING_KEYS = [
   "recruiter",
   "exam-results",
   "exam-imports",
+  "palette-jobs",
+  "openable-jobs",
+  "candidate-search",
+  "recommended-jobs",
+  "similar-jobs",
 ];
 
 export function invalidateHiring(qc: QueryClient) {

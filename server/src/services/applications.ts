@@ -45,6 +45,7 @@ import {
   type JobRow,
 } from "./hiring.js";
 import { AI_TIMEOUT_MS } from "../lib/ai.js";
+import { embedApplicationLater } from "./embeddings.js";
 import { NO_MATCH, judgeMatch, judgeResume, refusedAsNotResume, resumeScoreData, type ResumeVerdict } from "./scoring.js";
 import { confirmedUpload, randomKeyPart, removeUpload } from "./uploads.js";
 
@@ -151,16 +152,23 @@ async function latestScores(jobIds: string[]): Promise<Map<string, number>> {
 
 // ------------------------------------------------------------------ reads ---
 
-/** GET /api/jobs/:id/applications — the Kanban source. Only the job's owner
- *  recruiter or its company's admin may read it; anyone else gets a 404.
- *  The whole board is read in a fixed number of queries, whatever its size. */
-export async function listJobApplications(actor: Actor, jobId: string): Promise<ApiApplication[]> {
+/** The job, if the actor may read its board: its owner recruiter or its
+ *  company's admin. Anyone else gets the same 404 as a missing job. */
+export async function readableBoard(actor: Actor, jobId: string): Promise<JobRow> {
   const job = await prisma.job.findUnique({ where: { id: jobId }, include: jobInclude });
   const allowed =
     job &&
     actor.companyId === job.companyId &&
     ((actor.role === "recruiter" && job.postedByRecruiterId === actor.id) || actor.role === "admin");
   if (!job || !allowed) throw boardNotFound();
+  return job;
+}
+
+/** GET /api/jobs/:id/applications — the Kanban source. Only the job's owner
+ *  recruiter or its company's admin may read it; anyone else gets a 404.
+ *  The whole board is read in a fixed number of queries, whatever its size. */
+export async function listJobApplications(actor: Actor, jobId: string): Promise<ApiApplication[]> {
+  const job = await readableBoard(actor, jobId);
 
   const [rows, scores] = await Promise.all([
     prisma.application.findMany({ where: { jobId }, include: appInclude, orderBy: [{ createdAt: "desc" }, { id: "desc" }] }),
@@ -369,6 +377,9 @@ export async function applyToJob(actor: Actor, body: ApplyBody): Promise<ApiAppl
     throw err;
   }
   if (picked.upload) await storage().delete(picked.upload.key).catch(() => undefined);
+  // Search by meaning (B13b), after the answer: the resume's own text, or — for
+  // a scan — the summary the AI just wrote about it.
+  embedApplicationLater(id);
   return getMyApplication(actor, id);
 }
 

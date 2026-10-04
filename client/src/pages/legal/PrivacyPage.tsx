@@ -64,6 +64,13 @@ export default function PrivacyPage() {
             To score resumes with AI — the score only informs a person and never decides anything. For this, the full text
             of your resume (which includes your contact details) is sent to the AI provider.
           </li>
+          <li>
+            To search by meaning — so a recruiter of a company you applied to can find your application by what your
+            resume says, and so we can suggest open roles to you. For this, the text of your resume and the text of each
+            job are sent once to Google Gemini, which answers a list of numbers that we store. A search someone types is
+            sent the same way. The text read from your resume is also kept, so that a recruiter can find a word that is in
+            it; it is deleted when the resume is. Suggested roles never show a score.
+          </li>
           <li>To prevent fraud and misuse, and to meet legal duties.</li>
         </ul>
       ),

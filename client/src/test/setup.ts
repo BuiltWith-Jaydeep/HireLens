@@ -10,6 +10,16 @@ import { setFakeGatePassphrase } from "./fake-server/auth";
 import { setFakeSession } from "./fake-server/session";
 import { server } from "./msw/server";
 
+// The command palette's list (cmdk) observes its size and scrolls the chosen
+// row into view — jsdom implements neither.
+class NoResizeObserver {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+globalThis.ResizeObserver ??= NoResizeObserver as unknown as typeof ResizeObserver;
+Element.prototype.scrollIntoView ??= () => {};
+
 // MSW 3's name for v2's `onUnhandledRequest`.
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 

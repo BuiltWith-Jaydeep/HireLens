@@ -2,7 +2,18 @@
 // never reach an AI provider: this stand-in answers instead. By default it is a
 // model that always answers well (FAKE_GENERAL / FAKE_MATCH); a test that needs
 // a failing key or an odd answer passes its own handler to `useFakeAi`.
-import { setAiTransport, type AiCall, type AiKey, type AiResponse } from "../../src/lib/ai.js";
+// Embeddings (B13b) have their own stand-in: `useFakeEmbeddings` — a text about
+// a topic gets that topic's direction, so two texts about the same thing are
+// close and unrelated ones are not.
+import {
+  EMBED_DIMENSIONS,
+  setAiTransport,
+  setEmbedTransport,
+  type AiCall,
+  type AiKey,
+  type AiResponse,
+  type EmbedCall,
+} from "../../src/lib/ai.js";
 
 export const FAKE_GENERAL = {
   isResume: true,
@@ -53,3 +64,43 @@ export function useFakeAi(handler: (call: AiCall) => AiResponse | Promise<AiResp
 }
 
 useFakeAi();
+
+// ------------------------------------------------------------- embeddings ---
+
+/** One direction per topic. A text about none of them gets a direction of its own. */
+const TOPICS: RegExp[] = [
+  /react|front[- ]?end/i,
+  /payment|paystream|fintech|razorpay|back[- ]?end/i,
+  /retail|store|showroom|cashier/i,
+  /nurs|hospital|patient/i,
+];
+
+export function fakeVector(text: string): number[] {
+  const v = new Array<number>(EMBED_DIMENSIONS).fill(0);
+  TOPICS.forEach((topic, i) => {
+    if (topic.test(text)) v[i] = 1;
+  });
+  if (!v.some(Boolean)) {
+    let hash = 0;
+    for (const ch of text) hash = (hash * 31 + ch.charCodeAt(0)) % 700;
+    v[20 + hash] = 1;
+  }
+  return v;
+}
+
+export const goodEmbedding = (call: EmbedCall): AiResponse => ({ status: 200, body: { embedding: { values: fakeVector(call.text) } } });
+
+export const TEST_EMBED_KEYS = TEST_AI_KEYS.filter((k) => k.provider === "gemini").map((k) => k.key);
+
+/** Every embedding call made since the last `useFakeEmbeddings`. */
+export const embedCalls: EmbedCall[] = [];
+
+export function useFakeEmbeddings(handler: (call: EmbedCall) => AiResponse | Promise<AiResponse> = goodEmbedding, pool: string[] = TEST_EMBED_KEYS): void {
+  embedCalls.length = 0;
+  setEmbedTransport(async (call) => {
+    embedCalls.push(call);
+    return handler(call);
+  }, pool);
+}
+
+useFakeEmbeddings();

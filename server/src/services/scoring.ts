@@ -22,6 +22,7 @@ import { notify } from "../lib/notify.js";
 import { lockedUntil, recordFailure, type LimitRule } from "../lib/rateLimit.js";
 import { getSettings } from "../lib/settings.js";
 import { storage } from "../lib/storage.js";
+import { forgetResume } from "./embeddings.js";
 
 const DAY = 24 * 60 * 60_000;
 /** A resume's text beyond this adds cost, not signal (5 pages are far shorter). */
@@ -178,6 +179,7 @@ export async function scoreStoredResume(
       return true;
     });
     if (removed) {
+      await forgetResume(resume.id).catch(() => undefined);
       await storage().delete(resume.key).catch(() => undefined);
       return "removed";
     }

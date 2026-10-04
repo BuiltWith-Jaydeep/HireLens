@@ -1,6 +1,7 @@
 // UI-only client state (rules.md: "Don't put server data in Zustand").
 // Toasts, mobile-nav open state, and the currently open evaluation panel.
 
+import type { ReactNode } from "react";
 import { create } from "zustand";
 
 export type ToastKind = "success" | "error" | "info";
@@ -18,6 +19,15 @@ export interface Toast {
   countdown?: boolean;
 }
 
+/** An action the page on screen offers in the command palette (B13a). */
+export interface PageAction {
+  id: string;
+  label: string;
+  icon?: ReactNode;
+  keywords?: string;
+  run: () => void;
+}
+
 interface UiState {
   toasts: Toast[];
   pushToast: (t: Omit<Toast, "id">) => string;
@@ -25,6 +35,16 @@ interface UiState {
 
   mobileNavOpen: boolean;
   setMobileNavOpen: (open: boolean) => void;
+
+  /** The Ctrl+K command palette (B13a). */
+  paletteOpen: boolean;
+  setPaletteOpen: (open: boolean) => void;
+  /** Actions registered by the pages on screen, by the registering component. */
+  pageActions: Record<string, PageAction[]>;
+  setPageActions: (owner: string, actions: PageAction[]) => void;
+  /** A page holds typed work that isn't saved: the palette asks before leaving. */
+  unsavedWork: boolean;
+  setUnsavedWork: (dirty: boolean) => void;
 }
 
 let toastSeq = 0;
@@ -41,6 +61,19 @@ export const useUiStore = create<UiState>((set) => ({
 
   mobileNavOpen: false,
   setMobileNavOpen: (open) => set({ mobileNavOpen: open }),
+
+  paletteOpen: false,
+  setPaletteOpen: (open) => set({ paletteOpen: open }),
+  pageActions: {},
+  setPageActions: (owner, actions) =>
+    set((s) => {
+      const next = { ...s.pageActions };
+      if (actions.length) next[owner] = actions;
+      else delete next[owner];
+      return { pageActions: next };
+    }),
+  unsavedWork: false,
+  setUnsavedWork: (dirty) => set({ unsavedWork: dirty }),
 }));
 
 /** Convenience helpers so components don't repeat the store call shape. */

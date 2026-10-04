@@ -6,12 +6,15 @@
 
 import { Link, useNavigate } from "react-router-dom";
 import { useMyApplications } from "../../hooks/useApplications";
+import { useRecommendedJobs } from "../../hooks/useSearch";
+import { JobCard } from "../../components/shared/JobCard";
 import { useSessionStore } from "../../stores/sessionStore";
 import {
   Button,
   EmptyState,
   PageHeader,
   Section,
+  SkeletonGrid,
   SkeletonRows,
   SkeletonTiles,
   StageBadge,
@@ -32,6 +35,7 @@ export default function CandidateDashboard() {
   const user = useSessionStore((s) => s.user);
   const navigate = useNavigate();
   const apps = useMyApplications(user?.id);
+  const recommended = useRecommendedJobs(user?.id);
 
   const firstName = user?.name.split(" ")[0] ?? "there";
 
@@ -102,6 +106,62 @@ export default function CandidateDashboard() {
               ))}
             </div>
           )}
+        </StateWrapper>
+      </Section>
+
+      {/* ---- Recommended for you (own state — B13b). Jobs only: never a score. ---- */}
+      <Section
+        title="Recommended for you"
+        description="Open roles close to the resume on your profile. A suggestion to look at — not a score, and not a decision."
+      >
+        <StateWrapper
+          isLoading={recommended.isLoading}
+          isError={recommended.isError}
+          error={recommended.error}
+          data={recommended.data}
+          isEmpty={() => false}
+          onRetry={() => recommended.refetch()}
+          compactError
+          loading={<SkeletonGrid count={3} />}
+          empty={null}
+        >
+          {(list) =>
+            list.reason === "ok" ? (
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {list.jobs.map((job) => (
+                  <JobCard key={job.id} job={job} />
+                ))}
+              </div>
+            ) : (
+              <p className="glass-subtle px-4 py-3 text-sm text-[var(--ink-2)]">
+                {list.reason === "no-resume" && (
+                  <>
+                    Add your resume and we'll suggest roles that fit it.{" "}
+                    <Link to="/app/profile" className="font-medium" style={{ color: "var(--role)" }}>
+                      Upload a resume
+                    </Link>
+                  </>
+                )}
+                {list.reason === "not-ready" && (
+                  <>
+                    We're still reading your resume — check back in a moment. A scanned resume (a photo of a page) can't be
+                    matched: upload a PDF with selectable text for suggestions.{" "}
+                    <Link to="/app/profile" className="font-medium" style={{ color: "var(--role)" }}>
+                      Open your profile
+                    </Link>
+                  </>
+                )}
+                {list.reason === "none" && (
+                  <>
+                    No close matches right now.{" "}
+                    <Link to="/jobs" className="font-medium" style={{ color: "var(--role)" }}>
+                      Browse all open roles
+                    </Link>
+                  </>
+                )}
+              </p>
+            )
+          }
         </StateWrapper>
       </Section>
     </div>

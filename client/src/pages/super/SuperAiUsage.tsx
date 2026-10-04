@@ -2,6 +2,9 @@
 // which keys are working (by position — a key itself never leaves the server),
 // what is waiting for the nightly retry, and the two limits that keep the keys
 // from being drained. Counts only: no resume, score or candidate is shown.
+//
+// Search by meaning (B13b) has its own block: its own model, budget, counters
+// and limits — a search can never use up what scoring needs.
 
 import { useState, type ReactNode } from "react";
 import {
@@ -18,12 +21,13 @@ import {
   TextField,
   humanizeError,
 } from "../../components/ui";
-import { ClockIcon, FileTextIcon, SparklesIcon, UsersIcon, WarningIcon } from "../../components/ui/icons";
-import { useAiUsage, useUpdateAiSettings } from "../../hooks/usePlatform";
+import { ClockIcon, FileTextIcon, SearchIcon, SparklesIcon, UsersIcon, WarningIcon } from "../../components/ui/icons";
+import { useAiUsage, useUpdateAiSearchSettings, useUpdateAiSettings } from "../../hooks/usePlatform";
 import { formatDateTime } from "../../lib/utils/format";
 import { toast } from "../../stores/uiStore";
 import { AI_DAILY_CALLS_MAX, AI_LOW_BUDGET_SHARE, AI_RESUME_FILES_MAX, aiSettingsSchema } from "@shared/validation/platform";
-import type { AiFeature, AiProvider, AiSettings, AiUsage } from "@shared/types";
+import { AI_DAILY_EMBEDS_MAX, AI_SEARCHES_PER_HOUR_MAX, aiSearchSettingsSchema } from "@shared/validation/search";
+import type { AiFeature, AiProvider, AiSearchSettings, AiSearchUsage, AiSettings, AiUsage } from "@shared/types";
 
 const FEATURE_LABEL: Record<AiFeature, string> = {
   match: "Match scores (at apply)",
@@ -166,6 +170,78 @@ function Usage({ u }: { u: AiUsage }) {
 
       {/* Saved values changed (another tab, or after a save): start the form from them again. */}
       <LimitsForm key={`${u.settings.aiDailyCalls}-${u.settings.aiResumeFilesPerDay}`} settings={u.settings} />
+
+      <SmartSearch s={u.search} />
+    </>
+  );
+}
+
+/** Search by meaning: its own budget, shown apart from scoring's. */
+function SmartSearch({ s }: { s: AiSearchUsage }) {
+  const cap = s.settings.aiDailyEmbeds;
+  const used = Math.min(100, (s.calls / cap) * 100);
+  const low = s.calls >= cap * AI_LOW_BUDGET_SHARE;
+  const full = s.calls >= cap;
+
+  return (
+    <>
+      <Section
+        title="Smart search"
+        description={`Search by meaning uses the Gemini keys with its own model (${s.model}) and its own daily budget — it never spends the scoring budget above, and a key resting for search still scores.`}
+      >
+        {s.keys.total === 0 ? (
+          <Notice tone="var(--danger)">No Gemini key is set on the server, so every search is by words.</Notice>
+        ) : s.keys.working === 0 ? (
+          <Notice tone="var(--danger)">Every key is resting for search, so searches are by words right now. Scoring is not affected.</Notice>
+        ) : full ? (
+          <Notice tone="var(--danger)">Today's search budget is used up. Searches are by words; new jobs and resumes are read by the nightly run.</Notice>
+        ) : low ? (
+          <Notice tone="var(--warning)">
+            Over {Math.round(AI_LOW_BUDGET_SHARE * 100)}% of today's search budget is used. Typed searches are by words; new jobs and resumes are still read.
+          </Notice>
+        ) : null}
+
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <StatTile label="Search calls today" value={s.calls} hint={`of ${cap.toLocaleString("en-IN")} allowed`} icon={<SearchIcon size={20} />} />
+          <StatTile
+            label="Keys working for search"
+            value={`${s.keys.working} / ${s.keys.total}`}
+            hint={s.keys.working === s.keys.total ? "All Gemini keys are answering" : "The others are resting"}
+            icon={<UsersIcon size={20} />}
+            tone={s.keys.working === s.keys.total ? "var(--success)" : "var(--warning)"}
+          />
+          <StatTile
+            label="Failed today"
+            value={s.failures}
+            hint="Requests no key could answer"
+            icon={<WarningIcon size={20} />}
+            tone={s.failures ? "var(--warning)" : "var(--success)"}
+          />
+          <StatTile
+            label="Waiting to be read"
+            value={s.waiting}
+            hint="Jobs and resumes the nightly run will read"
+            icon={<ClockIcon size={20} />}
+            tone={s.waiting ? "var(--info)" : "var(--success)"}
+          />
+        </div>
+
+        <Card className="flex flex-col gap-4">
+          <Progress value={used} label="Share of today's search budget used" />
+          <ul className="grid gap-3 sm:grid-cols-2">
+            <li className="glass-subtle flex items-center justify-between gap-3 rounded-xl px-4 py-3">
+              <span className="text-sm text-[var(--ink-2)]">Searches people typed</span>
+              <span className="text-lg font-bold tabular-nums text-[var(--ink)]">{s.byUse.search}</span>
+            </li>
+            <li className="glass-subtle flex items-center justify-between gap-3 rounded-xl px-4 py-3">
+              <span className="text-sm text-[var(--ink-2)]">Jobs and resumes read</span>
+              <span className="text-lg font-bold tabular-nums text-[var(--ink)]">{s.byUse.store}</span>
+            </li>
+          </ul>
+        </Card>
+      </Section>
+
+      <SearchLimitsForm key={`${s.settings.aiDailyEmbeds}-${s.settings.aiSearchesPerHour}`} settings={s.settings} />
     </>
   );
 }
@@ -235,6 +311,69 @@ function LimitsForm({ settings }: { settings: AiSettings }) {
           <div className="flex flex-wrap items-center gap-3">
             <Button type="submit" leftIcon={<FileTextIcon size={15} />} disabled={!checked.success || !changed} loading={save.isPending}>
               Save limits
+            </Button>
+            {checked.success && !changed && <p className="text-xs text-[var(--ink-muted)]">Change a value to save.</p>}
+          </div>
+        </form>
+      </Card>
+    </Section>
+  );
+}
+
+function SearchLimitsForm({ settings }: { settings: AiSearchSettings }) {
+  const save = useUpdateAiSearchSettings();
+  const [daily, setDaily] = useState(String(settings.aiDailyEmbeds));
+  const [hourly, setHourly] = useState(String(settings.aiSearchesPerHour));
+
+  const input = { aiDailyEmbeds: Number(daily), aiSearchesPerHour: Number(hourly) };
+  const checked = aiSearchSettingsSchema.safeParse(daily.trim() && hourly.trim() ? input : {});
+  const errorOf = (field: keyof AiSearchSettings) =>
+    checked.success ? undefined : checked.error.issues.find((i) => i.path[0] === field)?.message;
+  const changed = input.aiDailyEmbeds !== settings.aiDailyEmbeds || input.aiSearchesPerHour !== settings.aiSearchesPerHour;
+
+  const onSave = async () => {
+    if (!checked.success) return;
+    try {
+      await save.mutateAsync(checked.data);
+      toast.success("Search limits saved", "They apply to the next search.");
+    } catch (err) {
+      const { message, action } = humanizeError(err);
+      toast.error(message, action);
+    }
+  };
+
+  return (
+    <Section title="Smart search limits" description="A search over a limit is never refused — it is answered by words. A search someone already made is free.">
+      <Card>
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void onSave();
+          }}
+          noValidate
+        >
+          <div className="grid gap-4 sm:grid-cols-2">
+            <TextField
+              label="Search calls a day, whole platform"
+              inputMode="numeric"
+              value={daily}
+              onChange={(e) => setDaily(e.target.value.replace(/\D/g, ""))}
+              error={daily.trim() ? errorOf("aiDailyEmbeds") : "Enter the daily limit."}
+              hint={`1 to ${AI_DAILY_EMBEDS_MAX.toLocaleString("en-IN")}. Past ${Math.round(AI_LOW_BUDGET_SHARE * 100)}% only new jobs and resumes are read.`}
+            />
+            <TextField
+              label="New smart searches an hour, per person"
+              inputMode="numeric"
+              value={hourly}
+              onChange={(e) => setHourly(e.target.value.replace(/\D/g, ""))}
+              error={hourly.trim() ? errorOf("aiSearchesPerHour") : "Enter the limit."}
+              hint={`1 to ${AI_SEARCHES_PER_HOUR_MAX.toLocaleString("en-IN")}. Repeating a search is always free.`}
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="submit" leftIcon={<FileTextIcon size={15} />} disabled={!checked.success || !changed} loading={save.isPending}>
+              Save search limits
             </Button>
             {checked.success && !changed && <p className="text-xs text-[var(--ink-muted)]">Change a value to save.</p>}
           </div>

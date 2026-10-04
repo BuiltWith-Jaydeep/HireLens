@@ -11,6 +11,7 @@ import { HttpError } from "../lib/errors.js";
 import { newId } from "../lib/ids.js";
 import { storage } from "../lib/storage.js";
 import type { Actor } from "../middleware/requireAuth.js";
+import { embedResumeLater, forgetResume } from "./embeddings.js";
 import { judgeResume, refusedAsNotResume, resumeScoreData, scoreStoredResume, type ResumeVerdict } from "./scoring.js";
 import { confirmedUpload, randomKeyPart, removeUpload } from "./uploads.js";
 
@@ -68,6 +69,7 @@ async function dropIfUnused(resumeId: string): Promise<void> {
   });
   if (!resume || resume.profile || resume._count.applications > 0) return;
   await prisma.resume.delete({ where: { id: resume.id } });
+  await forgetResume(resume.id);
   await storage().delete(resume.key);
 }
 
@@ -140,6 +142,8 @@ export async function setResume(actor: Actor, uploadKey: string): Promise<Resume
     if ((await scoreStoredResume(same.id, { countUser: true })) === "removed") throw notAResume();
     resume = await prisma.resume.findUniqueOrThrow({ where: { id: same.id } });
   }
+  // Search by meaning (B13b): the same file again finds its row and costs nothing.
+  embedResumeLater(resume.id);
   return toResumeFile(resume);
 }
 

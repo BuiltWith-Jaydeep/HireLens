@@ -1,7 +1,7 @@
 // Every table, normal + edge scenarios — part 3: platform data, logs, and
 // checks on the database as a whole.
 //   Industry · PipelineTemplate · PlatformSetting · SharedHost · SecondLevelSuffix ·
-//   CompanyNameStopword · FreeEmailDomain · Notification · AuditLog · EmailLog
+//   CompanyNameStopword · FreeEmailDomain · Notification · AuditLog · EmailLog · Embedding
 import { beforeAll, describe, expect, test } from "bun:test";
 import { enums } from "../src/lib/enums.js";
 import { DB_TIMEOUT, resetAndSeed } from "./helpers/db.js";
@@ -143,8 +143,10 @@ describe("PlatformSetting", () => {
       superadminLockMinutes: 5,
       aiDailyCalls: 1000,
       aiResumeFilesPerDay: 5,
+      aiDailyEmbeds: 1500,
+      aiSearchesPerHour: 30,
     });
-    expect(rows.length).toBe(10); // no production marker in dev
+    expect(rows.length).toBe(12); // no production marker in dev
     const changed = await prisma.platformSetting.update({ where: { key: "otpTtlMinutes" }, data: { value: 15 } });
     expect(changed.value).toBe(15);
     await prisma.platformSetting.update({ where: { key: "otpTtlMinutes" }, data: { value: 10 } });
@@ -331,16 +333,62 @@ describe("EmailLog", () => {
   }, T);
 });
 
+// ================================================================ Embedding ===
+// Search by meaning (B13b): written and read with raw SQL — Prisma has no vector type.
+describe("Embedding", () => {
+  const unit = (at: number) => `[${Array.from({ length: 768 }, (_, i) => (i === at ? 1 : 0)).join(",")}]`;
+  const put = (kind: string, refId: string, vector: string | null, textHash = "hash") =>
+    vector === null
+      ? prisma.$executeRaw`INSERT INTO "Embedding" ("kind", "refId", "model", "textHash") VALUES (${kind}, ${refId}, 'test-model', ${textHash})`
+      : prisma.$executeRaw`INSERT INTO "Embedding" ("kind", "refId", "model", "textHash", "embedding") VALUES (${kind}, ${refId}, 'test-model', ${textHash}, ${vector}::vector)`;
+
+  test("normal: numbers are stored per (kind, id), compared by closeness, and replaced in place", async () => {
+    const id = newId("job");
+    await put("job", id, unit(0));
+    await put("resume", id, unit(0)); // the same id under another kind is another row
+    await put("job", `${id}-far`, unit(1));
+    const rows = await prisma.$queryRaw<{ refId: string; closeness: number }[]>`
+      SELECT "refId", 1 - ("embedding" <=> ${unit(0)}::vector) AS closeness FROM "Embedding"
+      WHERE "kind" = 'job' AND "refId" LIKE ${`${id}%`} ORDER BY closeness DESC`;
+    expect(rows.map((r) => [r.refId, Math.round(r.closeness)])).toEqual([[id, 1], [`${id}-far`, 0]]);
+    await prisma.$executeRaw`
+      INSERT INTO "Embedding" ("kind", "refId", "model", "textHash", "embedding") VALUES ('job', ${id}, 'test-model', 'new', ${unit(1)}::vector)
+      ON CONFLICT ("kind", "refId") DO UPDATE SET "textHash" = EXCLUDED."textHash", "embedding" = EXCLUDED."embedding"`;
+    const row = await prisma.embedding.findUniqueOrThrow({ where: { kind_refId: { kind: "job", refId: id } } });
+    expect([row.textHash, row.model]).toEqual(["new", "test-model"]);
+    expect(row.usedAt.getTime()).toBeGreaterThan(Date.now() - 60_000);
+  }, T);
+
+  test("edge: an unknown kind, a blank id, the same row twice and numbers of the wrong length are refused", async () => {
+    expect(await refused(put("company", newId("job"), unit(0)))).toContain("Embedding_kind_check");
+    expect(await refused(put("job", "   ", unit(0)))).toContain("Embedding_kind_check");
+    const id = newId("job");
+    await put("query", id, unit(2));
+    expect(await refused(put("query", id, unit(3)))).toMatch(/Embedding_pkey|23505|P2010|unique/i);
+    expect(await refused(put("job", newId("job"), "[1,0,0]"))).toMatch(/768|dimensions/);
+  }, T);
+
+  test("edge: only a resume may be remembered as having nothing to read; nothing references a row, so its owner can go", async () => {
+    await put("resume", newId("resume"), null, "no-text");
+    for (const kind of ["job", "application", "query"]) {
+      expect(await refused(put(kind, newId("job"), null))).toContain("Embedding_kind_check");
+    }
+    const keys = await prisma.$queryRaw<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM pg_constraint WHERE contype = 'f' AND (conrelid = '"Embedding"'::regclass OR confrelid = '"Embedding"'::regclass)`;
+    expect(keys[0]?.n).toBe(0);
+  }, T);
+});
+
 // ======================================================= the whole database ===
 describe("the database as a whole", () => {
   const EXPECTED_TABLES = [
     "AccessRequest", "Application", "AuditLog", "CandidateProfile", "Company", "CompanyNameStopword", "EmailLog",
-    "Evaluation", "ExamImport", "ExamResult", "FreeEmailDomain", "Industry", "Job", "Notification", "PipelineStage",
+    "Embedding", "Evaluation", "ExamImport", "ExamResult", "FreeEmailDomain", "Industry", "Job", "Notification", "PipelineStage",
     "PipelineTemplate", "PlatformSetting", "RateLimit", "Resume", "SecondLevelSuffix", "SetupTicket", "SharedHost",
     "StageEvent", "SuperadminGate", "Upload", "User", "VerificationCode",
   ];
 
-  test("exactly the 27 tables these three test files cover (a new table must get tests)", async () => {
+  test("exactly the 28 tables these three test files cover (a new table must get tests)", async () => {
     const rows = await prisma.$queryRaw<{ tablename: string }[]>`
       SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations' ORDER BY tablename`;
     expect(rows.map((r) => r.tablename)).toEqual(EXPECTED_TABLES);
@@ -387,12 +435,12 @@ describe("the database as a whole", () => {
     for (const [name, values] of pairs) expect(db[name], name).toEqual([...values]);
   }, T);
 
-  test("68 CHECK constraints and 7 partial unique indexes are in place", async () => {
+  test("69 CHECK constraints and 7 partial unique indexes are in place", async () => {
     const [checks] = await prisma.$queryRaw<{ n: number }[]>`
       SELECT count(*)::int AS n FROM pg_constraint WHERE contype = 'c' AND connamespace = 'public'::regnamespace`;
     const [partial] = await prisma.$queryRaw<{ n: number }[]>`
       SELECT count(*)::int AS n FROM pg_indexes WHERE schemaname = 'public' AND indexdef LIKE '%WHERE%'`;
-    expect([checks?.n, partial?.n]).toEqual([68, 7]);
+    expect([checks?.n, partial?.n]).toEqual([69, 7]);
   }, T);
 
   test("dates keep their exact instant across time zones", async () => {

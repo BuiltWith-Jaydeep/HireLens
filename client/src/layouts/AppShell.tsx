@@ -18,6 +18,7 @@ import { useUiStore } from "../stores/uiStore";
 import { useNotifications } from "../hooks/useNotifications";
 import { NAV, ROLE_TAGLINE, type NavItem } from "../components/shared/navConfig";
 import { NotificationBell } from "../components/shared/NotificationBell";
+import { CommandPalette, PaletteButton } from "../components/shared/CommandPalette";
 import { Avatar, Button, ErrorBoundary } from "../components/ui";
 import { LogOutIcon, MenuIcon, XIcon } from "../components/ui/icons";
 import { ROLE_LABEL, type Role } from "@shared/types";
@@ -204,6 +205,7 @@ export function AppShell({ role }: AppShellProps) {
 
           <div className="flex-1" />
 
+          <PaletteButton />
           <NotificationBell />
 
           <button
@@ -226,6 +228,9 @@ export function AppShell({ role }: AppShellProps) {
           </ErrorBoundary>
         </main>
       </div>
+
+      {/* Ctrl+K / the top bar's search button (phases.md B13a). */}
+      <CommandPalette role={role} onSignOut={handleSignOut} />
 
       {/* ---------------------------------------------------- mobile tab bar */}
       <nav

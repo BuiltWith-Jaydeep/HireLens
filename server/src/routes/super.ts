@@ -16,7 +16,8 @@ import {
 } from "@shared/validation/platform.js";
 import { actorOf, requireSuperAdmin } from "../middleware/requireAuth.js";
 import { validate } from "../middleware/validate.js";
-import { getAiUsage, updateAiSettings } from "../services/aiUsage.js";
+import { aiSearchSettingsSchema, type AiSearchSettingsBody } from "@shared/validation/search.js";
+import { getAiUsage, updateAiSearchSettings, updateAiSettings } from "../services/aiUsage.js";
 import {
   addIndustry,
   approveCompanyRequest,
@@ -97,4 +98,9 @@ superRouter.get("/ai", async (_req: Request, res: Response) => {
 
 superRouter.patch("/ai/settings", validate({ body: aiSettingsSchema }), async (req: Request, res: Response) => {
   res.json(await updateAiSettings(actorOf(res), req.body as AiSettingsBody));
+});
+
+// The two limits of search by meaning (B13b) — their own budget, never scoring's.
+superRouter.patch("/ai/search-settings", validate({ body: aiSearchSettingsSchema }), async (req: Request, res: Response) => {
+  res.json(await updateAiSearchSettings(actorOf(res), req.body as AiSearchSettingsBody));
 });

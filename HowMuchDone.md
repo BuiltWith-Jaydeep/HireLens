@@ -4,7 +4,7 @@ Welcome to **HireLens**, a recruitment SaaS application designed to replace mess
 
 This document is the developer manual for the whole project: what is built, where it lives, how each page and rule works, and what is still planned — so that both **humans** and **AIs** can grasp the codebase quickly. For a code-level map see [FRONTEND-GUIDE.md](FRONTEND-GUIDE.md); for requirements and design see [docs/](docs/).
 
-> **Last updated:** 2026-10-02 (backend status after B3 — server skeleton + database built; file paths after the move to `shared/`; routes, seed counts and notices re-checked against the code) · 2026-09-28
+> **Last updated:** 2026-10-04 (after B13a + B13b: the backend rows, the table / constraint / test counts and the search features — the full re-check of this file is phase B20) · 2026-10-02 (backend status after B3 — server skeleton + database built; file paths after the move to `shared/`; routes, seed counts and notices re-checked against the code) · 2026-09-28
 
 ---
 
@@ -22,14 +22,16 @@ This document is the developer manual for the whole project: what is built, wher
 | Recruiter portal (dashboard, jobs, one-page job form with pipeline builder, per-job Kanban, analytics, notifications) | ✅ Built on mock data |
 | Company admin portal (dashboard, jobs, job detail + finalize close, recruiters + **access requests**, recruiter detail, users, company analytics, **company profile**, **audit log**, notifications) | ✅ Built on mock data — scoped to the admin's company |
 | Per-job pipelines, vacancies + capacity notice, two-step manual close | ✅ Built (rules in `shared/pipeline.ts`) |
-| AI resume scoring | ✅ Mock heuristic · ⏳ Gemini in the backend |
+| AI resume scoring | ✅ Real since B13 — Gemini, Groq as backup (the mock heuristic lives on in the client tests' fake server) |
 | Exam stages + exam result import (Excel/CSV, preview, matching, categories, attempts) | ✅ Built on mock data · PDF text / OCR **simulated** · ⏳ real OCR + persistence in the backend |
-| Tests | ✅ Client: Vitest + React Testing Library — 351 tests (module tests + whole-system test + the HTTP layer, the auth domain and uploads on MSW). ✅ Server: `bun test` — 400 tests (normal + edge scenarios for every database table; the auth routes: every login state, RBAC matrix, company scope; uploads: every generated test file through the checks, compression, access to files, one real Backblaze round trip) |
+| Tests | ✅ Client: Vitest + React Testing Library — 425 tests (module tests + whole-system test + the HTTP layer, the auth domain and uploads on MSW). ✅ Server: `bun test` — 629 tests (normal + edge scenarios for every database table; the auth routes: every login state, RBAC matrix, company scope; uploads: every generated test file through the checks, compression, access to files, one real Backblaze round trip) |
 | Shared code (`shared/`) | ✅ Types, Zod schemas, pipeline / company-matching / exam / scoring rules and the seed data — one copy used by client and server |
 | Backend — server skeleton (Express 5, env check, error shape, `/api/health` with a database ping) | ✅ Built (phase B1) |
-| Backend — database (Prisma 7, 27 tables on Neon PostgreSQL, enums, constraints, base + demo seeds) | ✅ Built (phase B3) — [docs/architecture.md](docs/architecture.md) §6.1 |
+| Backend — database (Prisma 7, 28 tables on Neon PostgreSQL, enums, constraints, base + demo seeds) | ✅ Built (phase B3) — [docs/architecture.md](docs/architecture.md) §6.1 |
 | Backend — auth (login, logout, httpOnly session cookie, RBAC + company scope, rate limit, invited setup, hidden gate) | ✅ Built (phase B5) — [docs/architecture.md](docs/architecture.md) §9.1b |
-| Backend — the other API routes, Backblaze B2 uploads, Gmail SMTP emails, Gemini | ⏳ Planned, one domain per phase — [docs/phases.md](docs/phases.md) (B6–B20) |
+| Backend — uploads (B6), real emails + the three signups (B7), approvals / templates / audit / notifications (B8), team (B9), jobs & pipelines (B10), applications & evaluations (B11), analytics (B12), AI scoring with Gemini + Groq (B13) | ✅ Built — [docs/phases.md](docs/phases.md) |
+| Ctrl+K command palette (B13a) and search by meaning — exact words in a resume, then meaning — on the Kanban board, Find candidates, the job board, the candidate dashboard and a job's page (B13b) | ✅ Built (2026-10-04) — [docs/architecture.md](docs/architecture.md) §9.1c |
+| Backend — exams + OCR, event emails, the mock leaving the app, password reset, hardening, deployment | ⏳ Planned — [docs/phases.md](docs/phases.md) (B14–B20) |
 | Demo-login removal | ✅ Done in B5 (buttons and role switcher) |
 | Password reset, admin transfer | ⏳ B17 |
 
@@ -55,7 +57,7 @@ All app data is **in memory** and resets on reload — imported exam results inc
 ### 2. Backend (`server/`) — skeleton + database built, routes planned
 *   **Framework:** Express 5 (TypeScript, ESM). **bun** runs it locally (`bun run dev`, `bun test`); production runs on Node as Vercel Functions (Singapore).
 *   **Built:** env check (`src/config.ts`, Zod), one error shape (`src/lib/errors.ts`), `helmet`, `cookie-parser`, request log, `validate` middleware, `GET /api/health` (pings the database).
-*   **Database (built):** PostgreSQL 18 on Neon + Prisma 7 with `@prisma/adapter-pg` — 27 tables, 21 enums, partial unique indexes, 67 CHECK constraints, two migrations; base seed (every environment) + demo seed (dev and tests).
+*   **Database (built):** PostgreSQL 18 on Neon + Prisma 7 with `@prisma/adapter-pg` — 28 tables, 21 enums, partial unique indexes, 69 CHECK constraints, pgvector, six migrations; base seed (every environment) + demo seed (dev and tests).
 *   **Installed for later phases:** `bcryptjs` + `jsonwebtoken` (auth, B5).
 *   **Built (B6):** Backblaze B2 uploads for resumes and logos — presigned PUT, server-side checks (real PDF / image, not encrypted, no scripts, ≤ 5 pages; "upload anyway?" for a scan or a non-resume), compression, preview + download through `/api/files`.
 *   **Planned:** Gmail SMTP email (Resend once a domain is verified), Google Gemini `gemini-3.5-flash-lite` (resume scoring, exam OCR), Cloudflare Turnstile. No `cors` package: the site and `/api` share one origin.
@@ -272,7 +274,7 @@ All rules live in [shared/pipeline.ts](shared/pipeline.ts) (pure, unit-tested; t
 *   **Pages → hooks → adapters → store.** Pages call TanStack Query hooks ([hooks/](client/src/hooks/)); hooks call adapter functions ([lib/api/](client/src/lib/api/)), one per future REST endpoint; the adapters read and write an in-memory store seeded from [shared/demo/](shared/demo/) (`mockData.ts`, `mockPlatform.ts`, `baseData.ts`) — the same rows the server's demo seed writes to PostgreSQL.
 *   **Seed data:** 5 companies (HireLens Labs, Threadline Apparel, Brew & Bloom Cafe — active; GreenLeaf Organics, Sunrise Tutors — waiting for HireLens review), 5 company admins (Neha for HireLens Labs), 8 recruiters (Rajesh invited, Farhan Ali disabled, two waiting for approval — one of them the impersonation demo), 16 candidates, the super-admin, 11 jobs with different pipelines and scenarios (job-1 1/3 confirmed; job-2 4/5; job-5 3/3 with the capacity notice sent; job-4 *closing* and over capacity 3/2; a draft; a closed job; job-8 with two exam stages; three jobs of the other two companies), 47 applications, 4 access requests, notifications, audit rows.
 *   **Errors:** adapters throw human-readable `ApiError`s. In the browser console, `__hirelensFailureRate(0.5)` makes half of all calls fail so error states can be reviewed; `__hirelensFailureRate(0)` resets it.
-*   **Backend swap:** only the inside of each adapter changes (mock → `fetch`), one domain per phase; no page changes. The database those routes will use already exists (27 tables, seeded with this same demo world).
+*   **Backend swap:** only the inside of each adapter changes (mock → `fetch`), one domain per phase; no page changes. The database those routes will use already exists (28 tables, seeded with this same demo world).
 
 ---
 
@@ -371,7 +373,7 @@ Two panes: a glass form card on the left and a dark brand banner on the right.
 ## 💻 Backend (`server/`) — what exists today
 
 *   **Server skeleton (B1):** [src/app.ts](server/src/app.ts) builds the Express 5 app (helmet → request log → JSON 1 MB → cookies → `/api` → 404 → error handler); [src/config.ts](server/src/config.ts) is the only reader of `process.env` and stops at start-up with a readable message when a variable is missing; [src/lib/errors.ts](server/src/lib/errors.ts) gives every error the shape `{ error: { message, action?, code?, data? } }`; `GET /api/health` answers `{ ok, db, time }` after pinging the database.
-*   **Database (B3):** [prisma/schema.prisma](server/prisma/schema.prisma) — 27 tables (people and tenants, signup and security, platform data, hiring, logs). Fixed value sets are real PostgreSQL enums; [src/lib/enums.ts](server/src/lib/enums.ts) converts between the shared spelling (`full-time`) and Prisma's (`full_time`). New rows get prefixed ids from [src/lib/ids.ts](server/src/lib/ids.ts). The database enforces the core rules itself: one live account per email, one live company per website, one application per job and candidate, a card sits in a stage of its own job **or** in an outcome, exam results can't leave their job, status and date columns must agree — 67 CHECK constraints in all.
+*   **Database (B3):** [prisma/schema.prisma](server/prisma/schema.prisma) — 28 tables (people and tenants, signup and security, platform data, hiring, logs). Fixed value sets are real PostgreSQL enums; [src/lib/enums.ts](server/src/lib/enums.ts) converts between the shared spelling (`full-time`) and Prisma's (`full_time`). New rows get prefixed ids from [src/lib/ids.ts](server/src/lib/ids.ts). The database enforces the core rules itself: one live account per email, one live company per website, one application per job and candidate, a card sits in a stage of its own job **or** in an outcome, exam results can't leave their job, status and date columns must agree — 67 CHECK constraints in all.
 *   **Seeds:** [prisma/seed/](server/prisma/seed/) — the base seed (super-admin, industries, global templates, settings, lookups) runs in every environment; the demo seed writes the mock world (same ids) into the dev database only. Both refuse to touch a production database.
 *   **Commands** (inside `server/`, after `bun install`): `bun run dev` · `bun test` · `bun run typecheck` · `bun run db:migrate` · `bun run db:deploy` · `bun run db:seed` · `bun run db:seed:base` · `bun run db:reset:dev` · `bun run db:studio`.
 *   **Environment:** [server/.env.example](server/.env.example) lists every variable; [docs/env-setup.md](docs/env-setup.md) explains each one and where its value comes from. Secrets are server-only — never a `VITE_*` variable.
@@ -387,7 +389,7 @@ cd shared && bun install     # once — both client and server import shared/
 cd ../client
 bun install
 bun run dev         # http://localhost:5173  (HashRouter: /#/jobs)
-bun run test        # Vitest + React Testing Library (351 tests)
+bun run test        # Vitest + React Testing Library (425 tests)
 bun run typecheck   # tsc -b
 bun run build       # tsc -b && vite build
 bun run lint        # also lints shared/
@@ -395,7 +397,7 @@ bun run lint        # also lints shared/
 cd ../server        # needs server/.env — docs/env-setup.md
 bun install         # also generates the Prisma client
 bun run dev         # http://localhost:5000/api/health
-bun test            # 400 tests, ~12 min — they WIPE and re-seed the Neon TEST branch (never dev)
+bun test            # 629 tests, ~28 min — they WIPE and re-seed the Neon TEST branch (never dev)
 bun run typecheck
 ```
 

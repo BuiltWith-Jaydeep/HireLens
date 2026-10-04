@@ -11,7 +11,7 @@
 // On the server since phases.md B8 (server/src/services/superadmin.ts): every
 // route checks the session cookie's user is the super-admin.
 
-import type { AccessRequestView, AiSettings, AiUsage, CompanyListItem, CompanyView, Industry, PlatformOverview } from "@shared/types";
+import type { AccessRequestView, AiSearchSettings, AiSettings, AiUsage, CompanyListItem, CompanyView, Industry, PlatformOverview } from "@shared/types";
 import { http } from "./http";
 
 export type { CompanyListItem, PlatformOverview };
@@ -81,4 +81,9 @@ export async function getAiUsage(): Promise<AiUsage> {
  *  resume files one candidate may have analysed in a day. */
 export async function updateAiSettings(input: AiSettings): Promise<AiSettings> {
   return http.patch<AiSettings>("/super/ai/settings", input);
+}
+/** PATCH /api/super/ai/search-settings — the day's embedding calls and the new
+ *  smart searches one person may make in an hour (B13b). */
+export async function updateAiSearchSettings(input: AiSearchSettings): Promise<AiSearchSettings> {
+  return http.patch<AiSearchSettings>("/super/ai/search-settings", input);
 }

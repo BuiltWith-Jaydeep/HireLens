@@ -13,6 +13,7 @@ import {
   type JobUpdateBody,
 } from "@shared/validation/jobs.js";
 import { idParamSchema } from "@shared/validation/platform.js";
+import { applicantSearchQuerySchema } from "@shared/validation/search.js";
 import { actorOf, actorOrNull, optionalAuth, requireCompanyMember } from "../middleware/requireAuth.js";
 import { validate } from "../middleware/validate.js";
 import { listJobApplications } from "../services/applications.js";
@@ -22,10 +23,10 @@ import {
   getJob,
   listJobLocations,
   listMyJobs,
-  listPublicJobs,
   requestJobClose,
   updateJob,
 } from "../services/jobs.js";
+import { listPublicJobsSmart, searchApplicants, similarJobs } from "../services/search.js";
 
 export const jobsRouter = Router();
 
@@ -34,8 +35,10 @@ const withId = validate({ params: idParamSchema });
 
 // ------------------------------------------------------------------ public ---
 
-jobsRouter.get("/", validate({ query: jobListQuerySchema }), async (req: Request, res: Response) => {
-  res.json(await listPublicJobs(req.query as unknown as JobListQuery));
+// Words for everyone; a signed-in person who asks (`smart=1`) also gets the
+// jobs that match what the words mean, below the word matches (B13b).
+jobsRouter.get("/", optionalAuth, validate({ query: jobListQuerySchema }), async (req: Request, res: Response) => {
+  res.json(await listPublicJobsSmart(actorOrNull(res), req.query as unknown as JobListQuery));
 });
 
 jobsRouter.get("/locations", async (_req: Request, res: Response) => {
@@ -46,6 +49,11 @@ jobsRouter.get("/locations", async (_req: Request, res: Response) => {
 
 jobsRouter.get("/mine", requireCompanyMember, async (_req: Request, res: Response) => {
   res.json(await listMyJobs(actorOf(res)));
+});
+
+// Open jobs close in meaning to this one — stored numbers, no AI call (B13b).
+jobsRouter.get("/:id/similar", optionalAuth, withId, async (req: Request, res: Response) => {
+  res.json(await similarJobs(actorOrNull(res), idOf(req)));
 });
 
 // A guest sees a public job; the owner and the admin also see a draft.
@@ -78,3 +86,13 @@ jobsRouter.delete("/:id/close-request", requireCompanyMember, withId, async (req
 jobsRouter.get("/:id/applications", requireCompanyMember, withId, async (req: Request, res: Response) => {
   res.json(await listJobApplications(actorOf(res), idOf(req)));
 });
+
+// The Kanban box: which of this job's applicants match the words by meaning.
+jobsRouter.get(
+  "/:id/applications/search",
+  requireCompanyMember,
+  validate({ params: idParamSchema, query: applicantSearchQuerySchema }),
+  async (req: Request, res: Response) => {
+    res.json(await searchApplicants(actorOf(res), idOf(req), (req.query as unknown as { q: string }).q));
+  }
+);

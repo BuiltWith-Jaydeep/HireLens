@@ -68,6 +68,7 @@ import SuperTemplates from "./pages/super/SuperTemplates";
 
 // Shared
 import NotificationsPage from "./pages/shared/NotificationsPage";
+import FindCandidates from "./pages/shared/FindCandidates";
 import AuditLogPage from "./pages/shared/AuditLogPage";
 
 export default function App() {
@@ -134,6 +135,7 @@ export default function App() {
           <Route path="/recruiter/jobs/new" element={<JobForm />} />
           <Route path="/recruiter/jobs/:id/edit" element={<JobForm />} />
           <Route path="/recruiter/jobs/:id/board" element={<KanbanBoard />} />
+          <Route path="/recruiter/candidates" element={<FindCandidates />} />
           <Route
             path="/recruiter/analytics"
             element={<RecruiterAnalytics />}
@@ -155,6 +157,7 @@ export default function App() {
           <Route path="/admin" element={<AdminDashboard />} />
           <Route path="/admin/jobs" element={<AdminJobs />} />
           <Route path="/admin/jobs/:id" element={<AdminJobDetail />} />
+          <Route path="/admin/candidates" element={<FindCandidates />} />
           <Route path="/admin/recruiters" element={<Recruiters />} />
           <Route path="/admin/recruiters/:id" element={<RecruiterDetail />} />
           <Route path="/admin/users" element={<UserManagement />} />

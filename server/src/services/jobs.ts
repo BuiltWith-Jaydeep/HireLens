@@ -45,6 +45,7 @@ import { HttpError } from "../lib/errors.js";
 import { newId } from "../lib/ids.js";
 import { notify, notifyMany } from "../lib/notify.js";
 import type { Actor } from "../middleware/requireAuth.js";
+import { embedJobLater } from "./embeddings.js";
 import { companyAdminIds, jobInclude, lockJob, stageIdOf, syncCapacity, toApiJob, toPipeline, type JobRow } from "./hiring.js";
 import { companyIdOf } from "./views.js";
 
@@ -256,6 +257,8 @@ export async function createJob(actor: Actor, input: JobCreateBody): Promise<Api
       });
     }
   });
+  // Search by meaning (B13b): after the answer — a draft is never read.
+  if (input.status === "published") embedJobLater(id);
   return loadJob(id);
 }
 
@@ -347,6 +350,8 @@ export async function updateJob(actor: Actor, id: string, body: JobUpdateBody): 
     }
     await syncCapacity(tx, id);
   }, LONG_TX);
+  // Read again only when its text changed (embedJob compares; a draft is skipped).
+  embedJobLater(id);
   return loadJob(id);
 }
 

@@ -19,7 +19,8 @@
     "db:reset:dev": "bun prisma/seed/reset.ts",
     "db:studio": "prisma studio",
     "gate:hash": "bun scripts/gateHash.ts",
-    "ai:check": "bun scripts/aiCheck.ts"
+    "ai:check": "bun scripts/aiCheck.ts",
+    "ai:embed": "bun scripts/embedBackfill.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1146.0",

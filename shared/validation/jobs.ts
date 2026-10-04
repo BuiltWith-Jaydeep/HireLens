@@ -27,12 +27,14 @@ const id = z.string().min(1).max(100);
 
 // -------------------------------------------------------------- job lists ---
 
-/** GET /api/jobs?q=&location=&type=&page= */
+/** GET /api/jobs?q=&location=&type=&page=&smart= — `smart=1` also asks for
+ *  jobs that match the MEANING of `q` (B13b); it is ignored for a guest. */
 export const jobListQuerySchema = z.object({
   q: z.string().trim().max(100, "That search is too long.").optional(),
   location: z.string().trim().max(100).optional(),
   type: z.enum([...JOB_TYPES, "all"]).optional(),
   page: z.coerce.number().int().min(1).max(10_000).default(1),
+  smart: z.literal("1").optional(),
 });
 export type JobListQuery = z.infer<typeof jobListQuerySchema>;
 

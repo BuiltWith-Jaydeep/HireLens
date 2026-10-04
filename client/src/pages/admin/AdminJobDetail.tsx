@@ -8,7 +8,7 @@
 // Exam stages show their results and stats read-only (no Import action).
 
 import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useApplications } from "../../hooks/useApplications";
 import { useJobOverview } from "../../hooks/useJobs";
 import { useExamResults } from "../../hooks/useExams";
@@ -24,9 +24,12 @@ import {
   Skeleton,
   StateWrapper,
 } from "../../components/ui";
-import { ArrowLeftIcon, UsersIcon } from "../../components/ui/icons";
+import { ArrowLeftIcon, CopyIcon, EyeIcon, UsersIcon } from "../../components/ui/icons";
 import { PipelineBoard } from "../../features/kanban/PipelineBoard";
+import { BoardSearch } from "../../features/kanban/BoardSearch";
 import { EvaluationPanel } from "../../features/kanban/EvaluationPanel";
+import { usePageActions } from "../../hooks/usePalette";
+import { copyJobLink } from "../../lib/utils/jobLink";
 import { FinalizeCloseModal } from "../../features/admin/FinalizeCloseModal";
 import { formatDate, formatSalaryRange, timeAgo } from "../../lib/utils/format";
 import { JOB_TYPE_LABEL } from "@shared/types";
@@ -36,7 +39,35 @@ export default function AdminJobDetail() {
   const job = useJobOverview(id);
   const apps = useApplications(id);
   const results = useExamResults(id);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Find candidates (B13b) links here with ?candidate=<application id>: that card's panel opens.
+  const [params, setParams] = useSearchParams();
+  const [selectedId, setSelectedId] = useState<string | null>(() => params.get("candidate"));
+  const closePanel = () => {
+    setSelectedId(null);
+    if (params.has("candidate")) {
+      setParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.delete("candidate");
+          return next;
+        },
+        { replace: true }
+      );
+    }
+  };
+  /** The board search's matches (B13b); null = no search. */
+  const [highlight, setHighlight] = useState<ReadonlySet<string> | null>(null);
+  const navigate = useNavigate();
+  const published = job.data?.status === "published";
+  // What Ctrl+K offers on this page (B13a) — the close stays a deliberate click.
+  usePageActions(
+    published && id
+      ? [
+          { id: "view-posting", label: "View public posting", icon: <EyeIcon size={18} />, keywords: "job board candidate view", run: () => navigate(`/jobs/${id}`) },
+          { id: "copy-link", label: "Copy job link", icon: <CopyIcon size={18} />, keywords: "share url", run: () => copyJobLink(id) },
+        ]
+      : []
+  );
   const [closing, setClosing] = useState(false);
 
   return (
@@ -144,20 +175,24 @@ export default function AdminJobDetail() {
                     description="Candidates who apply to this job will appear here."
                   />
                 ) : (
-                  <PipelineBoard
-                    job={j}
-                    apps={rows}
-                    onOpen={(a) => setSelectedId(a.id)}
-                    readOnly
-                    examResults={results.data ?? []}
-                  />
+                  <>
+                    <BoardSearch jobId={j.id} apps={rows} onHighlight={setHighlight} />
+                    <PipelineBoard
+                      job={j}
+                      apps={rows}
+                      onOpen={(a) => setSelectedId(a.id)}
+                      readOnly
+                      examResults={results.data ?? []}
+                      highlight={highlight}
+                    />
+                  </>
                 )}
 
                 <EvaluationPanel
                   app={selected}
                   job={j}
                   open={Boolean(selected)}
-                  onClose={() => setSelectedId(null)}
+                  onClose={closePanel}
                   readOnly
                   examResults={results.data ?? []}
                 />

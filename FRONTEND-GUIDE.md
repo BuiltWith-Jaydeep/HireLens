@@ -6,7 +6,7 @@
 >
 > **Phase:** the frontend is complete and still runs on mock data — it lives in memory and
 > **resets on every reload**. The backend is being built behind it: the server skeleton and the
-> database (27 tables on Neon) exist, and since phase B5 **login, the session, an invited
+> database (28 tables on Neon) exist, and since phase B5 **login, the session, an invited
 > recruiter's setup and the hidden gate run on the server** — every other domain's adapters still
 > use the mock and switch to HTTP one phase at a time (`docs/phases.md` §3). Rules shared with the server live in
 > `shared/` (moved out of `client/src` in B2/B3) and are imported as `@shared/…`.
@@ -273,6 +273,7 @@ The router is **HashRouter**, so URLs look like `http://localhost:5173/#/jobs`.
 | Route | Page | What it does |
 |---|---|---|
 | `/app` | CandidateDashboard | Tiles (active / in progress / selected) + recent applications |
+| ↳ on `/app` | Recommended for you | Up to 5 open jobs close to the profile's resume — jobs only, never a score (B13b) |
 | `/app/applications` | MyApplications | Table filtered by **progress bucket** (works across different pipelines) |
 | `/app/applications/:id` | ApplicationDetail | Stepper of the job's real stages + timeline; withdraw; rejection reason. **No scores/notes** |
 | `/app/profile` | CandidateProfile | Profile form + resume upload + **AI resume score card** |
@@ -287,6 +288,8 @@ The router is **HashRouter**, so URLs look like `http://localhost:5173/#/jobs`.
 | `/recruiter/jobs/new` | JobForm | One page with sections + sticky summary rail; pipeline builder; Save as draft / Publish |
 | `/recruiter/jobs/:id/edit` | JobForm | Same component, prefilled; safe stage removal |
 | `/recruiter/jobs/:id/board` | **KanbanBoard** | ★ The job's own pipeline as a drag-and-drop board; exam columns have **Import results** |
+| ↳ on the board | BoardSearch | A name lights a card up at once; Enter finds resumes by their exact words and by meaning — matches ring, the rest dim (B13b). `?candidate=<application id>` opens that panel |
+| `/recruiter/candidates` | FindCandidates | Search everyone who applied to your jobs, one row per person, marked Name / Found in resume / Meaning; a row opens the board (B13b) |
 | `/recruiter/analytics` | RecruiterAnalytics | Progress buckets + "One job's pipeline" view, own data only |
 | `/recruiter/notifications` | NotificationsPage | Same component, purple accent |
 
@@ -297,6 +300,7 @@ The router is **HashRouter**, so URLs look like `http://localhost:5173/#/jobs`.
 | `/admin` | AdminDashboard | Recruiters waiting banner + **Needs your attention** (jobs awaiting close, capacity) + company tiles + charts |
 | `/admin/jobs` | AdminJobs | Every job, any status; search + status/owner filters |
 | `/admin/jobs/:id` | AdminJobDetail | Read-only pipeline board + evaluations + exam results (no import); **Finalize close** |
+| `/admin/candidates` | FindCandidates | The same page for the whole company's applicants (B13b) |
 | `/admin/recruiters` | Recruiters | **Team** tab (create with temp password once / edit / reset / disable / enable / delete) + **Access requests** tab (approve / reject with reason, with warnings) |
 | `/admin/recruiters/:id` | RecruiterDetail | One recruiter: profile, status, jobs, same actions |
 | `/admin/users` | UserManagement | The company's team + its applicants (read-only); disable/enable recruiters; Create recruiter |
@@ -315,6 +319,19 @@ The router is **HashRouter**, so URLs look like `http://localhost:5173/#/jobs`.
 | `/super/industries` | SuperIndustries | Add / rename / hide industries |
 | `/super/templates` | SuperTemplates | Global pipeline templates |
 | `/super/audit`, `/super/notifications` | AuditLogPage, NotificationsPage | All audit rows; review notices |
+
+### Everywhere inside the app — the command palette (B13a)
+
+**Ctrl+K / ⌘K**, or the search button in the top bar: `components/shared/CommandPalette.tsx`, mounted once in `layouts/AppShell.tsx`.
+
+| Group | What | From |
+|---|---|---|
+| Recent | the last 5 pages / jobs opened through the palette | `lib/recent.ts` (this browser only; wiped at sign-out) |
+| Pages | the role's pages | `NAV[role]` in `navConfig.tsx` — the sidebar's own list |
+| Actions | *Create job* · *Add recruiter* · *Log out* + the open page's own | a page registers its actions with `usePageActions` (`hooks/usePalette.ts`) |
+| Jobs | up to 8 jobs | `searchJobs(q)` in `lib/api/search.ts` → `GET /api/search/jobs` |
+
+A page with unsaved work calls `useUnsavedWork(dirty)`: the palette then asks "Discard your changes?" before leaving. Search adapters: `lib/api/search.ts`; hooks: `hooks/useSearch.ts`.
 
 ### The main user flows
 
@@ -603,7 +620,7 @@ by phase, is [docs/phases.md](docs/phases.md) (B0–B20). Where it stands:
 |---|---|
 | Server skeleton (Express 5, env check, error shape, `/api/health`) | ✅ B1 |
 | Rules, types and Zod schemas shared by client and server (`shared/`) | ✅ B2 |
-| Database: Prisma 7 schema — 27 tables incl. `PipelineStage`, `ExamResult`/`ExamImport`, the score fields — migrations, base + demo seeds, tests for every table | ✅ B3 ([architecture.md §6.1](docs/architecture.md)) |
+| Database: Prisma 7 schema — 28 tables (the 28th, `Embedding`, since B13b) incl. `PipelineStage`, `ExamResult`/`ExamImport`, the score fields — migrations, base + demo seeds, tests for every table | ✅ B3 ([architecture.md §6.1](docs/architecture.md)) |
 | Client HTTP layer + MSW fake server for the tests | ✅ B4 ([architecture.md §3.1](docs/architecture.md)) |
 | Real auth (JWT in an httpOnly cookie), sessions, RBAC + company scope → `sessionStore` restores from `/api/auth/me` | ⏳ B5 |
 | Files: presigned uploads to **Backblaze B2** replace `upload.ts`'s simulated progress; server checks, "upload anyway?" (`features/upload/useFileUpload`), preview / download (`features/upload/StoredResume`) | ✅ B6 |

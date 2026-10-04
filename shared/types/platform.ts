@@ -124,6 +124,11 @@ export interface PlatformSettings {
   aiDailyCalls: number;
   /** New resume files one candidate may have analysed in a day. */
   aiResumeFilesPerDay: number;
+  /** Embedding calls the whole platform may make in one India day (B13b) —
+   *  its own budget, so searching can never use up the scoring budget. */
+  aiDailyEmbeds: number;
+  /** New searches by meaning one person may make in an hour. */
+  aiSearchesPerHour: number;
 }
 
 // ---------------------------------------------------------------- AI use ---
@@ -150,9 +155,30 @@ export interface AiUsage {
   /** Scores the nightly retry still has to fill in. */
   waiting: { resumes: number; applications: number };
   settings: AiSettings;
+  /** Search by meaning (B13b): its own model, budget and counters. */
+  search: AiSearchUsage;
 }
 
 export type AiSettings = Pick<PlatformSettings, "aiDailyCalls" | "aiResumeFilesPerDay">;
+
+/** What an embedding call was for: a search someone typed, or a job / resume
+ *  stored once. When the day's budget runs low, typed searches stop first. */
+export type EmbedUse = "search" | "store";
+
+export interface AiSearchUsage {
+  model: string;
+  /** Today's embedding calls. */
+  calls: number;
+  failures: number;
+  byUse: Record<EmbedUse, number>;
+  /** Gemini keys that can be asked for an embedding right now, out of all of them. */
+  keys: { working: number; total: number };
+  /** Jobs and resumes the nightly run still has to read. */
+  waiting: number;
+  settings: AiSearchSettings;
+}
+
+export type AiSearchSettings = Pick<PlatformSettings, "aiDailyEmbeds" | "aiSearchesPerHour">;
 
 /** Word lists used by company matching (lib/company). Each is a table the
  *  super-admin can extend without a code change. */
