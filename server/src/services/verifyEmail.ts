@@ -90,7 +90,27 @@ export async function verifyEmail(email: string, entered: string): Promise<Verif
         summary: `Verified ${user.email}.`,
       });
     }
-    if (!awaiting || !company) return;
+    if (!awaiting || !company) {
+      // A candidate's account is ready the moment the code is accepted (B15).
+      if (user.role === "candidate") {
+        await sendEmail(tx, {
+          to: user.email,
+          kind: "welcome",
+          audience: "candidate",
+          name: first(user.name),
+          subject: `Welcome to HireLens, ${first(user.name)}`,
+          text: "Your email is confirmed and your account is ready.\n\nHere is what you can do now:",
+          facts: [
+            { label: "1. Complete your profile", value: "Add your resume once" },
+            { label: "2. Find a role", value: "Search jobs by words or meaning" },
+            { label: "3. Follow it", value: "See every stage as it happens" },
+          ],
+          cta: { label: "Browse open jobs", path: "/jobs" },
+          link: { label: "Complete your profile", path: "/app/profile" },
+        });
+      }
+      return;
+    }
 
     const moved = await tx.accessRequest.updateMany({
       where: { id: awaiting.id, status: "unverified" },
@@ -111,15 +131,29 @@ export async function verifyEmail(email: string, entered: string): Promise<Verif
         await sendEmail(tx, {
           to: reviewer.email,
           kind: "access-requested",
-          subject: `New company to review: ${company.name}`,
-          text: `${user.name} (${user.email}) registered ${company.name} — ${company.website}. Review it in HireLens before ${expires}.`,
+          audience: "superadmin",
+          subject: `A new company is waiting: ${company.name}`,
+          text: `A company registered on HireLens and its admin confirmed their email. It needs your review before ${expires}.`,
+          facts: [
+            { label: "Company", value: company.name },
+            { label: "Website", value: company.website },
+            { label: "Registered by", value: `${user.name} (${user.email})` },
+          ],
+          cta: { label: "Open requests", path: "/super/requests" },
         });
       }
       await sendEmail(tx, {
         to: user.email,
         kind: "request-received",
-        subject: `We received ${company.name}'s registration`,
-        text: `Hi ${first(user.name)},\n\nThanks — your email is verified. A HireLens admin will review ${company.name} and you'll get an email with the decision (usually within a day; the request stays open until ${expires}).`,
+        audience: "admin",
+        name: first(user.name),
+        subject: "We received your company registration",
+        text: `Thanks for registering ${company.name} on HireLens. Your email is confirmed.\n\nOur team reviews every new company. You'll get an email as soon as there is a decision; the request stays open until ${expires}. You can't sign in until then.`,
+        facts: [
+          { label: "Company", value: company.name },
+          { label: "Website", value: company.website },
+          { label: "Status", value: "Waiting for review" },
+        ],
       });
       return;
     }
@@ -140,20 +174,28 @@ export async function verifyEmail(email: string, entered: string): Promise<Verif
       await sendEmail(tx, {
         to: admin.email,
         kind: "access-requested",
-        subject: `${user.name} wants to join ${company.name} on HireLens`,
-        text: `${user.name} (${user.email}) asked to join ${company.name} as a recruiter. Approve or reject the request in HireLens → Recruiters → Access requests before ${expires}.`,
+        audience: "admin",
+        name: first(admin.name),
+        subject: `${user.name} asked to join ${company.name}`,
+        text: `A recruiter asked to join your company on HireLens and is waiting for your decision. The request closes by itself on ${expires}.`,
+        facts: [
+          { label: "Name", value: user.name },
+          { label: "Email", value: user.email },
+        ],
         cta: { label: "Review the request", path: "/admin/recruiters?tab=requests" },
       });
     }
     await sendEmail(tx, {
       to: user.email,
       kind: "request-received",
+      audience: "recruiter",
+      name: first(user.name),
       subject: `Your request to join ${company.name} was sent`,
-      text: `Hi ${first(user.name)},\n\nYour email is verified. ${
+      text: `Your email is confirmed. ${
         company.status === "pending"
           ? `${company.name} is still being reviewed by HireLens; its admin will see your request as soon as the company is approved.`
           : `${company.name}'s admin will review your request.`
-      } You'll get an email with the decision (the request stays open until ${expires}).`,
+      }\n\nYou'll get an email with the decision; the request stays open until ${expires}. You can't sign in until then.`,
     });
   });
 

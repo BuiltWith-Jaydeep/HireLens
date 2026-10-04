@@ -6,7 +6,7 @@ import { beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import request from "supertest";
 import { createApp } from "../src/app.js";
 import { DAILY_CODE_BUDGET, DAILY_NOTICE_BUDGET, emailsSettled, setEmailTransport } from "../src/lib/email.js";
-import { escapeHtml, renderEmailHtml } from "../src/lib/emailTemplate.js";
+import { escapeHtml, renderEmailHtml } from "../src/lib/email/layout.js";
 import { newId } from "../src/lib/ids.js";
 import { turnstilePasses } from "../src/lib/turnstile.js";
 import { clearRateLimits, cookieOf, expectNoSecrets, latestCode, postLogin, sessionSetCookie } from "./helpers/auth.js";
@@ -256,7 +256,7 @@ describe("company signup", () => {
     expect(pending.verifiedAt).not.toBeNull();
     expect(pending.expiresAt.getTime() - Date.now()).toBeGreaterThan(4.9 * 24 * 3_600_000);
     expect(await prisma.notification.count({ where: { userId: "u-super-1", kind: "access_requested", message: { contains: company.name } } })).toBe(1);
-    expect((await mailsTo("rhea@hirelens.app")).some((m) => m.subject === `New company to review: ${company.name}`)).toBe(true);
+    expect((await mailsTo("rhea@hirelens.app")).some((m) => m.subject === `A new company is waiting: ${company.name}`)).toBe(true);
     expect((await mailsTo(email)).map((m) => m.kind)).toEqual(["verification-code", "request-received"]);
 
     // Logging in now says whose approval it waits for.
@@ -508,7 +508,7 @@ describe("sending for real (a fake mail server)", () => {
 
     expect(sent.length).toBe(1);
     const code = sent[0]!.subject.match(/\d{6}/)![0];
-    expect(sent[0]!.html).toContain("HIRELENS");
+    expect(sent[0]!.html).toContain('alt="HireLens"');
     for (const digit of code) expect(sent[0]!.html).toContain(`>${digit}</td>`);
     const [row] = await mailsTo(email);
     expect(row).toMatchObject({ status: "sent", kind: "verification-code" });
@@ -568,6 +568,7 @@ describe("email template and Turnstile (no database)", () => {
   test("what a person typed is escaped; links stay on this site; no scripts or remote files", () => {
     const html = renderEmailHtml({
       kind: "request-rejected",
+      audience: "recruiter",
       subject: "Decision",
       text: `Hi <b>Kiran</b>,\n\nYour request for "Loom & Co" was not approved.`,
       quote: `<img src=x onerror=alert(1)>`,
@@ -575,7 +576,7 @@ describe("email template and Turnstile (no database)", () => {
     });
     expect(html).toContain("Hi &lt;b&gt;Kiran&lt;/b&gt;,");
     expect(html).toContain("&lt;img src=x onerror=alert(1)&gt;");
-    expect(html).not.toContain("<img");
+    expect(html).not.toContain("<img src=x");
     expect(html).not.toContain("<script");
     expect(html).not.toMatch(/(src|href)="https?:\/\/(?!localhost:5173)/);
     expect(html).toContain('href="http://localhost:5173/#/"');
@@ -663,7 +664,7 @@ describe("lookups and the expiry sweep", () => {
     const requests = await prisma.accessRequest.findMany({ where: { companyId: ceoUser!.companyId! } });
     expect(requests.map((r) => r.status)).toEqual(["expired", "expired"]);
     expect((await prisma.user.findFirst({ where: { email: joiner } }))!.deletedAt).not.toBeNull();
-    expect((await mailsTo(ceo)).at(-1)).toMatchObject({ kind: "request-expired", subject: "Your HireLens request expired" });
+    expect((await mailsTo(ceo)).at(-1)).toMatchObject({ kind: "request-expired", subject: "Your HireLens request has expired" });
     expect((await mailsTo(joiner)).at(-1)).toMatchObject({ kind: "request-expired", subject: "Your HireLens request was closed" });
     expect(await prisma.auditLog.count({ where: { companyId: ceoUser!.companyId!, action: "request.expired", actorId: null } })).toBe(1);
 

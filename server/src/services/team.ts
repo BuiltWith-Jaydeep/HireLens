@@ -15,7 +15,7 @@
 import { randomInt } from "node:crypto";
 import { FINAL_STAGE_ID } from "@shared/pipeline.js";
 import type { RecruiterSummary, RecruiterWithPassword, User as ApiUser } from "@shared/types/index.js";
-import { USERS_CANDIDATE_PAGE, type RecruiterInputBody, type UserStatusBody } from "@shared/validation/platform.js";
+import { TEMP_PASSWORD_DAYS, USERS_CANDIDATE_PAGE, type RecruiterInputBody, type UserStatusBody } from "@shared/validation/platform.js";
 import type { User } from "../generated/prisma/client.js";
 import { toApiUser, type Db, type UserWithCompany } from "../lib/accounts.js";
 import { audit } from "../lib/audit.js";
@@ -229,9 +229,11 @@ export async function createRecruiter(actor: Actor, input: RecruiterInputBody): 
       await sendEmail(tx, {
         to: input.email,
         kind: "recruiter-invited",
-        subject: `You've been added to ${company.name} on HireLens`,
-        text: `Hi ${firstName(input.name)},\n\n${actor.user.name} added you as a recruiter at ${company.name}. Ask them for your temporary password, then log in — you'll confirm this email with a code and choose your own password.`,
-        cta: { label: "Log in", path: "/login" },
+        audience: "recruiter",
+        name: firstName(input.name),
+        subject: `${actor.user.name} added you to ${company.name} on HireLens`,
+        text: `Your company's admin created a recruiter account for you at ${company.name}.\n\nThey will give you a temporary password in person — it is never sent by email. It works for ${TEMP_PASSWORD_DAYS} days. At your first sign-in you confirm this email with a code and choose your own password.`,
+        cta: { label: "Sign in for the first time", path: "/login" },
       });
       await audit(tx, actor.user, {
         companyId,
@@ -313,9 +315,11 @@ export async function resetRecruiterPassword(actor: Actor, id: string): Promise<
       await sendEmail(tx, {
         to: user.email,
         kind: "password-reset",
+        audience: "recruiter",
+        name: firstName(user.name),
         subject: "Your HireLens password was reset",
-        text: `Hi ${firstName(user.name)},\n\n${actor.user.name} reset your HireLens password, so your old one no longer works. Ask them for your new temporary password, then log in — you'll confirm this email with a code and choose your own password.`,
-        cta: { label: "Log in", path: "/login" },
+        text: `${actor.user.name} reset your password and signed you out everywhere, so your old password no longer works.\n\nThey will give you a temporary password in person. It works for ${TEMP_PASSWORD_DAYS} days; at your next sign-in you confirm this email with a code and choose a new one.`,
+        cta: { label: "Sign in", path: "/login" },
       });
     }
     await audit(tx, actor.user, {
@@ -428,8 +432,10 @@ export async function setUserStatus(actor: Actor, id: string, body: UserStatusBo
       await sendEmail(tx, {
         to: user.email,
         kind: "account-disabled",
-        subject: `Your HireLens account at ${user.company?.name ?? "your company"} was disabled`,
-        text: `Hi ${firstName(user.name)},\n\n${actor.user.name} disabled your recruiter account at ${user.company?.name ?? "your company"}, so you can't log in to HireLens. If you think this is a mistake, contact your company's admin.`,
+        audience: "recruiter",
+        name: firstName(user.name),
+        subject: "Your HireLens account was disabled",
+        text: `${actor.user.name} disabled your recruiter account at ${user.company?.name ?? "your company"}. You can't sign in for now, and any jobs you owned were handed to a colleague.\n\nIf you think this is a mistake, talk to your company's admin.`,
       });
     } else {
       // Someone who never finished setup — or whose password was reset while

@@ -40,15 +40,16 @@ export interface ExamConfig {
   eligibility: ExamEligibility;
 }
 
-/** Where a result's rows were read from. `pdf-text` and `ocr` are the
- *  SIMULATED extractors of the frontend phase (see lib/exam/mockOcr.ts). */
+/** Where a result's rows were read from. `pdf-text` = a PDF's own text, read
+ *  on the server; `ocr` = a scan (or a PDF whose text held no table) read by
+ *  the AI — never guaranteed correct, so the preview says so (B14). */
 export type ExamSource = "excel" | "csv" | "pdf-text" | "ocr";
 
 export const EXAM_SOURCE_LABEL: Record<ExamSource, string> = {
   excel: "Excel",
   csv: "CSV",
-  "pdf-text": "PDF text (simulated)",
-  ocr: "OCR (simulated)",
+  "pdf-text": "PDF text",
+  ocr: "OCR",
 };
 
 /** One stored exam attempt. Pass/fail and category are DERIVED at read time
@@ -99,6 +100,12 @@ export interface ExamImport {
   excluded: number;
   invalid: number;
   importedBy: string;
+  /** Who imported it, by name (the server fills it in). */
+  importedByName?: string;
+  /** The imported file in storage — null once the job closed and it was deleted. */
+  fileKey?: string | null;
+  /** SHA-256 of the file as uploaded: the same file is recognised again. */
+  fileSha256?: string | null;
   createdAt: string;
 }
 
@@ -124,6 +131,9 @@ export interface ExamImportInput {
   stageId: string;
   fileName: string;
   source: ExamSource;
+  /** The checked upload (tmp/…) of the file these rows were read from — it is
+   *  kept in storage until the job closes. */
+  fileKey: string;
   rowCount: number;
   rows: ExamImportRowInput[];
   /** Counts shown in the preview, stored on the batch for the summary. */

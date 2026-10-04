@@ -10,7 +10,15 @@ import {
   approveRecruiterRequest,
   createPipelineTemplate,
   deletePipelineTemplate,
+  addAiKey,
   getAiUsage,
+  getEmailUsage,
+  getHealthStatus,
+  removeAiKey,
+  retryEmailsNow,
+  runHealthCheck,
+  setMailAccountPaused,
+  switchAiKey,
   getAllIndustries,
   getAuditLog,
   getCompanies,
@@ -30,7 +38,7 @@ import {
   updateIndustry,
   updatePipelineTemplate,
 } from "../lib/api";
-import type { AiSearchSettings, AiSettings, CompanyKeyFieldsInput, CompanyProfileInput, PipelineTemplateInput } from "@shared/types";
+import type { AiProvider, AiSearchSettings, AiSettings, CompanyKeyFieldsInput, CompanyProfileInput, PipelineTemplateInput } from "@shared/types";
 import { useSessionStore } from "../stores/sessionStore";
 import { invalidateHiring, qk } from "./queryKeys";
 
@@ -257,6 +265,70 @@ export function useUpdateAiSearchSettings() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: qk.aiUsage() });
       qc.invalidateQueries({ queryKey: [qk.audit()[0]] });
+    },
+  });
+}
+
+// ------------------------------------------- AI keys, email use, health ---
+// B15b. Each key call answers with the whole usage screen, so it is put
+// straight into the cache.
+
+function useAiKeyMutation<T>(run: (input: T) => ReturnType<typeof getAiUsage>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: run,
+    onSuccess: (usage) => {
+      qc.setQueryData(qk.aiUsage(), usage);
+      qc.invalidateQueries({ queryKey: [qk.audit()[0]] });
+    },
+  });
+}
+export const useAddAiKey = () => useAiKeyMutation((input: { provider: AiProvider; key: string }) => addAiKey(input.provider, input.key));
+export const useSwitchAiKey = () => useAiKeyMutation((input: { id: string; disabled: boolean }) => switchAiKey(input.id, input.disabled));
+export const useRemoveAiKey = () => useAiKeyMutation((keyId: string) => removeAiKey(keyId));
+
+export function useEmailUsage() {
+  const id = useActorId();
+  return useQuery({
+    queryKey: qk.emailUsage(),
+    queryFn: () => getEmailUsage(),
+    enabled: Boolean(id),
+    refetchInterval: AI_USAGE_REFETCH_MS,
+    refetchOnWindowFocus: true,
+  });
+}
+
+export function usePauseMailAccount() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { address: string; paused: boolean }) => setMailAccountPaused(input.address, input.paused),
+    onSuccess: (usage) => {
+      qc.setQueryData(qk.emailUsage(), usage);
+      qc.invalidateQueries({ queryKey: [qk.audit()[0]] });
+    },
+  });
+}
+
+export function useRetryEmails() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => retryEmailsNow(),
+    onSettled: () => qc.invalidateQueries({ queryKey: qk.emailUsage() }),
+  });
+}
+
+export function useHealth() {
+  const id = useActorId();
+  return useQuery({ queryKey: qk.health(), queryFn: () => getHealthStatus(), enabled: Boolean(id), refetchOnWindowFocus: true });
+}
+
+export function useRunHealthCheck() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => runHealthCheck(),
+    onSuccess: (status) => {
+      qc.setQueryData(qk.health(), status);
+      qc.invalidateQueries({ queryKey: qk.aiUsage() });
     },
   });
 }

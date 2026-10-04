@@ -99,8 +99,8 @@ describe("the whole first login", () => {
     await ticketFor(user.email);
     const code = await latestCode(user.email);
     const mail = await prisma.emailLog.findFirstOrThrow({ where: { to: user.email } });
-    expect(mail).toMatchObject({ kind: "account-setup-code", status: "logged", subject: `Finish setting up your HireLens account: ${code}` });
-    expect(mail.text).toContain("It expires in 10 minutes.");
+    expect(mail).toMatchObject({ kind: "account-setup-code", status: "logged", subject: `Your HireLens setup code: ${code}` });
+    expect(mail.text).toContain("The code works for 10 minutes");
 
     const row = await prisma.verificationCode.findFirstOrThrow({ where: { userId: user.id } });
     expect(row.purpose).toBe("account_setup");

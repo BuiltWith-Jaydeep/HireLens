@@ -8,14 +8,16 @@
 //   caller treats null as "not scored yet" — an upload or an application never
 //   fails because the AI is busy.
 //
+// The pool is the environment's keys plus the ones the super-admin added from
+// the app (lib/aiKeys.ts); a key that is switched off is never asked.
 // Key state and the day's counters live in the RateLimit table: Vercel
 // functions share no memory. A key is never logged, stored or put in an error —
 // only its position in the pool and a short fingerprint of it.
-import { createHash } from "node:crypto";
 import { istDay } from "@shared/analytics.js";
 import type { AiFeature, EmbedUse } from "@shared/types/index.js";
 import { AI_LOW_BUDGET_SHARE } from "@shared/validation/platform.js";
 import { config } from "../config.js";
+import { fingerprint, loadAiPool } from "./aiKeys.js";
 import { prisma } from "./db.js";
 import { getSettings } from "./settings.js";
 
@@ -30,6 +32,8 @@ export interface AiRequest {
   schema: Record<string, unknown>;
   /** Give up at this moment (ms since epoch); default: AI_TIMEOUT_MS from now. */
   deadline?: number;
+  /** The longest answer to accept; default AI_MAX_OUTPUT_TOKENS (a table read from a PDF needs more). */
+  maxOutputTokens?: number;
 }
 
 export type AiProvider = "gemini" | "groq";
@@ -57,6 +61,7 @@ export type AiTransport = (call: AiCall) => Promise<AiResponse>;
 export const AI_TIMEOUT_MS = 12_000;
 /** Keys of one provider tried for one request before it moves on. */
 export const AI_KEYS_PER_REQUEST = 3;
+const AI_MAX_OUTPUT_TOKENS = 1200;
 const MINUTE = 60_000;
 const SERVER_ERROR_REST_MS = 30_000;
 const REFUSED_REST_MS = 24 * 60 * MINUTE;
@@ -80,14 +85,29 @@ const realTransport: AiTransport = async ({ provider, key, body, signal }) => {
 
 /** Tests swap the transport in; without one, a test run never reaches a provider. */
 let transport: AiTransport | null = config.isTest ? null : realTransport;
-let keys: AiKey[] = config.ai.keys;
-export function setAiTransport(fake: AiTransport | null, pool: AiKey[] = config.ai.keys): void {
+/** A fixed pool (tests, scripts); null = the live one: environment + app keys. */
+let fixedKeys: AiKey[] | null = config.isTest ? config.ai.keys : null;
+export function setAiTransport(fake: AiTransport | null, pool: AiKey[] | null = config.ai.keys): void {
   transport = fake ?? (config.isTest ? null : realTransport);
-  keys = pool;
+  fixedKeys = pool;
 }
-const fingerprint = (key: string) => createHash("sha256").update(key).digest("hex").slice(0, 12);
+const liveKeys = async (): Promise<AiKey[]> => (await loadAiPool()).filter((k) => !k.disabled).map(({ provider, key }) => ({ provider, key }));
+const activeKeys = async (): Promise<AiKey[]> => fixedKeys ?? (await liveKeys());
 const keyRow = ({ key }: Pick<AiKey, "key">) => `ai:key:${fingerprint(key)}`;
-const dayRow = (day: string, what: AiFeature | "failures" | `embed-${EmbedUse | "failures"}`) => `ai:day:${day}:${what}`;
+const dayRow = (
+  day: string,
+  what: AiFeature | "failures" | `embed-${EmbedUse | "failures"}` | `key:${string}` | `keyfail:${string}`
+) => `ai:day:${day}:${what}`;
+
+/** What each key was asked today and how often it did not answer, by fingerprint. */
+export async function aiKeyDay(day: string, ids: string[]): Promise<Map<string, { calls: number; failures: number }>> {
+  const rows = await prisma.rateLimit.findMany({
+    where: { key: { in: ids.flatMap((id) => [dayRow(day, `key:${id}`), dayRow(day, `keyfail:${id}`)]) } },
+    select: { key: true, count: true },
+  });
+  const counts = new Map(rows.map((r) => [r.key, r.count]));
+  return new Map(ids.map((id) => [id, { calls: counts.get(dayRow(day, `key:${id}`)) ?? 0, failures: counts.get(dayRow(day, `keyfail:${id}`)) ?? 0 }]));
+}
 const FEATURES: AiFeature[] = ["match", "general", "vision"];
 
 async function count(key: string): Promise<void> {
@@ -112,6 +132,7 @@ async function rest(key: AiKey & { position: number }, ms: number, why: string):
 
 /** The pool with each key's state, in the order the keys are tried. */
 export async function aiKeyStates(): Promise<(AiKey & { position: number; until: Date | null })[]> {
+  const keys = await activeKeys();
   const rows = await prisma.rateLimit.findMany({
     where: { key: { in: keys.map(keyRow) }, lockedUntil: { gt: new Date() } },
     select: { key: true, lockedUntil: true },
@@ -212,7 +233,7 @@ function geminiBody(request: AiRequest): unknown {
         ),
       },
     ],
-    generationConfig: { responseMimeType: "application/json", responseSchema: request.schema, temperature: 0.2, maxOutputTokens: 1200 },
+    generationConfig: { responseMimeType: "application/json", responseSchema: request.schema, temperature: 0.2, maxOutputTokens: request.maxOutputTokens ?? AI_MAX_OUTPUT_TOKENS },
   };
 }
 
@@ -231,7 +252,7 @@ function groqBody(request: AiRequest): unknown {
 }
 /** Ask the model; null = nothing could be asked or answered right now. */
 export async function askAi(request: AiRequest): Promise<unknown> {
-  if (!transport || keys.length === 0) return null;
+  if (!transport) return null;
   const day = istDay(Date.now());
   const deadline = request.deadline ?? Date.now() + AI_TIMEOUT_MS;
   try {
@@ -252,15 +273,19 @@ export async function askAi(request: AiRequest): Promise<unknown> {
       const left = deadline - Date.now();
       if (left <= 0) break;
       tried[key.provider] += 1;
+      const id = fingerprint(key.key);
+      await count(dayRow(day, `key:${id}`));
       let res: AiResponse;
       try {
         res = await transport({ ...key, feature: request.feature, request, body: bodies[key.provider], signal: AbortSignal.timeout(left) });
       } catch (err) {
         // Out of time is ours, not the key's fault; anything else is a network failure.
         if ((err as { name?: string }).name === "TimeoutError" || (err as { name?: string }).name === "AbortError") break;
+        await count(dayRow(day, `keyfail:${id}`));
         await rest(key, SERVER_ERROR_REST_MS, "network error");
         continue;
       }
+      if (res.status !== 200) await count(dayRow(day, `keyfail:${id}`));
       if (res.status === 200) {
         const answer = answerOf(key.provider, res.body);
         if (answer !== null) return answer;
@@ -276,7 +301,8 @@ export async function askAi(request: AiRequest): Promise<unknown> {
         // Any other refusal is about the request itself — this provider's other keys would say the same.
         if (errorCode(res.body) !== "json_validate_failed") tried[key.provider] = AI_KEYS_PER_REQUEST;
       }
-    }    await count(dayRow(day, "failures"));
+    }
+    await count(dayRow(day, "failures"));
     return null;
   } catch (err) {
     console.error(`[ai] ${request.feature} was not asked: ${err instanceof Error ? err.name : "unknown error"}`);
@@ -323,11 +349,14 @@ const realEmbedTransport: EmbedTransport = async ({ key, body, signal }) => {
 
 const geminiKeys = () => config.ai.keys.filter((k) => k.provider === "gemini").map((k) => k.key);
 let embedTransport: EmbedTransport | null = config.isTest ? null : realEmbedTransport;
-let embedKeys: string[] = geminiKeys();
-export function setEmbedTransport(fake: EmbedTransport | null, pool: string[] = geminiKeys()): void {
+/** A fixed pool (tests, scripts); null = the live Gemini keys: environment + app. */
+let fixedEmbedKeys: string[] | null = config.isTest ? geminiKeys() : null;
+export function setEmbedTransport(fake: EmbedTransport | null, pool: string[] | null = geminiKeys()): void {
   embedTransport = fake ?? (config.isTest ? null : realEmbedTransport);
-  embedKeys = pool;
+  fixedEmbedKeys = pool;
 }
+const activeEmbedKeys = async (): Promise<string[]> =>
+  fixedEmbedKeys ?? (await liveKeys()).filter((k) => k.provider === "gemini").map((k) => k.key);
 
 const embedKeyRow = (key: string) => `ai:embedkey:${fingerprint(key)}`;
 const EMBED_USES: EmbedUse[] = ["search", "store"];
@@ -348,6 +377,7 @@ export interface EmbedDay {
 
 /** A day's embedding counters, and how many keys can be asked for one now. */
 export async function embedState(day = istDay(Date.now())): Promise<EmbedDay> {
+  const embedKeys = await activeEmbedKeys();
   const dayKeys = [...EMBED_USES.map((u) => dayRow(day, `embed-${u}`)), dayRow(day, "embed-failures")];
   const rows = await prisma.rateLimit.findMany({
     where: { key: { in: [...dayKeys, ...embedKeys.map(embedKeyRow)] } },
@@ -398,9 +428,11 @@ export async function embedText(
   use: EmbedUse,
   deadline = Date.now() + EMBED_TIMEOUT_MS
 ): Promise<number[] | null> {
-  if (!embedTransport || embedKeys.length === 0 || !text.trim()) return null;
+  if (!embedTransport || !text.trim()) return null;
   const day = istDay(Date.now());
   try {
+    const embedKeys = await activeEmbedKeys();
+    if (embedKeys.length === 0) return null;
     const [{ aiDailyEmbeds }, state] = await Promise.all([getSettings(), embedState(day)]);
     if (state.calls >= aiDailyEmbeds) return null;
     if (use === "search" && state.calls >= aiDailyEmbeds * AI_LOW_BUDGET_SHARE) return null;

@@ -150,7 +150,7 @@ function emailTaken(err: unknown): never {
   throw err;
 }
 
-async function finish(user: Pick<User, "id" | "email" | "name">): Promise<SignupResult> {
+async function finish(user: Pick<User, "id" | "email" | "name" | "role">): Promise<SignupResult> {
   await tryIssueCode(user, "verify-email");
   return { email: user.email, resendIn: await resendSeconds() };
 }

@@ -30,6 +30,8 @@ import SuperRequests from "../pages/super/SuperRequests";
 import SuperCompanies from "../pages/super/SuperCompanies";
 import SuperIndustries from "../pages/super/SuperIndustries";
 import SuperTemplates from "../pages/super/SuperTemplates";
+import SuperEmail from "../pages/super/SuperEmail";
+import SuperHealth from "../pages/super/SuperHealth";
 import TermsPage from "../pages/legal/TermsPage";
 import PrivacyPage from "../pages/legal/PrivacyPage";
 import VerifyEmailPage from "../pages/VerifyEmailPage";
@@ -72,6 +74,8 @@ const cases: [string, DemoRole | User | null, string, string, () => ReactElement
   ["super companies", SUPER, "/super/companies", "/super/companies", () => <SuperCompanies />, /Threadline Apparel/],
   ["super industries", SUPER, "/super/industries", "/super/industries", () => <SuperIndustries />, /Retail & Fashion/],
   ["super templates", SUPER, "/super/templates", "/super/templates", () => <SuperTemplates />, /Walk-in \/ Store staff/],
+  ["super email usage", SUPER, "/super/email", "/super/email", () => <SuperEmail />, /The accounts take turns/],
+  ["super health check", SUPER, "/super/health", "/super/health", () => <SuperHealth />, /No check has run yet/],
   ["super audit log", SUPER, "/super/audit", "/super/audit", () => <AuditLogPage />, /Approved the company Brew & Bloom Cafe/],
   ["terms", null, "/terms", "/terms", () => <TermsPage />, /Governing law and contact/],
   ["privacy", null, "/privacy", "/privacy", () => <PrivacyPage />, /Digital Personal Data Protection Act/],

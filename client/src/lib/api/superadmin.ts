@@ -6,12 +6,26 @@
 //   • disable / enable a whole company (its team is signed out);
 //   • manage the Industry list;
 //   • platform counts and the full audit log (audit.ts);
-//   • AI usage: counts, key positions and the two limits (never a key).
+//   • AI usage: counts, key positions and the two limits; adding, switching
+//     off and removing keys (a key goes to the server once and never comes back);
+//   • email use and the health check (never a recipient).
 //
 // On the server since phases.md B8 (server/src/services/superadmin.ts): every
 // route checks the session cookie's user is the super-admin.
 
-import type { AccessRequestView, AiSearchSettings, AiSettings, AiUsage, CompanyListItem, CompanyView, Industry, PlatformOverview } from "@shared/types";
+import type {
+  AccessRequestView,
+  AiProvider,
+  AiSearchSettings,
+  AiSettings,
+  AiUsage,
+  CompanyListItem,
+  CompanyView,
+  EmailUsage,
+  HealthStatus,
+  Industry,
+  PlatformOverview,
+} from "@shared/types";
 import { http } from "./http";
 
 export type { CompanyListItem, PlatformOverview };
@@ -86,4 +100,45 @@ export async function updateAiSettings(input: AiSettings): Promise<AiSettings> {
  *  smart searches one person may make in an hour (B13b). */
 export async function updateAiSearchSettings(input: AiSearchSettings): Promise<AiSearchSettings> {
   return http.patch<AiSearchSettings>("/super/ai/search-settings", input);
+}
+
+/** POST /api/super/ai/keys — the server asks the key once, stores it sealed and
+ *  answers with the usage screen (which only ever holds its last 4 characters). */
+export async function addAiKey(provider: AiProvider, key: string): Promise<AiUsage> {
+  return http.post<AiUsage>("/super/ai/keys", { provider, key });
+}
+
+/** PATCH /api/super/ai/keys/:id — a key that is off is never asked. */
+export async function switchAiKey(keyId: string, disabled: boolean): Promise<AiUsage> {
+  return http.patch<AiUsage>(`/super/ai/keys/${id(keyId)}`, { disabled });
+}
+
+/** DELETE /api/super/ai/keys/:id — only a key that was added from the app. */
+export async function removeAiKey(keyId: string): Promise<AiUsage> {
+  return http.delete<AiUsage>(`/super/ai/keys/${id(keyId)}`);
+}
+
+/** GET /api/super/email — sending accounts, counts and why an email failed. */
+export async function getEmailUsage(): Promise<EmailUsage> {
+  return http.get<EmailUsage>("/super/email");
+}
+
+/** PATCH /api/super/email/accounts — pause or resume one sending account. */
+export async function setMailAccountPaused(address: string, paused: boolean): Promise<EmailUsage> {
+  return http.patch<EmailUsage>("/super/email/accounts", { address, paused });
+}
+
+/** POST /api/super/email/retry — try the waiting emails again now. */
+export async function retryEmailsNow(): Promise<{ tried: number; sent: number }> {
+  return http.post<{ tried: number; sent: number }>("/super/email/retry");
+}
+
+/** GET /api/super/health — the last check of every AI key and mail account. */
+export async function getHealthStatus(): Promise<HealthStatus> {
+  return http.get<HealthStatus>("/super/health");
+}
+
+/** POST /api/super/health/run — run the check now (a notice, never an email). */
+export async function runHealthCheck(): Promise<HealthStatus> {
+  return http.post<HealthStatus>("/super/health/run");
 }

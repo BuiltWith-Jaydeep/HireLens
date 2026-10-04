@@ -99,7 +99,8 @@ export default function TermsPage() {
           expected to use their own judgement. To produce a score, the contents of a resume (and, when you apply, the job's
           text and your cover note) are sent to an AI provider — Google Gemini, or Groq when Gemini is unavailable. The
           same text is also sent to Google Gemini once so that recruiters can search applications by meaning and so that
-          open roles can be suggested to you; a suggestion never carries a score. By
+          open roles can be suggested to you; a suggestion never carries a score. An exam result sheet a recruiter
+          imports as a scanned PDF is read by Google Gemini too (names, emails and marks as written on it). By
           uploading a resume you agree to this. These providers may keep and use what they receive to improve their
           services, as their own terms allow.
         </p>

@@ -21,7 +21,8 @@ import { useApplications, useUpdateStage } from "../../hooks/useApplications";
 import { invalidateHiring } from "../../hooks/queryKeys";
 import { updateApplicationStage } from "../../lib/api";
 import { useCancelJobClose, useJob, useRequestJobClose } from "../../hooks/useJobs";
-import { useExamResults } from "../../hooks/useExams";
+import { useExamImports, useExamResults } from "../../hooks/useExams";
+import { ExamImportHistory } from "../../features/exam/ExamImportHistory";
 import { ExamImportModal } from "../../features/exam/ExamImportModal";
 import { isExamStage } from "@shared/exam/eligibility";
 import { useSessionStore } from "../../stores/sessionStore";
@@ -215,6 +216,8 @@ function Board({ job, apps: storedApps, examResults }: { job: Job; apps: Applica
   const importStage = job.pipeline.find((s) => s.id === importStageId);
   // Owner boards of published or closing jobs can import; closed are read-only.
   const canImport = job.status === "published" || job.status === "closing";
+  // Earlier imports: the dialog recognises the same file again; the list under the board shows them.
+  const examImports = useExamImports(job.id);
 
   const cap = useMemo(() => capacity(job, apps.map((a) => a.stageId)), [job, apps]);
   // The panel always shows the LIVE record (e.g. right after a move).
@@ -431,6 +434,8 @@ function Board({ job, apps: storedApps, examResults }: { job: Job; apps: Applica
         </>
       )}
 
+      <ExamImportHistory job={job} canRemove={canImport} />
+
       {isExamStage(importStage) && (
         <ExamImportModal
           open
@@ -439,6 +444,7 @@ function Board({ job, apps: storedApps, examResults }: { job: Job; apps: Applica
           stage={importStage}
           apps={apps}
           existing={examResults}
+          imports={examImports.data ?? []}
         />
       )}
 

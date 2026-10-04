@@ -4,6 +4,7 @@
 import type { ReactNode } from "react";
 import type { Role } from "@shared/types";
 import {
+  ActivityIcon,
   AuditIcon,
   BellIcon,
   BriefcaseIcon,
@@ -12,6 +13,7 @@ import {
   DashboardIcon,
   FileTextIcon,
   InboxIcon,
+  MailIcon,
   SearchIcon,
   SparklesIcon,
   TagIcon,
@@ -69,6 +71,8 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: "/super/industries", label: "Industries", icon: <TagIcon size={size} />, secondary: true },
     { to: "/super/templates", label: "Pipeline templates", icon: <TemplateIcon size={size} />, secondary: true },
     { to: "/super/ai", label: "AI usage", icon: <SparklesIcon size={size} />, secondary: true },
+    { to: "/super/email", label: "Email usage", icon: <MailIcon size={size} />, secondary: true },
+    { to: "/super/health", label: "Health check", icon: <ActivityIcon size={size} />, secondary: true },
     { to: "/super/audit", label: "Audit log", icon: <AuditIcon size={size} />, secondary: true },
   ],
 };

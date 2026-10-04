@@ -27,6 +27,7 @@ import {
   updateJob,
 } from "../services/jobs.js";
 import { listPublicJobsSmart, searchApplicants, similarJobs } from "../services/search.js";
+import { mountExamRoutes } from "./exams.js";
 
 export const jobsRouter = Router();
 
@@ -96,3 +97,6 @@ jobsRouter.get(
     res.json(await searchApplicants(actorOf(res), idOf(req), (req.query as unknown as { q: string }).q));
   }
 );
+
+// Exam results and imports of one job (B14).
+mountExamRoutes(jobsRouter);

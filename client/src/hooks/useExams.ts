@@ -2,7 +2,7 @@
 // see its own job's results (the adapter filters by jobId too).
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { commitExamImport, getExamImports, getExamResults } from "../lib/api";
+import { commitExamImport, getExamImports, getExamResults, removeExamImport } from "../lib/api";
 import type { ExamImportInput } from "@shared/types";
 import { qk } from "./queryKeys";
 
@@ -24,13 +24,25 @@ export function useExamImports(jobId: string | undefined) {
 
 /** The confirmed import. Only exam data changes — no card moves — so only
  *  the exam queries need refreshing. */
-export function useCommitExamImport(recruiterId: string) {
+export function useCommitExamImport() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: ExamImportInput) => commitExamImport(input, recruiterId),
+    mutationFn: (input: ExamImportInput) => commitExamImport(input),
     onSuccess: (_data, input) => {
       qc.invalidateQueries({ queryKey: qk.examResults(input.jobId) });
       qc.invalidateQueries({ queryKey: qk.examImports(input.jobId) });
+    },
+  });
+}
+
+/** The owner takes back a wrong import: its results and its file go. */
+export function useRemoveExamImport(jobId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (importId: string) => removeExamImport(jobId, importId),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qk.examResults(jobId) });
+      qc.invalidateQueries({ queryKey: qk.examImports(jobId) });
     },
   });
 }

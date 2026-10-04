@@ -3,6 +3,9 @@
 // what is waiting for the nightly retry, and the two limits that keep the keys
 // from being drained. Counts only: no resume, score or candidate is shown.
 //
+// B15b: keys can be added, switched off and removed here. A key is typed once,
+// goes to the server and never comes back — the list shows its last 4 characters.
+//
 // Search by meaning (B13b) has its own block: its own model, budget, counters
 // and limits — a search can never use up what scoring needs.
 
@@ -11,23 +14,32 @@ import {
   Badge,
   Button,
   Card,
+  ConfirmModal,
   EmptyState,
   PageHeader,
   Progress,
   Section,
+  SelectField,
   SkeletonTiles,
   StatTile,
   StateWrapper,
   TextField,
   humanizeError,
 } from "../../components/ui";
-import { ClockIcon, FileTextIcon, SearchIcon, SparklesIcon, UsersIcon, WarningIcon } from "../../components/ui/icons";
-import { useAiUsage, useUpdateAiSearchSettings, useUpdateAiSettings } from "../../hooks/usePlatform";
+import { ClockIcon, FileTextIcon, PlusIcon, SearchIcon, SparklesIcon, UsersIcon, WarningIcon } from "../../components/ui/icons";
+import {
+  useAddAiKey,
+  useAiUsage,
+  useRemoveAiKey,
+  useSwitchAiKey,
+  useUpdateAiSearchSettings,
+  useUpdateAiSettings,
+} from "../../hooks/usePlatform";
 import { formatDateTime } from "../../lib/utils/format";
 import { toast } from "../../stores/uiStore";
-import { AI_DAILY_CALLS_MAX, AI_LOW_BUDGET_SHARE, AI_RESUME_FILES_MAX, aiSettingsSchema } from "@shared/validation/platform";
+import { AI_DAILY_CALLS_MAX, AI_LOW_BUDGET_SHARE, AI_RESUME_FILES_MAX, aiKeyAddSchema, aiSettingsSchema } from "@shared/validation/platform";
 import { AI_DAILY_EMBEDS_MAX, AI_SEARCHES_PER_HOUR_MAX, aiSearchSettingsSchema } from "@shared/validation/search";
-import type { AiFeature, AiProvider, AiSearchSettings, AiSearchUsage, AiSettings, AiUsage } from "@shared/types";
+import type { AiFeature, AiKeyInfo, AiProvider, AiSearchSettings, AiSearchUsage, AiSettings, AiUsage } from "@shared/types";
 
 const FEATURE_LABEL: Record<AiFeature, string> = {
   match: "Match scores (at apply)",
@@ -42,7 +54,7 @@ export default function SuperAiUsage() {
     <div className="flex flex-col gap-8">
       <PageHeader
         title="AI usage"
-        description="Resume and match scoring across the platform. You see counts and key positions — never a key, a resume or a candidate."
+        description="Resume and match scoring across the platform. You see counts and each key's last 4 characters — never a whole key, a resume or a candidate."
       />
       <StateWrapper
         isLoading={usage.isLoading}
@@ -66,13 +78,14 @@ function Usage({ u }: { u: AiUsage }) {
   const low = u.calls >= cap * AI_LOW_BUDGET_SHARE;
   const full = u.calls >= cap;
   const working = u.keys.filter((k) => k.state === "working").length;
+  const inUse = u.keys.filter((k) => k.state !== "off").length;
   const waiting = u.waiting.applications + u.waiting.resumes;
   const peak = Math.max(1, ...u.history.map((d) => d.calls));
 
   return (
     <>
-      {u.keys.length === 0 ? (
-        <Notice tone="var(--danger)">No AI key is set on the server, so nothing is being scored.</Notice>
+      {inUse === 0 ? (
+        <Notice tone="var(--danger)">No AI key is in use, so nothing is being scored. Add one under Keys.</Notice>
       ) : working === 0 ? (
         <Notice tone="var(--danger)">Every key is resting, so nothing can be scored right now. Scores are filled in by the nightly retry.</Notice>
       ) : full ? (
@@ -87,10 +100,10 @@ function Usage({ u }: { u: AiUsage }) {
         <StatTile label="AI calls today" value={u.calls} hint={`of ${cap.toLocaleString("en-IN")} allowed`} icon={<SparklesIcon size={20} />} />
         <StatTile
           label="Keys working"
-          value={`${working} / ${u.keys.length}`}
-          hint={working === u.keys.length ? "All keys are answering" : "The others are resting"}
+          value={`${working} / ${inUse}`}
+          hint={working === inUse ? "All keys are answering" : "The others are resting"}
           icon={<UsersIcon size={20} />}
-          tone={working === u.keys.length ? "var(--success)" : "var(--warning)"}
+          tone={working === inUse ? "var(--success)" : "var(--warning)"}
         />
         <StatTile
           label="Failed today"
@@ -140,33 +153,7 @@ function Usage({ u }: { u: AiUsage }) {
         </Card>
       </Section>
 
-      <Section
-        title="Keys"
-        description="In the order they are tried. A key rests after Google or Groq refuses it, then comes back by itself. The backup is asked only when no Gemini key can answer."
-      >
-        {u.keys.length === 0 ? (
-          <EmptyState icon={<SparklesIcon size={24} />} title="No keys" description="Add GEMINI_API_KEYS to the server's environment." />
-        ) : (
-          <Card className="p-0">
-            <ul className="divide-y divide-[var(--glass-border-soft)]">
-              {u.keys.map((k) => (
-                <li key={k.position} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
-                  <span className="w-16 text-sm font-semibold tabular-nums text-[var(--ink)]">Key {k.position}</span>
-                  <span className="flex-1 text-sm text-[var(--ink-2)]">
-                    {PROVIDER_LABEL[k.provider]} · {u.models[k.provider]}
-                  </span>
-                  {k.state === "resting" && k.until && (
-                    <span className="text-xs text-[var(--ink-muted)]">until {formatDateTime(k.until)}</span>
-                  )}
-                  <Badge size="sm" color={k.state === "working" ? "var(--success)" : "var(--warning)"}>
-                    {k.state === "working" ? "Working" : "Resting"}
-                  </Badge>
-                </li>
-              ))}
-            </ul>
-          </Card>
-        )}
-      </Section>
+      <Keys u={u} />
 
       {/* Saved values changed (another tab, or after a save): start the form from them again. */}
       <LimitsForm key={`${u.settings.aiDailyCalls}-${u.settings.aiResumeFilesPerDay}`} settings={u.settings} />
@@ -243,6 +230,156 @@ function SmartSearch({ s }: { s: AiSearchUsage }) {
 
       <SearchLimitsForm key={`${s.settings.aiDailyEmbeds}-${s.settings.aiSearchesPerHour}`} settings={s.settings} />
     </>
+  );
+}
+
+const STATE_LABEL: Record<AiKeyInfo["state"], string> = { working: "Working", resting: "Resting", off: "Off" };
+const STATE_TONE: Record<AiKeyInfo["state"], string> = { working: "var(--success)", resting: "var(--warning)", off: "var(--ink-muted)" };
+
+/** The key pool: what each key did today, and adding, switching off and removing keys. */
+function Keys({ u }: { u: AiUsage }) {
+  const switchKey = useSwitchAiKey();
+  const removeKey = useRemoveAiKey();
+  const [removing, setRemoving] = useState<AiKeyInfo | null>(null);
+
+  const run = async (work: Promise<unknown>, done: string) => {
+    try {
+      await work;
+      toast.success(done);
+    } catch (err) {
+      const { message, action } = humanizeError(err);
+      toast.error(message, action);
+    }
+  };
+
+  return (
+    <Section
+      title="Keys"
+      description="In the order they are tried. A key rests after Google or Groq refuses it, then comes back by itself. The backup is asked only when no Gemini key can answer."
+    >
+      {u.keys.length === 0 ? (
+        <EmptyState icon={<SparklesIcon size={24} />} title="No keys" description="Add a key below, or set GEMINI_API_KEYS in the server's environment." />
+      ) : (
+        <Card className="p-0">
+          <ul className="divide-y divide-[var(--glass-border-soft)]">
+            {u.keys.map((k) => (
+              <li key={k.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5">
+                <span className="w-14 text-sm font-semibold tabular-nums text-[var(--ink)]">Key {k.position}</span>
+                <span className="min-w-0 flex-1 text-sm text-[var(--ink-2)]">
+                  {PROVIDER_LABEL[k.provider]} · {u.models[k.provider]}
+                  <span className="block text-xs text-[var(--ink-muted)]">
+                    ends in <span className="font-mono">{k.last4}</span> · {k.source === "env" ? "set on the server" : "added here"} · {k.calls} asked today
+                    {k.failures > 0 ? `, ${k.failures} not answered` : ""}
+                    {k.state === "resting" && k.until ? ` · resting until ${formatDateTime(k.until)}` : ""}
+                  </span>
+                </span>
+                <Badge size="sm" color={STATE_TONE[k.state]}>
+                  {STATE_LABEL[k.state]}
+                </Badge>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={switchKey.isPending}
+                  aria-label={`${k.state === "off" ? "Switch on" : "Switch off"} key ending in ${k.last4}`}
+                  onClick={() => void run(switchKey.mutateAsync({ id: k.id, disabled: k.state !== "off" }), k.state === "off" ? "Key switched on" : "Key switched off")}
+                >
+                  {k.state === "off" ? "Switch on" : "Switch off"}
+                </Button>
+                {k.source === "app" && (
+                  <Button size="sm" variant="ghost" aria-label={`Remove key ending in ${k.last4}`} onClick={() => setRemoving(k)}>
+                    Remove
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
+      <AddKeyForm canAdd={u.canAddKeys} />
+
+      <ConfirmModal
+        open={removing !== null}
+        onClose={() => setRemoving(null)}
+        onConfirm={() => {
+          const key = removing;
+          setRemoving(null);
+          if (key) void run(removeKey.mutateAsync(key.id), "Key removed");
+        }}
+        title="Remove this key?"
+        description={removing ? `The ${PROVIDER_LABEL[removing.provider]} key ending in ${removing.last4} is deleted from HireLens and is no longer asked. To use it again you paste it again.` : ""}
+        confirmLabel="Remove key"
+        destructive
+      />
+    </Section>
+  );
+}
+
+function AddKeyForm({ canAdd }: { canAdd: boolean }) {
+  const add = useAddAiKey();
+  const [provider, setProvider] = useState<AiProvider>("gemini");
+  const [key, setKey] = useState("");
+  const checked = aiKeyAddSchema.safeParse({ provider, key });
+  const error = key.trim() && !checked.success ? checked.error.issues[0]?.message : undefined;
+
+  if (!canAdd) {
+    return (
+      <Notice tone="var(--info)">
+        Keys can't be added from here yet: the server has no KEYS_SECRET. Set it in the server's environment, or add keys to GEMINI_API_KEYS / GROQ_API_KEYS there.
+      </Notice>
+    );
+  }
+
+  const onAdd = async () => {
+    if (!checked.success) return;
+    try {
+      await add.mutateAsync(checked.data);
+      setKey("");
+      toast.success("Key added", "It was checked and joins the pool now.");
+    } catch (err) {
+      const { message, action } = humanizeError(err);
+      toast.error(message, action);
+    }
+  };
+
+  return (
+    <Card>
+      <form
+        className="flex flex-col gap-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void onAdd();
+        }}
+        noValidate
+      >
+        <div className="grid gap-4 sm:grid-cols-[12rem_1fr]">
+          <SelectField
+            label="Provider"
+            value={provider}
+            onChange={(e) => setProvider(e.target.value as AiProvider)}
+            options={[
+              { value: "gemini", label: "Google Gemini" },
+              { value: "groq", label: "Groq (backup)" },
+            ]}
+          />
+          <TextField
+            label="New key"
+            type="password"
+            autoComplete="off"
+            spellCheck={false}
+            value={key}
+            onChange={(e) => setKey(e.target.value)}
+            error={error}
+            hint="It is checked once, stored encrypted and never shown again. It is saved for this site only — a key added on your own computer is not on the live site."
+          />
+        </div>
+        <div>
+          <Button type="submit" leftIcon={<PlusIcon size={15} />} disabled={!checked.success} loading={add.isPending}>
+            Add key
+          </Button>
+        </div>
+      </form>
+    </Card>
   );
 }
 

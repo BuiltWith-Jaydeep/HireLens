@@ -46,6 +46,8 @@ import { newId } from "../lib/ids.js";
 import { notify, notifyMany } from "../lib/notify.js";
 import type { Actor } from "../middleware/requireAuth.js";
 import { embedJobLater } from "./embeddings.js";
+import { emailCloseRequested, emailJobClosed } from "./eventEmails.js";
+import { deleteExamFilesLater } from "./exams.js";
 import { companyAdminIds, jobInclude, lockJob, stageIdOf, syncCapacity, toApiJob, toPipeline, type JobRow } from "./hiring.js";
 import { companyIdOf } from "./views.js";
 
@@ -453,7 +455,9 @@ export async function requestJobClose(actor: Actor, id: string): Promise<ApiJob>
     });
     if (changed.count !== 1) throw new HttpError(409, "Only a published job can be closed.", "Refresh the page.");
     const confirmed = await confirmedOf(tx, id);
-    for (const adminId of await companyAdminIds(tx, job.companyId)) {
+    const adminIds = await companyAdminIds(tx, job.companyId);
+    await emailCloseRequested(tx, adminIds, job, actor.user.name, confirmed);
+    for (const adminId of adminIds) {
       await notify(
         tx,
         adminId,
@@ -576,6 +580,13 @@ export async function finalizeJobClose(actor: Actor, id: string, body: JobCloseB
     await tx.job.update({ where: { id }, data: { status: "closed", closedAt: new Date(), closeRequestedAt: null } });
 
     const rejected = plan.rejectOpen.length + plan.rejectConfirmed.length;
+    // The closing report (B15): where everyone still in the pipeline stood — counts only.
+    const stages = await tx.pipelineStage.findMany({ where: { jobId: id }, orderBy: { order: "asc" }, select: { id: true, name: true } });
+    await emailJobClosed(tx, job, actor.user, await companyAdminIds(tx, job.companyId), {
+      selected: plan.keep.length,
+      toldAtClose: rejected,
+      atClose: stages.map((s) => ({ label: s.name, value: apps.filter((a) => a.stageId === s.id).length })),
+    });
     await notify(
       tx,
       job.postedByRecruiterId,
@@ -593,6 +604,8 @@ export async function finalizeJobClose(actor: Actor, id: string, body: JobCloseB
       summary: `Closed the job "${job.title}": ${plan.keep.length} confirmed, ${plural(rejected, "applicant")} rejected.`,
     });
   }, LONG_TX);
+  // The imported exam files go with the close; the results stay (owner decision 2026-10-04).
+  deleteExamFilesLater(id);
   return loadJob(id);
 }
 

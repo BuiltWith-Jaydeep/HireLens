@@ -123,6 +123,35 @@ describe("exam stages on the board", () => {
     expect(within(dialog).getByRole("button", { name: "Import 1 result" })).toBeEnabled();
   });
 
+  it("a scanned PDF is read by the server and the preview says it was OCR (scenario 11)", async () => {
+    board("job-8");
+    const dialog = await openImport("Exam 1", new File(["%PDF-1.4 scan"], "scan.pdf", { type: "application/pdf" }));
+    expect(within(dialog).getByText("Read by OCR.")).toBeInTheDocument();
+    // A digit read as the letter O is caught, an unreadable name stays unmatched — nothing is guessed.
+    const filters = within(dialog).getByRole("radiogroup", { name: "Filter rows" });
+    expect(within(filters).getByRole("radio", { name: /Matched\s*1/ })).toBeInTheDocument();
+    expect(within(filters).getByRole("radio", { name: /Invalid\s*1/ })).toBeInTheDocument();
+    expect(within(filters).getByRole("radio", { name: /Unmatched\s*1/ })).toBeInTheDocument();
+  });
+
+  it("lists an import under the board and lets the owner remove it, after a confirm", async () => {
+    board("job-8");
+    const dialog = await openImport("Exam 1", csv("Name,Email,Marks\nRohan Mehta,rohan@example.com,45"));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Import 1 result" }));
+    await userEvent.click(await within(dialog).findByRole("button", { name: "Done" }));
+
+    const history = await screen.findByRole("region", { name: "Exam imports" });
+    expect(within(history).getByText("exam1.csv")).toBeInTheDocument();
+    expect(within(history).getByText(/1 result imported/)).toBeInTheDocument();
+    expect(within(history).getByRole("button", { name: "Download exam1.csv" })).toBeInTheDocument();
+
+    await userEvent.click(within(history).getByRole("button", { name: "Remove the import of exam1.csv" }));
+    const confirm = await screen.findByRole("dialog", { name: "Remove this import?" });
+    await userEvent.click(within(confirm).getByRole("button", { name: "Remove import" }));
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Exam imports" })).not.toBeInTheDocument());
+    expect(await getExamResults("job-8")).toEqual([]);
+  });
+
   it("an unsupported file is refused before reading", async () => {
     board("job-8");
     await userEvent.click(await screen.findByRole("button", { name: "Import results for Exam 1" }));

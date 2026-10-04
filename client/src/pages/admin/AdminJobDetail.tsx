@@ -28,6 +28,7 @@ import { ArrowLeftIcon, CopyIcon, EyeIcon, UsersIcon } from "../../components/ui
 import { PipelineBoard } from "../../features/kanban/PipelineBoard";
 import { BoardSearch } from "../../features/kanban/BoardSearch";
 import { EvaluationPanel } from "../../features/kanban/EvaluationPanel";
+import { ExamImportHistory } from "../../features/exam/ExamImportHistory";
 import { usePageActions } from "../../hooks/usePalette";
 import { copyJobLink } from "../../lib/utils/jobLink";
 import { FinalizeCloseModal } from "../../features/admin/FinalizeCloseModal";
@@ -187,6 +188,8 @@ export default function AdminJobDetail() {
                     />
                   </>
                 )}
+
+                <ExamImportHistory job={j} />
 
                 <EvaluationPanel
                   app={selected}

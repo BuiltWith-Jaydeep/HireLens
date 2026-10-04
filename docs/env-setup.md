@@ -2,7 +2,7 @@
 
 > How to create every outside account the backend needs, and exactly which value goes
 > into which env variable. Companion to [architecture.md](architecture.md) and [memory.md](memory.md).
-> **Last updated:** 2026-10-04 (B13b: `GEMINI_EMBED_MODEL`, the `vector` extension, `bun run ai:embed`; B13: `GROQ_API_KEYS`) · 2026-10-03 (B8: no new variable; the daily sweep also clears old read notifications) · 2026-10-03 (B7: `EMAIL_MODE` / `EMAIL_PROVIDER`, `CRON_SECRET`, Turnstile now checked, `GEMINI_API_KEYS` pool) · 2026-10-03 (B6: §2 CORS rule set, the `tmp/` lifecycle rule to add, `db:seed:files`, storage variables now required) · 2026-10-03 (B5: §7 the gate's hash moved to the server — `SUPERADMIN_PASSPHRASE_HASH`, `bun run gate:hash`; the client variable is gone) · 2026-10-02 (B3: §8 database commands and seeds; `DEMO_PASSWORD`, `SUPERADMIN_EMAIL`, `SUPERADMIN_NAME`) · 2026-09-29
+> **Last updated:** 2026-10-04 (B15b: `KEYS_SECRET`) · 2026-10-04 (B15: `SMTP_BACKUPS`, `SUPPORT_EMAIL`, where email links point) · 2026-10-04 (B13b: `GEMINI_EMBED_MODEL`, the `vector` extension, `bun run ai:embed`; B13: `GROQ_API_KEYS`) · 2026-10-03 (B8: no new variable; the daily sweep also clears old read notifications) · 2026-10-03 (B7: `EMAIL_MODE` / `EMAIL_PROVIDER`, `CRON_SECRET`, Turnstile now checked, `GEMINI_API_KEYS` pool) · 2026-10-03 (B6: §2 CORS rule set, the `tmp/` lifecycle rule to add, `db:seed:files`, storage variables now required) · 2026-10-03 (B5: §7 the gate's hash moved to the server — `SUPERADMIN_PASSPHRASE_HASH`, `bun run gate:hash`; the client variable is gone) · 2026-10-02 (B3: §8 database commands and seeds; `DEMO_PASSWORD`, `SUPERADMIN_EMAIL`, `SUPERADMIN_NAME`) · 2026-09-29
 
 **Never paste a secret into chat, a commit or a screenshot.** Put values only into
 `server/.env` / `client/.env` (both git-ignored). `*.env.example` files hold names and dummy values only.
@@ -105,7 +105,7 @@ The files already hold Cloudflare's **always-pass test keys**, so this step is o
 
 The variables are **already set** in Vercel → Project → Settings → Environment Variables (2026-09-29, see memory.md): Production uses the Neon **`production`** branch strings, its own `JWT_SECRET`, `STORAGE_PREFIX=prod`, `EMAIL_MODE=send`, `CLIENT_URL` and the real Turnstile keys; Preview uses the Neon `dev` strings, `STORAGE_PREFIX=dev`, `EMAIL_MODE=log` and the Turnstile test keys. **`NODE_ENV` is deliberately NOT set in Vercel** (it would skip devDependencies and break the Vite build).
 
-Still to do at deployment (phases.md B19): add `SUPERADMIN_EMAIL`, `SUPERADMIN_NAME`, `SUPERADMIN_PASSPHRASE_HASH`, `CRON_SECRET`, `GEMINI_API_KEYS`; add the daily cron for `/api/internal/sweep` to the deployed `vercel.json`; **never** add `DEMO_PASSWORD`; change the project's Root Directory so `server/api/` is included; run `bun run db:deploy` and then `bun run db:seed:base` **with `NODE_ENV=production`** against the production branch (that run writes the production marker — §8); add the B2 CORS rule for the Vercel domain.
+Still to do at deployment (phases.md B19): add `SUPERADMIN_EMAIL`, `SUPERADMIN_NAME`, `SUPERADMIN_PASSPHRASE_HASH`, `CRON_SECRET`, `KEYS_SECRET`, `GEMINI_API_KEYS`; add the daily cron for `/api/internal/sweep` to the deployed `vercel.json`; **never** add `DEMO_PASSWORD`; change the project's Root Directory so `server/api/` is included; run `bun run db:deploy` and then `bun run db:seed:base` **with `NODE_ENV=production`** against the production branch (that run writes the production marker — §8); add the B2 CORS rule for the Vercel domain.
 
 ---
 
@@ -181,8 +181,13 @@ All from `server/`, all with **bun**. The Prisma CLI reads the **direct** URL (`
 | server | `STORAGE_PREFIX` | `dev` locally, `prod` on Vercel; the server tests force `test` (`test/helpers/env.ts`). Since B6 the five `S3_*` variables are **required** — the server won't start without them | no |
 | server | `RESEND_API_KEY` | Resend §3 | **yes** |
 | server | `EMAIL_FROM`, `EMAIL_MODE`, `EMAIL_PROVIDER` | B7: `EMAIL_MODE=send` really delivers (to any address — demo accounts included), `log` only records in `EmailLog` and prints codes in the server terminal; tests always use `log`. `EMAIL_PROVIDER=gmail` needs `SMTP_USER` + `SMTP_PASS`, `resend` needs `RESEND_API_KEY` — the server refuses to start in send mode without them | no |
+| server | `SMTP_BACKUPS` | B15: more Gmail senders, `address:app-password` separated by commas (each account needs 2-Step Verification and its own app password, as §3b). Tried after `SMTP_USER` when a send fails or its share of the day is used | yes |
+| server | `EMAIL_ASSETS_URL` | B15: an `https://` folder that publicly serves the 15 files of `server/src/lib/email/heroes/`. Empty (today) = the pictures travel inside each email and Gmail lists them as attachments. Set it at B19 | no |
+| server | `SUPPORT_EMAIL` | B15: the address in every email's footer (default `support@hirelens.app`) | no |
+| server | (links in emails) | B15: `CLIENT_URL` if set, else Vercel's own `VERCEL_PROJECT_PRODUCTION_URL` (the live site, never a one-off deployment address), else localhost. Nothing to add by hand | — |
 | server | `GEMINI_API_KEY` | Gemini §4 | **yes** |
 | server | `GEMINI_API_KEYS` | Gemini §4: a pool of keys, comma-separated, tried left to right (the next one when a key is out of quota or refused; least trusted last). Read from B13 | **yes** |
+| server | `KEYS_SECRET` | B15b: encrypts the AI keys the super-admin adds on `/super/ai` (stored in the database, next to the pools above). 32+ characters — `bun -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. Empty = keys can only be set in the environment. **Never change it once keys are stored** (they become unreadable and must be added again); production gets its own value | **yes** |
 | server | `GEMINI_MODEL` | preset `gemini-3.5-flash-lite` | no |
 | server | `GROQ_API_KEYS` | Gemini §4 step 6: the backup provider's pool, comma-separated. Empty = no backup | **yes** |
 | server | `GROQ_MODEL` | preset `openai/gpt-oss-120b` | no |

@@ -41,6 +41,7 @@ import { ResumeScoreCard } from "../../features/ai/ResumeScoreCard";
 import { ResumeActions, ResumeWarningBadge } from "../../features/upload/StoredResume";
 import { useFileUpload } from "../../features/upload/useFileUpload";
 import { formatFileSize, formatPhone, normalizePhone, timeAgo } from "../../lib/utils/format";
+import { EmailUpdatesSwitch } from "../../components/shared/EmailUpdatesSwitch";
 
 export default function CandidateProfile() {
   const user = useSessionStore((s) => s.user);
@@ -455,6 +456,8 @@ export default function CandidateProfile() {
           </div>
         )}
       </StateWrapper>
+
+      <EmailUpdatesSwitch />
 
       <ConfirmModal
         open={pendingResume !== null}

@@ -182,8 +182,15 @@ export async function requestCompanyChange(actor: Actor, input: CompanyChangeBod
         await sendEmail(tx, {
           to: reviewer.email,
           kind: "access-requested",
+          audience: "superadmin",
           subject: `Company change to review: ${company.name}`,
-          text: `${actor.user.name} asked to change ${company.name}'s ${what}. Review it in HireLens.`,
+          text: `${actor.user.name} asked to change ${company.name}'s ${what}. It needs your review.`,
+          facts: [
+            { label: "Company", value: company.name },
+            { label: "Asked by", value: actor.user.name },
+            { label: "Change", value: what },
+          ],
+          cta: { label: "Open requests", path: "/super/requests" },
         });
       }
       await audit(tx, actor.user, {

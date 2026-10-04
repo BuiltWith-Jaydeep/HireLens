@@ -7,10 +7,16 @@
 import { describe, expect, it } from "vitest";
 import {
   commitExamImport,
+  createJob,
+  finalizeJobClose,
+  getApplications,
   getExamImports,
   getExamResults,
-} from "./index";
-import { createJob, finalizeJobClose, getApplications, getJob, requestJobClose, updateJob } from "../../test/hiring";
+  getJob,
+  removeExamImport,
+  requestJobClose,
+  updateJob,
+} from "../../test/hiring";
 import { buildPipeline } from "@shared/pipeline";
 import { jobInput } from "../../test/fixtures";
 import type { ExamImportInput, ExamImportRowInput } from "@shared/types";
@@ -24,7 +30,7 @@ const row = (applicationId: string, obtained: number, total = 50, sourceRow = 2)
   fileResult: null,
   sourceRow,
 });
-const input = (jobId: string, stageId: string, rows: ExamImportRowInput[]): ExamImportInput => ({
+const input = (jobId: string, stageId: string, rows: ExamImportRowInput[]): Omit<ExamImportInput, "fileKey"> => ({
   jobId,
   stageId,
   fileName: "results.xlsx",
@@ -122,6 +128,27 @@ describe("exam import", () => {
       AMIT
     );
     expect(results[0]).toMatchObject({ absent: true, obtained: null, percentage: null });
+  });
+});
+
+describe("removing an import", () => {
+  it("the owner takes back a wrong import: its results go, other imports stay, and the file is listed until then", async () => {
+    const first = await commitExamImport(input("job-8", "exam-1", [row("app-40", 20)]), AMIT);
+    const wrong = await commitExamImport(input("job-8", "exam-1", [row("app-40", 44), row("app-41", 10, 50, 3)]), AMIT);
+    expect(wrong.batch.fileKey).toMatch(/^exams\/job-8\//);
+
+    await expect(removeExamImport("job-8", wrong.batch.id, "u-rec-2")).rejects.toThrow(/Only the job's owner/);
+    await removeExamImport("job-8", wrong.batch.id, AMIT);
+    expect((await getExamImports("job-8")).map((i) => i.id)).toEqual([first.batch.id]);
+    expect((await getExamResults("job-8")).map((r) => [r.applicationId, r.obtained])).toEqual([["app-40", 20]]);
+    await expect(removeExamImport("job-8", wrong.batch.id, AMIT)).rejects.toThrow(/couldn't find that import/);
+  });
+
+  it("a closed job's imports can't be removed, and their files are gone", async () => {
+    const { batch } = await commitExamImport(input("job-5", "exam", [row("app-28", 30)]), AMIT);
+    await finalizeJobClose("job-5", "u-admin-1", { mode: "keep-all" });
+    await expect(removeExamImport("job-5", batch.id, AMIT)).rejects.toThrow(/closed/);
+    expect((await getExamImports("job-5"))[0].fileKey).toBeNull();
   });
 });
 

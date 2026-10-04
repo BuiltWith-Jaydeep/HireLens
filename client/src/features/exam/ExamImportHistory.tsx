@@ -1,0 +1,129 @@
+// A job's exam imports, newest first — under the board of its owner recruiter
+// and of its company's admin (phases.md B14). Each row is one imported file:
+// which stage, how many results, who and when; the file can be downloaded
+// while the job is open (it is deleted when the job closes), and the owner can
+// remove a wrong import — its results and its file go together.
+
+import { useState } from "react";
+import { useExamImports, useRemoveExamImport } from "../../hooks/useExams";
+import { openStoredFile } from "../../lib/api/upload";
+import { formatDateTime } from "../../lib/utils/format";
+import { toast } from "../../stores/uiStore";
+import { Badge, Button, ConfirmModal, humanizeError } from "../../components/ui";
+import { DownloadIcon, ExamIcon, TrashIcon } from "../../components/ui/icons";
+import type { ExamImport, Job } from "@shared/types";
+import { EXAM_SOURCE_LABEL } from "@shared/types";
+
+interface ExamImportHistoryProps {
+  job: Pick<Job, "id" | "status">;
+  /** The job's owner on an open job: may remove an import. */
+  canRemove?: boolean;
+}
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+export function ExamImportHistory({ job, canRemove = false }: ExamImportHistoryProps) {
+  const imports = useExamImports(job.id);
+  const remove = useRemoveExamImport(job.id);
+  const [removing, setRemoving] = useState<ExamImport | null>(null);
+
+  // Nothing imported yet (or still loading): the board's own Import action is the way in.
+  if (!imports.data?.length) return null;
+
+  const download = async (batch: ExamImport) => {
+    if (!batch.fileKey) return;
+    try {
+      await openStoredFile(batch.fileKey, { download: true });
+    } catch (err) {
+      const { message, action } = humanizeError(err);
+      toast.error(message, action);
+    }
+  };
+
+  const onRemove = async () => {
+    if (!removing) return;
+    try {
+      await remove.mutateAsync(removing.id);
+      toast.success("Import removed", `${plural(removing.imported, "result")} from ${removing.fileName} ${removing.imported === 1 ? "was" : "were"} removed from ${removing.stageName}.`);
+      setRemoving(null);
+    } catch (err) {
+      const { message, action } = humanizeError(err);
+      toast.error(message, action);
+    }
+  };
+
+  return (
+    <section className="glass flex flex-col gap-3 p-4" aria-label="Exam imports">
+      <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--ink)]">
+        <ExamIcon size={15} aria-hidden style={{ color: "var(--role)" }} />
+        Exam imports
+        <span className="rounded-full bg-black/5 px-1.5 text-xs tabular-nums text-[var(--ink-2)]">{imports.data.length}</span>
+      </h2>
+      <ul className="flex flex-col">
+        {imports.data.map((batch) => {
+          const skipped = batch.rowCount - batch.imported;
+          return (
+            <li
+              key={batch.id}
+              className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[var(--glass-border-soft)] py-2.5 first:border-t-0 first:pt-0"
+            >
+              <div className="min-w-0 flex-1 basis-64">
+                <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-[var(--ink)]">
+                  <span className="truncate" title={batch.fileName}>
+                    {batch.fileName}
+                  </span>
+                  <Badge size="sm" color="var(--role)">
+                    {batch.stageName}
+                  </Badge>
+                  <Badge size="sm" color="var(--ink-muted)">
+                    {EXAM_SOURCE_LABEL[batch.source]}
+                  </Badge>
+                </p>
+                <p className="text-xs text-[var(--ink-muted)]">
+                  {plural(batch.imported, "result")} imported
+                  {skipped > 0 ? ` · ${plural(skipped, "row")} left out` : ""} · {formatDateTime(batch.createdAt)}
+                  {batch.importedByName ? ` · ${batch.importedByName}` : ""}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                {batch.fileKey ? (
+                  <Button size="sm" variant="secondary" leftIcon={<DownloadIcon size={14} />} onClick={() => download(batch)} aria-label={`Download ${batch.fileName}`}>
+                    Download
+                  </Button>
+                ) : (
+                  <span className="text-xs text-[var(--ink-muted)]">
+                    {job.status === "closed" ? "File deleted when the job closed" : "File not kept"}
+                  </span>
+                )}
+                {canRemove && (
+                  <Button size="sm" variant="secondary" leftIcon={<TrashIcon size={14} />} onClick={() => setRemoving(batch)} aria-label={`Remove the import of ${batch.fileName}`}>
+                    Remove
+                  </Button>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      {job.status !== "closed" && (
+        <p className="text-xs text-[var(--ink-muted)]">Imported files are kept until this job is closed, then deleted. The results stay.</p>
+      )}
+
+      <ConfirmModal
+        open={Boolean(removing)}
+        onClose={() => setRemoving(null)}
+        onConfirm={onRemove}
+        title="Remove this import?"
+        description={
+          removing
+            ? `${plural(removing.imported, "result")} imported into ${removing.stageName} from ${removing.fileName} will be deleted, together with the file. Results from other imports stay. This can't be undone.`
+            : ""
+        }
+        confirmLabel="Remove import"
+        cancelLabel="Keep it"
+        destructive
+        loading={remove.isPending}
+      />
+    </section>
+  );
+}

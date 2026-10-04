@@ -26,6 +26,14 @@ process.env.DIRECT_URL = direct;
 // Tests never send an email (they read EmailLog), and the seeded super-admin
 // is always the documented fallback, whatever the owner's .env says.
 process.env.EMAIL_MODE = "log";
+process.env.EMAIL_ASSETS_URL = "";
+process.env.SMTP_BACKUPS = "";
+// The AI pool of a test is the made-up one in helpers/ai.ts, never a developer's keys;
+// keys added "from the app" are sealed with this.
+process.env.GEMINI_API_KEYS = "";
+process.env.GEMINI_API_KEY = "";
+process.env.GROQ_API_KEYS = "";
+process.env.KEYS_SECRET = "test-keys-secret-0123456789-abcdefghij";
 delete process.env.SUPERADMIN_EMAIL;
 delete process.env.SUPERADMIN_NAME;
 export const TEST_CRON_SECRET = "test-cron-secret-0123456789";

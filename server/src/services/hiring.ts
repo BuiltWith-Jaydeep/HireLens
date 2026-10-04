@@ -9,6 +9,7 @@ import type { Db } from "../lib/accounts.js";
 import { enums } from "../lib/enums.js";
 import { newId } from "../lib/ids.js";
 import { notify } from "../lib/notify.js";
+import { emailCapacityReached } from "./eventEmails.js";
 
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
 
@@ -144,7 +145,10 @@ export async function syncCapacity(tx: Db, jobId: string): Promise<void> {
   await tx.job.update({ where: { id: jobId }, data: { capacityNotifiedAt: new Date() } });
   const message = capacityMessage(job.title, state);
   await notify(tx, job.postedByRecruiterId, "capacity-reached", message, `/recruiter/jobs/${job.id}/board`, job.id);
-  for (const adminId of await companyAdminIds(tx, job.companyId)) {
+  const adminIds = await companyAdminIds(tx, job.companyId);
+  for (const adminId of adminIds) {
     await notify(tx, adminId, "capacity-reached", message, `/admin/jobs/${job.id}`, job.id);
   }
+  const owner = await tx.user.findUnique({ where: { id: job.postedByRecruiterId }, select: { name: true } });
+  await emailCapacityReached(tx, adminIds, job, owner?.name ?? "—", confirmed);
 }

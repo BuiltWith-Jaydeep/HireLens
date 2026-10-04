@@ -35,6 +35,7 @@ import {
   type CompanyProfileInput,
   type CompanyView,
 } from "@shared/types";
+import { EmailUpdatesSwitch } from "../../components/shared/EmailUpdatesSwitch";
 
 export default function CompanyProfile() {
   const company = useMyCompany();
@@ -58,6 +59,8 @@ export default function CompanyProfile() {
       >
         {(c) => <CompanyBody key={c.updatedAt} company={c} />}
       </StateWrapper>
+
+      <EmailUpdatesSwitch />
     </div>
   );
 }

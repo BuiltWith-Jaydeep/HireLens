@@ -14,16 +14,23 @@
 //     NOTIFICATION_KEEP_DAYS → deleted. An unread one is never deleted;
 //   • (daily run only) resumes and applications that were saved without an AI
 //     score get one (B13), and old AI day counters are removed;
+//   • (daily run only) exam files of closed jobs that the close itself didn't
+//     manage to delete (B14);
 //   • (daily run only) jobs and resumes that have no numbers for search by
-//     meaning get them, and searches nobody repeated in 30 days are forgotten (B13b).
+//     meaning get them, and searches nobody repeated in 30 days are forgotten (B13b);
+//   • (daily run only) emails that failed or were skipped are tried again, and
+//     once a week every AI key and mail account is checked (B15b).
 import type { AccessRequest } from "../generated/prisma/client.js";
 import type { Db } from "../lib/accounts.js";
 import { sweepAiCounters } from "../lib/ai.js";
 import { audit } from "../lib/audit.js";
 import { prisma } from "../lib/db.js";
-import { sendEmail } from "../lib/email.js";
+import { EMAIL_RETRY_HOURS, retryEmails, sendEmail } from "../lib/email.js";
+import { Prisma } from "../generated/prisma/client.js";
 import { getSettings } from "../lib/settings.js";
 import { storage } from "../lib/storage.js";
+import { sweepExamFiles } from "./exams.js";
+import { sweepHealth } from "./health.js";
 import { fillEmbeddings, fillResumeTexts, sweepEmbeddings, type FillResult } from "./embeddings.js";
 import { retryScores } from "./scoring.js";
 
@@ -62,9 +69,11 @@ async function expireRequest(request: AccessRequest, pendingTtlDays: number): Pr
           await sendEmail(tx, {
             to: join.user.email,
             kind: "request-expired",
+            audience: "recruiter",
+            name: first(join.user.name),
             subject: "Your HireLens request was closed",
-            text: `Hi ${first(join.user.name)},\n\nThe company you asked to join was not approved in time, so your request was closed. You can sign up again at any time.`,
-            cta: { label: "Sign up again", path: "/signup" },
+            text: "The company you asked to join was not approved in time, so your request was closed. Nothing else changed.\n\nYou can send a new request at any time.",
+            cta: { label: "Send a new request", path: "/signup/recruiter" },
           });
         }
       }
@@ -74,9 +83,11 @@ async function expireRequest(request: AccessRequest, pendingTtlDays: number): Pr
       await sendEmail(tx, {
         to: user.email,
         kind: "request-expired",
-        subject: "Your HireLens request expired",
-        text: `Hi ${first(user.name)},\n\nNobody reviewed your request within ${pendingTtlDays} days, so it has expired.${change ? " Your company details were not changed." : " You can sign up again at any time."}`,
-        ...(change ? {} : { cta: { label: "Sign up again", path: "/signup" } }),
+        audience: user.role === "recruiter" ? "recruiter" : "admin",
+        name: first(user.name),
+        subject: "Your HireLens request has expired",
+        text: `Nobody decided on your request within ${pendingTtlDays} days, so it was closed.${change ? " Your company details were not changed." : " Nothing else changed.\n\nYou can send a new request at any time."}`,
+        ...(change ? {} : { cta: { label: "Send a new request", path: "/signup" } }),
       });
     }
     await audit(tx, null, {
@@ -122,6 +133,23 @@ export interface SweepResult {
   scored: { resumes: number; applications: number };
   /** Jobs and resumes the daily run read for search by meaning (B13b). */
   embedded: FillResult;
+  /** Emails the daily run tried again (B15b). */
+  emails: { tried: number; sent: number };
+  /** The weekly health check ran with this sweep. */
+  healthChecked: boolean;
+}
+
+/** Emails a daily run tries again at most (a Vercel function has minutes, not hours). */
+const SWEEP_EMAIL_RETRIES = 100;
+
+/** Try the waiting emails again, then forget the content of the ones too old to be sent. */
+async function sweepEmails(now: Date): Promise<{ tried: number; sent: number }> {
+  const result = await retryEmails(SWEEP_EMAIL_RETRIES).catch(() => ({ tried: 0, sent: 0 }));
+  await prisma.emailLog.updateMany({
+    where: { createdAt: { lt: new Date(now.getTime() - EMAIL_RETRY_HOURS * 3_600_000) }, payload: { not: Prisma.DbNull } },
+    data: { payload: Prisma.DbNull },
+  });
+  return result;
 }
 
 export async function sweepExpired(options: { uploads?: boolean } = {}): Promise<SweepResult> {
@@ -149,11 +177,14 @@ export async function sweepExpired(options: { uploads?: boolean } = {}): Promise
   if (options.uploads) await sweepAiCounters(now);
   const uploads = options.uploads ? await sweepUploads() : 0;
   const notifications = options.uploads ? await sweepNotifications(now) : 0;
+  if (options.uploads) await sweepExamFiles();
   const scored = options.uploads ? await retryScores(now) : { resumes: 0, applications: 0 };
   // After the scores: a scanned resume is found through the summary just written.
   if (options.uploads) await sweepEmbeddings(now);
   // Resumes read before their text was kept (no AI call; nothing to do after the first run).
   if (options.uploads) await fillResumeTexts();
   const embedded = options.uploads ? await fillEmbeddings() : { jobs: 0, resumes: 0, applications: 0, busy: false };
-  return { requests: due.length, candidates: closed.count, uploads, notifications, scored, embedded };
+  const emails = options.uploads ? await sweepEmails(now) : { tried: 0, sent: 0 };
+  const healthChecked = options.uploads ? await sweepHealth(now) : false;
+  return { requests: due.length, candidates: closed.count, uploads, notifications, scored, embedded, emails, healthChecked };
 }

@@ -10,6 +10,7 @@
 // Every upload lands under tmp/ first. Nothing under tmp/ is ever served.
 import { createHash, randomBytes } from "node:crypto";
 import {
+  MAX_EXAM_BYTES,
   MAX_LOGO_BYTES,
   MAX_RESUME_BYTES,
   RESUME_WARNING_QUESTION,
@@ -24,6 +25,7 @@ import type { Upload } from "../generated/prisma/client.js";
 import { prisma } from "../lib/db.js";
 import { enums, type UploadKind } from "../lib/enums.js";
 import { HttpError } from "../lib/errors.js";
+import { inspectExamFile } from "../lib/files/examFile.js";
 import { inspectLogo } from "../lib/files/logoImage.js";
 import { inspectResume } from "../lib/files/resumePdf.js";
 import {
@@ -39,7 +41,7 @@ import type { Actor } from "../middleware/requireAuth.js";
 /** An upload nobody claimed is swept after this (the daily sweep arrives in B7). */
 const UPLOAD_TTL_MS = 24 * 60 * 60 * 1000;
 
-const MAX_BYTES: Record<UploadKind, number> = { resume: MAX_RESUME_BYTES, logo: MAX_LOGO_BYTES };
+const MAX_BYTES: Record<UploadKind, number> = { resume: MAX_RESUME_BYTES, logo: MAX_LOGO_BYTES, exam: MAX_EXAM_BYTES };
 
 const ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyz";
 /** 32 random characters (about 160 bits): a key can't be guessed. */
@@ -76,6 +78,10 @@ async function countUpload(actor: Actor | null, ip: string): Promise<void> {
 
 /** POST /api/uploads/presign — the input was already checked by presignSchema. */
 export async function presignUpload(input: PresignInput, actor: Actor | null, ip: string): Promise<PresignResult> {
+  // Exam results are imported by a recruiter into their own job (B14) — never by a guest.
+  if (input.kind === "exam" && actor?.role !== "recruiter") {
+    throw new HttpError(403, "Only a recruiter can upload exam results.", "Sign in as the job's owner.");
+  }
   await countUpload(actor, ip);
   const key = `tmp/${randomKeyPart()}`;
   const contentType = declaredType(input.kind, { name: input.fileName, type: input.contentType });
@@ -138,7 +144,12 @@ export async function confirmUpload(input: ConfirmUploadInput, actor: Actor | nu
   const original = await storage().get(row.key, MAX_BYTES[kind]);
   if (!original) throw new HttpError(400, "The file didn't finish uploading.", "Choose the file and try again.");
 
-  const result = kind === "resume" ? await inspectResume(original) : await inspectLogo(original);
+  const result =
+    kind === "resume"
+      ? await inspectResume(original)
+      : kind === "logo"
+        ? await inspectLogo(original)
+        : await inspectExamFile(original, row.contentType);
   if (!result.ok) {
     // A refused file is never kept.
     await removeUpload(row.key);

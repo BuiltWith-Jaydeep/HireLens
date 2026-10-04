@@ -154,9 +154,11 @@ export async function approveCompanyRequest(actor: Actor, requestId: string): Pr
       await sendEmail(tx, {
         to: user.email,
         kind: "request-approved",
+        audience: "admin",
+        name: firstName(user.name),
         subject: `${company.name} is approved on HireLens`,
-        text: `Hi ${firstName(user.name)},\n\n${company.name} is now live on HireLens. Log in to add recruiters — or share the recruiter signup page with your team; you'll approve each request.`,
-        cta: { label: "Log in", path: "/login" },
+        text: `${company.name} is now live on HireLens. Sign in to add recruiters — or share the recruiter signup page with your team; you'll approve each request.`,
+        cta: { label: "Sign in", path: "/login" },
       });
       await audit(tx, actor.user, {
         companyId: company.id,
@@ -199,9 +201,11 @@ export async function approveCompanyRequest(actor: Actor, requestId: string): Pr
       await sendEmail(tx, {
         to: user.email,
         kind: "company-change-decided",
+        audience: "admin",
+        name: firstName(user.name),
         subject: "Your company details change was approved",
-        text: `Hi ${firstName(user.name)},\n\nHireLens approved the change to ${company.name}'s details. It is live now.`,
-        cta: { label: "Open your company profile", path: "/admin/company" },
+        text: `HireLens approved the change you asked for to ${company.name}'s details. The new details are live.`,
+        cta: { label: "Open company profile", path: "/admin/company" },
       });
       await audit(tx, actor.user, {
         companyId: company.id,
@@ -232,9 +236,11 @@ async function closeJoinRequests(tx: Db, companyId: string, why: string, now: Da
     await sendEmail(tx, {
       to: join.user.email,
       kind: "request-expired",
+      audience: "recruiter",
+      name: firstName(join.user.name),
       subject: "Your HireLens request was closed",
-      text: `Hi ${firstName(join.user.name)},\n\n${why} You can sign up again at any time.`,
-      cta: { label: "Sign up again", path: "/signup" },
+      text: `${why} Nothing else changed.\n\nYou can send a new request at any time.`,
+      cta: { label: "Send a new request", path: "/signup/recruiter" },
     });
   }
 }
@@ -266,8 +272,11 @@ export async function rejectCompanyRequest(actor: Actor, requestId: string, reas
       await sendEmail(tx, {
         to: user.email,
         kind: "request-rejected",
-        subject: `${company.name}'s registration was not approved`,
-        text: `Hi ${firstName(user.name)},\n\nHireLens did not approve ${company.name}.\nReason: ${text}\n\nYou can apply again after ${rejectCooldownHours} hours.`,
+        audience: "admin",
+        name: firstName(user.name),
+        subject: "An update on your HireLens registration",
+        text: `HireLens did not approve ${company.name}. You can apply again after ${rejectCooldownHours} hours.\n\nThe reason given:`,
+        quote: text,
       });
       await audit(tx, actor.user, {
         companyId: company.id,
@@ -282,8 +291,12 @@ export async function rejectCompanyRequest(actor: Actor, requestId: string, reas
     await sendEmail(tx, {
       to: user.email,
       kind: "company-change-decided",
+      audience: "admin",
+      name: firstName(user.name),
       subject: "Your company details change was not approved",
-      text: `Hi ${firstName(user.name)},\n\nHireLens did not approve the change to ${company.name}'s details.\nReason: ${text}\n\nYour current details stay as they are.`,
+      text: `HireLens did not approve the change to ${company.name}'s details. Your current details stay as they are.\n\nThe reason given:`,
+      quote: text,
+      cta: { label: "Open company profile", path: "/admin/company" },
     });
     await audit(tx, actor.user, {
       companyId: company.id,
@@ -362,8 +375,11 @@ export async function setCompanyStatus(actor: Actor, companyId: string, input: C
       await sendEmail(tx, {
         to: admin.email,
         kind: "company-disabled",
+        audience: "admin",
+        name: firstName(admin.name),
         subject: `${company.name} was disabled on HireLens`,
-        text: `Hi ${firstName(admin.name)},\n\nHireLens disabled ${company.name}.\nReason: ${text}\n\nYour jobs are hidden and your team can't log in. Contact HireLens support to resolve it.`,
+        text: `HireLens disabled ${company.name}. Nobody from the company can sign in, and your jobs are hidden from candidates. Nothing was deleted. Write to support to resolve it.\n\nThe reason given:`,
+        quote: text,
       });
       await audit(tx, actor.user, {
         companyId,
@@ -386,9 +402,11 @@ export async function setCompanyStatus(actor: Actor, companyId: string, input: C
     await sendEmail(tx, {
       to: admin.email,
       kind: "company-disabled",
+      audience: "admin",
+      name: firstName(admin.name),
       subject: `${company.name} is enabled again`,
-      text: `Hi ${firstName(admin.name)},\n\n${company.name} is active on HireLens again. Your team can log in and your published jobs are back on the board.`,
-      cta: { label: "Log in", path: "/login" },
+      text: `${company.name} is active on HireLens again. Your team can sign in and your published jobs are back on the board.`,
+      cta: { label: "Sign in", path: "/login" },
     });
     await audit(tx, actor.user, {
       companyId,

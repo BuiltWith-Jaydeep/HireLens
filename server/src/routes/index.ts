@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { emailOutbox } from "../lib/email.js";
 import { HttpError } from "../lib/errors.js";
+import { readEmailView } from "../lib/emailView.js";
 import { internalRouter } from "./internal.js";
 import { lookupsRouter } from "./lookups.js";
 import { sameOrigin } from "../middleware/sameOrigin.js";
@@ -9,6 +10,7 @@ import { analyticsRouter } from "./analytics.js";
 import { applicationsRouter, evaluationsRouter } from "./applications.js";
 import { auditRouter } from "./audit.js";
 import { authRouter } from "./auth.js";
+import { examTextRouter } from "./exams.js";
 import { filesRouter } from "./files.js";
 import { healthRouter } from "./health.js";
 import { jobsRouter } from "./jobs.js";
@@ -40,6 +42,10 @@ export function createApiRouter(): Router {
   api.use("/auth", authRouter);
   api.use("/lookups", lookupsRouter);
   api.use("/internal", internalRouter);
+  // "View in browser" (B15): public, but only what the signed link itself carries.
+  api.get("/email-view/:token", (req, res) => {
+    res.json(readEmailView(String(req.params.token)));
+  });
   api.use("/me", meRouter);
   api.use("/uploads", uploadsRouter);
   api.use("/files", filesRouter);
@@ -51,6 +57,7 @@ export function createApiRouter(): Router {
   api.use("/jobs", jobsRouter);
   api.use("/applications", applicationsRouter);
   api.use("/evaluations", evaluationsRouter);
+  api.use("/exam-text", examTextRouter);
   api.use("/analytics", analyticsRouter);
   api.use("/search", searchRouter);
   return api;

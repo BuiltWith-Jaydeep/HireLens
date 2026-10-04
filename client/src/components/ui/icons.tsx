@@ -10,6 +10,7 @@ export {
   Users as UsersIcon,
   BarChart3 as ChartIcon,
   Search as SearchIcon,
+  Activity as ActivityIcon,
   MapPin as MapPinIcon,
   Plus as PlusIcon,
   ArrowLeft as ArrowLeftIcon,

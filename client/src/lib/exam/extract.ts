@@ -3,18 +3,23 @@
 // touches the Kanban; the output feeds columns.ts → normalize.ts.
 //
 // Flow (OCR only where necessary):
-//   .xlsx / .xls / .csv → SheetJS reads the cells (no OCR)
-//       └ a workbook with NO cell data but embedded images → simulated OCR
-//   .pdf → inspect: text layer → simulated text extraction
-//                   image-only → simulated OCR
-// The PDF/OCR paths are frontend-phase SIMULATIONS (see mockOcr.ts).
+//   .xlsx / .xls / .csv → SheetJS reads the cells here, in the browser, so the
+//       preview is instant. The file itself is uploaded when the recruiter
+//       confirms the import (it is kept with the import).
+//   .pdf → uploaded first, then read on the server (phases.md B14): its own
+//       text from the word positions, or OCR when it is a scan.
+// Photos aren't accepted: a picture (or a workbook holding only a picture)
+// must be saved as a PDF.
 
 import type { ExamSource } from "@shared/types";
-import { cellText } from "@shared/exam/normalize";
 import type { ExtractedSheet } from "@shared/exam/preview";
-import { parseTextTable, simulateExtraction, type SimulationRosterEntry } from "./mockOcr";
+import { cleanRows } from "@shared/exam/textTable";
+import { MAX_EXAM_BYTES, examFileProblem } from "@shared/validation/upload";
+import { ApiError } from "../api/client";
+import { readExamPdf } from "../api/exams";
+import { uploadExamFile } from "../api/upload";
 
-export const MAX_EXAM_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
+export const MAX_EXAM_FILE_BYTES = MAX_EXAM_BYTES;
 export const ACCEPTED_EXAM_EXT = [".xlsx", ".xls", ".csv", ".pdf"];
 export const ACCEPTED_EXAM_ACCEPT = ".xlsx,.xls,.csv,.pdf,application/pdf,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
@@ -37,37 +42,31 @@ export function fileKind(name: string): FileKind | null {
 }
 
 /** Checked before anything is read, so the recruiter learns immediately. */
-export function validateExamFile(file: { name: string; size: number }): string | null {
-  if (!fileKind(file.name)) {
-    return "That file type isn't supported. Upload an Excel (.xlsx, .xls), CSV or PDF export.";
-  }
-  if (file.size === 0) return "That file is empty. Export the results again and upload the new file.";
-  if (file.size > MAX_EXAM_FILE_BYTES) {
-    return `That file is ${(file.size / 1024 / 1024).toFixed(1)} MB — the limit is 10 MB.`;
-  }
-  return null;
-}
+export const validateExamFile = (file: { name: string; size: number }): string | null => examFileProblem(file);
 
 export type { ExtractedSheet };
+export { cleanRows };
 
 export interface Extracted {
   source: ExamSource;
   sheets: ExtractedSheet[];
-  /** True for the PDF/OCR stand-ins: the preview says so prominently. */
-  simulated: boolean;
-  /** Why this path was taken, shown to the recruiter. */
+  /** Why this path was taken (a PDF), shown to the recruiter. */
   notice: string | null;
+  /** The checked upload of a PDF — it had to reach the server to be read. A
+   *  spreadsheet is uploaded when the import is confirmed. */
+  fileKey: string | null;
+  /** The file's fingerprint: the same file imported again is recognised. */
+  sha256: string | null;
 }
 
 export interface ExtractOptions {
-  /** Used ONLY by the simulated extractors (see mockOcr.ts). */
-  roster: SimulationRosterEntry[];
-  maxMarks: number | null;
+  /** Reading a spreadsheet, or uploading a PDF: 0 → 100. */
   onProgress?: (percent: number) => void;
+  /** The PDF is uploaded; the server is reading it now. */
+  onReading?: () => void;
 }
 
-/** Read the file locally, reporting progress (the "upload" step of the
- *  frontend phase — in the backend phase this is the real upload). */
+/** Read the file locally, reporting progress. */
 export function readFile(file: File, onProgress?: (percent: number) => void): Promise<ArrayBuffer> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -83,40 +82,32 @@ export function readFile(file: File, onProgress?: (percent: number) => void): Pr
   });
 }
 
+/** SHA-256 of the file, as the server stores it. Null where the browser can't (the warning is then skipped). */
+export async function fileSha256(buf: ArrayBuffer): Promise<string | null> {
+  try {
+    const digest = await crypto.subtle.digest("SHA-256", buf);
+    return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  } catch {
+    return null;
+  }
+}
+
 const startsWith = (bytes: Uint8Array, sig: number[]) => sig.every((b, i) => bytes[i] === b);
 const ZIP = [0x50, 0x4b, 0x03, 0x04];
 const OLE = [0xd0, 0xcf, 0x11, 0xe0];
 
-/** Trim every cell and drop blank rows, remembering each row's number. */
-export function cleanRows(rows: unknown[][], firstRowNumber = 1): Pick<ExtractedSheet, "rows" | "rowNumbers"> {
-  const out: Pick<ExtractedSheet, "rows" | "rowNumbers"> = { rows: [], rowNumbers: [] };
-  rows.forEach((r, i) => {
-    const cells = (r ?? []).map((c) => cellText(c));
-    if (!cells.some((c) => c)) return;
-    out.rows.push(cells);
-    out.rowNumbers.push(firstRowNumber + i);
-  });
-  return out;
-}
-
-export async function extractExamFile(file: File, opts: ExtractOptions): Promise<Extracted> {
+export async function extractExamFile(file: File, opts: ExtractOptions = {}): Promise<Extracted> {
   const problem = validateExamFile(file);
   if (problem) throw new ExamFileError(problem);
   const kind = fileKind(file.name)!;
-  const buf = await readFile(file, opts.onProgress);
-  const bytes = new Uint8Array(buf);
+  if (kind === "pdf") return extractPdf(file, opts);
 
-  if (kind === "pdf") return extractPdf(file, bytes, opts);
-  return extractSpreadsheet(file, kind, buf, bytes, opts);
+  const buf = await readFile(file, opts.onProgress);
+  const sheets = await extractSpreadsheet(kind, buf, new Uint8Array(buf));
+  return { source: kind === "csv" ? "csv" : "excel", sheets, notice: null, fileKey: null, sha256: await fileSha256(buf) };
 }
 
-async function extractSpreadsheet(
-  file: File,
-  kind: Exclude<FileKind, "pdf">,
-  buf: ArrayBuffer,
-  bytes: Uint8Array,
-  opts: ExtractOptions
-): Promise<Extracted> {
+async function extractSpreadsheet(kind: Exclude<FileKind, "pdf">, buf: ArrayBuffer, bytes: Uint8Array): Promise<ExtractedSheet[]> {
   if (kind === "xlsx" && !startsWith(bytes, ZIP)) {
     if (startsWith(bytes, OLE)) {
       throw new ExamFileError("This .xlsx file is password-protected or is really an old .xls. Remove the password (or save it as .xlsx) and upload again.");
@@ -150,44 +141,33 @@ async function extractSpreadsheet(
       ...cleanRows(XLSX.utils.sheet_to_json<unknown[]>(ws, { header: 1, raw: false, defval: "", blankrows: true }), start),
     };
   }).filter((s) => s.rows.length);
+  if (sheets.length) return sheets;
 
-  if (sheets.length) {
-    return { source: kind === "csv" ? "csv" : "excel", sheets, simulated: false, notice: null };
-  }
-
-  // No usable cells. If the workbook holds pictures (a pasted screenshot of
-  // the results), fall back to OCR; otherwise there's nothing to import.
+  // No usable cells. A workbook holding only pictures (a pasted screenshot of
+  // the results) is a photo: it goes through a PDF like any other photo.
   const files = (wb as unknown as { keys?: string[] }).keys ?? [];
   if (files.some((k) => /(^|\/)media\//i.test(k))) {
-    return simulated("ocr", file, opts, "This spreadsheet has no cell data, only images, so it was read with OCR.");
+    throw new ExamFileError("This spreadsheet has no cell data, only a picture. Save the result sheet as a PDF and upload that instead.");
   }
   throw new ExamFileError("This file has no data in it. Check you exported the results sheet, not a blank template.");
 }
 
-function extractPdf(file: File, bytes: Uint8Array, opts: ExtractOptions): Extracted {
-  const head = new TextDecoder("latin1").decode(bytes.slice(0, 1024));
+/** A PDF is read on the server: uploaded (checked there by its content), then
+ *  its text — or, for a scan, what OCR reads — comes back as rows. */
+async function extractPdf(file: File, opts: ExtractOptions): Promise<Extracted> {
+  const buf = await readFile(file);
+  const head = new TextDecoder("latin1").decode(new Uint8Array(buf).slice(0, 8));
   if (!head.startsWith("%PDF-")) {
     throw new ExamFileError("This isn't a real PDF — it may have been renamed. Export it again.");
   }
-  const text = new TextDecoder("latin1").decode(bytes);
-  if (/\/Encrypt\b/.test(text)) {
-    throw new ExamFileError("This PDF is password-protected. Remove the password and upload it again.");
+  try {
+    const fileKey = await uploadExamFile(file, opts.onProgress ?? (() => {}));
+    opts.onReading?.();
+    const read = await readExamPdf(fileKey);
+    return { source: read.source, sheets: read.sheets, notice: read.notice, fileKey, sha256: await fileSha256(buf) };
+  } catch (err) {
+    // The server says what is wrong and what to do — show it as it is.
+    if (err instanceof ApiError) throw new ExamFileError([err.message, err.action].filter(Boolean).join(" "));
+    throw err;
   }
-  if (/\/Font\b/.test(text)) {
-    return simulated("pdf-text", file, opts, "This PDF has a text layer, so its text was extracted directly (no OCR needed).");
-  }
-  if (/\/Image\b|\/XObject\b/.test(text)) {
-    return simulated("ocr", file, opts, "This PDF is scanned (images only), so it was read with OCR.");
-  }
-  throw new ExamFileError("This PDF has no text or images to read.");
-}
-
-function simulated(kind: "pdf-text" | "ocr", file: File, opts: ExtractOptions, why: string): Extracted {
-  const text = simulateExtraction(kind, file, opts.roster, opts.maxMarks);
-  return {
-    source: kind,
-    sheets: [{ name: kind === "ocr" ? "OCR text" : "PDF text", ...cleanRows(parseTextTable(text)) }],
-    simulated: true,
-    notice: `${why} In this frontend build the ${kind === "ocr" ? "OCR" : "PDF text extraction"} is SIMULATED — the file's real contents are not read.`,
-  };
 }

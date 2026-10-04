@@ -22,7 +22,9 @@ export type NotificationKind =
   /** Someone is waiting for this user's approval: a recruiter asking to join
    *  (to the company admin) or a company / company change (to super-admins). */
   | "access-requested"
-  | "account";
+  | "account"
+  /** To the super-admin: an email that failed, a health check's result. */
+  | "platform";
 
 export interface AppNotification {
   id: string;
@@ -50,4 +52,5 @@ export const NOTIFICATION_KIND_LABEL: Record<NotificationKind, string> = {
   "job-reassigned": "Jobs reassigned",
   "access-requested": "Access request",
   account: "Account",
+  platform: "System",
 };

@@ -382,13 +382,13 @@ describe("Embedding", () => {
 // ======================================================= the whole database ===
 describe("the database as a whole", () => {
   const EXPECTED_TABLES = [
-    "AccessRequest", "Application", "AuditLog", "CandidateProfile", "Company", "CompanyNameStopword", "EmailLog",
+    "AccessRequest", "AiKey", "Application", "AuditLog", "CandidateProfile", "Company", "CompanyNameStopword", "EmailLog",
     "Embedding", "Evaluation", "ExamImport", "ExamResult", "FreeEmailDomain", "Industry", "Job", "Notification", "PipelineStage",
     "PipelineTemplate", "PlatformSetting", "RateLimit", "Resume", "SecondLevelSuffix", "SetupTicket", "SharedHost",
     "StageEvent", "SuperadminGate", "Upload", "User", "VerificationCode",
   ];
 
-  test("exactly the 28 tables these three test files cover (a new table must get tests)", async () => {
+  test("exactly the 29 tables these test files cover (AiKey: emailHealthKeys.test.ts) (a new table must get tests)", async () => {
     const rows = await prisma.$queryRaw<{ tablename: string }[]>`
       SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations' ORDER BY tablename`;
     expect(rows.map((r) => r.tablename)).toEqual(EXPECTED_TABLES);
@@ -435,12 +435,12 @@ describe("the database as a whole", () => {
     for (const [name, values] of pairs) expect(db[name], name).toEqual([...values]);
   }, T);
 
-  test("69 CHECK constraints and 7 partial unique indexes are in place", async () => {
+  test("71 CHECK constraints and 7 partial unique indexes are in place", async () => {
     const [checks] = await prisma.$queryRaw<{ n: number }[]>`
       SELECT count(*)::int AS n FROM pg_constraint WHERE contype = 'c' AND connamespace = 'public'::regnamespace`;
     const [partial] = await prisma.$queryRaw<{ n: number }[]>`
       SELECT count(*)::int AS n FROM pg_indexes WHERE schemaname = 'public' AND indexdef LIKE '%WHERE%'`;
-    expect([checks?.n, partial?.n]).toEqual([69, 7]);
+    expect([checks?.n, partial?.n]).toEqual([71, 7]);
   }, T);
 
   test("dates keep their exact instant across time zones", async () => {

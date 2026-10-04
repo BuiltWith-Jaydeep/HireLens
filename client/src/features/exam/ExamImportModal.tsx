@@ -5,12 +5,17 @@
 // Nothing is written until the recruiter presses Import: the preview shows
 // detected columns and their mapping (editable), and every row as Ready /
 // Needs review / Unmatched / Invalid / Excluded, with per-row fixes. Only
-// Ready rows are sent, and the adapter re-checks each one. Importing never
+// Ready rows are sent, and the server re-checks each one. Importing never
 // moves a candidate.
+//
+// A spreadsheet is read in the browser and uploaded when Import is pressed; a
+// PDF is uploaded first and read on the server (OCR for a scan). Either way
+// the file is kept with the import until the job closes.
 
 import { useMemo, useState } from "react";
 import { useCommitExamImport } from "../../hooks/useExams";
-import { useSessionStore } from "../../stores/sessionStore";
+import { discardUpload, uploadExamFile } from "../../lib/api/upload";
+import { formatDateTime } from "../../lib/utils/format";
 import { toast } from "../../stores/uiStore";
 import { Badge, Banner, Button, ConfirmModal, Modal, Progress, humanizeError } from "../../components/ui";
 import { ExamIcon, ScanIcon, SpreadsheetIcon, UploadIcon, WarningIcon } from "../../components/ui/icons";
@@ -33,7 +38,7 @@ import {
 } from "@shared/exam/preview";
 import { formatMarks } from "@shared/exam/scoring";
 import { cn } from "../../lib/utils";
-import type { Application, ExamConfig, ExamResult, Job, PipelineStage } from "@shared/types";
+import type { Application, ExamConfig, ExamImport, ExamResult, Job, PipelineStage } from "@shared/types";
 import { EXAM_ELIGIBILITY_LABEL, EXAM_SOURCE_LABEL } from "@shared/types";
 import { PassBadge } from "./ExamBits";
 
@@ -46,6 +51,8 @@ interface ExamImportModalProps {
   apps: Application[];
   /** THIS job's stored results (to number new attempts). */
   existing: ExamResult[];
+  /** THIS job's earlier imports (to recognise the same file again). */
+  imports?: ExamImport[];
 }
 
 type Step = "choose" | "reading" | "parsing" | "review" | "done";
@@ -72,10 +79,13 @@ export function ExamImportModal(props: ExamImportModalProps) {
   return <ImportFlow {...props} />;
 }
 
-function ImportFlow({ onClose, job, stage, apps, existing }: ExamImportModalProps) {
-  const user = useSessionStore((s) => s.user);
-  const commit = useCommitExamImport(user?.id ?? "");
+function ImportFlow({ onClose, job, stage, apps, existing, imports = [] }: ExamImportModalProps) {
+  const commit = useCommitExamImport();
   const config = stage.exam;
+  // The chosen file, and its checked upload once it has one.
+  const [file, setFile] = useState<File | null>(null);
+  const [fileKey, setFileKey] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   const [step, setStep] = useState<Step>("choose");
   const [fileError, setFileError] = useState<string | null>(null);
@@ -121,17 +131,21 @@ function ImportFlow({ onClose, job, stage, apps, existing }: ExamImportModalProp
     }
     setFileError(null);
     setFileName(file.name);
+    setFile(file);
+    dropUpload();
     setProgress(0);
     setStep("reading");
+    const isPdf = /\.pdf$/i.test(file.name);
     try {
       const result = await extractExamFile(file, {
-        roster: eligible.map((c) => ({ name: c.name, email: c.email })),
-        maxMarks: config.maxMarks,
         onProgress: (p) => {
           setProgress(p);
-          if (p >= 100) setStep("parsing");
+          // A spreadsheet is parsed once it is read; a PDF is then read on the server.
+          if (p >= 100 && !isPdf) setStep("parsing");
         },
+        onReading: () => setStep("parsing"),
       });
+      setFileKey(result.fileKey);
       setExtracted(result);
       selectSheet(result, 0);
       setStep("review");
@@ -151,14 +165,25 @@ function ImportFlow({ onClose, job, stage, apps, existing }: ExamImportModalProp
       return next;
     });
 
+  /** A held upload nobody will import (another file was chosen, or the dialog was discarded). */
+  const dropUpload = () => {
+    if (fileKey) void discardUpload(fileKey);
+    setFileKey(null);
+  };
+
   const onConfirm = async () => {
-    if (!preview || !extracted) return;
+    if (!preview || !extracted || !file) return;
+    setSaving(true);
     try {
+      // A spreadsheet was read here in the browser: the file goes up now, to be kept with the import.
+      const key = fileKey ?? (await uploadExamFile(file, () => {}));
+      setFileKey(key);
       await commit.mutateAsync({
         jobId: job.id,
         stageId: stage.id,
         fileName,
         source: extracted.source,
+        fileKey: key,
         rowCount: preview.counts.detected,
         rows: preview.commitRows,
         unmatched: preview.counts.unmatched,
@@ -168,12 +193,21 @@ function ImportFlow({ onClose, job, stage, apps, existing }: ExamImportModalProp
       });
       setSummary({ imported: preview.commitRows.length, newAttempts: preview.newAttempts });
       setStep("done");
+      // The upload now belongs to the import.
+      setFileKey(null);
       toast.success("Exam results imported", `${preview.commitRows.length} result${preview.commitRows.length === 1 ? "" : "s"} added to ${stage.name}.`);
     } catch (err) {
       const { message, action } = humanizeError(err);
       toast.error(message, action);
+    } finally {
+      setSaving(false);
     }
   };
+
+  // The same file again (owner decision 2026-10-04): say so, and let a real re-test through.
+  const sameFile = extracted?.sha256
+    ? imports.find((i) => i.stageId === stage.id && i.fileSha256 === extracted.sha256)
+    : undefined;
 
   // Closing at the review step throws away the mapping and row fixes.
   const [confirmClose, setConfirmClose] = useState(false);
@@ -185,10 +219,17 @@ function ImportFlow({ onClose, job, stage, apps, existing }: ExamImportModalProp
   const footer =
     step === "review" ? (
       <>
-        <Button variant="secondary" onClick={() => setStep("choose")} disabled={commit.isPending}>
+        <Button
+          variant="secondary"
+          onClick={() => {
+            dropUpload();
+            setStep("choose");
+          }}
+          disabled={saving}
+        >
           Choose another file
         </Button>
-        <Button onClick={onConfirm} disabled={blocked || readyCount === 0} loading={commit.isPending}>
+        <Button onClick={onConfirm} disabled={blocked || readyCount === 0} loading={saving}>
           Import {readyCount} result{readyCount === 1 ? "" : "s"}
         </Button>
       </>
@@ -204,7 +245,7 @@ function ImportFlow({ onClose, job, stage, apps, existing }: ExamImportModalProp
     <>
     <Modal
       open
-      onClose={step === "reading" || step === "parsing" || commit.isPending ? () => {} : requestClose}
+      onClose={step === "reading" || step === "parsing" || saving ? () => {} : requestClose}
       title={`Import exam results — ${stage.name}`}
       description={`${job.title}${config.examName ? ` · ${config.examName}` : ""}`}
       size="lg"
@@ -220,22 +261,32 @@ function ImportFlow({ onClose, job, stage, apps, existing }: ExamImportModalProp
         {step === "parsing" && (
           <div className="glass-subtle flex items-center gap-3 p-4 text-sm text-[var(--ink-2)]" role="status">
             <span className="h-4 w-4 animate-spin rounded-full border-2 border-[var(--role)] border-t-transparent" aria-hidden />
-            Parsing {fileName} — detecting the header row and columns…
+            {/\.pdf$/i.test(fileName)
+              ? `Reading ${fileName} — a scanned PDF is read with OCR and can take up to a minute…`
+              : `Parsing ${fileName} — detecting the header row and columns…`}
           </div>
         )}
 
         {step === "review" && extracted && table && mapping && preview && (
           <>
-            {extracted.simulated && (
+            {extracted.source === "ocr" && (
               <Banner tone="warning">
-                <strong>{EXAM_SOURCE_LABEL[extracted.source]}.</strong> {extracted.notice} Check every row before importing.
+                <strong>Read by OCR.</strong> {extracted.notice} OCR can misread a letter or a digit — check every row against the
+                file before importing.
               </Banner>
             )}
-            {!extracted.simulated && (
+            {extracted.source !== "ocr" && (
               <p className="flex items-center gap-2 text-xs text-[var(--ink-muted)]">
                 <SpreadsheetIcon size={14} aria-hidden />
                 {fileName} · read as {EXAM_SOURCE_LABEL[extracted.source]} · header on row {table.headerRowNumber}
+                {extracted.notice ? ` · ${extracted.notice}` : ""}
               </p>
+            )}
+            {sameFile && (
+              <Banner tone="warning">
+                <strong>This file was already imported.</strong> It is the same file as “{sameFile.fileName}”, imported into this
+                stage on {formatDateTime(sameFile.createdAt)}. Importing it again adds a new attempt for every candidate in it.
+              </Banner>
             )}
 
             {extracted.sheets.length > 1 && (
@@ -319,6 +370,7 @@ function ImportFlow({ onClose, job, stage, apps, existing }: ExamImportModalProp
         onClose={() => setConfirmClose(false)}
         onConfirm={() => {
           setConfirmClose(false);
+          dropUpload();
           onClose();
         }}
         title="Discard this import?"
@@ -394,7 +446,7 @@ function ChooseFile({ error, onFile }: { error: string | null; onFile: (f: File 
           Excel (.xlsx, .xls) or CSV exported by the exam software · up to 10 MB
         </span>
         <span className="flex items-center gap-1 text-xs text-[var(--ink-muted)]">
-          <ScanIcon size={13} aria-hidden /> PDFs are read with (simulated) text extraction / OCR
+          <ScanIcon size={13} aria-hidden /> PDFs work too — a scanned one (up to 3 pages) is read with OCR
         </span>
         <input
           id="exam-file"
