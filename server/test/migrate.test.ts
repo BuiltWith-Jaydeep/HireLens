@@ -59,11 +59,11 @@ describe("migrations", () => {
         const tables = await c.query(
           `SELECT count(*)::int AS n FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`
         );
-        expect(tables.rows[0].n).toBe(28);
+        expect(tables.rows[0].n).toBe(29);
         const checks = await c.query(
           `SELECT count(*)::int AS n FROM pg_constraint WHERE contype = 'c' AND connamespace = 'public'::regnamespace`
         );
-        expect(checks.rows[0].n).toBe(70);
+        expect(checks.rows[0].n).toBe(71);
         const partial = await c.query(
           `SELECT count(*)::int AS n FROM pg_indexes WHERE schemaname = 'public' AND indexdef LIKE '%WHERE%'`
         );

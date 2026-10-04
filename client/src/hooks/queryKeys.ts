@@ -22,6 +22,7 @@ export const qk = {
   examImports: (jobId: string) => ["exam-imports", jobId] as const,
 
   notifications: (userId: string) => ["notifications", userId] as const,
+  emailUpdates: (userId: string) => ["email-updates", userId] as const,
 
   recruiterAnalytics: (recruiterId: string) =>
     ["recruiter-analytics", recruiterId] as const,
@@ -43,6 +44,8 @@ export const qk = {
   companies: () => ["companies"] as const,
   industries: () => ["industries"] as const,
   aiUsage: () => ["ai-usage"] as const,
+  emailUsage: () => ["email-usage"] as const,
+  health: () => ["health"] as const,
 
   // Search (B13a + B13b). The answers depend on who asks, so keys carry the viewer.
   paletteJobs: (viewerId: string, q: string) => ["palette-jobs", viewerId, q] as const,

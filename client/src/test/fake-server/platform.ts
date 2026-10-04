@@ -9,6 +9,7 @@
 import type {
   AccessRequest,
   AccessRequestView,
+  AiKeyInfo,
   AiSearchSettings,
   AiSettings,
   AiUsage,
@@ -19,6 +20,9 @@ import type {
   CompanyProfileInput,
   CompanyStatus,
   CompanyView,
+  EmailUsage,
+  HealthReport,
+  HealthStatus,
   Industry,
   PlatformOverview,
 } from "@shared/types";
@@ -26,7 +30,7 @@ import { COMPANY_SIZES, OTHER_INDUSTRY_ID } from "@shared/types";
 import { trendDays } from "@shared/analytics";
 import { companyRequestFlags } from "@shared/company/matching";
 import { companyNameKey, linkedInKey, normalizeWebsite, parseWebUrl, websiteKey } from "@shared/company/normalize";
-import { ABOUT_MAX, ABOUT_MIN, REASON_MAX, REASON_MIN, aiSettingsSchema } from "@shared/validation/platform";
+import { ABOUT_MAX, ABOUT_MIN, REASON_MAX, REASON_MIN, aiKeyAddSchema, aiSettingsSchema } from "@shared/validation/platform";
 import { aiSearchSettingsSchema } from "@shared/validation/search";
 import { ApiError, clone, nextId } from "../../lib/api/client";
 import {
@@ -546,6 +550,94 @@ export function fakeSetCompanyStatus(superId: string, companyId: string, status:
 // The fake server scores with the heuristic and calls no AI, so the counters
 // are zero; the two limits are real rows of the settings "table".
 
+/** The fake pool: two keys "set on the server", plus what a test adds. A key is kept as its last 4 characters only. */
+const aiKeys: AiKeyInfo[] = [
+  { id: "fake-key-1", position: 1, provider: "gemini", source: "env", last4: "g001", state: "working", until: null, calls: 0, failures: 0 },
+  { id: "fake-key-2", position: 2, provider: "groq", source: "env", last4: "q001", state: "working", until: null, calls: 0, failures: 0 },
+];
+const aiKeyList = () => aiKeys.map((k, i) => ({ ...k, position: i + 1 }));
+
+/** POST /api/super/ai/keys */
+export function fakeAddAiKey(superId: string, input: unknown): AiUsage {
+  const reviewer = requireSuperAdmin(superId);
+  const checked = aiKeyAddSchema.safeParse(input);
+  if (!checked.success) throw new ApiError(checked.error.issues[0]!.message, 400, "Fix it and try again.");
+  const last4 = checked.data.key.slice(-4);
+  aiKeys.push({ id: `fake-key-${aiKeys.length + 1}-${last4}`, position: 0, provider: checked.data.provider, source: "app", last4, state: "working", until: null, calls: 0, failures: 0 });
+  audit(reviewer, { companyId: null, action: "aikey.added", targetType: "setting", targetId: last4, summary: `Added a ${checked.data.provider === "gemini" ? "Gemini" : "Groq"} key ending in ${last4}.` });
+  return fakeGetAiUsage(superId);
+}
+
+/** PATCH /api/super/ai/keys/:id */
+export function fakeSwitchAiKey(superId: string, keyId: string, disabled: boolean): AiUsage {
+  requireSuperAdmin(superId);
+  const key = aiKeys.find((k) => k.id === keyId);
+  if (!key) throw new ApiError("We couldn't find that key.", 404, "Refresh the page.");
+  key.state = disabled ? "off" : "working";
+  return fakeGetAiUsage(superId);
+}
+
+/** DELETE /api/super/ai/keys/:id */
+export function fakeRemoveAiKey(superId: string, keyId: string): AiUsage {
+  requireSuperAdmin(superId);
+  const at = aiKeys.findIndex((k) => k.id === keyId && k.source === "app");
+  if (at < 0) throw new ApiError("We couldn't find that key.", 404, "Refresh the page.");
+  aiKeys.splice(at, 1);
+  return fakeGetAiUsage(superId);
+}
+
+// The fake server sends nothing, so the email screen is quiet and the health
+// check always finds everything working.
+const FAKE_SENDER = "hirelens.mail@example.com";
+const pausedSenders = new Set<string>();
+
+/** GET /api/super/email */
+export function fakeGetEmailUsage(superId: string): EmailUsage {
+  requireSuperAdmin(superId);
+  return {
+    mode: "log",
+    provider: "gmail",
+    budgets: { event: 300, notice: 400, code: 480 },
+    accounts: [{ address: FAKE_SENDER, paused: pausedSenders.has(FAKE_SENDER), sent: 0, failed: 0, sentWeek: 0 }],
+    day: { sent: 0, failed: 0, waiting: 0, lost: 0, logged: db.outbox.length },
+    byKind: [],
+    history: trendDays(7).map((d) => ({ day: d.key, label: d.label, sent: 0, failed: 0 })),
+    failures: [],
+    maxTries: 3,
+  };
+}
+
+/** PATCH /api/super/email/accounts */
+export function fakeSetMailAccountPaused(superId: string, input: { address?: string; paused?: boolean }): EmailUsage {
+  requireSuperAdmin(superId);
+  if (input.address !== FAKE_SENDER) throw new ApiError("We couldn't find that sending account.", 404, "Refresh the page.");
+  if (input.paused) pausedSenders.add(FAKE_SENDER);
+  else pausedSenders.delete(FAKE_SENDER);
+  return fakeGetEmailUsage(superId);
+}
+
+let healthReport: HealthReport | null = null;
+
+/** GET /api/super/health */
+export function fakeGetHealth(superId: string): HealthStatus {
+  requireSuperAdmin(superId);
+  return { report: healthReport, nextAutoAt: null };
+}
+
+/** POST /api/super/health/run */
+export function fakeRunHealth(superId: string): HealthStatus {
+  requireSuperAdmin(superId);
+  healthReport = {
+    ranAt: new Date().toISOString(),
+    by: "manual",
+    ai: aiKeyList().map((k) => ({ id: k.id, provider: k.provider, source: k.source, last4: k.last4, state: k.state === "off" ? "off" : "working", detail: k.state === "off" ? "Switched off." : "Answered.", ms: 1 })),
+    mail: [{ address: FAKE_SENDER, state: pausedSenders.has(FAKE_SENDER) ? "paused" : "working", detail: "Logged in." }],
+    shortage: { ai: false, mail: false },
+    emailed: false,
+  };
+  return fakeGetHealth(superId);
+}
+
 /** GET /api/super/ai */
 export function fakeGetAiUsage(superId: string): AiUsage {
   requireSuperAdmin(superId);
@@ -558,10 +650,8 @@ export function fakeGetAiUsage(superId: string): AiUsage {
     failures: 0,
     byFeature: { match: 0, general: 0, vision: 0 },
     history: days.map((d) => ({ day: d.key, label: d.label, calls: 0, failures: 0 })),
-    keys: [
-      { position: 1, provider: "gemini", state: "working", until: null },
-      { position: 2, provider: "groq", state: "working", until: null },
-    ],
+    keys: aiKeyList(),
+    canAddKeys: true,
     waiting: { resumes: 0, applications: 0 },
     settings: { aiDailyCalls: db.settings.aiDailyCalls, aiResumeFilesPerDay: db.settings.aiResumeFilesPerDay },
     search: {

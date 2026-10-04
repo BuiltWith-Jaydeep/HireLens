@@ -28,7 +28,14 @@ import {
   fakeRequestCompanyChange,
   fakeSetCompanyStatus,
   fakeUpdateCompanyProfile,
+  fakeAddAiKey,
   fakeGetAiUsage,
+  fakeGetEmailUsage,
+  fakeGetHealth,
+  fakeRemoveAiKey,
+  fakeRunHealth,
+  fakeSetMailAccountPaused,
+  fakeSwitchAiKey,
   fakeUpdateAiSearchSettings,
   fakeUpdateAiSettings,
   fakeUpdateIndustry,
@@ -291,6 +298,23 @@ export const superadminHandlers: HttpHandler[] = [
     const input = await anyBodyOf(request);
     return respond(() => fakeUpdateAiSearchSettings(me(), input));
   }),
+  http.post(`${API}/super/ai/keys`, async ({ request }) => {
+    const input = await anyBodyOf(request);
+    return respond(() => fakeAddAiKey(me(), input), 201);
+  }),
+  http.patch(`${API}/super/ai/keys/:id`, async ({ params, request }) => {
+    const input = (await anyBodyOf(request)) as { disabled?: boolean };
+    return respond(() => fakeSwitchAiKey(me(), idOf(params), input.disabled === true));
+  }),
+  http.delete(`${API}/super/ai/keys/:id`, ({ params }) => respond(() => fakeRemoveAiKey(me(), idOf(params)))),
+  http.get(`${API}/super/email`, () => respond(() => fakeGetEmailUsage(me()))),
+  http.patch(`${API}/super/email/accounts`, async ({ request }) => {
+    const input = (await anyBodyOf(request)) as { address?: string; paused?: boolean };
+    return respond(() => fakeSetMailAccountPaused(me(), input));
+  }),
+  http.post(`${API}/super/email/retry`, () => respond(() => ({ tried: 0, sent: 0 }))),
+  http.get(`${API}/super/health`, () => respond(() => fakeGetHealth(me()))),
+  http.post(`${API}/super/health/run`, () => respond(() => fakeRunHealth(me()))),
 ];
 export const templateHandlers: HttpHandler[] = [
   http.get(`${API}/templates`, () => respond(() => fakeGetTemplates(me()))),
@@ -310,6 +334,20 @@ export const auditHandlers: HttpHandler[] = [
   ),
 ];
 // Every role; each call works on the fake session user's own notifications.
+/** "Email me about updates" (B15): on by default, kept per fake user. */
+const emailUpdatesOff = new Set<string>();
+export const emailUpdatesHandlers: HttpHandler[] = [
+  http.get(`${API}/me/email-updates`, () => respond(() => ({ enabled: !emailUpdatesOff.has(me()) }))),
+  http.patch(`${API}/me/email-updates`, async ({ request }) => {
+    const { enabled } = await anyBodyOf(request);
+    return respond(() => {
+      if (enabled === false) emailUpdatesOff.add(me());
+      else emailUpdatesOff.delete(me());
+      return { enabled: enabled !== false };
+    });
+  }),
+];
+
 export const notificationHandlers: HttpHandler[] = [
   http.get(`${API}/notifications`, () => respond(() => fakeGetNotifications(me()))),
   http.post(`${API}/notifications/read-all`, () => respond(() => fakeMarkAllNotificationsRead(me()))),
@@ -434,6 +472,7 @@ export const handlers: HttpHandler[] = [
   ...templateHandlers,
   ...auditHandlers,
   ...notificationHandlers,
+  ...emailUpdatesHandlers,
   ...searchHandlers,
   ...jobHandlers,
   ...applicationHandlers,

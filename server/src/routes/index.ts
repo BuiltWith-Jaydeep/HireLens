@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { emailOutbox } from "../lib/email.js";
 import { HttpError } from "../lib/errors.js";
+import { readEmailView } from "../lib/emailView.js";
 import { internalRouter } from "./internal.js";
 import { lookupsRouter } from "./lookups.js";
 import { sameOrigin } from "../middleware/sameOrigin.js";
@@ -41,6 +42,10 @@ export function createApiRouter(): Router {
   api.use("/auth", authRouter);
   api.use("/lookups", lookupsRouter);
   api.use("/internal", internalRouter);
+  // "View in browser" (B15): public, but only what the signed link itself carries.
+  api.get("/email-view/:token", (req, res) => {
+    res.json(readEmailView(String(req.params.token)));
+  });
   api.use("/me", meRouter);
   api.use("/uploads", uploadsRouter);
   api.use("/files", filesRouter);

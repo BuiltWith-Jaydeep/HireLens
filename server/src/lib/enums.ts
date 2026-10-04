@@ -152,6 +152,7 @@ const notificationKind = {
   "job-reassigned": "job_reassigned",
   "access-requested": "access_requested",
   account: "account",
+  platform: "platform",
 } as const satisfies Record<NotificationKind, Db.NotificationKind>;
 
 // Fails to compile if any Prisma enum value has no shared spelling.

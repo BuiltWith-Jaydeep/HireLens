@@ -17,7 +17,7 @@ import { newId } from "./ids.js";
 import { limitKey, lockedUntil, MAIL_DAY_RULE, MAIL_HOUR_RULE, spend, type LimitRule } from "./rateLimit.js";
 import { getSettings } from "./settings.js";
 
-type CodeUser = Pick<User, "id" | "email" | "name">;
+type CodeUser = Pick<User, "id" | "email" | "name" | "role">;
 
 /** Keyed with the server's secret and the row's id, so a leaked table can't be
  *  matched against the million possible codes without the secret. */
@@ -110,12 +110,15 @@ export async function issueCode(user: CodeUser, purpose: CodePurpose): Promise<v
       await sendEmail(tx, {
         to: user.email,
         kind: purpose === "verify-email" ? "verification-code" : "account-setup-code",
-        subject:
+        audience: user.role === "candidate" ? "candidate" : user.role === "recruiter" ? "recruiter" : "admin",
+        name: user.name.split(" ")[0] ?? user.name,
+        subject: purpose === "verify-email" ? `Your HireLens code: ${code}` : `Your HireLens setup code: ${code}`,
+        text:
           purpose === "verify-email"
-            ? `Your HireLens code: ${code}`
-            : `Finish setting up your HireLens account: ${code}`,
-        text: `Hi ${user.name.split(" ")[0]},\n\nYour HireLens code is ${code}. It expires in ${settings.otpTtlMinutes} minutes.\n\nIf you didn't ask for this, ignore this email — nothing happens without the code.`,
+            ? `Enter this code on the verification page to finish creating your account.\n\nThe code works for ${settings.otpTtlMinutes} minutes and can be used once. If you didn't sign up, ignore this email — no account is created without the code.`
+            : `Enter this code to confirm your email and choose your own password.\n\nThe code works for ${settings.otpTtlMinutes} minutes and can be used once.`,
         code,
+        cta: purpose === "verify-email" ? { label: "Enter the code", path: "/verify-email" } : { label: "Finish setting up", path: "/setup-account" },
       });
     });
   } catch (err) {

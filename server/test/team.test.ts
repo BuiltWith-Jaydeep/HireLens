@@ -178,7 +178,7 @@ describe("create a recruiter", () => {
     expect(row.passwordHash).toMatch(/^\$2[aby]\$/);
     expect(row.tempPasswordIssuedAt).not.toBeNull();
     const [mail] = await mailsTo(body.email, "recruiter-invited");
-    expect(mail!.text).toMatch(/Ask them for your temporary password/);
+    expect(mail!.text).toMatch(/temporary password in person/);
     const written = JSON.stringify([
       await prisma.emailLog.findMany({ where: { to: body.email } }),
       await audits("recruiter.created", user.id),

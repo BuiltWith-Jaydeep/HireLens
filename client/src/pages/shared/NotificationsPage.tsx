@@ -28,6 +28,7 @@ import { timeAgo } from "../../lib/utils/format";
 import type { AppNotification } from "@shared/types";
 import { NOTIFICATION_KIND_LABEL } from "@shared/types";
 import { cn } from "../../lib/utils";
+import { EmailUpdatesSwitch } from "../../components/shared/EmailUpdatesSwitch";
 
 export default function NotificationsPage() {
   const user = useSessionStore((s) => s.user);
@@ -110,6 +111,8 @@ export default function NotificationsPage() {
           </ul>
         )}
       </StateWrapper>
+
+      {user?.role === "recruiter" && <EmailUpdatesSwitch />}
     </div>
   );
 }

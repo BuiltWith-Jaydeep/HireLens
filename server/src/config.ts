@@ -33,6 +33,8 @@ const schema = z.object({
   // Vercel Preview has no CLIENT_URL — it falls back to the deployment's own URL.
   CLIENT_URL: z.url().optional(),
   VERCEL_URL: z.string().min(1).optional(),
+  // Vercel sets it to the project's production domain (no scheme) on every deployment.
+  VERCEL_PROJECT_PRODUCTION_URL: z.string().min(1).optional(),
   // Set by Vercel on every deployment (NODE_ENV is deliberately not set there).
   VERCEL: z.string().optional(),
   JWT_SECRET: z.string().min(32, "must be at least 32 characters"),
@@ -66,12 +68,40 @@ const schema = z.object({
   EMAIL_FROM: z.string().trim().optional(),
   SMTP_USER: z.string().trim().optional(),
   SMTP_PASS: z.string().trim().optional(),
+  // More Gmail senders (B15), "address:app-password" separated by commas. Used
+  // after SMTP_USER: when a send fails, and when its share of the day is used.
+  SMTP_BACKUPS: z
+    .string()
+    .trim()
+    .optional()
+    .refine(
+      (v) => !v || v.split(",").every((pair) => /^[^\s:@,]+@[^\s:@,]+:[^\s:,]+$/.test(pair.trim())),
+      "must look like a@gmail.com:apppassword,b@gmail.com:apppassword"
+    ),
   RESEND_API_KEY: z.string().trim().optional(),
+  // Where an email's pictures are loaded from (B15): a public folder holding the
+  // files of src/lib/email/heroes/. Empty = they travel inside the email, which
+  // Gmail lists as attached files under the subject.
+  EMAIL_ASSETS_URL: z
+    .string()
+    .trim()
+    .transform((v) => v || undefined)
+    .pipe(z.string().url().startsWith("https://").optional())
+    .optional(),
+  // The address a reader can write to, shown in every email's footer (B15).
+  SUPPORT_EMAIL: z.string().trim().email().default("support@hirelens.app"),
   // Cloudflare Turnstile (B7: signups and "send code"). Never checked in tests.
   // Empty = every check fails, so a forgotten secret can't switch the CAPTCHA off.
   TURNSTILE_SECRET_KEY: z.string().trim().optional(),
   // Protects /api/internal/sweep. Empty = the route refuses everyone.
   CRON_SECRET: z.string().trim().optional(),
+  // Encrypts the AI keys the super-admin adds from the app (B15b). Empty = keys
+  // can't be added there. Changing it makes the stored keys unreadable.
+  KEYS_SECRET: z
+    .string()
+    .trim()
+    .refine((v) => v === "" || v.length >= 32, "must be at least 32 characters")
+    .optional(),
   // AI (B13). GEMINI_API_KEYS is a pool, tried left to right; GEMINI_API_KEY
   // (single) joins it at the end. No key at all = nothing is scored.
   GEMINI_API_KEYS: z.string().trim().optional(),
@@ -118,12 +148,23 @@ export interface Config {
     from: string;
     smtpUser: string;
     smtpPass: string;
+    /** Every Gmail account that may send, in the order to try (SMTP_USER first). */
+    senders: { user: string; pass: string }[];
     resendApiKey: string;
+    /** Where the links in an email lead: CLIENT_URL, else the live site's own
+     *  domain on Vercel (never a one-off deployment address), else localhost. */
+    linkBase: string;
+    /** Public folder of the email pictures, no trailing slash; null = sent inside the email. */
+    assetsUrl: string | null;
+    /** Shown in the footer of every email. */
+    support: string;
   };
   /** null = every Turnstile check fails. */
   turnstileSecret: string | null;
   /** null = the sweep route refuses everyone. */
   cronSecret: string | null;
+  /** null = AI keys can't be added from the app. */
+  keysSecret: string | null;
   ai: {
     /** The key pool, in the order to try: every Gemini key, then the backup's.
      *  A key is never logged, and is sent only to its own provider. */
@@ -195,10 +236,29 @@ export function loadConfig(env: Env): Config {
       from: e.EMAIL_FROM || "HireLens <no-reply@hirelens.app>",
       smtpUser: e.SMTP_USER ?? "",
       smtpPass: e.SMTP_PASS ?? "",
+      senders: [
+        ...(e.SMTP_USER && e.SMTP_PASS ? [{ user: e.SMTP_USER, pass: e.SMTP_PASS }] : []),
+        ...(e.SMTP_BACKUPS ?? "")
+          .split(",")
+          .map((pair) => pair.trim())
+          .filter(Boolean)
+          .map((pair) => ({ user: pair.slice(0, pair.indexOf(":")), pass: pair.slice(pair.indexOf(":") + 1) })),
+      ],
       resendApiKey: e.RESEND_API_KEY ?? "",
+      linkBase: (
+        e.CLIENT_URL ??
+        (e.VERCEL_PROJECT_PRODUCTION_URL
+          ? `https://${e.VERCEL_PROJECT_PRODUCTION_URL}`
+          : e.VERCEL_URL
+            ? `https://${e.VERCEL_URL}`
+            : "http://localhost:5173")
+      ).replace(/\/+$/, ""),
+      assetsUrl: e.EMAIL_ASSETS_URL ? e.EMAIL_ASSETS_URL.replace(/\/+$/, "") : null,
+      support: e.SUPPORT_EMAIL,
     },
     turnstileSecret: e.TURNSTILE_SECRET_KEY || null,
     cronSecret: e.CRON_SECRET || null,
+    keysSecret: e.KEYS_SECRET || null,
     ai: {
       keys: [
         ...keyList(e.GEMINI_API_KEYS, e.GEMINI_API_KEY).map((key) => ({ provider: "gemini" as const, key })),

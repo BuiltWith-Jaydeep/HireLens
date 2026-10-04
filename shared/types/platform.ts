@@ -41,6 +41,10 @@ export type AuditAction =
   | "template.updated"
   | "template.deleted"
   | "settings.updated"
+  | "aikey.added"
+  | "aikey.removed"
+  | "aikey.switched"
+  | "email.account-switched"
   | "superadmin.login"
   | "superadmin.login-failed"
   | "superadmin.gate-locked";
@@ -76,7 +80,26 @@ export type EmailKind =
   | "account-disabled"
   | "password-reset"
   | "company-disabled"
-  | "company-change-decided";
+  | "company-change-decided"
+  // B15: a candidate's welcome and the hiring events.
+  | "welcome"
+  | "application-received"
+  | "application-selected"
+  | "close-requested"
+  | "capacity-reached"
+  | "job-closed"
+  // To the super-admin: the weekly check found too few working keys or accounts.
+  | "health-report";
+
+/** The event emails a person can switch off (B15). Codes, the welcome and
+ *  account notices always go. */
+export const EVENT_EMAIL_KINDS = [
+  "application-received",
+  "application-selected",
+  "close-requested",
+  "capacity-reached",
+  "job-closed",
+] as const satisfies readonly EmailKind[];
 
 /** Every email the platform sends. Mock: shown in the Dev inbox. Backend:
  *  the EmailLog table, sent through Gmail SMTP / Resend. */
@@ -152,13 +175,31 @@ export interface AiUsage {
   byFeature: Record<AiFeature, number>;
   /** The last 7 India days, oldest first. */
   history: { day: string; label: string; calls: number; failures: number }[];
-  /** One row per configured key, in the order they are tried. */
-  keys: { position: number; provider: AiProvider; state: "working" | "resting"; until: string | null }[];
+  /** One row per key, in the order they are tried; a key that is switched off comes last. */
+  keys: AiKeyInfo[];
+  /** False when the server has no KEYS_SECRET: keys can't be added from the app. */
+  canAddKeys: boolean;
   /** Scores the nightly retry still has to fill in. */
   waiting: { resumes: number; applications: number };
   settings: AiSettings;
   /** Search by meaning (B13b): its own model, budget and counters. */
   search: AiSearchUsage;
+}
+
+/** One AI key as the super-admin sees it — its last 4 characters at most. */
+export interface AiKeyInfo {
+  /** A fingerprint of the key (not the key). */
+  id: string;
+  position: number;
+  provider: AiProvider;
+  /** "env" = set in the server's environment; "app" = added from this screen. */
+  source: "env" | "app";
+  last4: string;
+  state: "working" | "resting" | "off";
+  until: string | null;
+  /** Requests this key answered or refused today (India day). */
+  calls: number;
+  failures: number;
 }
 
 export type AiSettings = Pick<PlatformSettings, "aiDailyCalls" | "aiResumeFilesPerDay">;
@@ -181,6 +222,59 @@ export interface AiSearchUsage {
 }
 
 export type AiSearchSettings = Pick<PlatformSettings, "aiDailyEmbeds" | "aiSearchesPerHour">;
+
+// ------------------------------------------------------------ email use ---
+
+/** The super-admin's email screen: counts, sending accounts and the reason an
+ *  email failed — never a recipient, a subject or a text. */
+export interface EmailUsage {
+  /** "log" = emails are only recorded, nothing leaves the server. */
+  mode: "send" | "log";
+  provider: "gmail" | "resend";
+  /** What one account may send in 24 hours, per kind of email. */
+  budgets: { event: number; notice: number; code: number };
+  accounts: { address: string; paused: boolean; sent: number; failed: number; sentWeek: number }[];
+  /** The last 24 hours. `waiting` will be tried again; `lost` won't. */
+  day: { sent: number; failed: number; waiting: number; lost: number; logged: number };
+  byKind: { kind: string; sent: number; failed: number }[];
+  /** The last 7 India days, oldest first. */
+  history: { day: string; label: string; sent: number; failed: number }[];
+  /** The newest emails that were not delivered. */
+  failures: {
+    id: string;
+    kind: string;
+    createdAt: string;
+    sender: string | null;
+    tries: number;
+    error: string;
+    /** waiting = will be tried again · lost = given up · sent = a later try worked. */
+    state: "waiting" | "lost";
+  }[];
+  maxTries: number;
+}
+
+// ---------------------------------------------------------- health check ---
+
+/** working · used-up (its quota; comes back by itself) · broken (refused: needs a person). */
+export type HealthState = "working" | "used-up" | "broken";
+
+export interface HealthReport {
+  ranAt: string;
+  /** "auto" = the weekly run; "manual" = the button. */
+  by: "auto" | "manual";
+  ai: { id: string; provider: AiProvider; source: "env" | "app"; last4: string; state: HealthState | "off"; detail: string; ms: number }[];
+  mail: { address: string; state: "working" | "broken" | "paused"; detail: string }[];
+  /** Half or fewer of the Gemini keys / mail accounts are working. */
+  shortage: { ai: boolean; mail: boolean };
+  /** The report was also emailed (the weekly run with a shortage only). */
+  emailed: boolean;
+}
+
+export interface HealthStatus {
+  report: HealthReport | null;
+  /** When the next weekly run is due (it runs with the daily sweep). */
+  nextAutoAt: string | null;
+}
 
 /** Word lists used by company matching (lib/company). Each is a table the
  *  super-admin can extend without a code change. */

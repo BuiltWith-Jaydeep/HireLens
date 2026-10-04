@@ -204,7 +204,7 @@ describe("recruiter requests — reviewed by THAT company's admin", () => {
     expect((await noticesOf("u-rec-7"))[0]).toMatchObject({ kind: "account", href: "/recruiter", read: false });
     const [mail] = await mailsTo("nikhil@hirelens.com", "request-approved");
     expect(mail!.subject).toContain("HireLens Labs");
-    expect(mail!.text).toContain("Neha Kapoor approved your request");
+    expect(mail!.text).toContain("admin approved your request");
     const [row] = await audits("recruiter.approved", "u-rec-7");
     expect(row).toMatchObject({ actorId: "u-admin-1", companyId: "co-1", actorRole: "admin" });
 
@@ -229,7 +229,7 @@ describe("recruiter requests — reviewed by THAT company's admin", () => {
     expect((await prisma.user.findUnique({ where: { id: "u-rec-8" } }))!.status).toBe("rejected");
 
     const [mail] = await mailsTo("amit.verma.hiring@gmail.com", "request-rejected");
-    expect(mail!.text).toContain(`Reason: ${reason}`);
+    expect(mail!.text).toContain(reason);
     expect(mail!.text).toContain("apply again after 24 hours");
     expect((await audits("recruiter.rejected", "u-rec-8"))[0]!.summary).toContain(reason);
     // A rejected person can't log in, so there is nobody to notify in the app.
@@ -464,7 +464,7 @@ describe("name / website / LinkedIn change — asked by the admin, decided by Hi
     expect((await prisma.company.findUnique({ where: { id: "co-2" } }))!.website).toBe("https://threadline.in");
     expect((await prisma.user.findUnique({ where: { id: "u-admin-2" } }))!.status).toBe("active");
     expect((await noticesOf("u-admin-2"))[0]!.message).toBe("HireLens did not approve your company details change. Reason: The new website isn't live yet.");
-    expect((await mailsTo("ritu@threadline.in", "company-change-decided")).at(-1)!.text).toContain("Reason: The new website isn't live yet.");
+    expect((await mailsTo("ritu@threadline.in", "company-change-decided")).at(-1)!.text).toContain("The new website isn't live yet.");
     expect((await audits("company.change-rejected", requestId)).length).toBe(1);
 
     expect((await post("/api/admin/company/change-requests", ritu, { website: "https://threadline-clothing.example" })).status).toBe(201);
@@ -560,7 +560,7 @@ describe("company registrations — reviewed by the super-admin", () => {
     const login = await postLogin(app, "sunrisetutors@gmail.com", DEMO_PASSWORD);
     expect(login.body.error.code).toBe("request-rejected");
     expect(login.body.error.message).toContain("We couldn't confirm the company exists.");
-    expect((await mailsTo("sunrisetutors@gmail.com", "request-rejected"))[0]!.text).toContain("Reason: We couldn't confirm the company exists.");
+    expect((await mailsTo("sunrisetutors@gmail.com", "request-rejected"))[0]!.text).toContain("We couldn't confirm the company exists.");
     expect((await audits("company.rejected", "co-5")).length).toBe(1);
 
     for (const { req, user } of [verified, unverified]) {
@@ -661,7 +661,7 @@ describe("companies and platform counts", () => {
     expect((await prisma.user.findUnique({ where: { id: waiting.user.id } }))!.deletedAt).toBeTruthy();
     expect((await mailsTo(waiting.user.email, "request-expired"))[0]!.text).toContain("so your request to join it was closed");
     const [mail] = await mailsTo("farida@brewandbloom.in", "company-disabled");
-    expect(mail!.text).toContain("Reason: Candidates reported fee requests.");
+    expect(mail!.text).toContain("Candidates reported fee requests.");
     expect((await audits("company.disabled", "co-3")).length).toBe(1);
 
     // Disabling it again changes nothing (no second email, no second audit row).

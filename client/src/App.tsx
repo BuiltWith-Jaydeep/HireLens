@@ -11,6 +11,7 @@ import SetupAccountPage from "./pages/SetupAccountPage";
 import TermsPage from "./pages/legal/TermsPage";
 import PrivacyPage from "./pages/legal/PrivacyPage";
 import NotFoundPage from "./pages/NotFoundPage";
+import EmailViewPage from "./pages/public/EmailViewPage";
 
 // --- HireLens app (frontend phase) -----------------------------------------
 // Everything below the existing landing/auth routes. The app pages live behind
@@ -63,6 +64,8 @@ import SuperDashboard from "./pages/super/SuperDashboard";
 import SuperRequests from "./pages/super/SuperRequests";
 import SuperCompanies from "./pages/super/SuperCompanies";
 import SuperAiUsage from "./pages/super/SuperAiUsage";
+import SuperEmail from "./pages/super/SuperEmail";
+import SuperHealth from "./pages/super/SuperHealth";
 import SuperIndustries from "./pages/super/SuperIndustries";
 import SuperTemplates from "./pages/super/SuperTemplates";
 
@@ -100,6 +103,7 @@ export default function App() {
         <Route element={<PublicAppLayout />}>
           <Route path="/jobs" element={<PublicJobList />} />
           <Route path="/jobs/:id" element={<JobDetail />} />
+          <Route path="/email/:token" element={<EmailViewPage />} />
           <Route path="/terms" element={<TermsPage />} />
           <Route path="/privacy" element={<PrivacyPage />} />
         </Route>
@@ -180,6 +184,8 @@ export default function App() {
           <Route path="/super/companies" element={<SuperCompanies />} />
           <Route path="/super/industries" element={<SuperIndustries />} />
           <Route path="/super/ai" element={<SuperAiUsage />} />
+          <Route path="/super/email" element={<SuperEmail />} />
+          <Route path="/super/health" element={<SuperHealth />} />
           <Route path="/super/templates" element={<SuperTemplates />} />
           <Route path="/super/audit" element={<AuditLogPage />} />
           <Route path="/super/notifications" element={<NotificationsPage />} />

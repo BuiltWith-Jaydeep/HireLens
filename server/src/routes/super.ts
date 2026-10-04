@@ -4,20 +4,27 @@
 // Route table: docs/signup-and-approval-flow.md §16.
 import { Router, type Request, type Response } from "express";
 import {
+  aiKeyAddSchema,
+  aiKeySwitchSchema,
   aiSettingsSchema,
   companyStatusSchema,
   idParamSchema,
   industryCreateSchema,
   industryUpdateSchema,
+  mailAccountSchema,
   rejectSchema,
+  type AiKeyAddBody,
   type AiSettingsBody,
+  type MailAccountBody,
   type CompanyStatusBody,
   type IndustryUpdateBody,
 } from "@shared/validation/platform.js";
 import { actorOf, requireSuperAdmin } from "../middleware/requireAuth.js";
 import { validate } from "../middleware/validate.js";
 import { aiSearchSettingsSchema, type AiSearchSettingsBody } from "@shared/validation/search.js";
-import { getAiUsage, updateAiSearchSettings, updateAiSettings } from "../services/aiUsage.js";
+import { addAiKey, getAiUsage, removeAiKey, switchAiKey, updateAiSearchSettings, updateAiSettings } from "../services/aiUsage.js";
+import { getEmailUsage, retryEmailsNow, setMailAccountPaused } from "../services/emailUsage.js";
+import { getHealthStatus, runHealthCheckNow } from "../services/health.js";
 import {
   addIndustry,
   approveCompanyRequest,
@@ -103,4 +110,47 @@ superRouter.patch("/ai/settings", validate({ body: aiSettingsSchema }), async (r
 // The two limits of search by meaning (B13b) — their own budget, never scoring's.
 superRouter.patch("/ai/search-settings", validate({ body: aiSearchSettingsSchema }), async (req: Request, res: Response) => {
   res.json(await updateAiSearchSettings(actorOf(res), req.body as AiSearchSettingsBody));
+});
+
+// The keys themselves (B15b). A key comes in once, in the body of the POST, and
+// is never sent back: every answer is the usage screen again.
+superRouter.post("/ai/keys", validate({ body: aiKeyAddSchema }), async (req: Request, res: Response) => {
+  res.status(201).json(await addAiKey(actorOf(res), req.body as AiKeyAddBody));
+});
+
+superRouter.patch(
+  "/ai/keys/:id",
+  validate({ params: idParamSchema, body: aiKeySwitchSchema }),
+  async (req: Request, res: Response) => {
+    res.json(await switchAiKey(actorOf(res), idOf(req), (req.body as { disabled: boolean }).disabled));
+  }
+);
+
+superRouter.delete("/ai/keys/:id", validate({ params: idParamSchema }), async (req: Request, res: Response) => {
+  res.json(await removeAiKey(actorOf(res), idOf(req)));
+});
+
+// -------------------------------------------------------------- email use ---
+// Counts, sending accounts and error reasons — never a recipient, a subject or a text.
+
+superRouter.get("/email", async (_req: Request, res: Response) => {
+  res.json(await getEmailUsage());
+});
+
+superRouter.patch("/email/accounts", validate({ body: mailAccountSchema }), async (req: Request, res: Response) => {
+  res.json(await setMailAccountPaused(actorOf(res), req.body as MailAccountBody));
+});
+
+superRouter.post("/email/retry", async (_req: Request, res: Response) => {
+  res.json(await retryEmailsNow());
+});
+
+// ----------------------------------------------------------- health check ---
+
+superRouter.get("/health", async (_req: Request, res: Response) => {
+  res.json(await getHealthStatus());
+});
+
+superRouter.post("/health/run", async (_req: Request, res: Response) => {
+  res.json(await runHealthCheckNow());
 });

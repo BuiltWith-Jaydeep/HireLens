@@ -2,12 +2,14 @@
 // the candidate's profile and resume (B6).
 import { Router, type Request, type Response } from "express";
 import { profileInputSchema, type ProfileInputValues } from "@shared/validation/formSchemas.js";
+import { emailUpdatesSchema } from "@shared/validation/platform.js";
 import { uploadKeySchema } from "@shared/validation/upload.js";
 import { HttpError } from "../lib/errors.js";
 import { sessionFromRequest } from "../lib/session.js";
 import { actorOf, requireRole } from "../middleware/requireAuth.js";
 import { validate } from "../middleware/validate.js";
 import { accountStatus } from "../services/accountStatus.js";
+import { getEmailUpdates, setEmailUpdates } from "../services/eventEmails.js";
 import { getProfile, rescoreResume, setResume, updateProfile } from "../services/profile.js";
 import { recommendedJobs } from "../services/search.js";
 
@@ -18,6 +20,18 @@ meRouter.get("/account-status", async (req, res) => {
   const status = claims ? await accountStatus(claims) : null;
   if (!status) throw new HttpError(401, "Please sign in to continue.", "Sign in and try again.");
   res.json({ status });
+});
+
+// "Email me about updates" (B15) — always the caller's own switch. The
+// super-admin gets no event emails, so has no switch.
+const emailed = requireRole("candidate", "recruiter", "admin");
+
+meRouter.get("/email-updates", emailed, async (_req: Request, res: Response) => {
+  res.json(await getEmailUpdates(actorOf(res)));
+});
+
+meRouter.patch("/email-updates", emailed, validate({ body: emailUpdatesSchema }), async (req: Request, res: Response) => {
+  res.json(await setEmailUpdates(actorOf(res), (req.body as { enabled: boolean }).enabled));
 });
 
 // Only candidates have a profile and a resume.

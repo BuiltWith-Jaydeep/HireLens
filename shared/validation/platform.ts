@@ -95,6 +95,31 @@ export const aiSettingsSchema = z.object({
 });
 export type AiSettingsBody = z.infer<typeof aiSettingsSchema>;
 
+export const AI_KEYS_MAX = 40;
+
+/** POST /api/super/ai/keys — the key is checked once, stored encrypted and never sent back. */
+export const aiKeyAddSchema = z
+  .object({
+    provider: z.enum(["gemini", "groq"], { error: "Choose Gemini or Groq." }),
+    key: z
+      .string({ error: "Paste the key." })
+      .trim()
+      .min(20, "That doesn't look like a full key.")
+      .max(300, "That is too long for a key.")
+      .regex(/^[!-~]+$/, "A key has no spaces or special characters."),
+  })
+  .strict();
+export type AiKeyAddBody = z.infer<typeof aiKeyAddSchema>;
+
+/** PATCH /api/super/ai/keys/:id */
+export const aiKeySwitchSchema = z.object({ disabled: z.boolean({ error: "Choose on or off." }) }).strict();
+
+/** PATCH /api/super/email/accounts — pause or resume one sending account. */
+export const mailAccountSchema = z
+  .object({ address: z.string().trim().toLowerCase().min(3).max(254), paused: z.boolean({ error: "Choose paused or sending." }) })
+  .strict();
+export type MailAccountBody = z.infer<typeof mailAccountSchema>;
+
 // ------------------------------------------------------------- templates ---
 
 export const TEMPLATE_NAME_MAX = 40;
@@ -161,6 +186,9 @@ export const recruiterInputSchema = z.object({
 export type RecruiterInputBody = z.infer<typeof recruiterInputSchema>;
 
 /** PATCH /api/admin/users/:id/status */
+/** PATCH /api/me/email-updates (B15). */
+export const emailUpdatesSchema = z.object({ enabled: z.boolean() }).strict();
+
 export const userStatusSchema = z.object({
   status: z.enum(["active", "disabled"], { error: "Choose active or disabled." }),
   reassignToId: z.string().min(1).max(100).optional(),

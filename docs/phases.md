@@ -1761,6 +1761,125 @@ scores or evaluations; a failed send leaves the notification in place.
 close → admin email.
 **Done when:** tests green. **Docs to update:** prd.md (notifications), memory.md.
 
+**As built (2026-10-04) — what later phases must know.** Owner decisions of 2026-10-04 are marked ★.
+
+- **Who is emailed** (`services/eventEmails.ts` — the only place that decides it):
+
+  | Email (`EmailKind`) | Trigger | Goes to |
+  |---|---|---|
+  | `welcome` | a candidate's email code is accepted | that candidate |
+  | `application-received` | a candidate applies | that candidate |
+  | `application-selected` | the owner moves a card into the final stage | that candidate |
+  | `close-requested` | the owner asks to close | the admin of the job's company |
+  | `capacity-reached` | confirmed reaches vacancies, once per crossing | the admin of the job's company |
+  | `job-closed` | the admin's final close | that admin and the job's owner recruiter |
+
+  ★ **No email** for a middle-stage move, a rejection, an "offer declined" mark, a stage removal or a
+  job-closed rejection (in-app only), and none to the recruiter for a new applicant, a withdrawal or a
+  declined offer.
+- **Rules.** The address is read from the database by user id inside the event's transaction — never
+  from a request. A disabled or deleted account and anyone whose switch is off gets the in-app notice
+  only. No email carries a score, the AI's words or an evaluation; the closing report holds counts
+  only (no candidate name). A failed or skipped send leaves the notice and the change in place.
+- ★ **The switch** — `User.eventEmails` (default on), `GET | PATCH /api/me/email-updates` (candidate,
+  recruiter, admin; always the caller's own). It covers the five event kinds (`EVENT_EMAIL_KINDS`);
+  codes, the welcome and account emails always go. On the candidate's profile, the admin's company
+  profile and the recruiter's Notifications page (`components/shared/EmailUpdatesSwitch.tsx`).
+- ★ **Every email was redesigned** ("light glass"): `lib/email/layout.ts` replaces
+  `lib/emailTemplate.ts` — a look per kind, an accent per reader's role, tables + inline styles, a VML
+  button for Outlook, dark-mode overrides, a plain-text part (`renderEmailText`, which is also what
+  `EmailLog.text` stores), under 90 KB. The 12 older kinds got the new wording too, and every
+  `sendEmail` call names its `audience`.
+- **Pictures.** A hero GIF per family × role (13) plus the logo as PNG in `lib/email/heroes/`, drawn
+  as SVG and encoded by sharp in `scripts/emailHeroes.ts` (`bun run email:heroes`): frame 1 and the
+  last frame are the complete picture, two plays, no words inside. They travel **inside** the email
+  (inline `cid:`), and Gmail's inbox list shows them as attached files under the subject — whatever
+  their headers say (tried: inline disposition, no file name → "noname"). ★ The owner accepted this
+  until B19 (a public Backblaze bucket needs a payment). **B19:** put the 15 files of
+  `lib/email/heroes/` on the live site and set `EMAIL_ASSETS_URL` to that folder — the emails then
+  load them from there and attach nothing. `bun run email:preview` writes every sample to
+  `server/email-preview/`; `bun scripts/emailSendSamples.ts <address> [--only=n]` sends them.
+- ★ **Sender pool** — `SMTP_BACKUPS` (`address:app-password`, comma-separated) after `SMTP_USER`: the
+  next account is tried when a send fails, and takes over when the first one's share of the day is
+  used. ★ **Daily tiers, per account:** events stop at 300, account notices at 400, codes at 480.
+  Delivery is one email at a time on one connection per account.
+- ★ **Local dev:** an event email is really sent only to the project Gmail and its plus-aliases;
+  to any other address it is stored as `logged`. Signup and account emails are not held back.
+- ★ **Links** use `config.email.linkBase`: `CLIENT_URL`, else Vercel's production domain
+  (`VERCEL_PROJECT_PRODUCTION_URL`), else the deployment address, else localhost. On a developer's
+  machine they point at localhost on purpose. A test checks every link against the routes in `App.tsx`.
+- ★ **View in browser** — only `capacity-reached` and `job-closed`: `lib/emailView.ts` signs the
+  job title and the counts (no person's name) into the link, good for **24 hours**;
+  `GET /api/email-view/:token` (public) answers what the link carries or `404`;
+  `pages/public/EmailViewPage.tsx` at `/email/:token`. The signature is not a session.
+- ★ **Footer address** — `SUPPORT_EMAIL`.
+- **Schema:** migration `20261004200000_b15_event_emails` (hand-written, deployed to dev + test):
+  `User.eventEmails`. `EmailLog.kind` is text, so the new kinds needed no enum change.
+- **Tests:** server `eventEmails.test.ts` (15); client `EmailUpdatesSwitch.test.tsx` (5).
+- **Not done here, told to the owner:** a skipped email is not retried; `EmailLog` doesn't record
+  which account sent; the pictures must be reachable by the Vercel function at B19 (they are read from
+  disk); Gmail forbids using several accounts to pass its sending limit.
+
+---
+
+## Phase B15b — Email reliability, the health check, AI keys from the app · M
+
+**Goal:** no sending account carries the day alone, a failed email is tried again, and the
+super-admin sees and manages the mail accounts and the AI keys without touching the server.
+**Depends on:** B13, B15. Built 2026-10-04 in its own chat; owner decisions of that day are marked ★.
+
+**As built — what later phases must know.**
+
+- ★ **The sending accounts take turns** (`lib/email.ts → sendOrder`): each email leaves from the
+  account that sent the fewest in the last 24 hours (counted from `EmailLog.sender`); a failed send
+  tries the next one. The 300 / 400 / 480 tiers are unchanged (per account, so × the accounts that are
+  not paused); one account never passes 480. The super-admin can **pause** an account
+  (`PlatformSetting` row `mailPaused`).
+- ★ **Retry** — a failed, skipped or left-behind (`queued` for 10 minutes) email is tried again: with
+  the next delivery run of any server (5 at a time), by the daily sweep (100), or by "Retry now"
+  (skips the waits). At most `EMAIL_MAX_TRIES` = 3 tries (the 2nd after 5 minutes, the 3rd after an
+  hour), never once the email is 24 hours old. `EmailLog.payload` holds what is needed to send again
+  and is cleared when it is sent or too old. **A code is never retried** (no payload — it expires in
+  10 minutes). A row is **claimed in the database before every send** (`updateMany` on its status,
+  tries and `triedAt`), so two servers can't send one email twice.
+- ★ **The super-admin is told per email**: one `platform` notice when an email first fails and one
+  when it is given up. The notice and `EmailLog.error` hide any address a mail server's error names.
+- **Email usage — `/super/email`** (`services/emailUsage.ts`, `GET /api/super/email`,
+  `PATCH /api/super/email/accounts`, `POST /api/super/email/retry`): per-account counts, 7 days,
+  counts per kind, the newest 50 failures (kind, time, account, tries, reason). ★ **Never a
+  recipient, a subject or a text** — most emails go to candidates.
+- ★ **Health check — `/super/health`** (`services/health.ts`, `GET /api/super/health`,
+  `POST /api/super/health/run`): every AI key is asked one tiny question, every Gmail account is
+  logged in to without sending (`verify()`). States: working · used up (429 — comes back by itself)
+  · broken (refused). It runs **once a week** with the daily sweep (`sweepHealth`) and from the
+  button (once a minute at most). **Every run leaves a notice; an email (`health-report`) goes out
+  only from the weekly run and only on a shortage: half or fewer of the Gemini keys, or of the mail
+  accounts, are working** — one broken key among many working ones emails nobody, and the button
+  never emails. No Gemini key at all counts as a shortage; Groq alone never does; a key that is
+  switched off and a paused account are not counted. The last report is the `PlatformSetting` row
+  `healthReport`; the last weekly run is `healthAutoAt`.
+- ★ **AI keys from the app** (`lib/aiKeys.ts`, `lib/secretBox.ts`, `services/aiUsage.ts`,
+  `POST | PATCH | DELETE /api/super/ai/keys[/:id]`): a key added on `/super/ai` is asked once, then
+  stored in the new **`AiKey`** table sealed with AES-256-GCM under **`KEYS_SECRET`**. The pool is
+  the environment's keys plus these (Gemini first, then Groq), re-read every 30 s per server. A key
+  is **never sent back, logged or audited** — the screen and the audit row get its last 4 characters;
+  its id is a fingerprint. Any key can be switched off; only an app key can be removed (an
+  environment key is removed in the environment). The app cannot write `.env` or Vercel's
+  environment, and **dev and production are different databases** — a key is added on each.
+  Without `KEYS_SECRET` the form is replaced by a note. Each key now has its own "asked today /
+  not answered" counters.
+- **Schema:** migration `20261004210000_b15b_email_health_keys` (hand-written, deployed to dev +
+  test): `EmailLog.sender / tries / triedAt / payload` + an index on `(status, createdAt)`; table
+  `AiKey` (29 tables); `NotificationKind` gets `platform`. New `EmailKind` `health-report`; new audit
+  actions `aikey.added / removed / switched`, `email.account-switched`.
+- **Tests:** server `emailHealthKeys.test.ts` (9); client `SuperAiUsage.test.tsx` (+1), two smoke
+  cases. `setAiTransport(fake, null)` / `setEmbedTransport(fake, null)` use the live pool; tests blank
+  the developer's AI keys (`helpers/env.ts`).
+- **Not done here, told to the owner:** nothing calls the sweep on a schedule until B19, so the weekly
+  check and the daily retry run only when the sweep is started by hand (the "soon" retry and both
+  buttons work now); Gmail accounts can be paused but not added from the app; `KEYS_SECRET` must be
+  set on Vercel at B19 and never changed afterwards.
+
 ---
 
 ## Phase B16 — Retire the in-app mock · M
@@ -1871,7 +1990,8 @@ HowMuchDone (demo logins gone), rules.md, architecture.md (the logo exception to
    `SUPERADMIN_EMAIL`/`SUPERADMIN_NAME`, industries, templates, settings, lookups — no demo data).
 2. Vercel: change Root Directory so `api/` is included; env vars per env-setup.md §6 **plus**
    `SUPERADMIN_PASSPHRASE_HASH`, `SUPERADMIN_EMAIL`, `SUPERADMIN_NAME`, `CRON_SECRET`,
-   `VITE_SUPPORT_EMAIL`; `VITE_SUPERADMIN_PASSPHRASE_SHA256` must not exist. Function region `sin1`;
+   `VITE_SUPPORT_EMAIL`, `KEYS_SECRET` (B15b — its own value, never changed afterwards);
+   `VITE_SUPERADMIN_PASSPHRASE_SHA256` must not exist. Function region `sin1`;
    the cron for the sweep.
 3. B2 CORS for the Vercel domains; Turnstile hostnames; Gmail sender name.
 4. **Normal URLs** (decided 2026-10-04 — Google ignores everything after `#`, so with the hash router
@@ -1962,7 +2082,8 @@ codes, approvals + flags, hidden gate and why the passphrase is only a server-si
 - [x] B13a Ctrl+K command palette (pages, actions incl. the page's own, jobs, Recent wiped at sign-out) — 2026-10-04
 - [x] B13b search by meaning (Kanban box, Find candidates, public board, Recommended for you, Similar roles; its own embedding budget) — 2026-10-04
 - [x] B14 exams + OCR (results on the server, PDFs really read, files kept until the job closes, import history with Remove) — 2026-10-04
-- [ ] B15 event emails
+- [x] B15 event emails
+- [x] B15b email reliability (accounts take turns, retry, `/super/email`), the weekly health check (`/super/health`), AI keys added from the app — 2026-10-04
 
 **Finish (B16–B20)**
 - [ ] B16 in-app mock retired (test-only fake server)
@@ -1989,7 +2110,7 @@ The UML set in `Resources/UML` (use case, activity, sequence and class diagrams,
 | 8 | Guest diagram: no public recruiter signup; admin creates recruiters | **Company-aware recruiter signup** *and* admin creation: a signup is matched to an active or pending company (website → name → LinkedIn page; no match = refused), verified by an email code and approved by **that company's admin**, with impersonation flags; an admin-created recruiter verifies their email and sets their own password at first login | Companies bring their own team; the admin stays in control |
 | 9 | Email verification before login; no demo accounts | **Email verification built** (6-digit code, 10 min, 5 tries, resend after 60 s) for every account; the code arrives by real email since B7 (Gmail SMTP; at most 5 codes an hour to one inbox). **No demo logins:** the 1-click buttons and the role switcher were removed when login moved to the server (B5) — the dev database's demo accounts log in by typing their password; never one for the super-admin | S1 — stops email squatting |
 | 10 | Save Job, Schedule Interview, Email Candidate, Export, Change Password, Delete Account | Not built yet (Change Password planned in B17) | Out of this phase's scope |
-| 11 | Notifications in-app only | In-app everywhere; signup emails are real since B7 (Gmail SMTP, branded HTML); approval, rejection and company-disabled emails since B8; event emails in B15 | Approvals need email: the applicant can't log in yet |
+| 11 | Notifications in-app only | In-app everywhere; signup emails are real since B7 (Gmail SMTP, branded HTML); approval, rejection and company-disabled emails since B8; hiring-event emails since B15 (a candidate's receipt and selection, close requested, capacity reached, the closing report) | Approvals need email: the applicant can't log in yet |
 | 12 | No exams and no result import | **Exam stage type** with per-stage config; Excel/CSV import with mapping, matching (ID → email → name), preview and confirm; attempts kept; nothing auto-moves. Since B14 results are stored on the server and a PDF is really read (its own text, OCR for a scan) | Campus/exam hiring |
 | 13 | Delete recruiter reassigns active jobs; disable not modelled | Disabling **or** deleting a recruiter is blocked until every non-closed job (published, closing **and draft**) is reassigned to another **active recruiter of the same company** | Nothing is left with someone who can't log in |
 | 14 | One organisation; one seeded admin | **Multi-company platform** for companies of any field: each company has exactly one admin (CEO/owner) who registers it publicly (`/signup/company`, one company per website); every admin read/write is scoped to their company; candidates are global | HireLens serves many companies |

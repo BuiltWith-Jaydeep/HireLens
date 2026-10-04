@@ -193,6 +193,8 @@ enum NotificationKind {
   job_reassigned        @map("job-reassigned")
   access_requested      @map("access-requested")
   account
+  /// To the super-admin: an email that failed, a health check's result.
+  platform
 }
 
 // ======================================================= people & tenants ===
@@ -220,6 +222,9 @@ model User {
   /// Bumped on disable, delete, password reset or company disable → every
   /// session issued before is refused (B5).
   tokenVersion    Int        @default(0)
+  /// "Email me about updates" (B15): false = the hiring-event emails are not
+  /// sent to this person. Codes and account emails always go.
+  eventEmails     Boolean    @default(true)
   deletedAt       DateTime?  @db.Timestamptz(3)
   createdAt       DateTime   @default(now()) @db.Timestamptz(3)
   updatedAt       DateTime   @updatedAt @db.Timestamptz(3)
@@ -781,9 +786,32 @@ model EmailLog {
   error     String?
   createdAt DateTime    @default(now()) @db.Timestamptz(3)
   sentAt    DateTime?   @db.Timestamptz(3)
+  /// The account that sent it, or the last one that tried.
+  sender    String?
+  /// Delivery attempts so far; a failed email is tried again up to EMAIL_MAX_TRIES.
+  tries     Int         @default(0)
+  triedAt   DateTime?   @db.Timestamptz(3)
+  /// What is needed to send it again. Null for a code (never re-sent), for an
+  /// email that was only logged, and once it is sent or too old.
+  payload   Json?
 
   @@index([to, createdAt])
   @@index([createdAt])
+  @@index([status, createdAt])
+}
+
+/// An AI key the super-admin added from the app (`secret` = the key, encrypted
+/// with KEYS_SECRET), or the off-switch of a key that lives in the server's
+/// environment (`secret` null). The id is a fingerprint of the key; the key
+/// itself never leaves the server.
+/// CHECK AiKey_provider_check: a known provider.
+model AiKey {
+  fingerprint String   @id
+  provider    String
+  secret      String?
+  last4       String
+  disabled    Boolean  @default(false)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
 }
 
 // ============================================================ search (B13b) ===

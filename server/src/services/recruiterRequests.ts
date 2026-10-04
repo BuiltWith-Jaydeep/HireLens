@@ -72,9 +72,11 @@ export async function approveRecruiterRequest(actor: Actor, requestId: string): 
     await sendEmail(tx, {
       to: user.email,
       kind: "request-approved",
-      subject: `You're in — welcome to ${company.name} on HireLens`,
-      text: `Hi ${firstName(user.name)},\n\n${actor.user.name} approved your request. Log in with the email and password you signed up with.`,
-      cta: { label: "Log in", path: "/login" },
+      audience: "recruiter",
+      name: firstName(user.name),
+      subject: `You're approved — welcome to ${company.name} on HireLens`,
+      text: `${company.name}'s admin approved your request. Your recruiter account is ready: sign in with the email and password you chose at signup.`,
+      cta: { label: "Sign in", path: "/login" },
     });
     await audit(tx, actor.user, {
       companyId: company.id,
@@ -105,8 +107,12 @@ export async function rejectRecruiterRequest(actor: Actor, requestId: string, re
     await sendEmail(tx, {
       to: user.email,
       kind: "request-rejected",
-      subject: `Your request to join ${company.name} was not approved`,
-      text: `Hi ${firstName(user.name)},\n\n${company.name}'s admin did not approve your request.\nReason: ${text}\n\nYou can apply again after ${rejectCooldownHours} hours.`,
+      audience: "recruiter",
+      name: firstName(user.name),
+      subject: "An update on your HireLens request",
+      text: `${company.name}'s admin did not approve your request to join as a recruiter. You can apply again after ${rejectCooldownHours} hours.\n\nThe reason they gave:`,
+      quote: text,
+      link: { label: "Read how joining a company works", path: "/help" },
     });
     await audit(tx, actor.user, {
       companyId: company.id,

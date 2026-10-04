@@ -9,6 +9,7 @@ export * from "./applications";
 export * from "./evaluations";
 export * from "./exams";
 export * from "./notifications";
+export * from "./emailUpdates";
 export * from "./analytics";
 export * from "./users";
 export * from "./auth";

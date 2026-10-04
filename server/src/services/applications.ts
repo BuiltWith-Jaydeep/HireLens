@@ -46,6 +46,7 @@ import {
 } from "./hiring.js";
 import { AI_TIMEOUT_MS } from "../lib/ai.js";
 import { embedApplicationLater } from "./embeddings.js";
+import { emailApplicationReceived, emailSelected } from "./eventEmails.js";
 import { NO_MATCH, judgeMatch, judgeResume, refusedAsNotResume, resumeScoreData, type ResumeVerdict } from "./scoring.js";
 import { confirmedUpload, randomKeyPart, removeUpload } from "./uploads.js";
 
@@ -358,6 +359,7 @@ export async function applyToJob(actor: Actor, body: ApplyBody): Promise<ApiAppl
       });
       // UML 3.2.3: notify the candidate and the job's recruiter.
       await notify(tx, actor.id, "stage-change", `Your application for "${job.title}" was received.`, `/app/applications/${id}`, job.id);
+      await emailApplicationReceived(tx, actor.id, { id }, job, toPipeline(job.stages));
       await notify(
         tx,
         now.postedByRecruiterId,
@@ -492,6 +494,7 @@ export async function updateApplicationStage(actor: Actor, id: string, body: Mov
     );
     // UML: the company's admin is alerted whenever a candidate is hired (final stage).
     if (info.kind === "final") {
+      await emailSelected(tx, app.candidateId, { id }, job, toPipeline(job.stages));
       for (const adminId of await companyAdminIds(tx, job.companyId)) {
         await notify(
           tx,
