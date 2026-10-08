@@ -94,7 +94,7 @@ const accessRequestStatus = {
   expired: "expired",
 } as const satisfies Record<AccessRequestStatus, Db.AccessRequestStatus>;
 const matchedBy = { website: "website", name: "name", linkedin: "linkedin" } as const satisfies Record<MatchedBy, Db.MatchedBy>;
-const codePurpose = { "verify-email": "verify_email", "account-setup": "account_setup" } as const satisfies Record<CodePurpose, Db.CodePurpose>;
+const codePurpose = { "verify-email": "verify_email", "account-setup": "account_setup", "password-reset": "password_reset" } as const satisfies Record<CodePurpose, Db.CodePurpose>;
 const actorRole = {
   candidate: "candidate",
   recruiter: "recruiter",

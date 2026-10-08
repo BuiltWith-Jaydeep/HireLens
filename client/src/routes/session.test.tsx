@@ -9,7 +9,7 @@ import { Link, MemoryRouter, Route, Routes, useLocation } from "react-router-dom
 import { QueryProvider } from "../app/QueryProvider";
 import { getSession, signInWithPassword, signOutSession } from "../lib/api";
 import { SESSION_ENDED_NOTICE } from "../lib/api/http";
-import { db } from "../lib/api/store";
+import { db } from "../test/fake-server/store";
 import { useSessionStore } from "../stores/sessionStore";
 import { fakeAccountStatus } from "../test/fake-server/auth";
 import { respond } from "../test/fake-server/respond";
@@ -17,6 +17,7 @@ import { fakeSession, requireFakeSession, setFakeSession } from "../test/fake-se
 import { DEMO_USERS } from "../test/fixtures";
 import { API, server } from "../test/msw/server";
 import { renderApp } from "../test/render";
+import JobDetail from "../pages/public/JobDetail";
 import { RoleRoute } from "./RoleRoute";
 
 /** The app as index.tsx mounts it: nothing known about the session yet. */
@@ -183,5 +184,24 @@ describe("an ended session says why on the login page", () => {
     expect(useSessionStore.getState().endedNotice).toBeNull();
     useSessionStore.getState().signOut();
     expect(useSessionStore.getState().endedNotice).toBeNull();
+  });
+});
+
+describe("a public page reloaded while signed in", () => {
+  it("shows the job: restoring the session must not wipe the request the page already started", async () => {
+    const job = db.jobs.find((j) => j.status === "published")!;
+    setFakeSession(DEMO_USERS.candidate); // the cookie survives the refresh
+    useSessionStore.setState({ user: null, hydrated: false, endedNotice: null });
+    render(
+      <MemoryRouter initialEntries={[`/jobs/${job.id}`]}>
+        <QueryProvider>
+          <Routes>
+            <Route path="/jobs/:id" element={<JobDetail />} />
+          </Routes>
+        </QueryProvider>
+      </MemoryRouter>
+    );
+    expect(await screen.findByRole("heading", { name: job.title })).toBeInTheDocument();
+    expect(useSessionStore.getState().user?.id).toBe("u-cand-1");
   });
 });

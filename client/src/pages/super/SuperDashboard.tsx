@@ -2,7 +2,7 @@
 // governs companies and never browses a company's candidates or boards.
 
 import { Link } from "react-router-dom";
-import { Card, EmptyState, PageHeader, Section, SkeletonTiles, StatTile, StateWrapper } from "../../components/ui";
+import { Banner, Card, EmptyState, PageHeader, Section, SkeletonTiles, StatTile, StateWrapper } from "../../components/ui";
 import { ArrowRightIcon, BriefcaseIcon, BuildingIcon, InboxIcon, UsersIcon } from "../../components/ui/icons";
 import { usePlatformOverview } from "../../hooks/usePlatform";
 import { useSessionStore } from "../../stores/sessionStore";
@@ -31,6 +31,19 @@ export default function SuperDashboard() {
           const waiting = o.pendingCompanyRequests + o.pendingChangeRequests;
           return (
             <>
+              {o.emailUpdatesOff.length > 0 && (
+                <Banner
+                  tone="warning"
+                  action={
+                    <Link to="/super/email" className="inline-flex items-center gap-1.5 text-sm font-semibold no-underline" style={{ color: "var(--role)" }}>
+                      Open email settings <ArrowRightIcon size={15} />
+                    </Link>
+                  }
+                >
+                  {o.emailUpdatesOff.length === 2 ? "Candidate and company update emails are" : `${o.emailUpdatesOff[0] === "candidate" ? "Candidate" : "Company"} update emails are`} switched off for
+                  everyone. They stay off until you turn them back on.
+                </Banner>
+              )}
               {waiting > 0 && (
                 <Card className="flex flex-wrap items-center justify-between gap-3">
                   <p className="flex items-center gap-2 text-sm text-[var(--ink)]">

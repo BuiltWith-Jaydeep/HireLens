@@ -1,7 +1,7 @@
 // TanStack Query client + provider.
 //
-// Defaults tuned for the mock adapter: no aggressive refetching (the data is
-// local), one retry so a simulated failure surfaces quickly rather than
+// Defaults: no refetch on window focus (the screens that need fresh numbers
+// ask for it themselves), one retry so a failure shows quickly instead of
 // spinning for ages (rules.md Rule 10: show the error as soon as you can).
 
 import { useEffect, useRef, useState } from "react";
@@ -31,14 +31,19 @@ export function QueryProvider({ children }: { children: ReactNode }) {
 
   // A different signed-in user (sign out, sign in) must
   // never see the previous user's cached data.
+  //
+  // The first answer to "who is signed in?" after a page load is not a change
+  // of user: until then only public data was asked for. Clearing at that
+  // moment destroyed the requests a public page had just started, and a
+  // reloaded job page stayed on its skeleton for a signed-in user.
   const userId = useSessionStore((s) => s.user?.id ?? null);
-  const lastUserId = useRef(userId);
+  const hydrated = useSessionStore((s) => s.hydrated);
+  const lastUserId = useRef<string | null | undefined>(undefined);
   useEffect(() => {
-    if (userId !== lastUserId.current) {
-      client.clear();
-      lastUserId.current = userId;
-    }
-  }, [userId, client]);
+    if (!hydrated) return;
+    if (lastUserId.current !== undefined && userId !== lastUserId.current) client.clear();
+    lastUserId.current = userId;
+  }, [hydrated, userId, client]);
 
   // Once per page load: ask the server who is signed in (the cookie can't be
   // read from here). A server that can't be reached counts as signed out.

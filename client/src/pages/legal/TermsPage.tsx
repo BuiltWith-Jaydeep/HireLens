@@ -6,7 +6,7 @@ import { Link } from "react-router-dom";
 import { LegalDocument, type LegalSection } from "../../features/legal/LegalDocument";
 import { supportEmail } from "../../lib/config";
 
-export const TERMS_UPDATED = "30 September 2026";
+export const TERMS_UPDATED = "8 October 2026";
 
 export default function TermsPage() {
   useEffect(() => {
@@ -97,7 +97,10 @@ export default function TermsPage() {
           HireLens can score a resume with AI and import exam results. These only <strong>inform</strong> people: an AI score
           or an imported result never moves, rejects or hides a candidate by itself. Scores can be wrong — recruiters are
           expected to use their own judgement. To produce a score, the contents of a resume (and, when you apply, the job's
-          text and your cover note) are sent to an AI provider — Google Gemini, or Groq when Gemini is unavailable. The
+          text and your cover note) are sent to an AI provider — Google Gemini, or Groq when Gemini is unavailable. For the
+          match with a job, your name, email addresses, phone numbers and links are taken out first; a scanned resume
+          can't be cleaned this way and is sent as the file. The AI also reads the job title and skills from your resume
+          and offers them on your profile. A resume that contains text addressed to an AI is marked for the recruiter. The
           same text is also sent to Google Gemini once so that recruiters can search applications by meaning and so that
           open roles can be suggested to you; a suggestion never carries a score. An exam result sheet a recruiter
           imports as a scanned PDF is read by Google Gemini too (names, emails and marks as written on it). By

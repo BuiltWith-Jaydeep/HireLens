@@ -205,13 +205,13 @@ describe("who is emailed", () => {
 describe("the switch, and people who can't be written to", () => {
   test("only the caller's own switch; the super-admin and a guest have none", async () => {
     const person = await mkCandidate("Switch Person");
-    expect((await call("get", "/api/me/email-updates", person.cookie)).body).toEqual({ enabled: true });
+    expect((await call("get", "/api/me/email-updates", person.cookie)).body).toEqual({ enabled: true, paused: false });
     expect((await call("patch", "/api/me/email-updates", person.cookie, { enabled: "no" })).status).toBe(400);
     expect((await call("patch", "/api/me/email-updates", person.cookie, { enabled: false, userId: "u-rec-1" })).status).toBe(400);
-    expect((await call("patch", "/api/me/email-updates", person.cookie, { enabled: false })).body).toEqual({ enabled: false });
-    expect((await call("get", "/api/me/email-updates", person.cookie)).body).toEqual({ enabled: false });
+    expect((await call("patch", "/api/me/email-updates", person.cookie, { enabled: false })).body).toEqual({ enabled: false, paused: false });
+    expect((await call("get", "/api/me/email-updates", person.cookie)).body).toEqual({ enabled: false, paused: false });
     // Nobody else's switch moved.
-    expect((await call("get", "/api/me/email-updates", amit)).body).toEqual({ enabled: true });
+    expect((await call("get", "/api/me/email-updates", amit)).body).toEqual({ enabled: true, paused: false });
 
     expect((await call("get", "/api/me/email-updates")).status).toBe(401);
     const superadmin = await prisma.user.findFirstOrThrow({ where: { role: "superadmin" } });

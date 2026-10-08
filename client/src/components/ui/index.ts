@@ -28,6 +28,7 @@ export { ErrorBoundary } from "./ErrorBoundary";
 export { DataTable } from "./DataTable";
 export type { Column } from "./DataTable";
 export { Avatar } from "./Avatar";
+export { Switch } from "./Switch";
 export { Progress } from "./Progress";
 export { Banner } from "./Banner";
 export { Pagination } from "./Pagination";

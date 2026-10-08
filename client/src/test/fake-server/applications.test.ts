@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import * as api from "./index";
-import { withActor } from "../../test/withActor";
-import { applyToJob, declineOffer, finalizeJobClose, getApplication, getApplications, getJob, getMyApplications, requestJobClose, updateApplicationStage, withdrawApplication } from "../../test/hiring";
-import { applyMany, createJobs, notificationsOf, stageId } from "../../test/fixtures";
+import * as api from "../../lib/api";
+import { withActor } from "../withActor";
+import { applyToJob, declineOffer, finalizeJobClose, getApplication, getApplications, getJob, getMyApplications, requestJobClose, updateApplicationStage, withdrawApplication } from "../hiring";
+import { applyMany, createJobs, notificationsOf, stageId } from "../fixtures";
 import { FINAL_STAGE_ID } from "@shared/pipeline";
 import { DECLINED_STAGE_ID, REJECTED_STAGE_ID, WITHDRAWN_STAGE_ID } from "@shared/types";
 import { db } from "./store";

@@ -22,7 +22,6 @@ import { ADMIN_DESIGNATIONS, RECRUITER_DESIGNATIONS } from "@shared/types";
 import { passwordProblem } from "@shared/validation/auth";
 import { ApiError } from "./client";
 import { http } from "./http";
-import { bridgeSession } from "./transition";
 
 /** The same password rule every signup form shows (8+, a number, a symbol). */
 export { passwordProblem };
@@ -35,23 +34,17 @@ interface SessionBody {
   company: Company | null;
 }
 
-/** Still-mocked domains must recognise the signed-in user (transition.ts). */
-function startSession({ user, company }: SessionBody): User {
-  bridgeSession(user, company);
-  return user;
-}
-
 /** POST /api/auth/login — every account state has its own answer (an
  *  `ApiError` with a `code`), revealed only after the password matched. */
 export async function signInWithPassword(email: string, password: string): Promise<User> {
-  return startSession(await http.post<SessionBody>("/auth/login", { email, password }, { auth: false }));
+  return (await http.post<SessionBody>("/auth/login", { email, password }, { auth: false })).user;
 }
 
 /** GET /api/auth/me — the signed-in user, or null when there is no session
  *  (called once when the app starts). */
 export async function getSession(): Promise<User | null> {
   try {
-    return startSession(await http.get<SessionBody>("/auth/me", { auth: false }));
+    return (await http.get<SessionBody>("/auth/me", { auth: false })).user;
   } catch (err) {
     if (err instanceof ApiError && err.status === 401) return null;
     throw err;
@@ -180,7 +173,7 @@ export async function verifyEmail(email: string, code: string): Promise<VerifyOu
   type Answer = ({ outcome: "signed-in" } & SessionBody) | Exclude<VerifyOutcome, { outcome: "signed-in" }>;
   const answer = await http.post<Answer>("/auth/verify-email", { email, code }, { auth: false });
   if (answer.outcome !== "signed-in") return answer;
-  return { outcome: "signed-in", user: startSession(answer) };
+  return { outcome: "signed-in", user: answer.user };
 }
 
 // ------------------------------------------------ invited first-login setup ---
@@ -193,7 +186,7 @@ export async function resendSetupCode(ticket: string): Promise<{ resendIn: numbe
 /** POST /api/auth/setup — an invited recruiter's first login: the emailed
  *  code proves the address, the new password replaces the temporary one. */
 export async function completeAccountSetup(input: { ticket: string; code: string; password: string }): Promise<User> {
-  return startSession(await http.post<SessionBody>("/auth/setup", input, { auth: false }));
+  return (await http.post<SessionBody>("/auth/setup", input, { auth: false })).user;
 }
 
 // --------------------------------------------------- hidden super-admin ---
@@ -205,7 +198,7 @@ export async function completeAccountSetup(input: { ticket: string; code: string
  * stays shut for `superadminLockMinutes` — even for the right passphrase.
  */
 export async function unlockSuperAdmin(passphrase: string): Promise<User> {
-  return startSession(await http.post<SessionBody>("/auth/superadmin", { passphrase }, { auth: false }));
+  return (await http.post<SessionBody>("/auth/superadmin", { passphrase }, { auth: false })).user;
 }
 
 // --------------------------------------------------------- signup lookups ---
@@ -220,4 +213,24 @@ export interface SignupOptions {
 /** GET /api/lookups/signup — the dropdown lists (industries from the DB). */
 export async function getSignupOptions(): Promise<SignupOptions> {
   return http.get<SignupOptions>("/lookups/signup", { auth: false });
+}
+
+// ------------------------------------------------ passwords (phases.md B17) ---
+
+/** POST /api/auth/forgot-password — emails a 6-digit code to an account that
+ *  can log in. Always answers the same way, whether or not the email exists. */
+export async function requestPasswordReset(email: string, turnstileToken?: string): Promise<{ resendIn: number }> {
+  return http.post<{ resendIn: number }>("/auth/forgot-password", { email, turnstileToken }, { auth: false });
+}
+
+/** POST /api/auth/reset-password — the code plus a new password. Nobody is
+ *  signed in by it: the person logs in with the new password. */
+export async function resetPassword(input: { email: string; code: string; password: string }): Promise<void> {
+  await http.post("/auth/reset-password", input, { auth: false });
+}
+
+/** POST /api/me/password — the current password plus a new one. This browser
+ *  stays signed in (the server sets a new cookie); every other session ends. */
+export async function changePassword(input: { currentPassword: string; newPassword: string }): Promise<User> {
+  return (await http.post<SessionBody>("/me/password", input)).user;
 }

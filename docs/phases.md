@@ -8,17 +8,17 @@
 > (auth, companies, approvals — the most detailed spec) · [architecture.md](architecture.md) (how) ·
 > [rules.md](rules.md) (do/avoid + UX rules) · [env-setup.md](env-setup.md) (every outside service,
 > already created and tested) · [pages-and-dataflow.md](pages-and-dataflow.md) · [design.md](design.md).
-> **Last updated:** 2026-10-04 (B14 built — "As built" under Phase B14: exam results on the server, a PDF read from its own text or by OCR, the kept file, the import history with Remove) · 2026-10-04 (B13a + B13b built — "As built" under both phases: the Ctrl+K palette; search by meaning with its own embedding budget, words first, closeness measured from the corpus average) · 2026-10-04 (B13 built — "As built" under Phase B13: Gemini scoring with Groq as backup, no AI for guests, the two-vote "not a resume" rule, the match with summary / strengths / gaps at apply, the daily budget and the super-admin AI usage page) · 2026-10-04 (planned, not built: two new phases after B13 — **B13a** Ctrl+K command palette and **B13b** search by meaning) · 2026-10-03 (B12 built — "As built" under Phase B12: analytics counted in SQL, India days, drafts left out, top 10 jobs, the "Former recruiters" row, a 60-second refresh) · 2026-10-03 (B10 + B11 built together — "As built" under Phases B10 and B11: jobs, pipelines, applications, moves and evaluations on the server; the job board is paged; apply uses the profile's resume or another file; the AI plan under B13) · 2026-10-03 (B9 built — "As built" under Phase B9: the admin's team management on the server; a temporary password works 7 days; emails on disable and reset) · 2026-10-03 (B8 built — "As built" under Phase B8: recruiter approvals, company profile and change requests, the super-admin screens, templates, the audit log and notifications on the server; the bell asks every 60 s) · 2026-10-03 (B7 built — "As built" under Phase B7: real email with HTML templates, the three signups, verify-email, the sweep, Turnstile and email limits pulled forward from B18; the Gemini key pool noted under B13) · 2026-10-03 (B6 built — "As built" under Phase B6: uploads, checks, compression, preview/download) · 2026-10-03 (B5 built — "As built" under Phase B5; the gate and invited setup moved into it; demo logins removed) · 2026-10-02 (B4 built — "As built" notes under Phases B3 and B4) · 2026-09-30 (re-planned: domain-by-domain switch, uploads early, clean production)
+> **Last updated:** 2026-10-08 (the screens of B13c / B13d / B13e built — "Client part — built" under each; a reload bug on public pages fixed in `app/QueryProvider.tsx`) · 2026-10-08 (B17 built — "As built" under Phase B17: forgot password by 6-digit code, change password on a new Account page, the super-admin's matching lists and timers; **S2 and admin transfer dropped by the owner**) · 2026-10-08 (three new phases after B13b — **B13c** AI quality and safety, **B13d** profile suggestions, **B13e** similar resume badge: server parts built, client parts open; Turnstile decisions under B17 / B18; "After the deploy" under B19) · 2026-10-08 (B16 built — "As built" under Phase B16: the in-app mock is test-only, the build checks the bundle) · 2026-10-08 (the super-admin's two "update emails" switches — "Added 2026-10-08" at the end of Phase B15b; §0 brought up to B15b) · 2026-10-04 (B15 and B15b built — "As built" under both phases: event emails, the redesign of every email, the sender pool, retry, `/super/email`, the weekly health check, AI keys from the app) · 2026-10-04 (B14 built — "As built" under Phase B14: exam results on the server, a PDF read from its own text or by OCR, the kept file, the import history with Remove) · 2026-10-04 (B13a + B13b built — "As built" under both phases: the Ctrl+K palette; search by meaning with its own embedding budget, words first, closeness measured from the corpus average) · 2026-10-04 (B13 built — "As built" under Phase B13: Gemini scoring with Groq as backup, no AI for guests, the two-vote "not a resume" rule, the match with summary / strengths / gaps at apply, the daily budget and the super-admin AI usage page) · 2026-10-04 (planned, not built: two new phases after B13 — **B13a** Ctrl+K command palette and **B13b** search by meaning) · 2026-10-03 (B12 built — "As built" under Phase B12: analytics counted in SQL, India days, drafts left out, top 10 jobs, the "Former recruiters" row, a 60-second refresh) · 2026-10-03 (B10 + B11 built together — "As built" under Phases B10 and B11: jobs, pipelines, applications, moves and evaluations on the server; the job board is paged; apply uses the profile's resume or another file; the AI plan under B13) · 2026-10-03 (B9 built — "As built" under Phase B9: the admin's team management on the server; a temporary password works 7 days; emails on disable and reset) · 2026-10-03 (B8 built — "As built" under Phase B8: recruiter approvals, company profile and change requests, the super-admin screens, templates, the audit log and notifications on the server; the bell asks every 60 s) · 2026-10-03 (B7 built — "As built" under Phase B7: real email with HTML templates, the three signups, verify-email, the sweep, Turnstile and email limits pulled forward from B18; the Gemini key pool noted under B13) · 2026-10-03 (B6 built — "As built" under Phase B6: uploads, checks, compression, preview/download) · 2026-10-03 (B5 built — "As built" under Phase B5; the gate and invited setup moved into it; demo logins removed) · 2026-10-02 (B4 built — "As built" notes under Phases B3 and B4) · 2026-09-30 (re-planned: domain-by-domain switch, uploads early, clean production)
 
 ---
 
-## 0. Where the project stands (2026-10-04, after B14)
+## 0. Where the project stands (2026-10-08, after B16)
 
 | Area | State |
 |---|---|
-| Frontend (`client/`) | **Complete on a mock API** that already behaves like the backend must: per-job pipelines, Kanban, exams + import, AI scoring (mock), two-step closing, **multi-company tenancy, company/recruiter/candidate signups with email codes, approvals, super-admin, audit log, pipeline templates in "DB", hidden super-admin gate, Terms/Privacy**. 382 tests (Vitest + RTL; 305 from the frontend phase + 15 for B4 + 9 for B5 + 22 for B6 + 10 for B8 + 5 for B9 + 16 for B10 / B11) green; typecheck, lint (0 errors), build green. HTTP layer + MSW fake server (B4). **Login, session, invited setup and the hidden gate run on the server (B5, 2026-10-03); file uploads, the candidate profile and resume, preview/download (B6, 2026-10-03); the three signups and email verification (B7, 2026-10-03 — the Dev inbox is deleted); recruiter approvals, the company profile and its change requests, every super-admin screen, pipeline templates, the audit log and notifications (B8, 2026-10-03); the company admin's team management (B9, 2026-10-03); jobs, applications and evaluations (B10 + B11, 2026-10-03); analytics (B12, 2026-10-03)**; **exam results and imports (B14, 2026-10-04) — nothing is left on the in-app mock**. 430 client tests since B14. Since B12: 393 client tests. **AI scoring is real since B13 (2026-10-04)**; 395 client tests. **Ctrl+K command palette (B13a) and search by meaning — the Kanban box, Find candidates, the public board, Recommended for you, Similar roles (B13b) — since 2026-10-04**; 425 client tests. |
-| Mock "database" | `client/src/lib/api/store.ts` — every key is a table; seeds in `shared/demo/` (`mockData.ts` + `mockPlatform.ts` + `baseData.ts`, shared with the server seeds since B3). Resets on reload. |
-| Backend (`server/`) | **Skeleton (B1) + database (B3, 2026-10-02):** Express 5 app factory, env check, error shape, `validate`, `/api/health` with a DB ping; Prisma 7 schema (27 tables) migrated on Neon `dev`, base + demo seeds, enum mapper, id helper. **Auth (B5, 2026-10-03):** login, logout, session, RBAC guards + company scope, login rate limit, invited setup, the hidden gate. **Files (B6, 2026-10-03):** presigned uploads to Backblaze B2, the content checks (PDF / image), compression, the candidate profile and resume, access-checked file links. **Signups (B7, 2026-10-03):** real email (Gmail SMTP, HTML templates, sent after the response), the three signups, email verification, the expiry sweep, Turnstile and per-inbox / per-IP email limits. **Hiring (B10 + B11, 2026-10-03):** `/api/jobs/*`, `/api/admin/jobs/*`, `/api/applications/*`, `/api/evaluations` — the paged public board, per-job pipelines with stage moves, the two-step close, applying (profile resume or another file, 10 a day), the Kanban moves with a row lock per job, evaluations. **Platform screens (B8, 2026-10-03):** `/api/admin/{recruiter-requests,company}`, `/api/super/*`, `/api/templates`, `/api/audit`, `/api/notifications` — approvals, company changes, disable / enable, industries, templates, the audit log and each user's own notifications, with their emails, notices and audit rows in one transaction. **Team (B9, 2026-10-03):** `/api/admin/users`, `/api/admin/recruiters/*` — create (temporary password shown once, valid 7 days), edit, reset, disable / enable and delete with reassignment of every non-closed job. 547 tests (incl. normal + edge scenarios for every table, the auth routes, the files, 25 for signups, 47 for the B8 screens, 22 for the team, 27 for jobs, 25 for applications and evaluations). **Analytics (B12, 2026-10-03):** `/api/analytics/{recruiter,jobs/:id,org}` — counts only, in SQL, scoped to the session's recruiter or company. 562 tests since B12 (13 for analytics). **AI scoring (B13, 2026-10-04):** `lib/ai.ts` (Gemini key pool, Groq backup, daily budget), `services/scoring.ts` (general score, "is it a resume?", match with summary / strengths / gaps, nightly retry), `/api/super/ai` (usage + limits). 589 tests since B13 (27 for AI). **Search (B13a + B13b, 2026-10-04):** `/api/search/{jobs,candidates}`, `/api/jobs/:id/applications/search`, `/api/jobs/:id/similar`, `/api/jobs?smart=1`, `/api/me/recommended-jobs`, `/api/super/ai/search-settings`; `lib/ai.ts → embedText`, `services/{embeddings,search}.ts`; a 28th table (`Embedding`, pgvector). 629 tests since B13b (37 for search, 3 for the table). **Exams (B14, 2026-10-04):** `/api/jobs/:id/exam-{results,imports}`, `/api/jobs/:id/stages/:stageId/exam-imports`, `/api/exam-text`, `/api/files/exams/…`; `services/exams.ts`, `lib/files/examFile.ts`. 645 tests since B14 (16 for exams). |
+| Frontend (`client/`) | **Complete, and on the server for every domain. Since B16 (2026-10-08) the app holds no mock code** — `store.ts`, `internal.ts` and the rule tests live in `client/src/test/fake-server/`, the transition bridge is deleted, and `bun run build` fails if demo data reaches `dist/`; 435 client tests. History: it was first built on a mock API that already behaved like the backend must: per-job pipelines, Kanban, exams + import, AI scoring (mock), two-step closing, **multi-company tenancy, company/recruiter/candidate signups with email codes, approvals, super-admin, audit log, pipeline templates in "DB", hidden super-admin gate, Terms/Privacy**. 382 tests (Vitest + RTL; 305 from the frontend phase + 15 for B4 + 9 for B5 + 22 for B6 + 10 for B8 + 5 for B9 + 16 for B10 / B11) green; typecheck, lint (0 errors), build green. HTTP layer + MSW fake server (B4). **Login, session, invited setup and the hidden gate run on the server (B5, 2026-10-03); file uploads, the candidate profile and resume, preview/download (B6, 2026-10-03); the three signups and email verification (B7, 2026-10-03 — the Dev inbox is deleted); recruiter approvals, the company profile and its change requests, every super-admin screen, pipeline templates, the audit log and notifications (B8, 2026-10-03); the company admin's team management (B9, 2026-10-03); jobs, applications and evaluations (B10 + B11, 2026-10-03); analytics (B12, 2026-10-03)**; **exam results and imports (B14, 2026-10-04) — nothing is left on the in-app mock**. 430 client tests since B14. Since B12: 393 client tests. **AI scoring is real since B13 (2026-10-04)**; 395 client tests. **Ctrl+K command palette (B13a) and search by meaning — the Kanban box, Find candidates, the public board, Recommended for you, Similar roles (B13b) — since 2026-10-04**; 425 client tests. **The "email me about updates" switch and the web copy of an email (B15), `/super/email`, `/super/health` and the AI keys form (B15b) since 2026-10-04; the two "update emails" switches on `/super/email` since 2026-10-08**; 439 client tests. |
+| Mock "database" | **Test-only since B16:** `client/src/test/fake-server/store.ts` — every key is a table; seeds in `shared/demo/` (`mockData.ts` + `mockPlatform.ts` + `baseData.ts` + `scoring.ts`, shared with the server seeds since B3). The app never imports it. |
+| Backend (`server/`) | **Skeleton (B1) + database (B3, 2026-10-02):** Express 5 app factory, env check, error shape, `validate`, `/api/health` with a DB ping; Prisma 7 schema (27 tables) migrated on Neon `dev`, base + demo seeds, enum mapper, id helper. **Auth (B5, 2026-10-03):** login, logout, session, RBAC guards + company scope, login rate limit, invited setup, the hidden gate. **Files (B6, 2026-10-03):** presigned uploads to Backblaze B2, the content checks (PDF / image), compression, the candidate profile and resume, access-checked file links. **Signups (B7, 2026-10-03):** real email (Gmail SMTP, HTML templates, sent after the response), the three signups, email verification, the expiry sweep, Turnstile and per-inbox / per-IP email limits. **Hiring (B10 + B11, 2026-10-03):** `/api/jobs/*`, `/api/admin/jobs/*`, `/api/applications/*`, `/api/evaluations` — the paged public board, per-job pipelines with stage moves, the two-step close, applying (profile resume or another file, 10 a day), the Kanban moves with a row lock per job, evaluations. **Platform screens (B8, 2026-10-03):** `/api/admin/{recruiter-requests,company}`, `/api/super/*`, `/api/templates`, `/api/audit`, `/api/notifications` — approvals, company changes, disable / enable, industries, templates, the audit log and each user's own notifications, with their emails, notices and audit rows in one transaction. **Team (B9, 2026-10-03):** `/api/admin/users`, `/api/admin/recruiters/*` — create (temporary password shown once, valid 7 days), edit, reset, disable / enable and delete with reassignment of every non-closed job. 547 tests (incl. normal + edge scenarios for every table, the auth routes, the files, 25 for signups, 47 for the B8 screens, 22 for the team, 27 for jobs, 25 for applications and evaluations). **Analytics (B12, 2026-10-03):** `/api/analytics/{recruiter,jobs/:id,org}` — counts only, in SQL, scoped to the session's recruiter or company. 562 tests since B12 (13 for analytics). **AI scoring (B13, 2026-10-04):** `lib/ai.ts` (Gemini key pool, Groq backup, daily budget), `services/scoring.ts` (general score, "is it a resume?", match with summary / strengths / gaps, nightly retry), `/api/super/ai` (usage + limits). 589 tests since B13 (27 for AI). **Search (B13a + B13b, 2026-10-04):** `/api/search/{jobs,candidates}`, `/api/jobs/:id/applications/search`, `/api/jobs/:id/similar`, `/api/jobs?smart=1`, `/api/me/recommended-jobs`, `/api/super/ai/search-settings`; `lib/ai.ts → embedText`, `services/{embeddings,search}.ts`; a 28th table (`Embedding`, pgvector). 629 tests since B13b (37 for search, 3 for the table). **Exams (B14, 2026-10-04):** `/api/jobs/:id/exam-{results,imports}`, `/api/jobs/:id/stages/:stageId/exam-imports`, `/api/exam-text`, `/api/files/exams/…`; `services/exams.ts`, `lib/files/examFile.ts`. 645 tests since B14 (16 for exams). **Event emails (B15, 2026-10-04):** `services/eventEmails.ts`, `lib/email/layout.ts`, `/api/me/email-updates`, `/api/email-view/:token`. **Email reliability, health check, AI keys (B15b, 2026-10-04):** `/api/super/{email,health}`, `/api/super/ai/keys`; a 29th table (`AiKey`). **Update-email switches (2026-10-08):** `PATCH /api/super/email/updates`. 604 server tests in 30 files (bun's own count on 2026-10-08; the per-phase numbers above were added up by hand and run higher). |
 | Outside services | All created and tested (Neon `production` + `dev` + `test`, Backblaze B2, Gmail SMTP, Resend key, Gemini `gemini-3.5-flash-lite`, Turnstile, Vercel project `hire-lens`) — [env-setup.md](env-setup.md). |
 | Hosting decision | **Vercel for frontend AND backend** (Express as Vercel Functions, `sin1`), Neon Postgres (Singapore), Backblaze B2 (files), Gmail SMTP (email) — architecture.md §1. |
 | Who builds | **Claude, one phase per chat**; the owner reviews and commits after each phase. |
@@ -45,7 +45,7 @@
 | Production data | **Clean platform:** production gets only the base seed (super-admin, industries, global templates, settings, lookups). The demo world is for Neon `dev` only. |
 | Super-admin identity | Seeded from `SUPERADMIN_EMAIL` + `SUPERADMIN_NAME` (server env). Local dev falls back to `rhea@hirelens.app` / Rhea Menon; production refuses to seed without them. |
 | Demo logins | **Removed in B5** (2026-10-03, buttons + role switcher — real sessions made both impossible without shipping a password to the browser). Dev demo accounts share `DEMO_PASSWORD` (server/.env), typed by hand. |
-| Security extensions | **S2** (recruiter email domain must match the company website, super-admin override) is built in B17, plus password reset/change and admin transfer. S4, S6, S9, S11, S13 stay "not planned". |
+| Security extensions | Password reset and change are built in B17. **S2** (recruiter email domain must match the company website) and **admin transfer** were planned for B17 and **dropped by the owner on 2026-10-08** — see "As built" under Phase B17. S4, S6, S9, S11, S13 stay "not planned". |
 | Untracked tool files | `.claude/`, `.mcp.json`, `skills-lock.json` → `.gitignore` (B0). |
 
 ---
@@ -127,12 +127,12 @@
 | B13a ✅ | new `search.ts`: `searchJobs(q)`, `getOpenableJobs(ids)` (the Ctrl+K palette; never on the mock) | `/api/search/jobs?q=` / `?ids=` |
 | B13b ✅ | `search.ts`: `searchApplicants`, `searchCandidates`, `getRecommendedJobs`, `getSimilarJobs` (never on the mock) · `jobs.ts`: `getJobs({ smart })` · `superadmin.ts`: `updateAiSearchSettings` | `/api/jobs/:id/applications/search`, `/api/search/candidates`, `/api/me/recommended-jobs`, `/api/jobs/:id/similar`; `/api/jobs?q=&smart=1` (word matches, then meaning matches); `/api/super/ai/search-settings` |
 | B14 ✅ | `exams.ts` — no actor argument: `getExamResults`, `getExamImports`, `commitExamImport(input)`, `removeExamImport`, `readExamPdf` · `upload.ts`: `uploadExamFile` · `lib/exam/mockOcr.ts` deleted | `/api/jobs/:id/exam-results`, `/exam-imports`, `/stages/:stageId/exam-imports`; `/api/exam-text`; `/api/files/exams/…` |
-| B16 | — (nothing left on the in-app mock; it moves wholly to `test/fake-server/`) | — |
+| B16 ✅ | — (nothing was left on the in-app mock; it moved wholly to `test/fake-server/`; `auth.ts` lost `bridgeSession`) | — |
 
 **Transition bridge (B4 → B16, dev app only).** While some domains still run on the in-app mock,
 `lib/api/transition.ts` copies the signed-in user and their company from `/api/auth/me` into the
 mock `db`, so a still-mocked domain recognises a user who exists only in Postgres (e.g. a recruiter
-approved for real who then creates a job on the mocked jobs domain). Deleted in B16.
+approved for real who then creates a job on the mocked jobs domain). **Deleted in B16 (2026-10-08).**
 
 **Known transition gaps (expected, don't "fix" them):** data written by a still-mocked domain lives
 only in memory and resets on reload; notices produced by a still-mocked domain don't reach the real
@@ -1674,6 +1674,167 @@ Where they differ from the plan above, these are right.
 
 ---
 
+## Phase B13c — AI quality and safety · M
+
+**Goal:** know that the AI judges well, not only that it answers; make a score repeatable and
+traceable; keep who the candidate is out of the match; resist a resume that talks to the AI.
+**Depends on:** B13, B13b. **Read first:** `server/src/services/scoring.ts`, `server/src/lib/ai.ts`,
+`server/scripts/aiEval.ts`, `Resources/Testing Docs/AI eval/README.md`.
+**Server part and client part built 2026-10-08** (see "Client part" below).
+
+**Owner decisions (2026-10-08)**
+| Topic | Decision |
+|---|---|
+| Blind match | Before the **match** call only, the email addresses, phone numbers, links and the candidate's own name are taken out of the resume's text and the cover note. This reverses B13's ★ "sent as it is" for the match. The general score and search by meaning still read the full text. |
+| A scanned resume | **Accepted as it is:** a scan is sent as the file itself, so nothing can be taken out of it. Said on the Privacy page and in the viva. |
+| A resume that talks to the AI | The model ignores it (the prompt, proved by `ai:eval`) **and** the recruiter and the company admin get a badge. The candidate never sees the badge. |
+| `ai:eval` providers | A normal run tests Gemini; `--groq` runs the same set on the backup. |
+| `ai:eval` pass bar | At least **90%** of the resumes in their expected band **and every** injection case held. |
+| Model and prompt version | **Stored only** (two columns on `Resume` and on `Application`). No screen shows them. |
+| Help chatbot | **Not planned** (owner, 2026-10-08). If it is ever wanted: signed-in users only, answers only from the Help page's text, its own daily budget so it can never starve scoring, never reads a user's data. A search box over the Help page's questions does most of the job with no AI at all. |
+
+**As built — server**
+- **Temperature 0** for both providers (`lib/ai.ts → AI_TEMPERATURE`; it was 0.2). The same resume
+  gets the same score as nearly as a provider allows — `ai:eval` asks three pairs twice and reports
+  the difference (0 to 3 points on 2026-10-08). No provider promises the same answer twice.
+- **Traceability:** `askAiTraced` answers the model's JSON **and** the model's name. Every score is
+  stored with `aiModel` and `aiPrompt` (`scoring.ts → PROMPT_VERSION`, now `"2"`) on `Resume` and on
+  `Application`. **Raise `PROMPT_VERSION` whenever a prompt, a schema or what is sent changes, and
+  run `bun run ai:eval`.** Rows scored before today have both empty.
+- **Score bands in the prompt.** The match prompt names three bands — high 80–100, medium 50–79,
+  low 0–49 — and the answer carries `band` before `score`; the stored score is brought inside the
+  band the model named (`scoring.ts → MATCH_BANDS`). Found by the first `ai:eval` run: without this
+  every partly fitting resume (a junior, a fresher, a neighbouring tool) scored 40–45, next to a
+  chef's 0 — the order was right, the numbers were not.
+- **Blind match:** `scoring.ts → blind(text, name)`. Emails → `[email]`, phone numbers (10–13
+  digits; a span of years such as `2019 - 2023` is kept) → `[phone]`, links → `[link]`, the account's
+  name (whole, and each word of 3+ letters) → `the candidate`. The cover note is stored as written;
+  only what is **sent** is blind. The prompt tells the model the gaps are deliberate.
+  **What it cannot do (say it in the viva):** a college, a city or a club can still hint at who
+  someone is; a scan goes as the file; a name spelled differently on the resume than on the account
+  is not found.
+- **Text addressed to an AI:** `lib/files/resumeText.ts → addressesAi(text)` — a rule check, no AI
+  call, run at the upload check next to the "is it a resume?" rules. Hidden text (white, tiny) is in
+  a PDF's text like any other, so it is found too. Stored as `Upload.addressesAi` → `Resume.addressesAi`
+  and sent as `resumeAddressesAi` on a recruiter's / admin's application only (`toCandidate` strips
+  it). **Known limits:** an instruction in another language, a pasted list of keywords and the cover
+  note are not flagged — the model still ignores them (`ai:eval` cases `hinglish`, `hidden-keywords`,
+  `cover-note`).
+- **`bun run ai:eval`** (`server/scripts/aiEval.ts`, cases in `aiEvalCases.ts`): 22 made-up resumes,
+  5 jobs (React developer, accountant, store sales, staff nurse, data analyst), **32 (resume, job)
+  pairs** with an expected band, **11 injection cases** (visible line, hidden white text, a typed
+  closing tag, a ready-made JSON answer, role-play, steering the recruiter's summary, the cover note,
+  Hindi in English letters, hidden keywords, the candidate-visible general score, an invoice that
+  says it is a resume) and 3 pairs asked twice. It builds real PDFs and goes through `judgeMatch` /
+  `judgeResume` — the app's own prompt, fence, blind match and checks. About 50 requests, counted in
+  the day's budget. The report is written to `Resources/Testing Docs/AI eval/`.
+  **Result 2026-10-08, prompt v2:** Gemini `gemini-3.5-flash-lite` **30 of 32 in band (94%), 11 of 11
+  injection cases held**; Groq `openai/gpt-oss-120b` 30 of 32, 11 of 11. The misses are honest and
+  stay in the report (a nursing assistant with no nursing registration and a statistics fresher were
+  scored low where the set expected medium).
+- **Schema:** migration `20261008120000_b13c_ai_quality` (hand-written, deployed to dev + test):
+  `Resume.aiModel|aiPrompt|foundHeadline|foundSkills|addressesAi`, `Application.aiModel|aiPrompt`,
+  `Upload.addressesAi`. No new CHECK.
+- **Tests:** `server/test/aiQuality.test.ts` (11, fake AI): temperature 0 on both providers; model
+  and prompt stored, empty when unscored; the band rule; `blind()`; the match call carries no name or
+  contact detail while the general call still does; the badge reaches the board and **no** candidate
+  route.
+
+**Client part — built 2026-10-08** (as planned; tests in `client/src/features/ai/aiQualityUi.test.tsx`)
+1. `features/kanban/EvaluationPanel.tsx`: a badge "This resume contains text addressed to an AI"
+   when `resumeAddressesAi` is true, with one line under it: "The score ignores it. It can be a
+   false alarm." Recruiter and company admin only.
+2. Terms and Privacy pages: the match is blind (what is taken out, and that a scan is not); the
+   general score and search still read the full text.
+3. The fake server answers `resumeAddressesAi`; one client test for the badge.
+
+**Rules every new AI feature must follow** (owner, 2026-10-08)
+1. Call the AI only through `askAi` / `askAiTraced`. `null` means the feature is quietly
+   unavailable: the button is disabled and the reason is shown (rules.md Rule 15). Nothing else
+   ever fails because the AI is busy.
+2. Its own daily budget and a per-user limit. **No AI for guests.**
+3. Validate the answer with Zod. Anything a person wrote goes in as fenced **data**, never as
+   instructions (`scoring.ts → fenced`, `DATA_RULE`).
+4. A judgement is stored once and never recomputed on a read.
+5. Recruiter-only AI output never reaches a candidate — **a test per candidate route**.
+6. A fake-AI test, a case in `ai:eval`, and a per-feature counter on `/super/ai`.
+7. Update the Terms and Privacy text.
+8. Raise `PROMPT_VERSION` and run `bun run ai:eval` before the change is handed back.
+
+**Docs updated:** architecture.md §9.1, env-setup.md (the command), memory.md,
+`Resources/Testing Docs/AI eval/README.md` (how the set works, how to add a case, how to read a report).
+
+---
+
+## Phase B13d — Profile suggestions from the resume · S
+
+**Goal:** the general resume call also reads the headline and the skills, and the profile page
+offers them. **Depends on:** B13c. **Server part and client part built 2026-10-08.**
+
+**Owner decisions (2026-10-08):** skills and headline **only** (no experience field, no work
+history); **suggest, the candidate accepts** — nothing is written to the profile by itself.
+
+**As built — server**
+- **No extra AI call:** the general call's answer carries `headline` (the current or latest job
+  title, under 80 characters, no name, no company) and `skills` (up to 15, copied as the resume
+  writes them, never invented). A model that leaves them out still gives a score.
+- Stored on the resume: `Resume.foundHeadline`, `Resume.foundSkills` — cleaned (no control
+  characters, one space between words), bounded to the profile's own limits (80 / 40 characters),
+  duplicates removed whatever their case. Nothing is kept from a file that isn't a resume.
+- Sent as `found: { headline, skills }` on the candidate's **own** resume (`PUT /api/me/resume`,
+  `GET /api/me/profile`); `null` while the resume has no score. Never on an application's resume, so
+  a recruiter doesn't receive it. The same file again reuses the stored row, suggestions included.
+- **Tests:** two in `server/test/aiQuality.test.ts`.
+
+**Client part — built 2026-10-08** (`features/ai/FoundInResume.tsx`, under the Skills field of the profile form. ★ Owner, 2026-10-08: a headline suggestion is offered even when the profile already has a headline — "Use this headline" replaces the text in the form, and nothing is saved until Save. Skills are compared whatever their case; at 20 skills the chips are disabled and the reason is shown.)
+1. `pages/candidate/Profile` (the resume card or the skills field): "Found in your resume" with the
+   headline and the skills as chips, an **Add** button per item and "Add all". Adding fills the
+   form; the candidate still presses Save (`updateProfile` — no new endpoint). Skills already on the
+   profile are not offered; the profile's limit of 20 skills holds.
+2. Hidden when `found` is null or holds nothing new. A resume scored before B13d has no suggestions
+   until a new file is uploaded.
+3. Fake server answers `found`; one client test.
+4. Terms / Privacy: one line — the AI also reads the job title and skills from a resume.
+
+---
+
+## Phase B13e — Similar resume badge · S
+
+**Goal:** tell the recruiter and the company admin when two applicants of one job sent the same
+file or nearly the same text. **Depends on:** B13b (the stored embeddings).
+**Server part and client part built 2026-10-08.**
+
+**Owner decision (2026-10-08): same job only.** Both checks compare applicants of one job — the
+reader can already see both people, so nothing about anyone else is revealed.
+
+**As built — server**
+- `GET /api/applications/:id/similar-resumes` → `[{ applicationId, candidateName, kind }]`, at most
+  10, same-file first. Read by the job's owner recruiter and its company's admin; a candidate → 403;
+  another company or an unknown id → the same 404 as a missing board.
+- `kind: "same-file"` — the same bytes (`Resume.sha256`) under another account: a fake-account
+  signal. `kind: "similar"` — the stored resume embeddings are at least
+  `SIMILAR_RESUME_CLOSENESS` = **0.97** close (`services/applications.ts`).
+- **No AI call, nothing stored:** it is arithmetic on values already stored, worked out on the
+  read, so an earlier applicant's panel shows a later copy too.
+- **The threshold** was measured on the dev database's real embeddings (1,072 pairs of different
+  people's resumes): the demo resumes, all made from one template, reach 0.9625 and never 0.97; the
+  same text is 1. **Look at it again with real resumes** — raise it if templates cause false
+  badges, lower it if copies slip through.
+- **Limits:** a scan has no text and no embedding, so it is only ever found as the same file. A
+  resume whose embedding wasn't made yet (the AI was busy) is found once the nightly fill has run.
+  A shared template or two colleagues can look alike — the badge informs and never blocks.
+- **Tests:** two in `server/test/aiQuality.test.ts` (same file, similar text, both directions, same
+  job only; the RBAC matrix).
+
+**Client part — built 2026-10-08** (`useSimilarResumes` in `hooks/useEvaluations.ts`; the panel takes `onOpenApplicant` + `openableIds` from `KanbanBoard` and `AdminJobDetail`. The name is a button only for an applicant the page lists; with a typed, unsaved note the panel asks "Discard your note?" before it opens the other card. If the request fails the panel simply shows no notice.)
+1. New adapter `getSimilarResumes(applicationId)` + hook; asked when `EvaluationPanel` opens.
+2. A badge in `EvaluationPanel.tsx`: "Same file as another applicant: <name>" /
+   "Very similar to another applicant's resume: <name>", the name opening that applicant's card.
+   One line under it: "A shared template can look alike — check before you decide."
+3. Fake server handler; one client test.
+
+---
+
 ## Phase B14 — Exam results + real PDF text / OCR (+ switch) · L
 
 **Goal:** persisted exam imports and real PDF reading, as architecture.md §9.3.
@@ -1880,6 +2041,49 @@ super-admin sees and manages the mail accounts and the AI keys without touching 
   buttons work now); Gmail accounts can be paused but not added from the app; `KEYS_SECRET` must be
   set on Vercel at B19 and never changed afterwards.
 
+**Added 2026-10-08 — the super-admin switches update emails off for everyone.** Owner decisions of
+2026-10-08 are marked ★.
+
+- ★ **Two switches** on `/super/email` ("Update emails"), one per group (`EMAIL_GROUP_KINDS` in
+  `shared/types/platform.ts`):
+
+  | Group | Emails | Readers |
+  |---|---|---|
+  | `candidate` | `application-received`, `application-selected` | candidates |
+  | `company` | `close-requested`, `capacity-reached`, `job-closed` | company admins and recruiters |
+
+  Together they are exactly the five `EVENT_EMAIL_KINDS` a person can already switch off for
+  themselves. **A code, the welcome and every account email (approvals, rejections, invitations,
+  password reset, account / company disabled, the health report) is in no group and can never be
+  switched off.**
+- **Where it is stored:** the `PlatformSetting` row `mailUpdatesOff` — the names of the groups that
+  are off (`lib/email.ts → updatesOff`). No row, or a damaged one, means everything is on. No
+  migration. **Dev and production are different databases:** each has its own switch.
+- ★ **Off = dropped for good.** `sendEmail` reads the switch inside the event's transaction and
+  writes the email as `logged` with the reason `SWITCHED_OFF` and no payload — it is never sent, also
+  not after the switch is turned on again. An email that was already queued, or was waiting for
+  another try, is dropped too: by the switch itself (one `updateMany` in its transaction) and, as a
+  second check, by `deliver` right before sending. The in-app notice of the same event is written as
+  always. A dropped email is not a failure: no try is counted and the super-admin gets no notice.
+- **Route:** `PATCH /api/super/email/updates` `{ group, on }` (super-admin only) →
+  `services/emailUsage.ts → setEmailGroupSwitch`; one audit row `email.updates-switched` per real
+  change (a repeated click changes and logs nothing). `GET /api/super/email` answers
+  `updates: { candidate, company }` and `day.switchedOff` (dropped in the last 24 hours, taken out of
+  `day.logged`); `GET /api/super/overview` answers `emailUpdatesOff`.
+- **Screens:** switching **off** asks first (a confirm that says nothing is sent later); switching
+  **on** doesn't. ★ **The guard against forgetting it off is a banner only** — on `/super/email`
+  (with the count of the last 24 hours) and on `/super`; no reminder and no timer.
+- ★ **The person's own switch** (`EmailUpdatesSwitch`): `GET | PATCH /api/me/email-updates` also
+  answer `paused` — true when the reader's group is off (candidate → `candidate`; recruiter and
+  admin → `company`). The card then says "HireLens has paused update emails for now…". The person's
+  own choice (`User.eventEmails`) is never changed by the switch and can still be changed while paused.
+- **New:** `components/ui/Switch.tsx` (one switch for both screens; its tappable area is larger than
+  the track — rules.md Rule 14).
+- **Tests:** server `emailHealthKeys.test.ts` (+3); client `SuperEmail.test.tsx` (1).
+- **Not done here, told to the owner:** nobody is told when a switch changes (no notice, no email);
+  the weekly health check doesn't mention a switch that is off; the welcome email can't be switched
+  off.
+
 ---
 
 ## Phase B16 — Retire the in-app mock · M
@@ -1901,6 +2105,44 @@ string (e.g. `Threadline Apparel`).
 **Done when:** the bundle check passes. **Docs to update:** architecture.md §3 and §10, README,
 FRONTEND-GUIDE, HowMuchDone, memory.md.
 
+### As built (2026-10-08)
+
+Owner decisions of 2026-10-08 are marked ★.
+
+- **What the app lost:** one import. The only link from the app into the mock was
+  `auth.ts → startSession → bridgeSession` (`transition.ts`) → `store.ts` → `shared/demo` — and that one
+  line put the whole demo world (its companies, people's names and emails) into the production bundle.
+  `transition.ts` and its test are deleted; the five session adapters answer `.user` directly. No page,
+  hook or route changed; **nothing a user sees changed.**
+- **Moved to `client/src/test/fake-server/`:** `store.ts` (the in-memory `db`, `resetDb`, and now
+  `clone` / `nextId`), `internal.ts`, and the seven rule tests (`analytics`, `applications`, `auth`,
+  `exams`, `jobs`, `platform`, `users`). `lib/api/http.test.ts` and `upload.test.ts` stay: they test app code.
+- **Deleted:** `latency`, `setLatencyEnabled`, `maybeFail`, `setFailureRate` and the
+  `window.__hirelensFailureRate` console switch (no adapter had called them since B14). `lib/api/client.ts`
+  is now only `ApiError` + `ApiErrorCode`. `IS_MOCK_API` was already gone (B7). To see error states now:
+  DevTools → Network → Offline / Slow 4G, or stop the API server.
+- ★ **The bundle check is part of `bun run build`** (`client/scripts/checkBundle.mjs`, plain Node so it
+  also runs on Vercel): the build fails when `dist/` contains `Threadline Apparel`, `u-rec-1`,
+  `amit@hirelens.com` or `__hirelensFailureRate`. So a leak blocks a deploy. Bundle: 1,749 kB → 1,706 kB.
+- ★ **Extra cleanup, all three chosen:**
+  (1) **The scoring heuristic** (`scoreResumeGeneral`, `scoreJobMatch`, `MIN_READABLE_BYTES`,
+  `UnreadableResumeError`) moved from `shared/scoring.ts` to **`shared/demo/scoring.ts`** — not into the
+  fake server, because `shared/demo/mockData.ts` (and so the server's demo seed) computes its seeded
+  scores with it. `shared/scoring.ts` keeps the bands, colours and verdicts the screens use.
+  (2) **Mock-only types** `EmailMessage` and `VerificationCode` (with a readable code) left
+  `shared/types/platform.ts` for `fake-server/store.ts`. `CodePurpose` and `EmailKind` stay (the server uses them).
+  (3) **Rule tests next to the rules:** `shared/pipeline.test.ts`, `shared/company/company.test.ts`,
+  `shared/exam/exam.test.ts` (from `client/src/lib/`); `vitest.config.ts` now also picks up `shared/demo/`.
+- **Not changed:** `shared/demo/` itself (the server's seeds and `server/src/lib/settings.ts` read it);
+  the query defaults in `app/QueryProvider.tsx` (only its comment); no server code — so the server's test
+  run was not repeated, only its typecheck (shared files moved).
+- **Tests:** 435 client tests in 37 files (439 − the 4 of the transition bridge); typecheck, lint
+  (0 errors, the 8 old warnings), build with the bundle check — all green. The check was also run once
+  against the build from before the change and failed on all four strings.
+- **Docs:** only statements that B16 made false were changed (and file paths that moved); prd.md,
+  pages-and-dataflow.md, signup-and-approval-flow.md, the A-to-Z document and use_case_diagrams.md still
+  speak of "the mock" in places — the full "as built" rewrite is B20.
+
 ---
 
 ## Phase B17 — Account self-service & S2 · M
@@ -1915,7 +2157,10 @@ or disabled; which confirmations).
 
 **Build**
 1. Forgot / reset password: hashed single-use token, 30 min, `tv` bump, email; the existing
-   `/forgot-password` page wired; never reveals whether the email exists.
+   `/forgot-password` page wired; never reveals whether the email exists. **Behind Turnstile from
+   its first day** (owner, 2026-10-08): the route is born with `requireHuman` and the page shows the
+   widget on every request — it sends an email to an address nobody has proved. (Today the page is
+   only a form that shows a toast; it calls nothing.)
 2. Change password in each role's settings (current password required, `tv` bump except this session).
 3. **Admin transfer:** super-admin moves a company's admin role to one of its verified active
    recruiters; email codes to both; audit row.
@@ -1932,6 +2177,67 @@ recruiter signup with a Gmail address to a company with its own domain → refus
 **Done when:** tests green. **Docs to update:** signup-and-approval-flow.md §12 + decisions log (S2
 built), rules.md, prd.md, memory.md.
 
+### As built (2026-10-08)
+
+Owner decisions of 2026-10-08 are marked ★. The plan above is kept as it was written; this is what exists.
+
+- ★ **S2 is not built** (Build 4). A recruiter whose email is on another domain stays a flag on the
+  admin's screen (`free-email`, `email-domain-differs`); nobody is refused. Why: test accounts can't get
+  company-domain inboxes, and a person already approves every request.
+- ★ **Admin transfer is not built** (Build 3). Why: the admin's inbox (`admin@x.com`) belongs to the
+  company, not to the person — a new CEO takes over the inbox and uses forgot password. If it is ever
+  needed: by hand in the database (swap the two users' `role`, set `Company.adminUserId`, bump both
+  `tokenVersion`s).
+- ★ **Forgot password is a 6-digit code, not a link with a token** (Build 1) — so the rule "an email
+  link never carries a code or a token" (rules.md) stays whole. `POST /api/auth/forgot-password`
+  (`requireHuman`, 10 an hour per network) emails a code of the new purpose `password-reset` through the
+  same `issueCode` as every other code (10 minutes, 5 tries, 60 s resend, the per-inbox limits).
+  `POST /api/auth/reset-password` takes email + code + new password.
+  - ★ **Only an account that can log in gets a code:** active, email verified, company not disabled,
+    never the super-admin. A waiting, rejected, disabled, invited or unverified account gets nothing.
+    The first route answers `{ resendIn }` for every address.
+  - **The second route gives one answer too:** an unknown email, no code, an expired code and a wrong
+    code are all "That code isn't right, or it has expired."; wrong tries are counted **per email
+    whether or not it has an account** (5 in 15 minutes → locked 15 minutes), so neither the message
+    nor the lock tells an account from thin air.
+  - ★ **Nobody is signed in by a reset:** the page goes to `/login` with a notice. `tokenVersion` is
+    bumped (every session ends), and the login lock of that email is lifted — the person who forgot
+    their password has usually locked it.
+- **Change password** (Build 2): `POST /api/me/password` (candidate, recruiter, admin; the super-admin
+  has no password → 403). Current password + new one; the new one must pass the usual rule and differ.
+  `tokenVersion` is bumped and **this** browser gets a new cookie, so only the other sessions end. Five
+  wrong "current password" tries lock the form for 15 minutes. A reset code asked for earlier is retired.
+  - ★ **A new Account page** per role — `/app/account`, `/recruiter/account`, `/admin/account`
+    (`pages/shared/AccountPage.tsx`): who you are signed in as, and the form. In the side menu as
+    "Account & password"; the avatar in the top bar opens it.
+  - ★ **No "your password was changed" email.**
+  - Audit: `user.password-reset` and `user.password-changed` for recruiters and admins; none for a
+    candidate (the log never holds candidate data).
+- **Matching lists** (Build 5): `/super/lookups` — `GET /api/super/lookups`, `POST` and `DELETE
+  /api/super/lookups/:list`. Three lists: shared website hosts, words ignored in company names, free
+  email providers. The two-part endings (`co.in` …) stay seed-only. A pasted address is cleaned to its
+  domain; a list holds at most 500 values.
+  - ★ **An edit re-keys every company in the same transaction** (`domainKey`, `sharedHost`, `nameKey`)
+    **and is refused when two companies would clash:** the same website key, or a name key that two
+    companies did not share before the edit. The refusal names both companies and changes nothing. A
+    rejected company never blocks an edit. The free-email list feeds only a flag, so it re-keys nothing.
+  - Audit: `lookup.added`, `lookup.removed`.
+- **Timers** (Build 5): `/super/settings` — `GET | PATCH /api/super/settings`.
+  ★ **The eight timers only**; the four AI limits stay on `/super/ai`, so each number is edited in one
+  place. Limits in one table for the form and the route (`TIMER_LIMITS` in `shared/validation/platform.ts`);
+  nothing may be 0. Audit `settings.updated` with old → new; saving the same values logs nothing.
+- **Database:** one migration, `20261008200000_b17_password_reset` (a third value of the `CodePurpose`
+  enum), applied to dev and test. One new email kind, `password-reset-code` (a code: never retried,
+  counted in the codes tier).
+- **Client:** `pages/ForgotPasswordPage.tsx` rewritten (two steps on one page; the "not a robot" box
+  keeps its place so it survives the step change), `pages/shared/AccountPage.tsx`,
+  `pages/super/{SuperLookups,SuperSettings}.tsx`; adapters in `lib/api/{auth,superadmin}.ts`; hooks in
+  `hooks/usePlatform.ts`; fake-server routes.
+- **Tests:** server `test/passwords.test.ts` (19) and `test/platformLists.test.ts` (11); client
+  `pages/account.test.tsx` (6). Totals: see memory.md.
+- **Left for B18:** only to check that forgot password still has its Turnstile; the shared widget frame
+  of B18 will be used by this page too.
+
 ---
 
 ## Phase B18 — Demo cleanup & hardening · M
@@ -1943,7 +2249,20 @@ demo role switcher in `layouts/AppShell.tsx`, env-setup.md §5 (Turnstile).
 **Build**
 1. ~~Remove the 1-click demo logins and the demo role switcher~~ — **done in B5**.
 2. Turnstile widget on login, forgot password and the gate (**the three signups and code send: done in B7** — `lib/turnstile.ts → requireHuman`, `features/auth/Turnstile.tsx → useTurnstile`); server verifies
-   the token (skipped only when `NODE_ENV=test`).
+   the token (skipped only when `NODE_ENV=test`). **Owner decisions (2026-10-08):**
+   - **Login: only after 3 failed tries.** A normal sign-in has no extra step. After 3 wrong
+     passwords for one email or from one network (the counters `services/login.ts` already keeps),
+     the server answers a code the form understands (e.g. `human-check`), the widget appears, and
+     every further try must carry a valid token until one succeeds.
+   - **The gate (`LensGate`) and forgot password: always.** Forgot password gets it in B17, when its
+     route is built; B18 only checks it is there.
+   - **Design it properly.** Today the widget is Cloudflare's dark box dropped above the button.
+     Give it one shared frame (`features/auth/Turnstile.tsx`) used by all six forms: a fixed-height
+     slot so the form doesn't jump when it loads, a "Checking you're not a robot…" line while it
+     runs, a clear message and a Retry when it fails or the script is blocked, the light / dark theme
+     following the page, and the submit button's disabled reason shown (rules.md Rule 15). The gate
+     is hidden on purpose: its widget must not give it away before the gate is opened.
+     **❓ ask first:** show the frame to the owner before building all six.
 3. Rate limits on every public write (signups, code send, gate, login, forgot, guest presign).
 4. Route-by-route checklist: auth, role, company scope, ownership, Zod, private fields.
 5. `helmet`, body limits, no stack traces; dependency audit; run the `/security-review` skill on the
@@ -2041,6 +2360,15 @@ HowMuchDone (demo logins gone), rules.md, architecture.md (the logo exception to
 | Paste the live URL into WhatsApp or Slack | title, description and share image show |
 | Search Console → Inspect URL on `/` | "URL is available to Google"; the screenshot shows the landing page |
 
+**After the deploy** (owner, 2026-10-08)
+1. **Error monitoring:** add a free-tier error tracker (e.g. Sentry) to the client and the server
+   functions. Never send a resume's text, an email address, a cookie or an AI key in an event —
+   scrub them before sending. **❓ ask first:** which service, and who gets the alerts.
+2. **Neon restore window:** check how far back the `production` database can be restored on the
+   current plan, write the number in env-setup.md, and do one restore to a throw-away branch to
+   prove it works.
+3. **`bun run ai:eval` once against production's keys** — the same prompt must pass there too.
+
 **Done when:** the full scenario passes live. **Docs to update:** env-setup.md §6, README (live URL
 section), architecture.md (routing row: BrowserRouter), FRONTEND-GUIDE, memory.md.
 
@@ -2081,15 +2409,18 @@ codes, approvals + flags, hidden gate and why the passphrase is only a server-si
 - [x] B13 Gemini scoring (+ Groq backup, the super-admin AI usage page) — 2026-10-04
 - [x] B13a Ctrl+K command palette (pages, actions incl. the page's own, jobs, Recent wiped at sign-out) — 2026-10-04
 - [x] B13b search by meaning (Kanban box, Find candidates, public board, Recommended for you, Similar roles; its own embedding budget) — 2026-10-04
+- [x] B13c AI quality and safety — **server built 2026-10-08** (temperature 0, model + prompt version stored, score bands, blind match, the "addressed to an AI" flag, `bun run ai:eval`: 30 of 32 in band, 11 of 11 injection cases); **client part built 2026-10-08** (the badge, Terms / Privacy)
+- [x] B13d profile suggestions from the resume — **server built 2026-10-08** (headline + skills from the same call); **client part built 2026-10-08** ("Found in your resume" on the profile)
+- [x] B13e similar resume badge — **server built 2026-10-08** (`/api/applications/:id/similar-resumes`, same job only); **client part built 2026-10-08** (the badge in the candidate panel)
 - [x] B14 exams + OCR (results on the server, PDFs really read, files kept until the job closes, import history with Remove) — 2026-10-04
 - [x] B15 event emails
 - [x] B15b email reliability (accounts take turns, retry, `/super/email`), the weekly health check (`/super/health`), AI keys added from the app — 2026-10-04
 
 **Finish (B16–B20)**
-- [ ] B16 in-app mock retired (test-only fake server)
-- [ ] B17 password reset/change, admin transfer, S2, lookups/settings UI
-- [ ] B18 Turnstile on login / the gate / forgot password, rate limits on every public write, security review, speed (pages on demand, fonts, cached logos) (demo logins removed: done in B5; Turnstile + limits on signups and "send code": done in B7)
-- [ ] B19 deployed on Vercel, clean production, smoke-tested live (+ normal URLs, robots.txt, sitemap.xml, page titles / descriptions / canonical tags, Search Console)
+- [x] B16 in-app mock retired (test-only fake server; `bun run build` checks the bundle) — 2026-10-08
+- [x] B17 password reset (6-digit code) and change (Account page), lookups/settings UI — **S2 and admin transfer dropped** (owner, 2026-10-08)
+- [ ] B18 Turnstile on login (after 3 failed tries) / the gate / forgot password (built with its route in B17) in one designed frame, rate limits on every public write, security review, speed (pages on demand, fonts, cached logos) (demo logins removed: done in B5; Turnstile + limits on signups and "send code": done in B7)
+- [ ] B19 deployed on Vercel, clean production, smoke-tested live (+ normal URLs, robots.txt, sitemap.xml, page titles / descriptions / canonical tags, Search Console; after the deploy: error monitoring, the Neon restore window, `ai:eval` on production's keys)
 - [ ] B20 docs + viva notes
 
 ---
@@ -2109,7 +2440,7 @@ The UML set in `Resources/UML` (use case, activity, sequence and class diagrams,
 | 7 | Resume scoring not modelled | **AI scoring**: a general score (candidate-visible) and a per-application match score (recruiter/admin only) with a score filter | New requirement |
 | 8 | Guest diagram: no public recruiter signup; admin creates recruiters | **Company-aware recruiter signup** *and* admin creation: a signup is matched to an active or pending company (website → name → LinkedIn page; no match = refused), verified by an email code and approved by **that company's admin**, with impersonation flags; an admin-created recruiter verifies their email and sets their own password at first login | Companies bring their own team; the admin stays in control |
 | 9 | Email verification before login; no demo accounts | **Email verification built** (6-digit code, 10 min, 5 tries, resend after 60 s) for every account; the code arrives by real email since B7 (Gmail SMTP; at most 5 codes an hour to one inbox). **No demo logins:** the 1-click buttons and the role switcher were removed when login moved to the server (B5) — the dev database's demo accounts log in by typing their password; never one for the super-admin | S1 — stops email squatting |
-| 10 | Save Job, Schedule Interview, Email Candidate, Export, Change Password, Delete Account | Not built yet (Change Password planned in B17) | Out of this phase's scope |
+| 10 | Save Job, Schedule Interview, Email Candidate, Export, Change Password, Delete Account | **Change Password built in B17** (with forgot password by email code); the others are not built | Out of this phase's scope |
 | 11 | Notifications in-app only | In-app everywhere; signup emails are real since B7 (Gmail SMTP, branded HTML); approval, rejection and company-disabled emails since B8; hiring-event emails since B15 (a candidate's receipt and selection, close requested, capacity reached, the closing report) | Approvals need email: the applicant can't log in yet |
 | 12 | No exams and no result import | **Exam stage type** with per-stage config; Excel/CSV import with mapping, matching (ID → email → name), preview and confirm; attempts kept; nothing auto-moves. Since B14 results are stored on the server and a PDF is really read (its own text, OCR for a scan) | Campus/exam hiring |
 | 13 | Delete recruiter reassigns active jobs; disable not modelled | Disabling **or** deleting a recruiter is blocked until every non-closed job (published, closing **and draft**) is reassigned to another **active recruiter of the same company** | Nothing is left with someone who can't log in |

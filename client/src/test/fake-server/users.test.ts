@@ -1,12 +1,12 @@
-import { fakeAccountStatus } from "../../test/fake-server/auth";
-import { setFakeSession } from "../../test/fake-server/session";
+import { fakeAccountStatus } from "./auth";
+import { setFakeSession } from "./session";
 import { db } from "./store";
 import { describe, expect, it } from "vitest";
-import * as api from "./index";
-import { getProfile, rescoreResume, updateResume, uploadResume, acceptUpload } from "./index";
-import { notificationsOf } from "../../test/fixtures";
-import { withActor } from "../../test/withActor";
-import { getAllJobs } from "../../test/hiring";
+import * as api from "../../lib/api";
+import { getProfile, rescoreResume, updateResume, uploadResume, acceptUpload } from "../../lib/api";
+import { notificationsOf } from "../fixtures";
+import { withActor } from "../withActor";
+import { getAllJobs } from "../hiring";
 
 // Team management is on the server since B9: the adapters take no actor. The
 // first argument here becomes the fake server's session (test/withActor.ts).

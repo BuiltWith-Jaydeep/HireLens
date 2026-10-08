@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import * as api from "./index";
-import { withActor } from "../../test/withActor";
-import { cancelJobCloseRequest, createJob, finalizeJobClose, getAllJobs, getApplications, getJob, getJobs, requestJobClose, updateApplicationStage, updateJob } from "../../test/hiring";
-import { applyMany, createJobs, jobInput, notificationsOf, stageId, STAGES_A } from "../../test/fixtures";
+import * as api from "../../lib/api";
+import { withActor } from "../withActor";
+import { cancelJobCloseRequest, createJob, finalizeJobClose, getAllJobs, getApplications, getJob, getJobs, requestJobClose, updateApplicationStage, updateJob } from "../hiring";
+import { applyMany, createJobs, jobInput, notificationsOf, stageId, STAGES_A } from "../fixtures";
 import { FINAL_STAGE_ID, buildPipeline, newStageId, normalizeOrder, sorted } from "@shared/pipeline";
 
 describe("creating jobs with their own pipeline", () => {

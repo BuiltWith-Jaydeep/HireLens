@@ -12,9 +12,9 @@
 import type { PipelineTemplate, PipelineTemplateInput } from "@shared/types";
 import { buildPipeline, validatePipeline } from "@shared/pipeline";
 import { COMPANY_TEMPLATE_LIMIT, TEMPLATE_DESCRIPTION_MAX, TEMPLATE_NAME_MAX } from "@shared/validation/platform";
-import { ApiError, clone, nextId } from "../../lib/api/client";
-import { audit } from "../../lib/api/internal";
-import { db } from "../../lib/api/store";
+import { ApiError } from "../../lib/api/client";
+import { audit } from "./internal";
+import { clone, db, nextId } from "./store";
 
 function actor(userId: string) {
   const u = db.users.find((x) => x.id === userId && !x.deletedAt && x.status === "active");

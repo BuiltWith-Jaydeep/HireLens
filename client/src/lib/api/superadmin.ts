@@ -21,10 +21,14 @@ import type {
   AiUsage,
   CompanyListItem,
   CompanyView,
+  EmailGroup,
   EmailUsage,
   HealthStatus,
+  EditableLookups,
   Industry,
+  LookupList,
   PlatformOverview,
+  TimerSettings,
 } from "@shared/types";
 import { http } from "./http";
 
@@ -128,6 +132,11 @@ export async function setMailAccountPaused(address: string, paused: boolean): Pr
   return http.patch<EmailUsage>("/super/email/accounts", { address, paused });
 }
 
+/** PATCH /api/super/email/updates — one group of update emails on or off for everyone. */
+export async function setEmailGroupSwitch(group: EmailGroup, on: boolean): Promise<EmailUsage> {
+  return http.patch<EmailUsage>("/super/email/updates", { group, on });
+}
+
 /** POST /api/super/email/retry — try the waiting emails again now. */
 export async function retryEmailsNow(): Promise<{ tried: number; sent: number }> {
   return http.post<{ tried: number; sent: number }>("/super/email/retry");
@@ -141,4 +150,39 @@ export async function getHealthStatus(): Promise<HealthStatus> {
 /** POST /api/super/health/run — run the check now (a notice, never an email). */
 export async function runHealthCheck(): Promise<HealthStatus> {
   return http.post<HealthStatus>("/super/health/run");
+}
+
+// --------------------------------------------- matching lists and timers (B17) ---
+
+/** What an edit of a list answers: the lists again, and how many companies
+ *  had their stored matching keys recomputed by it. */
+export interface LookupsChanged extends EditableLookups {
+  companiesUpdated: number;
+}
+
+/** GET /api/super/lookups — shared website hosts, words ignored in company
+ *  names and free email providers. */
+export async function getLookups(): Promise<EditableLookups> {
+  return http.get<EditableLookups>("/super/lookups");
+}
+
+/** POST /api/super/lookups/:list — refused when the change would make two
+ *  companies look like the same one. */
+export async function addLookup(list: LookupList, value: string): Promise<LookupsChanged> {
+  return http.post<LookupsChanged>(`/super/lookups/${list}`, { value });
+}
+
+/** DELETE /api/super/lookups/:list?value= */
+export async function removeLookup(list: LookupList, value: string): Promise<LookupsChanged> {
+  return http.delete<LookupsChanged>(`/super/lookups/${list}?value=${encodeURIComponent(value)}`);
+}
+
+/** GET /api/super/settings — the eight timers (the AI limits are on /super/ai). */
+export async function getTimerSettings(): Promise<TimerSettings> {
+  return http.get<TimerSettings>("/super/settings");
+}
+
+/** PATCH /api/super/settings */
+export async function updateTimerSettings(input: TimerSettings): Promise<TimerSettings> {
+  return http.patch<TimerSettings>("/super/settings", input);
 }

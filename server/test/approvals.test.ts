@@ -621,7 +621,7 @@ describe("companies and platform counts", () => {
       published: await prisma.job.count({ where: { status: "published" } }),
       total: await prisma.job.count(),
     });
-    expect(Object.keys(res.body).sort()).toEqual(["companies", "jobs", "pendingChangeRequests", "pendingCompanyRequests", "users"]);
+    expect(Object.keys(res.body).sort()).toEqual(["companies", "emailUpdatesOff", "jobs", "pendingChangeRequests", "pendingCompanyRequests", "users"]);
     for (const value of Object.values(res.body.users)) expect(typeof value).toBe("number");
   }, T);
 

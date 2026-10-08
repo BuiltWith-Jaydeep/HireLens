@@ -2,15 +2,39 @@
 // what failed and why, and what is waiting for another try. Counts, account
 // addresses and error reasons only: never a recipient, a subject or a text —
 // most emails go to candidates, and the super-admin never sees candidate data.
+//
+// The two "update emails" switches stop a group of hiring updates for everyone
+// (owner decisions 2026-10-08). Codes and account emails can't be switched off.
 
-import { Badge, Button, Card, EmptyState, PageHeader, Progress, Section, SkeletonTiles, StatTile, StateWrapper, humanizeError } from "../../components/ui";
+import { useState } from "react";
+import {
+  Badge,
+  Banner,
+  Button,
+  Card,
+  ConfirmModal,
+  EmptyState,
+  PageHeader,
+  Progress,
+  Section,
+  SkeletonTiles,
+  StatTile,
+  StateWrapper,
+  Switch,
+  humanizeError,
+} from "../../components/ui";
 import { CheckCircleIcon, ClockIcon, MailIcon, SendIcon, UndoIcon, WarningIcon } from "../../components/ui/icons";
-import { useEmailUsage, usePauseMailAccount, useRetryEmails } from "../../hooks/usePlatform";
+import { useEmailUsage, usePauseMailAccount, useRetryEmails, useSwitchEmailGroup } from "../../hooks/usePlatform";
 import { formatDateTime } from "../../lib/utils/format";
 import { toast } from "../../stores/uiStore";
-import type { EmailUsage } from "@shared/types";
+import type { EmailGroup, EmailUsage } from "@shared/types";
 
 const kindLabel = (kind: string) => kind.replace(/-/g, " ");
+
+const GROUPS: { group: EmailGroup; title: string; what: string }[] = [
+  { group: "candidate", title: "Candidate updates", what: "To candidates: application received, and selected." },
+  { group: "company", title: "Company updates", what: "To company admins and recruiters: close requested, seats filled, and the closing report." },
+];
 
 export default function SuperEmail() {
   const usage = useEmailUsage();
@@ -39,6 +63,10 @@ export default function SuperEmail() {
 function Usage({ u }: { u: EmailUsage }) {
   const retry = useRetryEmails();
   const pause = usePauseMailAccount();
+  const flip = useSwitchEmailGroup();
+  /** The group whose "switch off?" question is open. */
+  const [asking, setAsking] = useState<EmailGroup | null>(null);
+  const off = GROUPS.filter((g) => !u.updates[g.group]);
   const peak = Math.max(1, ...u.history.map((d) => d.sent + d.failed));
   const sending = u.accounts.filter((a) => !a.paused).length;
 
@@ -63,8 +91,26 @@ function Usage({ u }: { u: EmailUsage }) {
     }
   };
 
+  const onFlip = async (group: EmailGroup, on: boolean) => {
+    const title = GROUPS.find((g) => g.group === group)!.title;
+    try {
+      await flip.mutateAsync({ group, on });
+      setAsking(null);
+      toast.success(`${title} are ${on ? "on" : "off"}`, on ? "New updates are emailed again." : "Nothing in this group is emailed until you turn it back on.");
+    } catch (err) {
+      const { message, action } = humanizeError(err);
+      toast.error(message, action);
+    }
+  };
+
   return (
     <>
+      {off.length > 0 && (
+        <Banner tone="warning">
+          {off.length === 2 ? "Candidate and company update emails are both" : `${off[0]!.group === "candidate" ? "Candidate" : "Company"} update emails are`} switched off for everyone
+          {u.day.switchedOff > 0 ? ` — ${u.day.switchedOff} not sent in the last 24 hours` : ""}. They stay off until you turn them back on.
+        </Banner>
+      )}
       {u.mode === "log" && (
         <Notice>Emails are only recorded on this server (EMAIL_MODE=log): nothing is really sent, so nothing can fail.</Notice>
       )}
@@ -78,6 +124,62 @@ function Usage({ u }: { u: EmailUsage }) {
         <StatTile label="Waiting for another try" value={u.day.waiting} hint={`Up to ${u.maxTries} tries within a day`} icon={<ClockIcon size={20} />} tone={u.day.waiting ? "var(--info)" : "var(--success)"} />
         <StatTile label="Given up" value={u.day.lost} hint="Codes, and emails out of tries" icon={<WarningIcon size={20} />} tone={u.day.lost ? "var(--danger)" : "var(--success)"} />
       </div>
+
+      <Section
+        title="Update emails"
+        description="Switch a group off to stop it for everyone. Codes, the welcome and account emails (approvals, invitations, password resets, disabled notices) are always sent, and every update still shows in the app."
+      >
+        <Card className="p-0">
+          <ul className="divide-y divide-[var(--glass-border-soft)]">
+            {GROUPS.map((g) => {
+              const on = u.updates[g.group];
+              return (
+                <li key={g.group} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                  <label htmlFor={`updates-${g.group}`} className="min-w-0 flex-1 cursor-pointer">
+                    <span id={`updates-${g.group}-label`} className="block text-sm font-semibold text-[var(--ink)]">
+                      {g.title}
+                    </span>
+                    <span id={`updates-${g.group}-hint`} className="block text-xs text-[var(--ink-muted)]">
+                      {g.what}
+                    </span>
+                  </label>
+                  <Badge size="sm" color={on ? "var(--success)" : "var(--warning)"}>
+                    {on ? "Sending" : "Off for everyone"}
+                  </Badge>
+                  <Switch
+                    id={`updates-${g.group}`}
+                    checked={on}
+                    disabled={flip.isPending}
+                    aria-labelledby={`updates-${g.group}-label`}
+                    aria-describedby={`updates-${g.group}-hint`}
+                    onChange={(next) => (next ? void onFlip(g.group, true) : setAsking(g.group))}
+                  />
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+      </Section>
+
+      <ConfirmModal
+        open={asking !== null}
+        onClose={() => setAsking(null)}
+        onConfirm={() => asking && void onFlip(asking, false)}
+        title={`Switch ${asking === "company" ? "company" : "candidate"} updates off?`}
+        description={
+          asking === "company"
+            ? "No company admin or recruiter is emailed about a close request, filled seats or a closing report until you turn this back on."
+            : "No candidate is emailed that an application was received or that they were selected until you turn this back on."
+        }
+        confirmLabel="Switch off"
+        destructive
+        loading={flip.isPending}
+      >
+        <p className="text-sm text-[var(--ink-2)]">
+          Emails skipped while it is off are never sent later, and the ones waiting to go out now are dropped. Everyone still sees the update in the app. Codes and account emails are not
+          affected.
+        </p>
+      </ConfirmModal>
 
       <Section
         title="Sending accounts"

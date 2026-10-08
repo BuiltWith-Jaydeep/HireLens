@@ -66,6 +66,7 @@ const TEAM_WHY = "You got this because your company's admin manages your HireLen
 export const LOOKS: Record<EmailKind, Look> = {
   "verification-code": { eyebrow: "Verify your email", headline: "Your verification code", hero: "verify", heroAlt: "A shield with a tick", why: SIGNUP_WHY },
   "account-setup-code": { eyebrow: "Finish setting up", headline: "Your setup code", hero: "verify", heroAlt: "A shield with a tick", why: TEAM_WHY },
+  "password-reset-code": { eyebrow: "Reset your password", headline: "Your password reset code", hero: "verify", heroAlt: "A shield with a tick", why: "You got this because someone asked to reset the password of this HireLens account." },
   welcome: { eyebrow: "Welcome", headline: "Your account is ready", hero: "approved", heroAlt: "A tick in a circle", why: "You got this because you just created a HireLens account." },
   "request-received": { eyebrow: "Request received", headline: "We've got your request", hero: "verify", heroAlt: "A shield with a tick", why: SIGNUP_WHY },
   "request-approved": { eyebrow: "Approved", headline: "You're in", hero: "approved", heroAlt: "A tick in a circle", why: SIGNUP_WHY },

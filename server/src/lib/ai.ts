@@ -62,6 +62,9 @@ export const AI_TIMEOUT_MS = 12_000;
 /** Keys of one provider tried for one request before it moves on. */
 export const AI_KEYS_PER_REQUEST = 3;
 const AI_MAX_OUTPUT_TOKENS = 1200;
+/** 0 = the model's most likely answer every time: the same resume gets the same
+ *  score as nearly as a provider allows (B13c; it was 0.2 before). */
+export const AI_TEMPERATURE = 0;
 const MINUTE = 60_000;
 const SERVER_ERROR_REST_MS = 30_000;
 const REFUSED_REST_MS = 24 * 60 * MINUTE;
@@ -233,7 +236,7 @@ function geminiBody(request: AiRequest): unknown {
         ),
       },
     ],
-    generationConfig: { responseMimeType: "application/json", responseSchema: request.schema, temperature: 0.2, maxOutputTokens: request.maxOutputTokens ?? AI_MAX_OUTPUT_TOKENS },
+    generationConfig: { responseMimeType: "application/json", responseSchema: request.schema, temperature: AI_TEMPERATURE, maxOutputTokens: request.maxOutputTokens ?? AI_MAX_OUTPUT_TOKENS },
   };
 }
 
@@ -246,12 +249,21 @@ function groqBody(request: AiRequest): unknown {
       { role: "user", content: request.parts.map((part) => ("text" in part ? part.text : "")).join("\n\n") },
     ],
     response_format: { type: "json_object" },
-    temperature: 0.2,
+    temperature: AI_TEMPERATURE,
     max_completion_tokens: 2000,
   };
 }
+export interface AiAnswer {
+  answer: unknown;
+  /** The model that wrote it — stored with a score so it can be traced (B13c). */
+  model: string;
+}
+
 /** Ask the model; null = nothing could be asked or answered right now. */
-export async function askAi(request: AiRequest): Promise<unknown> {
+export const askAi = async (request: AiRequest): Promise<unknown> => (await askAiTraced(request))?.answer ?? null;
+
+/** askAi, with the name of the model that answered. */
+export async function askAiTraced(request: AiRequest): Promise<AiAnswer | null> {
   if (!transport) return null;
   const day = istDay(Date.now());
   const deadline = request.deadline ?? Date.now() + AI_TIMEOUT_MS;
@@ -288,7 +300,7 @@ export async function askAi(request: AiRequest): Promise<unknown> {
       if (res.status !== 200) await count(dayRow(day, `keyfail:${id}`));
       if (res.status === 200) {
         const answer = answerOf(key.provider, res.body);
-        if (answer !== null) return answer;
+        if (answer !== null) return { answer, model: config.ai.models[key.provider] };
         console.warn(`[ai] ${key.provider} key #${key.position} gave an answer that isn't JSON`);
         continue; // another key may do better
       }

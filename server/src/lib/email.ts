@@ -20,7 +20,7 @@ import { readFile } from "node:fs/promises";
 import type { RequestHandler } from "express";
 import nodemailer, { type Transporter } from "nodemailer";
 import { waitUntil } from "@vercel/functions";
-import { EVENT_EMAIL_KINDS, type EmailKind } from "@shared/types/index.js";
+import { EVENT_EMAIL_KINDS, emailGroupOf, type EmailGroup, type EmailKind } from "@shared/types/index.js";
 import { config } from "../config.js";
 import type { Db } from "./accounts.js";
 import { Prisma } from "../generated/prisma/client.js";
@@ -48,7 +48,7 @@ export const DAILY_NOTICE_BUDGET = 400;
 export const DAILY_CODE_BUDGET = 480;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-const isCode = (kind: EmailKind) => kind === "verification-code" || kind === "account-setup-code";
+const isCode = (kind: EmailKind) => kind === "verification-code" || kind === "account-setup-code" || kind === "password-reset-code";
 const isEvent = (kind: EmailKind) => (EVENT_EMAIL_KINDS as readonly EmailKind[]).includes(kind);
 const budgetOf = (kind: EmailKind) => (isCode(kind) ? DAILY_CODE_BUDGET : isEvent(kind) ? DAILY_EVENT_BUDGET : DAILY_NOTICE_BUDGET);
 
@@ -146,6 +146,21 @@ export async function pausedSenders(): Promise<Set<string>> {
   return new Set(Array.isArray(row?.value) ? row.value.filter((v): v is string => typeof v === "string") : []);
 }
 
+/** The groups of update emails the super-admin switched off for everyone (a
+ *  PlatformSetting row holding their names). No row, or a damaged one = all on. */
+export const MAIL_UPDATES_OFF_KEY = "mailUpdatesOff";
+/** What the log says about an email that was never sent because of the switch. */
+export const SWITCHED_OFF = "Not sent: these update emails are switched off for everyone.";
+export async function updatesOff(db: Db = prisma): Promise<Set<EmailGroup>> {
+  const row = await db.platformSetting.findUnique({ where: { key: MAIL_UPDATES_OFF_KEY } });
+  return new Set(Array.isArray(row?.value) ? row.value.filter((v): v is EmailGroup => v === "candidate" || v === "company") : []);
+}
+/** Only an update email can be switched off — a code or an account email never asks. */
+async function isSwitchedOff(db: Db, kind: string): Promise<boolean> {
+  const group = emailGroupOf(kind);
+  return group !== null && (await updatesOff(db)).has(group);
+}
+
 const sentSince = (since: Date) => prisma.emailLog.count({ where: { status: "sent", sentAt: { gte: since } } });
 
 /** Refuses to issue a code that could not be delivered anyway. */
@@ -202,6 +217,11 @@ async function deliver({ id, mail }: Queued): Promise<boolean> {
   let sender: string | null = null;
   let reason = SKIPPED;
   try {
+    // Switched off after it was queued (or while it waited for another try): dropped for good.
+    if (await isSwitchedOff(prisma, mail.kind)) {
+      await prisma.emailLog.updateMany({ where: { id }, data: { status: "logged", error: SWITCHED_OFF, payload: Prisma.DbNull } });
+      return false;
+    }
     const { order, why } = await sendOrder(mail.kind);
     reason = why;
     const html = order.length > 0 ? renderEmailHtml(mail) : "";
@@ -356,7 +376,9 @@ function heldBackInDev(mail: OutgoingEmail): boolean {
 export async function sendEmail(db: Db, mail: OutgoingEmail): Promise<void> {
   const clean: OutgoingEmail = { ...mail, to: oneLine(mail.to), subject: oneLine(mail.subject) };
   const id = newId("emailLog");
-  const deliverIt = sending && !heldBackInDev(clean);
+  // Read inside the caller's transaction; the in-app notice of the same event is not affected.
+  const off = await isSwitchedOff(db, clean.kind);
+  const deliverIt = sending && !off && !heldBackInDev(clean);
   // Once emails leave the server, the log must not double as a list of live codes.
   const hide = (value: string) => (sending && clean.code ? value.split(clean.code).join("••••••") : value);
   await db.emailLog.create({
@@ -367,6 +389,7 @@ export async function sendEmail(db: Db, mail: OutgoingEmail): Promise<void> {
       subject: hide(clean.subject),
       text: hide(renderEmailText(clean)),
       status: deliverIt ? "queued" : "logged",
+      ...(off ? { error: SWITCHED_OFF } : {}),
       // A code is never sent again, so nothing of it is kept.
       ...(deliverIt && !clean.code ? { payload: clean as unknown as Prisma.InputJsonValue } : {}),
     },

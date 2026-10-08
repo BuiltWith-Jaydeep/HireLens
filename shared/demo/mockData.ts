@@ -31,7 +31,7 @@ import type {
 } from "../types/index.js";
 import { REJECTED_STAGE_ID, WITHDRAWN_STAGE_ID } from "../types/index.js";
 import { stageInfo } from "../pipeline.js";
-import { scoreJobMatch, scoreResumeGeneral } from "../scoring.js";
+import { scoreJobMatch, scoreResumeGeneral } from "./scoring.js";
 
 /** Dates are generated relative to "now" so the demo never looks stale. */
 const DAY = 86400000;

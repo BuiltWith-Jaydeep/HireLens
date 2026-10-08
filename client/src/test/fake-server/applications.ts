@@ -4,20 +4,20 @@
 // the actor; the real rules live in server/src/services/{applications,
 // evaluations}.ts and are tested there with Supertest.
 
-import type { Application, ApplicationRecord, Evaluation, Job, ResumeFile, User } from "@shared/types";
+import type { Application, ApplicationRecord, Evaluation, Job, ResumeFile, SimilarResume, User } from "@shared/types";
 import { DECLINED_STAGE_ID, WITHDRAWN_STAGE_ID } from "@shared/types";
 import { checkMove, isOpenKind, stageInfo, APPLIED_STAGE_ID } from "@shared/pipeline";
-import { scoreJobMatch } from "@shared/scoring";
+import { scoreJobMatch } from "@shared/demo/scoring";
 import {
   APPLICATIONS_PER_DAY,
   DECLINE_REASON_MAX,
   DEFAULT_REJECTION_REASON,
   REJECTION_REASON_MAX,
 } from "@shared/validation/jobs";
-import { ApiError, clone, nextId } from "../../lib/api/client";
+import { ApiError } from "../../lib/api/client";
 import type { ApplyInput } from "../../lib/api/applications";
-import { companyAdmins, findCompany, moveRecord, notify, syncCapacity, toApplication, toCandidateApplication } from "../../lib/api/internal";
-import { db } from "../../lib/api/store";
+import { companyAdmins, findCompany, moveRecord, notify, syncCapacity, toApplication, toCandidateApplication } from "./internal";
+import { clone, db, nextId } from "./store";
 import { fakeClaimUpload } from "./uploads";
 
 const forbidden = () => new ApiError("You don't have access to this.", 403, "Go back to your dashboard.");
@@ -354,4 +354,19 @@ export function fakeAddEvaluation(actorId: string, input: { applicationId: strin
   // Keep the denormalized score on the application so Kanban cards show it.
   app.latestScore = input.score;
   return clone(evaluation);
+}
+
+/** GET /api/applications/:id/similar-resumes — the fake knows only "the very
+ *  same file" (the real server also compares the text's meaning). */
+export function fakeGetSimilarResumes(actorId: string, applicationId: string): SimilarResume[] {
+  const u = member(actorId);
+  const { app, job } = companyApplication(u, applicationId);
+  if (u.role !== "admin" && job.postedByRecruiterId !== u.id) {
+    throw new ApiError("We couldn't find that application.", 404, "Refresh the board.");
+  }
+  if (!app.resume) return [];
+  return db.applications
+    .filter((a) => a.jobId === app.jobId && a.id !== app.id && a.resume?.key === app.resume!.key)
+    .slice(0, 10)
+    .map((a) => ({ applicationId: a.id, candidateName: a.candidateName, kind: "same-file" as const }));
 }

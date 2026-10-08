@@ -1,7 +1,7 @@
 // Evaluation hooks — recruiter-only (see lib/api/evaluations.ts access note).
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { addEvaluation, getEvaluations } from "../lib/api";
+import { addEvaluation, getEvaluations, getSimilarResumes } from "../lib/api";
 import type { EvaluationInput } from "@shared/types";
 import { qk } from "./queryKeys";
 
@@ -23,5 +23,15 @@ export function useAddEvaluation(jobId: string) {
       qc.invalidateQueries({ queryKey: qk.applications(jobId) });
       qc.invalidateQueries({ queryKey: qk.jobOverview(jobId) });
     },
+  });
+}
+
+/** Other applicants of the same job with the same or a very similar resume
+ *  (B13e) — asked when the candidate panel opens. */
+export function useSimilarResumes(applicationId: string | undefined) {
+  return useQuery({
+    queryKey: qk.similarResumes(applicationId ?? ""),
+    queryFn: () => getSimilarResumes(applicationId as string),
+    enabled: Boolean(applicationId),
   });
 }

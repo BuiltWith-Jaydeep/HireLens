@@ -1,6 +1,5 @@
-// The real transport: every adapter switched to the backend (phases.md §3)
-// calls the server through here. Nothing is switched yet (B4) — the adapters
-// still run on the in-memory mock.
+// The transport: every adapter calls the server through here — the one
+// place in the app that calls `fetch`.
 //
 // Same-origin `/api` everywhere (Vite proxy in dev, Vercel in production); the
 // session is an httpOnly cookie, so the browser sends it for us.

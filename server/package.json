@@ -20,6 +20,7 @@
     "db:studio": "prisma studio",
     "gate:hash": "bun scripts/gateHash.ts",
     "ai:check": "bun scripts/aiCheck.ts",
+    "ai:eval": "bun scripts/aiEval.ts",
     "ai:embed": "bun scripts/embedBackfill.ts",
     "email:heroes": "bun scripts/emailHeroes.ts",
     "email:preview": "bun scripts/emailPreview.ts"

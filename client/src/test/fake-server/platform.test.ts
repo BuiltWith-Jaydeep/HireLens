@@ -1,9 +1,9 @@
 // Multi-company onboarding, approvals and RBAC — adapter-level tests (the
 // same rules the backend must enforce; docs/signup-and-approval-flow.md).
 
-import { fakeAccountStatus, setFakeGatePassphrase } from "../../test/fake-server/auth";
+import { fakeAccountStatus, setFakeGatePassphrase } from "./auth";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { latestCode, notificationsOf, outbox, refusal } from "../../test/fixtures";
+import { latestCode, notificationsOf, outbox, refusal } from "../fixtures";
 import {
   registerCandidate,
   registerCompany,
@@ -14,10 +14,10 @@ import {
   verifyEmail,
   type CompanySignupInput,
   type RecruiterSignupInput,
-} from "./index";
-import * as api from "./index";
-import { withActor } from "../../test/withActor";
-import { applyToJob, getApplications, getJob, getJobOverview, getJobs } from "../../test/hiring";
+} from "../../lib/api";
+import * as api from "../../lib/api";
+import { withActor } from "../withActor";
+import { applyToJob, getApplications, getJob, getJobOverview, getJobs } from "../hiring";
 
 // Switched to HTTP in B8: the actor is the session, so each call names who acts.
 const approveCompanyRequest = withActor(api.approveCompanyRequest);

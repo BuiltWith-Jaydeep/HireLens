@@ -6,6 +6,9 @@ import CandidateSignupForm from "./features/auth/CandidateSignupForm";
 import RecruiterSignupForm from "./features/auth/RecruiterSignupForm";
 import CompanySignupForm from "./features/auth/CompanySignupForm";
 import ForgotPasswordPage from "./pages/ForgotPasswordPage";
+import AccountPage from "./pages/shared/AccountPage";
+import SuperLookups from "./pages/super/SuperLookups";
+import SuperSettings from "./pages/super/SuperSettings";
 import VerifyEmailPage from "./pages/VerifyEmailPage";
 import SetupAccountPage from "./pages/SetupAccountPage";
 import TermsPage from "./pages/legal/TermsPage";
@@ -124,6 +127,7 @@ export default function App() {
           />
           <Route path="/app/profile" element={<CandidateProfile />} />
           <Route path="/app/notifications" element={<NotificationsPage />} />
+          <Route path="/app/account" element={<AccountPage />} />
         </Route>
 
         {/* ---------- Recruiter ---------- */}
@@ -148,6 +152,7 @@ export default function App() {
             path="/recruiter/notifications"
             element={<NotificationsPage />}
           />
+          <Route path="/recruiter/account" element={<AccountPage />} />
         </Route>
 
         {/* ---------- Admin ---------- */}
@@ -169,6 +174,7 @@ export default function App() {
           <Route path="/admin/company" element={<CompanyProfile />} />
           <Route path="/admin/audit" element={<AuditLogPage />} />
           <Route path="/admin/notifications" element={<NotificationsPage />} />
+          <Route path="/admin/account" element={<AccountPage />} />
         </Route>
 
         {/* ---------- Super-admin (reached only through the hidden gate) ---------- */}
@@ -183,6 +189,8 @@ export default function App() {
           <Route path="/super/requests" element={<SuperRequests />} />
           <Route path="/super/companies" element={<SuperCompanies />} />
           <Route path="/super/industries" element={<SuperIndustries />} />
+          <Route path="/super/lookups" element={<SuperLookups />} />
+          <Route path="/super/settings" element={<SuperSettings />} />
           <Route path="/super/ai" element={<SuperAiUsage />} />
           <Route path="/super/email" element={<SuperEmail />} />
           <Route path="/super/health" element={<SuperHealth />} />

@@ -8,23 +8,31 @@ import {
   aiKeySwitchSchema,
   aiSettingsSchema,
   companyStatusSchema,
+  emailGroupSwitchSchema,
   idParamSchema,
   industryCreateSchema,
   industryUpdateSchema,
+  lookupListParamSchema,
+  lookupValueSchema,
   mailAccountSchema,
   rejectSchema,
+  timerSettingsSchema,
+  type TimerSettingsBody,
   type AiKeyAddBody,
   type AiSettingsBody,
   type MailAccountBody,
+  type EmailGroupSwitchBody,
   type CompanyStatusBody,
   type IndustryUpdateBody,
 } from "@shared/validation/platform.js";
+import type { LookupList } from "@shared/types/index.js";
 import { actorOf, requireSuperAdmin } from "../middleware/requireAuth.js";
 import { validate } from "../middleware/validate.js";
 import { aiSearchSettingsSchema, type AiSearchSettingsBody } from "@shared/validation/search.js";
 import { addAiKey, getAiUsage, removeAiKey, switchAiKey, updateAiSearchSettings, updateAiSettings } from "../services/aiUsage.js";
-import { getEmailUsage, retryEmailsNow, setMailAccountPaused } from "../services/emailUsage.js";
+import { getEmailUsage, retryEmailsNow, setEmailGroupSwitch, setMailAccountPaused } from "../services/emailUsage.js";
 import { getHealthStatus, runHealthCheckNow } from "../services/health.js";
+import { addLookup, getLookups, getTimerSettings, removeLookup, updateTimerSettings } from "../services/platformLists.js";
 import {
   addIndustry,
   approveCompanyRequest,
@@ -141,6 +149,10 @@ superRouter.patch("/email/accounts", validate({ body: mailAccountSchema }), asyn
   res.json(await setMailAccountPaused(actorOf(res), req.body as MailAccountBody));
 });
 
+superRouter.patch("/email/updates", validate({ body: emailGroupSwitchSchema }), async (req: Request, res: Response) => {
+  res.json(await setEmailGroupSwitch(actorOf(res), req.body as EmailGroupSwitchBody));
+});
+
 superRouter.post("/email/retry", async (_req: Request, res: Response) => {
   res.json(await retryEmailsNow());
 });
@@ -153,4 +165,38 @@ superRouter.get("/health", async (_req: Request, res: Response) => {
 
 superRouter.post("/health/run", async (_req: Request, res: Response) => {
   res.json(await runHealthCheckNow());
+});
+
+// --------------------------------------------- matching lists and timers (B17) ---
+// An edit of the hosts or the name words recomputes every company's stored
+// keys in the same transaction and is refused when two companies would clash.
+
+superRouter.get("/lookups", async (_req: Request, res: Response) => {
+  res.json(await getLookups());
+});
+
+const listOf = (req: Request) => (req.params as { list: LookupList }).list;
+
+superRouter.post(
+  "/lookups/:list",
+  validate({ params: lookupListParamSchema, body: lookupValueSchema }),
+  async (req: Request, res: Response) => {
+    res.status(201).json(await addLookup(actorOf(res), listOf(req), (req.body as { value: string }).value));
+  }
+);
+
+superRouter.delete(
+  "/lookups/:list",
+  validate({ params: lookupListParamSchema, query: lookupValueSchema }),
+  async (req: Request, res: Response) => {
+    res.json(await removeLookup(actorOf(res), listOf(req), String(req.query.value ?? "")));
+  }
+);
+
+superRouter.get("/settings", async (_req: Request, res: Response) => {
+  res.json(await getTimerSettings());
+});
+
+superRouter.patch("/settings", validate({ body: timerSettingsSchema }), async (req: Request, res: Response) => {
+  res.json(await updateTimerSettings(actorOf(res), req.body as TimerSettingsBody));
 });

@@ -2,14 +2,14 @@
 // the adapters that moved to HTTP in phases.md B7. The MSW handlers call
 // these; the real rules live in server/src/services/{signup,verifyEmail,sweep}.ts
 // and are tested there with Supertest. They run on the same in-memory tables
-// as the still-mocked domains, so a test can sign a company up here and have
-// the (still mocked) super-admin approve it.
+// as the rest of the fake server, so a test can sign a company up here and
+// have the super-admin approve it.
 
 import type { AccessRequest, Company, User } from "@shared/types";
 import { ADMIN_DESIGNATIONS, COMPANY_SIZES, OTHER_INDUSTRY_ID, RECRUITER_DESIGNATIONS } from "@shared/types";
 import { companyRequestFlags, matchCompany, recruiterRequestFlags } from "@shared/company/matching";
 import { companyNameKey, linkedInKey, normalizeWebsite, parseWebUrl, websiteKey } from "@shared/company/normalize";
-import { scoreResumeGeneral } from "@shared/scoring";
+import { scoreResumeGeneral } from "@shared/demo/scoring";
 import { passwordProblem } from "@shared/validation/auth";
 import type {
   CandidateSignupInput,
@@ -20,7 +20,7 @@ import type {
   SignupResult,
   VerifyOutcome,
 } from "../../lib/api/auth";
-import { ApiError, clone, nextId } from "../../lib/api/client";
+import { ApiError } from "../../lib/api/client";
 import {
   audit,
   companyAdmins,
@@ -37,8 +37,8 @@ import {
   sendEmail,
   superAdmins,
   sweepExpired,
-} from "../../lib/api/internal";
-import { db } from "../../lib/api/store";
+} from "./internal";
+import { clone, db, nextId } from "./store";
 import { formatDateTime } from "../../lib/utils/format";
 import { fakeClaimGuestUpload } from "./uploads";
 

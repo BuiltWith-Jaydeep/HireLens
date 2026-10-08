@@ -3,9 +3,10 @@
 // addresses and error reasons only — never a recipient, a subject or a text:
 // most emails go to candidates, and the super-admin never sees candidate data.
 import { trendDays, trendStart } from "@shared/analytics.js";
-import type { EmailUsage } from "@shared/types/index.js";
-import type { MailAccountBody } from "@shared/validation/platform.js";
+import { EMAIL_GROUP_KINDS, type EmailUsage } from "@shared/types/index.js";
+import type { EmailGroupSwitchBody, MailAccountBody } from "@shared/validation/platform.js";
 import { config } from "../config.js";
+import { Prisma } from "../generated/prisma/client.js";
 import { audit } from "../lib/audit.js";
 import { prisma } from "../lib/db.js";
 import {
@@ -15,10 +16,13 @@ import {
   EMAIL_MAX_TRIES,
   EMAIL_RETRY_HOURS,
   MAIL_PAUSED_KEY,
+  MAIL_UPDATES_OFF_KEY,
+  SWITCHED_OFF,
   emailIsSending,
   emailSenders,
   pausedSenders,
   retryEmails,
+  updatesOff,
 } from "../lib/email.js";
 import { HttpError } from "../lib/errors.js";
 import type { Actor } from "../middleware/requireAuth.js";
@@ -33,7 +37,7 @@ export async function getEmailUsage(): Promise<EmailUsage> {
   const day = new Date(now - DAY_MS);
   const retryFrom = new Date(now - EMAIL_RETRY_HOURS * 3_600_000);
   const days = trendDays(HISTORY_DAYS);
-  const [bySender, weekBySender, byKind, perDay, failed, paused] = await Promise.all([
+  const [bySender, weekBySender, byKind, perDay, failed, paused, off, switchedOff] = await Promise.all([
     prisma.emailLog.groupBy({ by: ["sender", "status"], where: { createdAt: { gte: day } }, _count: { _all: true } }),
     prisma.emailLog.groupBy({ by: ["sender"], where: { status: "sent", sentAt: { gte: new Date(now - HISTORY_DAYS * DAY_MS) } }, _count: { _all: true } }),
     prisma.emailLog.groupBy({ by: ["kind", "status"], where: { createdAt: { gte: day }, status: { in: ["sent", "failed"] } }, _count: { _all: true } }),
@@ -48,6 +52,8 @@ export async function getEmailUsage(): Promise<EmailUsage> {
       select: { id: true, kind: true, createdAt: true, sender: true, tries: true, error: true, payload: true },
     }),
     pausedSenders(),
+    updatesOff(),
+    prisma.emailLog.count({ where: { status: "logged", error: SWITCHED_OFF, createdAt: { gte: day } } }),
   ]);
 
   const total = (status: string) => bySender.filter((r) => r.status === status).reduce((sum, r) => sum + r._count._all, 0);
@@ -75,7 +81,15 @@ export async function getEmailUsage(): Promise<EmailUsage> {
       failed: of(address, "failed"),
       sentWeek: weekBySender.find((r) => r.sender === address)?._count._all ?? 0,
     })),
-    day: { sent: total("sent"), failed: total("failed"), waiting: waiting + total("queued"), lost: Math.max(0, total("failed") - waiting), logged: total("logged") },
+    updates: { candidate: !off.has("candidate"), company: !off.has("company") },
+    day: {
+      sent: total("sent"),
+      failed: total("failed"),
+      waiting: waiting + total("queued"),
+      lost: Math.max(0, total("failed") - waiting),
+      logged: Math.max(0, total("logged") - switchedOff),
+      switchedOff,
+    },
     byKind: [...kinds].map(([kind, n]) => ({ kind, ...n })).sort((a, b) => b.sent + b.failed - (a.sent + a.failed)),
     history: days.map((d) => ({ day: d.key, label: d.label, sent: dayCount(d.key, "sent"), failed: dayCount(d.key, "failed") })),
     failures: failed.slice(0, FAILURES_SHOWN).map((f) => ({
@@ -107,6 +121,45 @@ export async function setMailAccountPaused(actor: Actor, input: MailAccountBody)
         targetType: "setting",
         targetId: "email",
         summary: `${input.paused ? "Paused" : "Resumed"} the sending account ${input.address}.`,
+      });
+    });
+  }
+  return getEmailUsage();
+}
+
+const GROUP_NAME = { candidate: "candidate update", company: "company update" } as const;
+
+/**
+ * PATCH /api/super/email/updates — one group of update emails on or off for
+ * everyone (owner decisions 2026-10-08). Off = those emails are not sent and
+ * never sent later; the ones still waiting to go out are dropped with the
+ * switch. In-app notices, codes and account emails are not touched, and nobody's
+ * own "email me about updates" choice is changed.
+ */
+export async function setEmailGroupSwitch(actor: Actor, input: EmailGroupSwitchBody): Promise<EmailUsage> {
+  const off = await updatesOff();
+  if (off.has(input.group) === input.on) {
+    if (input.on) off.delete(input.group);
+    else off.add(input.group);
+    const value = [...off];
+    await prisma.$transaction(async (tx) => {
+      await tx.platformSetting.upsert({ where: { key: MAIL_UPDATES_OFF_KEY }, create: { key: MAIL_UPDATES_OFF_KEY, value }, update: { value } });
+      if (!input.on) {
+        await tx.emailLog.updateMany({
+          where: {
+            kind: { in: [...EMAIL_GROUP_KINDS[input.group]] },
+            payload: { not: Prisma.DbNull },
+            OR: [{ status: "queued" }, { status: "failed", tries: { lt: EMAIL_MAX_TRIES }, createdAt: { gte: new Date(Date.now() - EMAIL_RETRY_HOURS * 3_600_000) } }],
+          },
+          data: { status: "logged", error: SWITCHED_OFF, payload: Prisma.DbNull },
+        });
+      }
+      await audit(tx, actor.user, {
+        companyId: null,
+        action: "email.updates-switched",
+        targetType: "setting",
+        targetId: "email",
+        summary: `Switched the ${GROUP_NAME[input.group]} emails ${input.on ? "on" : "off"} for everyone.`,
       });
     });
   }

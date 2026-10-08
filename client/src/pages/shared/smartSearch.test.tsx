@@ -15,7 +15,7 @@ import CandidateDashboard from "../candidate/CandidateDashboard";
 import SuperAiUsage from "../super/SuperAiUsage";
 import { renderApp } from "../../test/render";
 import { API, server } from "../../test/msw/server";
-import { db } from "../../lib/api/store";
+import { db } from "../../test/fake-server/store";
 
 const cardsBy = (look: "match" | "dim") => document.querySelectorAll(`[data-app-id][data-search="${look}"]`).length;
 const boardSearch = () => screen.findByRole("searchbox", { name: "Search this job's applicants" });

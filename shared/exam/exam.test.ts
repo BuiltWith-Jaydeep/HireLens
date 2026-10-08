@@ -2,14 +2,14 @@
 // row normalization, score calculation/categorisation, matching, preview.
 
 import { describe, expect, it } from "vitest";
-import { detectMapping, findHeaderRow, validateMapping, type ColumnMapping } from "@shared/exam/columns";
-import { nameKey, parseRows } from "@shared/exam/normalize";
-import { categorize, defaultExamConfig, passFail, resolveScore, validateExamConfig } from "@shared/exam/scoring";
-import { matchRows, type MatchCandidate } from "@shared/exam/matching";
-import { buildPreview, tableFromSheet } from "@shared/exam/preview";
-import { checkEligibility } from "@shared/exam/eligibility";
-import { parseTextTable } from "@shared/exam/textTable";
-import type { Application, ExamConfig, PipelineStage } from "@shared/types";
+import { detectMapping, findHeaderRow, validateMapping, type ColumnMapping } from "./columns.js";
+import { nameKey, parseRows } from "./normalize.js";
+import { categorize, defaultExamConfig, passFail, resolveScore, validateExamConfig } from "./scoring.js";
+import { matchRows, type MatchCandidate } from "./matching.js";
+import { buildPreview, tableFromSheet } from "./preview.js";
+import { checkEligibility } from "./eligibility.js";
+import { parseTextTable } from "./textTable.js";
+import type { Application, ExamConfig, PipelineStage } from "../types/index.js";
 
 const cfg = (over: Partial<ExamConfig> = {}): ExamConfig => ({ ...defaultExamConfig(), ...over });
 

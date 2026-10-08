@@ -16,9 +16,13 @@ import {
   planFinalClose,
   stageInfo,
   validatePipeline,
-} from "@shared/pipeline";
-import { DECLINED_STAGE_ID, REJECTED_STAGE_ID, WITHDRAWN_STAGE_ID, type PipelineStage } from "@shared/types";
-import { GLOBAL_TEMPLATES, fromTemplate } from "../test/fixtures";
+} from "./pipeline.js";
+import { DECLINED_STAGE_ID, REJECTED_STAGE_ID, WITHDRAWN_STAGE_ID, type PipelineStage } from "./types/index.js";
+import { mockTemplates } from "./demo/mockPlatform.js";
+
+/** The seeded global templates (the rows the app loads from the PipelineTemplate table). */
+const GLOBAL_TEMPLATES = mockTemplates.filter((t) => t.scope === "global");
+const fromTemplate = (id: string) => pipelineFromTemplate(GLOBAL_TEMPLATES.find((t) => t.id === id)!);
 
 const jobA = { pipeline: buildPipeline(["Applied", "Exam", "Selected"]), status: "published" as const };
 const jobB = {

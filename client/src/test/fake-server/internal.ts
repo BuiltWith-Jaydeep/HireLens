@@ -1,6 +1,6 @@
-// Helpers shared by the adapter modules — the frontend-phase stand-in for the
-// backend's service layer. NOT exported from lib/api/index.ts: pages never
-// call these; they only run "server side" inside adapter functions.
+// Helpers shared by the fake server's modules — the test stand-in for the
+// real server's service layer (tenancy guards, notices, the audit log, the
+// email outbox, one-time codes, expiry). TEST ONLY.
 
 import type {
   AccessRequest,
@@ -11,11 +11,9 @@ import type {
   CodePurpose,
   Company,
   EmailKind,
-  EmailMessage,
   Job,
   NotificationKind,
   User,
-  VerificationCode,
 } from "@shared/types";
 import {
   capacity,
@@ -23,8 +21,8 @@ import {
   capacityNoticeAction,
   stageInfo,
 } from "@shared/pipeline";
-import { ApiError, clone, nextId } from "./client";
-import { db } from "./store";
+import { ApiError } from "../../lib/api/client";
+import { clone, db, nextId, type EmailMessage, type VerificationCode } from "./store";
 
 /** Attach the derived stage info (and fresh job title) to a stored record. */
 export function toApplication(record: ApplicationRecord): Application {
@@ -50,6 +48,7 @@ export function toCandidateApplication(record: ApplicationRecord): Application {
   delete app.aiSummary;
   delete app.aiStrengths;
   delete app.aiGaps;
+  delete app.resumeAddressesAi;
   return app;
 }
 
@@ -243,8 +242,7 @@ export function audit(
 
 // ----------------------------------------------------------------- email ---
 
-/** "Send" an email. Mock: it lands in the Dev inbox. Backend: EmailLog +
- *  Gmail SMTP / Resend, sent after the transaction commits (waitUntil). */
+/** "Send" an email: it lands in `db.outbox`, where a test reads it. */
 export function sendEmail(to: string, kind: EmailKind, subject: string, text: string): EmailMessage {
   const mail: EmailMessage = { id: nextId("mail"), to, kind, subject, text, createdAt: new Date().toISOString() };
   db.outbox.unshift(mail);
@@ -316,10 +314,12 @@ export function issueCode(user: User, purpose: CodePurpose): VerificationCode {
   const first = user.name.split(" ")[0];
   sendEmail(
     user.email,
-    purpose === "verify-email" ? "verification-code" : "account-setup-code",
+    purpose === "verify-email" ? "verification-code" : purpose === "account-setup" ? "account-setup-code" : "password-reset-code",
     purpose === "verify-email"
       ? `Your HireLens code: ${code.code}`
-      : `Finish setting up your HireLens account: ${code.code}`,
+      : purpose === "account-setup"
+        ? `Finish setting up your HireLens account: ${code.code}`
+        : `Your HireLens password reset code: ${code.code}`,
     `Hi ${first},\n\nYour HireLens code is ${code.code}. It expires in ${otpTtlMinutes} minutes.\n\nIf you didn't ask for this, ignore this email — nothing happens without the code.`
   );
   return code;

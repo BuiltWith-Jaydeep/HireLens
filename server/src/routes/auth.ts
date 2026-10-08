@@ -2,8 +2,15 @@
 // first login and the hidden super-admin gate (phases.md B5).
 // Route table: docs/signup-and-approval-flow.md §16.
 import { Router } from "express";
-import { gateSchema, loginSchema, setupResendSchema, setupSchema } from "@shared/validation/auth.js";
-import type { LoginInput, SetupInput } from "@shared/validation/auth.js";
+import {
+  forgotPasswordSchema,
+  gateSchema,
+  loginSchema,
+  resetPasswordSchema,
+  setupResendSchema,
+  setupSchema,
+} from "@shared/validation/auth.js";
+import type { LoginInput, ResetPasswordInput, SetupInput } from "@shared/validation/auth.js";
 import { sessionBody, type UserWithCompany } from "../lib/accounts.js";
 import { prisma } from "../lib/db.js";
 import { enums } from "../lib/enums.js";
@@ -13,6 +20,7 @@ import { actorOf, requireAuth } from "../middleware/requireAuth.js";
 import { validate } from "../middleware/validate.js";
 import { unlockSuperadmin } from "../services/gate.js";
 import { login } from "../services/login.js";
+import { requestPasswordReset, resetPassword } from "../services/passwords.js";
 import { completeSetup, resendSetupCode } from "../services/setup.js";
 import {
   candidateSignupSchema,
@@ -106,6 +114,19 @@ authRouter.post("/verify-email", validate({ body: verifyEmailSchema }), async (r
   const { user } = result;
   setSessionCookie(res, { sub: user.id, role: enums.role.fromDb(user.role), companyId: user.companyId, tv: user.tokenVersion });
   res.json({ outcome: "signed-in", ...sessionBody(user) });
+});
+
+// ------------------------------------------------- forgot password (B17) ---
+// Public. The first sends an email to an address nobody has proved, so it is
+// behind Turnstile from its first day and answers the same for every email.
+authRouter.post("/forgot-password", validate({ body: forgotPasswordSchema }), requireHuman, async (req, res) => {
+  res.json(await requestPasswordReset((req.body as { email: string }).email, clientIp(req)));
+});
+
+// Nobody is signed in by a reset: the person logs in with the new password.
+authRouter.post("/reset-password", validate({ body: resetPasswordSchema }), async (req, res) => {
+  await resetPassword(req.body as ResetPasswordInput);
+  res.json({ reset: true });
 });
 
 // Public. A malformed body gets the same silent refusal as a wrong passphrase.

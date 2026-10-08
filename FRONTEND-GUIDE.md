@@ -4,15 +4,16 @@
 > every page, how they connect, how data flows, and why each decision was made.
 > Read this before changing anything.
 >
-> **Phase:** the frontend is complete and still runs on mock data — it lives in memory and
-> **resets on every reload**. The backend is being built behind it: the server skeleton and the
-> database (28 tables on Neon) exist, and since phase B5 **login, the session, an invited
-> recruiter's setup and the hidden gate run on the server** — every other domain's adapters still
-> use the mock and switch to HTTP one phase at a time (`docs/phases.md` §3). Rules shared with the server live in
+> **Phase:** the frontend is complete and **every screen gets its data from the API server**
+> (`server/`, PostgreSQL on Neon) — nothing is kept in the browser, nothing resets on reload.
+> The in-app mock it was first built on left the app in phase B16: it lives on only as the
+> client tests' fake server (`client/src/test/fake-server/`), and `bun run build` fails if any
+> of it reaches the bundle. Sections below that still describe "the mock" describe that fake
+> server (full rewrite: B20). Rules shared with the server live in
 > `shared/` (moved out of `client/src` in B2/B3) and are imported as `@shared/…`.
 > **Built against:** `docs/prd.md`, `architecture.md`, `pages-and-dataflow.md`,
 > `rules.md`, `design.md`, and the UML set in `Resources/UML` (with the deviations in §12).
-> **Last updated:** 2026-10-02 (folder map, paths, seed counts and §11 re-checked against the code after B3) · **Package manager:** bun (no npm)
+> **Last updated:** 2026-10-08 (the backend status table in §11 and the exam / email notes brought up to B15b — the full re-check of this file is phase B20) · 2026-10-02 (folder map, paths, seed counts and §11 re-checked against the code after B3) · **Package manager:** bun (no npm)
 
 ---
 
@@ -68,10 +69,10 @@ shared/                     ← Used by BOTH the client and the server. Import a
 │   ├── notification.ts       AppNotification, NotificationKind (12 kinds)
 │   ├── analytics.ts          Recruiter/Org analytics, JobPipelineAnalytics
 │   └── index.ts              Barrel — import everything from "@shared/types"
-├── pipeline.ts             ← ★ PURE per-job pipeline rules (tested in client/src/lib/pipeline.test.ts):
+├── pipeline.ts             ← ★ PURE per-job pipeline rules (tested in shared/pipeline.test.ts):
 │                             buildPipeline, pipelineFromTemplate, validatePipeline, checkMove, allowedTargets,
 │                             needsConfirm, capacity, capacityNoticeAction, occupiedRemovedStages, planFinalClose
-├── scoring.ts              ← Mock AI scoring: scoreResumeGeneral, scoreJobMatch, score bands/colors (+ scoring.test.ts)
+├── scoring.ts              ← Score bands, colours and verdicts for an AI score (+ scoring.test.ts)
 ├── company/                ← Company matching (pure)
 │   ├── normalize.ts          websiteKey, companyNameKey, linkedInKey, personNameKey, phoneKey, emailDomain
 │   └── matching.ts           matchCompany (website → name → LinkedIn), recruiterRequestFlags, companyRequestFlags
@@ -86,30 +87,28 @@ shared/                     ← Used by BOTH the client and the server. Import a
 │   ├── jobSchema.ts          Job form (draft vs publish rules, vacancies, salary)
 │   ├── formSchemas.ts        Evaluation, create/edit recruiter, profile, apply
 │   └── names.ts              Person-name rule (D'Souza, Anne-Marie, José…)
-└── demo/                   ← Seed data — ONE copy for the mock store and the server's seeds
+└── demo/                   ← Seed data — ONE copy for the server's seeds and the client tests' fake server
+    │                         (the app never imports this folder — the build checks it)
     ├── baseData.ts           Settings, matching lookups, 20 industries, 8 global pipeline templates
     ├── mockData.ts           5 company admins, 8 recruiters (1 invited, 1 disabled, 2 waiting for approval),
     │                         16 candidates, the super-admin, 11 jobs with different pipelines (job-5 and
     │                         job-8 have exam stages), 47 applications, evaluations, notifications; no exam results
-    └── mockPlatform.ts       5 companies (3 active, 2 pending), 4 access requests, a company template, audit log
+    ├── mockPlatform.ts       5 companies (3 active, 2 pending), 4 access requests, a company template, audit log
+    └── scoring.ts            Deterministic stand-in for the AI's scores (scoreResumeGeneral, scoreJobMatch) — used by
+                              the demo seed and the fake server only (+ scoring.test.ts)
 
 client/src/
 ├── lib/
-│   ├── pipeline.test.ts    ← Tests of shared/pipeline.ts (they need the client fixtures)
-│   ├── company/company.test.ts ← Tests of shared/company/*
-│   ├── exam/               ← The two exam files that need the browser, + the exam tests
-│   │   ├── extract.ts        validateExamFile, extractExamFile (SheetJS lazy; PDFs → mockOcr)
-│   │   ├── mockOcr.ts        SIMULATED PDF text / OCR + parseTextTable (text → rows)
-│   │   └── exam.test.ts, extract.test.ts
+│   ├── exam/               ← The exam file that needs the browser (the rules and their tests are in shared/exam/)
+│   │   ├── extract.ts        validateExamFile, extractExamFile (SheetJS lazy; a PDF is uploaded and read on the server — B14)
+│   │   └── extract.test.ts
 │   ├── gesture/loop.ts     ← Pure "did the pointer draw a circle?" (hidden super-admin gate) + gesture.test.ts
 │   ├── config.ts           ← Public env values (support email, gate hash)
 │   ├── api/                ← THE ADAPTER BOUNDARY (most important folder)
-│   │   ├── store.ts          In-memory "database", seeded from shared/demo (resetDb for tests)
-│   │   ├── client.ts         latency(), maybeFail(), ApiError, clone(), nextId()
-│   │   ├── internal.ts       Shared, not exported: tenancy guards (requireAdmin, requireSuperAdmin,
-│   │   │                     requireCompanyMember), notify, audit, sendEmail, codes, sweepExpired,
-│   │   │                     syncCapacity, moveRecord, toApplication / toCandidateApplication (strips scores)
-│   │   ├── views.ts          Response shapes for requests / companies (not exported)
+│   │   ├── http.ts           The one place that calls fetch (cookie session, errors → ApiError, 401 → /login)
+│   │   ├── client.ts         ApiError (the one error type every adapter throws)
+│   │   │                     (store.ts and internal.ts — the old in-memory "database" and its helpers — moved to
+│   │   │                      src/test/fake-server/ in B16; the app has no copy)
 │   │   ├── auth.ts           signInWithPassword, registerCandidate, registerCompany, requestRecruiterAccess,
 │   │   │                     sendVerificationCode, verifyEmail, resendSetupCode, completeAccountSetup,
 │   │   │                     unlockSuperAdmin, getSignupOptions — all on the server (signups + verify-email since B7)
@@ -372,9 +371,9 @@ Page component
    ↓  calls a hook (never the API directly)
 hooks/useX.ts            ← TanStack Query: caching, loading, error, optimistic updates
    ↓  calls an adapter function
-lib/api/x.ts             ← THE BOUNDARY. Today: mock data + fake latency + the real rules.
-   ↓                        Domain by domain (from B5): fetch(`${VITE_API_BASE_URL}/...`)
-lib/api/store.ts         ← in-memory database (seeded from shared/demo, resets on reload)
+lib/api/x.ts             ← THE BOUNDARY: one function per endpoint, through lib/api/http.ts
+   ↓                        fetch(`${VITE_API_BASE_URL}/...`) with the session cookie
+server/                  ← Express API → PostgreSQL (in tests: MSW → src/test/fake-server/)
    ↑
    └─ back up the chain ─> <StateWrapper> renders loading | empty | error | success
 ```
@@ -403,7 +402,7 @@ updateApplicationStage(id, stageId)   adapter re-checks the rules, writes the st
    └─ FAILURE → onError() restores the snapshot → card rolls back → error toast
 ```
 
-In the backend phase (phases.md B15) the same event will also send an email (Gmail SMTP now; Resend once a domain is verified).
+Since B15 some events also send an email in the same transaction (Gmail SMTP): a candidate's receipt and selection, close requested, capacity reached and the closing report. The super-admin can switch the candidate group or the company group off for everyone (`/super/email`); codes and account emails always go.
 
 ### Example: importing exam results (separate concerns, human confirm)
 
@@ -411,7 +410,7 @@ In the backend phase (phases.md B15) the same event will also send an email (Gma
 Recruiter clicks "Import results" under Exam 1
    ↓
 extractExamFile(file)            read locally (progress bar); .xlsx/.xls/.csv → SheetJS (no OCR)
-                                 .pdf / image-only workbook → mockOcr (SIMULATED text)
+                                 .pdf → uploaded, read on the server (its own text, or OCR)
 tableFromSheet + detectMapping   header row found; columns mapped conservatively (conflicts left
                                  unmapped); the recruiter can remap any field
 parseRows                        "45/50", "84%", "AB", "Qualified"… → typed values + row errors
@@ -547,13 +546,9 @@ in `server/.env` (`SUPERADMIN_PASSPHRASE_HASH`). In tests, the same adapters are
 the fake server (`client/src/test/fake-server/auth.ts`), where seeded accounts accept any
 password of 6+ characters.
 
-> ⚠️ **Mock limits:** data of the still-mocked domains (including accounts created by a signup)
-> lives in memory and resets on reload. Until signups move to the server (B7), an account
-> created by a signup in the app can't log in on the server.
-
 ---
 
-## 9. AI resume scoring (mock now)
+## 9. AI resume scoring
 
 | Score | Where | Who sees it | When |
 |---|---|---|---|
@@ -586,12 +581,12 @@ bun run build        # tsc -b && vite build
 bun run lint
 ```
 
-**Tests** (jsdom; `src/test/setup.ts` resets the store and disables latency before each test):
+**Tests** (jsdom; `src/test/setup.ts` resets the fake server's store before each test):
 
 | Level | Files |
 |---|---|
-| Pure rules (they test `shared/…`) | `lib/pipeline.test.ts`, `shared/scoring.test.ts` (in `shared/`, run by the client's Vitest), `lib/company/company.test.ts`, `lib/gesture/gesture.test.ts`, `lib/exam/exam.test.ts` (mapping, normalization, scoring, matching, eligibility, preview, simulated OCR), `lib/exam/extract.test.ts` (real spreadsheet bytes, bad files, PDF routing) |
-| Adapters (the future API) | `lib/api/applications.test.ts`, `jobs.test.ts`, `users.test.ts`, `exams.test.ts` (isolation, attempts, eligibility, edit guard), `auth.test.ts`, `platform.test.ts` (signups, approvals, tenancy, expiry, the gate) |
+| Pure rules | in `shared/`, run by the client's Vitest: `pipeline.test.ts`, `scoring.test.ts`, `demo/scoring.test.ts`, `company/company.test.ts`, `exam/exam.test.ts`; in the client: `lib/gesture/gesture.test.ts` (mapping, normalization, scoring, matching, eligibility, preview, simulated OCR), `lib/exam/extract.test.ts` (real spreadsheet bytes, bad files, PDF routing) |
+| Rules, through the adapters and the fake server | `test/fake-server/applications.test.ts`, `jobs.test.ts`, `users.test.ts`, `analytics.test.ts`, `exams.test.ts` (isolation, attempts, eligibility, edit guard), `auth.test.ts`, `platform.test.ts` (signups, approvals, tenancy, expiry, the gate) |
 | Components / pages | `features/exam/examUi.test.tsx` (exam controls, full import flow, builder toggle), `features/jobs/PipelineBuilder.test.tsx`, `pages/recruiter/JobForm.test.tsx`, `pages/recruiter/KanbanBoard.test.tsx`, `pages/admin/adminFlows.test.tsx`, `pages/candidate/candidateViews.test.tsx`, `features/auth/LoginForm.test.tsx`, `features/auth/authFlows.test.tsx`, `routes/roleAccess.test.tsx`, `test/confirmUndo.test.tsx` |
 | Whole system | `test/system.test.ts` (one hiring lifecycle across all roles), `test/pages.smoke.test.tsx` (every page renders for its role) |
 
@@ -605,9 +600,9 @@ bun run lint
 7. `/#/recruiter/jobs/job-8/board` — **Graduate Engineer Trainee**: Exam 1 → Technical Interview → Exam 2, two applicants both named Aarav Kumar. Import files from `Resources/Testing Docs/OCR test/files/` — `Resources/` is the folder next to `PROJECT/`, outside the git repo (the folder's README lists the expected preview for each).
 8. `/#/recruiter/jobs/job-5/board` — QA Engineer's single exam stage (no max marks, no pass mark).
 
-**To test error states:** in the browser console run `__hirelensFailureRate(0.5)` — half of
-all requests now fail with human-readable errors and Retry buttons. Reset with
-`__hirelensFailureRate(0)`.
+**To test error states:** DevTools → Network → **Offline** (or stop the API server) — every
+page shows a human-readable error with a Retry button. **Slow 4G** shows the loading states.
+(The old console switch `__hirelensFailureRate` left with the in-app mock in B16.)
 
 ---
 
@@ -622,14 +617,14 @@ by phase, is [docs/phases.md](docs/phases.md) (B0–B20). Where it stands:
 | Rules, types and Zod schemas shared by client and server (`shared/`) | ✅ B2 |
 | Database: Prisma 7 schema — 28 tables (the 28th, `Embedding`, since B13b) incl. `PipelineStage`, `ExamResult`/`ExamImport`, the score fields — migrations, base + demo seeds, tests for every table | ✅ B3 ([architecture.md §6.1](docs/architecture.md)) |
 | Client HTTP layer + MSW fake server for the tests | ✅ B4 ([architecture.md §3.1](docs/architecture.md)) |
-| Real auth (JWT in an httpOnly cookie), sessions, RBAC + company scope → `sessionStore` restores from `/api/auth/me` | ⏳ B5 |
+| Real auth (JWT in an httpOnly cookie), sessions, RBAC + company scope → `sessionStore` restores from `/api/auth/me` | ✅ B5 |
 | Files: presigned uploads to **Backblaze B2** replace `upload.ts`'s simulated progress; server checks, "upload anyway?" (`features/upload/useFileUpload`), preview / download (`features/upload/StoredResume`) | ✅ B6 |
 | Real emails (Gmail SMTP), hashed codes, the three signups; the Dev inbox is deleted; Turnstile on signups and "send code" | ✅ B7 |
-| Approvals, company profile, super-admin, templates, audit, notifications, server-side gate | ⏳ B8 |
-| Team management · jobs & pipelines · applications, moves, evaluations · analytics | ⏳ B9–B12 |
-| Gemini (`gemini-3.5-flash-lite`) replaces the heuristic; real PDF text + OCR replaces `lib/exam/mockOcr.ts` | ⏳ B13–B14 |
-| Event emails next to each `notify()` (incl. closing stats to the company's admin) | ⏳ B15 |
-| The mock leaves the app bundle and lives on as the tests' fake server (`client/src/test/fake-server/`) | ⏳ B16 |
+| Approvals, company profile, super-admin, templates, audit, notifications, server-side gate | ✅ B8 |
+| Team management · jobs & pipelines · applications, moves, evaluations · analytics | ✅ B9–B12 |
+| Gemini (`gemini-3.5-flash-lite`) replaces the heuristic; real PDF text + OCR on the server (`lib/exam/mockOcr.ts` is deleted) | ✅ B13–B14 |
+| Event emails next to each `notify()` (incl. closing stats to the company's admin); retry, sending accounts that take turns, the weekly health check, AI keys from the app; the super-admin's update-email switches | ✅ B15, B15b, 2026-10-08 |
+| The mock left the app bundle and lives on as the tests' fake server (`client/src/test/fake-server/`); `bun run build` checks it | ✅ B16 |
 | Login, sessions, RBAC + company scope, invited setup, the server-side gate; demo logins removed | ✅ B5 |
 | Password reset/change, admin transfer, Turnstile, deployment | ⏳ B17–B19 |
 
@@ -655,7 +650,7 @@ The UML set in `Resources/UML` (use case, activity, sequence and class diagrams,
 | 8 | Guest diagram: no public recruiter signup; admin creates recruiters | **Company-aware recruiter signup** *and* admin creation: a signup is matched to an active or pending company (website → name → LinkedIn page; no match = refused), verified by an email code and approved by **that company's admin**, with impersonation flags; an admin-created recruiter verifies their email and sets their own password at first login | Companies bring their own team; the admin stays in control |
 | 9 | Email verification before login; no demo accounts | **Email verification built** (6-digit code, 10 min, 5 tries, resend after 60 s) for every account; the code arrives by real email since B7 (Gmail SMTP; at most 5 codes an hour to one inbox). **No demo logins:** the 1-click buttons and the role switcher were removed when login moved to the server (B5) — the dev database's demo accounts log in by typing their password; never one for the super-admin | S1 — stops email squatting |
 | 10 | Save Job, Schedule Interview, Email Candidate, Export, Change Password, Delete Account | Not built yet (Change Password planned in B17) | Out of this phase's scope |
-| 11 | Notifications in-app only | In-app everywhere; signup emails are real since B7 (Gmail SMTP, branded HTML); approval emails follow with B8; event emails in B15 | Approvals need email: the applicant can't log in yet |
+| 11 | Notifications in-app only | In-app everywhere; signup emails are real since B7 (Gmail SMTP, branded HTML); approval, rejection and company-disabled emails since B8; hiring-event emails since B15 (a candidate's receipt and selection, close requested, capacity reached, the closing report) | Approvals need email: the applicant can't log in yet |
 | 12 | No exams and no result import | **Exam stage type** with per-stage config; Excel/CSV import with mapping, matching (ID → email → name), preview and confirm; attempts kept; nothing auto-moves. Since B14 results are stored on the server and a PDF is really read (its own text, OCR for a scan) | Campus/exam hiring |
 | 13 | Delete recruiter reassigns active jobs; disable not modelled | Disabling **or** deleting a recruiter is blocked until every non-closed job (published, closing **and draft**) is reassigned to another **active recruiter of the same company** | Nothing is left with someone who can't log in |
 | 14 | One organisation; one seeded admin | **Multi-company platform** for companies of any field: each company has exactly one admin (CEO/owner) who registers it publicly (`/signup/company`, one company per website); every admin read/write is scoped to their company; candidates are global | HireLens serves many companies |
@@ -668,13 +663,13 @@ The UML set in `Resources/UML` (use case, activity, sequence and class diagrams,
 
 | I want to… | Edit this |
 |---|---|
-| Change a hiring rule (moves, capacity, close) | `shared/pipeline.ts` (+ `client/src/lib/pipeline.test.ts`) |
+| Change a hiring rule (moves, capacity, close) | `shared/pipeline.ts` (+ `shared/pipeline.test.ts`) |
 | Add or change a GLOBAL pipeline template | It is data, not code: the super-admin page `/super/templates`; the seeded ones are `GLOBAL_TEMPLATES` in `shared/demo/baseData.ts` |
-| Change the mock AI scoring | `shared/scoring.ts` |
-| Change company matching or the impersonation flags | `shared/company/matching.ts`, `shared/company/normalize.ts` (+ `client/src/lib/company/company.test.ts`) |
-| Recognise another exam export's column name | the `variants` in `EXAM_FIELDS` (`shared/exam/columns.ts`) + a test in `client/src/lib/exam/exam.test.ts` |
+| Change the AI scoring | `server/src/services/scoring.ts` (prompts and rules); the tests' stand-in is `shared/demo/scoring.ts` |
+| Change company matching or the impersonation flags | `shared/company/matching.ts`, `shared/company/normalize.ts` (+ `shared/company/company.test.ts`) |
+| Recognise another exam export's column name | the `variants` in `EXAM_FIELDS` (`shared/exam/columns.ts`) + a test in `shared/exam/exam.test.ts` |
 | Change exam matching / scoring / categories | `shared/exam/matching.ts` / `shared/exam/scoring.ts` (defaults: `defaultExamConfig`) |
-| Swap simulated OCR for a real one | `client/src/lib/exam/mockOcr.ts` (return plain text; the rest stays) |
+| Change how a PDF of exam results is read | `server/src/lib/files/examFile.ts` (its own text) and `server/src/services/exams.ts` (OCR through the AI) — done in B14 |
 | Change a color / spacing / the glass look | `styles/glass.css` |
 | Add a nav item | `components/shared/navConfig.tsx` |
 | Add a route | `App.tsx` |

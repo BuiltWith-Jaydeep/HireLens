@@ -8,7 +8,7 @@ import { PDFDict, PDFDocument, PDFName, PDFNumber, PDFRawStream } from "pdf-lib"
 import sharp from "sharp";
 import { extractText, getDocumentProxy } from "unpdf";
 import { MAX_RESUME_PAGES, type ResumeWarning } from "@shared/validation/upload.js";
-import { MIN_TEXT_CHARS, resumeWarningFor } from "./resumeText.js";
+import { MIN_TEXT_CHARS, addressesAi, resumeWarningFor } from "./resumeText.js";
 import { refuse, sniffType, type Refusal } from "./sniff.js";
 
 export interface ResumeAccepted {
@@ -18,6 +18,8 @@ export interface ResumeAccepted {
   pages: number;
   /** A doubt the candidate must accept before the file is kept. */
   warning: ResumeWarning | null;
+  /** The text holds a sentence written for an AI (resumeText.ts → addressesAi). */
+  addressesAi: boolean;
 }
 
 /** Reading the text of a hostile file must never hang a request. */
@@ -182,5 +184,5 @@ export async function inspectResume(bytes: Uint8Array): Promise<ResumeAccepted |
     return refuse("This PDF is empty — there's nothing on the page.", "Choose the file that holds your resume.");
   } else warning = resumeWarningFor(text);
 
-  return { ok: true, bytes: await compressPdf(bytes, text), pages, warning };
+  return { ok: true, bytes: await compressPdf(bytes, text), pages, warning, addressesAi: addressesAi(text) };
 }

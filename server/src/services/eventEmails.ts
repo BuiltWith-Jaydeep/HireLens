@@ -14,7 +14,7 @@ import type { PipelineStage as ApiStage } from "@shared/types/index.js";
 import type { Actor } from "../middleware/requireAuth.js";
 import type { Db } from "../lib/accounts.js";
 import { prisma } from "../lib/db.js";
-import { sendEmail, type OutgoingEmail } from "../lib/email.js";
+import { sendEmail, updatesOff, type OutgoingEmail } from "../lib/email.js";
 import type { Audience } from "../lib/email/layout.js";
 import { webViewUrl } from "../lib/emailView.js";
 
@@ -230,14 +230,26 @@ export async function emailJobClosed(
 
 // ------------------------------------------------------------- the switch ---
 
+/** `paused` = the super-admin switched this reader's update emails off for
+ *  everyone; the person's own choice is kept and applies again afterwards. */
+export interface EmailUpdates {
+  enabled: boolean;
+  paused: boolean;
+}
+
+const pausedFor = async (actor: Actor) => (await updatesOff()).has(actor.role === "candidate" ? "candidate" : "company");
+
 /** GET /api/me/email-updates */
-export async function getEmailUpdates(actor: Actor): Promise<{ enabled: boolean }> {
-  const row = await prisma.user.findUniqueOrThrow({ where: { id: actor.id }, select: { eventEmails: true } });
-  return { enabled: row.eventEmails };
+export async function getEmailUpdates(actor: Actor): Promise<EmailUpdates> {
+  const [row, paused] = await Promise.all([
+    prisma.user.findUniqueOrThrow({ where: { id: actor.id }, select: { eventEmails: true } }),
+    pausedFor(actor),
+  ]);
+  return { enabled: row.eventEmails, paused };
 }
 
 /** PATCH /api/me/email-updates — only ever the caller's own switch. */
-export async function setEmailUpdates(actor: Actor, enabled: boolean): Promise<{ enabled: boolean }> {
+export async function setEmailUpdates(actor: Actor, enabled: boolean): Promise<EmailUpdates> {
   await prisma.user.update({ where: { id: actor.id }, data: { eventEmails: enabled } });
-  return { enabled };
+  return { enabled, paused: await pausedFor(actor) };
 }

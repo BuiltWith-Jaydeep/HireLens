@@ -37,6 +37,7 @@ import {
   type ProfileFormValues,
 } from "@shared/validation/formSchemas";
 import { ApiError, RESUME_ACCEPT, validateResume } from "../../lib/api";
+import { FoundInResume } from "../../features/ai/FoundInResume";
 import { ResumeScoreCard } from "../../features/ai/ResumeScoreCard";
 import { ResumeActions, ResumeWarningBadge } from "../../features/upload/StoredResume";
 import { useFileUpload } from "../../features/upload/useFileUpload";
@@ -83,6 +84,7 @@ export default function CandidateProfile() {
   });
 
   const skills = watch("skills") ?? [];
+  const headline = watch("headline") ?? "";
 
   // Rule 7.4: prefill everything we already know.
   useEffect(() => {
@@ -325,6 +327,15 @@ export default function CandidateProfile() {
                     </ul>
                   )}
                 </div>
+
+                {/* B13d: offered, never written by itself — the candidate adds, then saves. */}
+                <FoundInResume
+                  found={profile.resume?.found}
+                  headline={headline}
+                  skills={skills}
+                  onHeadline={(value) => setValue("headline", value, { shouldDirty: true, shouldValidate: true })}
+                  onSkills={(value) => setValue("skills", value, { shouldDirty: true, shouldValidate: true })}
+                />
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <TextField

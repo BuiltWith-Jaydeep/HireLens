@@ -14,9 +14,9 @@ import { checkEligibility, isExamStage } from "@shared/exam/eligibility";
 import { cleanRows, parseTextTable } from "@shared/exam/textTable";
 import type { ExamImport, ExamImportInput, ExamResult, Job } from "@shared/types";
 import type { ExamTextResult } from "@shared/validation/exams";
-import { ApiError, clone, nextId } from "../../lib/api/client";
-import { requireCompanyMember } from "../../lib/api/internal";
-import { db } from "../../lib/api/store";
+import { ApiError } from "../../lib/api/client";
+import { requireCompanyMember } from "./internal";
+import { clone, db, nextId } from "./store";
 import { fakeClaimUpload, fakeUploadName } from "./uploads";
 
 const boardNotFound = () => new ApiError("We couldn't find that job's pipeline.", 404, "Go back to your jobs.");

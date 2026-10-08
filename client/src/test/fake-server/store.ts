@@ -1,16 +1,11 @@
-// The in-memory "database" for the frontend phase.
+// The fake server's in-memory "database" — TEST ONLY (phases.md B16: the app
+// bundle holds no mock code; `bun run build` fails if it does).
 //
-// Seeded once from shared/demo (mockData / mockPlatform — the same rows the
-// server's demo seed writes), then mutated by adapter writes so
-// changes persist across navigation within a session (apply to a job, drag a
-// card, approve a recruiter). Reloading the page resets to seed — exactly the
-// behaviour you want for a demo.
+// Seeded from shared/demo (mockData / mockPlatform — the same rows the
+// server's demo seed writes), then changed by the fake server's functions.
+// `resetDb()` puts the seed back before every test (src/test/setup.ts).
 //
-// Every key below is a TABLE in the backend phase (architecture.md §6) —
-// including the lookups and settings, so nothing the rules depend on is
-// hard-coded in a component.
-//
-// Only lib/api/* may touch this module.
+// Every key below is a TABLE on the real server (architecture.md §6).
 
 import {
   mockApplications,
@@ -32,15 +27,15 @@ import {
   mockSettings,
   mockTemplates,
 } from "@shared/demo/mockPlatform";
-import { clone } from "./client";
 import type {
   AccessRequest,
   AppNotification,
   ApplicationRecord,
   AuditEntry,
   CandidateProfile,
+  CodePurpose,
   Company,
-  EmailMessage,
+  EmailKind,
   Evaluation,
   ExamImport,
   ExamResult,
@@ -50,8 +45,43 @@ import type {
   PipelineTemplate,
   PlatformSettings,
   User,
-  VerificationCode,
 } from "@shared/types";
+
+/** Deep clone so callers can never change the store by reference. */
+export function clone<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
+/** Id generator for rows created during a test. */
+let seq = 0;
+export function nextId(prefix: string) {
+  seq += 1;
+  return `${prefix}-${Date.now().toString(36)}${seq}`;
+}
+
+/** An email the fake server "sent" (the real server: an EmailLog row). */
+export interface EmailMessage {
+  id: string;
+  to: string;
+  subject: string;
+  text: string;
+  kind: EmailKind;
+  createdAt: string;
+}
+
+/** A 6-digit one-time code, kept readable so a test can enter it (the real
+ *  server stores only its hash). */
+export interface VerificationCode {
+  id: string;
+  userId: string;
+  email: string;
+  purpose: CodePurpose;
+  code: string;
+  expiresAt: string;
+  attempts: number;
+  sentAt: string;
+  usedAt: string | null;
+}
 
 interface Db {
   users: User[];
@@ -68,7 +98,7 @@ interface Db {
   accessRequests: AccessRequest[];
   /** One-time email codes (backend: only their hash is stored). */
   verificationCodes: VerificationCode[];
-  /** Every email the platform "sent" (the Dev inbox; backend: EmailLog). */
+  /** Every email the fake server "sent" (the real server: EmailLog). */
   outbox: EmailMessage[];
   auditLog: AuditEntry[];
   industries: Industry[];
@@ -81,9 +111,9 @@ interface Db {
   /** The hidden super-admin gate's failure counter (backend: a Postgres row,
    *  since serverless functions share no memory). */
   superadminGate: { failures: number; lockedUntil: string | null };
-  /** FRONTEND-PHASE ONLY: plain passwords for accounts created in this
-   *  session (signed-up users, admin-issued temporary passwords). The
-   *  backend stores bcrypt hashes instead. Seeded demo accounts have none. */
+  /** Plain passwords of accounts created during a test (signed-up users,
+   *  admin-issued temporary passwords). The real server stores bcrypt
+   *  hashes. Seeded demo accounts have none. */
   passwords: Record<string, string>;
 }
 
@@ -114,7 +144,7 @@ function seed(): Db {
 
 export const db: Db = seed();
 
-/** Put the store back to the seed data (used by the test suites). */
+/** Put the store back to the seed data (before every test). */
 export function resetDb() {
   Object.assign(db, seed());
 }

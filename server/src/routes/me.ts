@@ -1,15 +1,19 @@
 // /api/me — the signed-in user's own things: the account-status check (B5) and
 // the candidate's profile and resume (B6).
 import { Router, type Request, type Response } from "express";
+import { changePasswordSchema, type ChangePasswordInput } from "@shared/validation/auth.js";
 import { profileInputSchema, type ProfileInputValues } from "@shared/validation/formSchemas.js";
 import { emailUpdatesSchema } from "@shared/validation/platform.js";
 import { uploadKeySchema } from "@shared/validation/upload.js";
 import { HttpError } from "../lib/errors.js";
-import { sessionFromRequest } from "../lib/session.js";
+import { sessionBody } from "../lib/accounts.js";
+import { enums } from "../lib/enums.js";
+import { sessionFromRequest, setSessionCookie } from "../lib/session.js";
 import { actorOf, requireRole } from "../middleware/requireAuth.js";
 import { validate } from "../middleware/validate.js";
 import { accountStatus } from "../services/accountStatus.js";
 import { getEmailUpdates, setEmailUpdates } from "../services/eventEmails.js";
+import { changePassword } from "../services/passwords.js";
 import { getProfile, rescoreResume, setResume, updateProfile } from "../services/profile.js";
 import { recommendedJobs } from "../services/search.js";
 
@@ -32,6 +36,15 @@ meRouter.get("/email-updates", emailed, async (_req: Request, res: Response) => 
 
 meRouter.patch("/email-updates", emailed, validate({ body: emailUpdatesSchema }), async (req: Request, res: Response) => {
   res.json(await setEmailUpdates(actorOf(res), (req.body as { enabled: boolean }).enabled));
+});
+
+// Change password (B17) — the caller's own. The super-admin has no password:
+// the hidden gate's passphrase lives in the server's environment.
+meRouter.post("/password", emailed, validate({ body: changePasswordSchema }), async (req: Request, res: Response) => {
+  const user = await changePassword(actorOf(res), req.body as ChangePasswordInput);
+  // Every session issued before is dead now; this browser gets a new one.
+  setSessionCookie(res, { sub: user.id, role: enums.role.fromDb(user.role), companyId: user.companyId, tv: user.tokenVersion });
+  res.json(sessionBody(user));
 });
 
 // Only candidates have a profile and a resume.

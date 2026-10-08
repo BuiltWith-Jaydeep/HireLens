@@ -8,7 +8,7 @@ import CandidateProfile from "../../pages/candidate/CandidateProfile";
 import { ApplyModal } from "../apply/ApplyModal";
 import { EvaluationPanel } from "../kanban/EvaluationPanel";
 import { renderApp } from "../../test/render";
-import { db } from "../../lib/api/store";
+import { db } from "../../test/fake-server/store";
 import { getApplications } from "../../test/hiring";
 
 const pdf = (name: string, size: number, type = "application/pdf") => new File([new Uint8Array(size)], name, { type });

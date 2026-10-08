@@ -4,12 +4,12 @@
 // recruiters' closed jobs come as one "Former recruiters" row.
 
 import { describe, expect, it } from "vitest";
-import * as api from ".";
+import * as api from "../../lib/api";
 import { db } from "./store";
 import { FORMER_RECRUITERS_ID, TOP_JOBS, istDay } from "@shared/analytics";
-import { jobInput, refusal, STAGES_A } from "../../test/fixtures";
-import { createJob } from "../../test/hiring";
-import { withActor } from "../../test/withActor";
+import { jobInput, refusal, STAGES_A } from "../fixtures";
+import { createJob } from "../hiring";
+import { withActor } from "../withActor";
 
 const getRecruiterAnalytics = withActor(api.getRecruiterAnalytics);
 const getJobPipelineAnalytics = withActor(api.getJobPipelineAnalytics);

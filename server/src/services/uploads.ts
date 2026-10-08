@@ -173,6 +173,7 @@ export async function confirmUpload(input: ConfirmUploadInput, actor: Actor | nu
       sha256: sha256(original),
       contentType,
       warning: warning ? enums.resumeWarning.toDb(warning) : null,
+      addressesAi: "addressesAi" in result && result.addressesAi,
     },
   });
   return confirmed(saved);

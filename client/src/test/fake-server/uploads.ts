@@ -1,6 +1,6 @@
 // The fake server's uploads, profile and stored files (phases.md B6): the mock
 // bodies of the adapters that moved to HTTP, on the same in-memory tables as
-// the still-mocked domains. The real rules (first bytes, PDF checks,
+// the rest of the fake server. The real rules (first bytes, PDF checks,
 // compression, access) live in server/src and are tested there.
 //
 // Stand-in for the server's content check: a PDF under MIN_READABLE_BYTES is
@@ -9,7 +9,7 @@
 // an exam file named "locked" is refused as password-protected.
 
 import type { CandidateProfile, ResumeFile } from "@shared/types";
-import { MIN_READABLE_BYTES, scoreResumeGeneral } from "@shared/scoring";
+import { MIN_READABLE_BYTES, scoreResumeGeneral } from "@shared/demo/scoring";
 import {
   RESUME_WARNING_QUESTION,
   displayFileName,
@@ -19,9 +19,9 @@ import {
   type ResumeWarning,
   type UploadKind,
 } from "@shared/validation/upload";
-import { ApiError, nextId } from "../../lib/api/client";
+import { ApiError } from "../../lib/api/client";
 import type { ProfileInput } from "../../lib/api/users";
-import { db } from "../../lib/api/store";
+import { db, nextId } from "./store";
 import { fakeExamFileUrl } from "./exams";
 
 /** Where the fake bucket lives (an MSW handler answers its PUTs). */
@@ -163,7 +163,8 @@ export function fakeUpdateProfile(userId: string, input: ProfileInput): Candidat
 function scored(resume: ResumeFile): ResumeFile {
   if (resume.warning === "scanned") return { ...resume, generalScore: null, generalFeedback: null, scoredAt: null };
   const s = scoreResumeGeneral(resume, true);
-  return { ...resume, generalScore: s.score, generalFeedback: s.feedback, scoredAt: new Date().toISOString() };
+  // The real server also reads a headline and skills from the file (B13d); the fake finds none.
+  return { ...resume, generalScore: s.score, generalFeedback: s.feedback, scoredAt: new Date().toISOString(), found: { headline: null, skills: [] } };
 }
 
 /** PUT /api/me/resume { key } */
