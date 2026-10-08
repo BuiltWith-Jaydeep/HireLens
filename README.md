@@ -47,11 +47,11 @@ HireLens replaces that with one visual pipeline. Candidates browse and apply, re
 | :--- | :--- |
 | Frontend (`client/`) | ✅ Built for all four roles on a **multi-company** platform (candidate · recruiter · company admin · HireLens super-admin). Runs on an in-memory mock layer that enforces the backend's rules |
 | Signup & approvals | ✅ Company, recruiter and candidate signups with 6-digit email codes (real emails since B7 — Gmail SMTP), company approval by HireLens, recruiter approval by their company's admin, audit log — [spec](docs/signup-and-approval-flow.md) |
-| Backend (`server/`) | 🚧 In progress. Built: the Express 5 server skeleton (health route, error shape) and the **database** — 28 tables on Neon PostgreSQL with Prisma 7 (pgvector for search since B13b), base + demo seeds — and **auth**: login, logout, sessions in an httpOnly cookie, role + company guards on every route, an invited recruiter's first login, the hidden super-admin gate — and **file uploads**: resumes and logos straight to Backblaze B2, checked (real PDF / image, not a non-resume) and compressed on the server, with preview and download (400 tests). Next: the other API routes, one domain at a time ([plan](docs/phases.md)). Everything except auth, uploads and the candidate profile still runs on the mock layer |
+| Backend (`server/`) | 🚧 Built through phase B15b — every domain runs on the server: auth and sessions, file uploads to Backblaze B2, the three signups with real email, approvals, team management, jobs and pipelines, applications and evaluations, analytics, AI resume scoring, search, exam results with real PDF text / OCR, event emails with retry, the weekly health check. 29 tables on Neon PostgreSQL with Prisma 7 (pgvector for search). Still to come (B16–B20): the mock leaves the app bundle, password reset, hardening, deployment ([plan](docs/phases.md)) |
 | Shared rules (`shared/`) | ✅ Types, Zod schemas, pipeline / matching / exam / scoring rules and the seed data, imported by both client and server |
 | AI resume scoring | ✅ Real since B13 (2026-10-04): Google Gemini (`gemini-3.5-flash-lite`) with Groq as backup, a daily budget and a super-admin usage page |
 | Search | ✅ Ctrl+K command palette (B13a) and search by meaning — exact words in a resume, then meaning — on the Kanban board, Find candidates, the job board, the candidate dashboard and a job's page (B13b) — 2026-10-04 |
-| Exam result import | ✅ Excel/CSV parsed in the browser (SheetJS). 🧪 PDF text extraction and OCR are simulated until the backend |
+| Exam result import | ✅ Excel/CSV parsed in the browser (SheetJS). ✅ A PDF is really read on the server since B14 — its own text, or OCR for a scan |
 | Deployment | ✅ Frontend live on Vercel |
 
 The frontend talks to the data layer only through an adapter boundary (`client/src/lib/api/*`), so the Express backend slots in domain by domain without rewriting pages or hooks.
@@ -207,7 +207,7 @@ flowchart LR
     Adapter -->|today| Mock[("In-memory store")]
     Adapter -.->|domain by domain| API["Express 5 API<br/>server/"]
     Rules --- API
-    API --> DB[("PostgreSQL on Neon<br/>28 tables, Prisma 7")]
+    API --> DB[("PostgreSQL on Neon<br/>29 tables, Prisma 7")]
 ```
 
 Pages call hooks, hooks call the adapters, and the pure hiring rules in `shared/` (for example `shared/pipeline.ts`) are enforced by the adapters exactly as the backend will enforce them — the server imports the very same files. Switching a domain to the real backend means changing its adapter bodies, not the UI. The database is built (the server skeleton answers `/api/health` with a database ping); the API routes follow phase by phase.
@@ -239,8 +239,8 @@ Pages call hooks, hooks call the adapters, and the pure hiring rules in `shared/
 
 | Area | Technology | State |
 | :--- | :--- | :--- |
-| Server | Express 5 + TypeScript. bun locally, Node on Vercel Functions (Singapore) | ✅ Built through phase B13b; B14–B20 to go ([docs/phases.md](docs/phases.md)) |
-| Database | PostgreSQL 18 on Neon (Singapore) with Prisma 7 + `@prisma/adapter-pg`: 28 tables, real enums, partial unique indexes, 69 CHECK constraints, pgvector | ✅ Built, seeded, tested |
+| Server | Express 5 + TypeScript. bun locally, Node on Vercel Functions (Singapore) | ✅ Built through phase B15b; B16–B20 to go ([docs/phases.md](docs/phases.md)) |
+| Database | PostgreSQL 18 on Neon (Singapore) with Prisma 7 + `@prisma/adapter-pg`: 29 tables, real enums, partial unique indexes, 71 CHECK constraints, pgvector | ✅ Built, seeded, tested |
 | Shared code | `shared/`: types, Zod schemas and rules used by client and server | ✅ Built |
 | Auth | JWT in an httpOnly cookie (1 day) + bcrypt, rate limits and lockout in Postgres, Cloudflare Turnstile | ✅ Built (B5; Turnstile on signups since B7) |
 | Hardening | Helmet (in place), same-origin cookies, body limits | 🚧 Partly |
@@ -248,7 +248,7 @@ Pages call hooks, hooks call the adapters, and the pure hiring rules in `shared/
 | Email | Gmail SMTP now, Resend once a domain is verified | ✅ Built (B7) |
 | AI scoring | Google Gemini (`gemini-3.5-flash-lite`), Groq as backup, server-side only | ✅ Built (B13) |
 | Search | Gemini embeddings (`gemini-embedding-2`, its own daily budget) stored in Postgres with pgvector; exact words first, then meaning | ✅ Built (B13b) |
-| Tests | `bun test` + Supertest against the Neon `test` branch | ✅ 629 tests |
+| Tests | `bun test` + Supertest against the Neon `test` branch | ✅ 604 tests in 30 files |
 | Hosting | Vercel for frontend and backend, Neon, Backblaze B2 | ✅ Frontend live |
 
 <img src="docs/assets/divider.svg" alt="" width="100%" />
@@ -276,7 +276,7 @@ bun install            # also generates the Prisma client
 bun run db:deploy      # apply the migrations
 bun run db:seed        # base + demo data (dev only)
 bun run dev            # http://localhost:5000/api/health
-bun test               # 629 tests — they wipe and re-seed the Neon TEST branch (TEST_DATABASE_URL), never dev
+bun test               # 604 tests — they wipe and re-seed the Neon TEST branch (TEST_DATABASE_URL), never dev
 ```
 
 ### Client scripts (run inside `client/`)
@@ -365,7 +365,7 @@ HireLens/
 │   └── src/
 │       ├── lib/
 │       │   ├── api/              # API adapters (mock now, fetch domain by domain) + in-memory store
-│       │   ├── exam/             # File reading (SheetJS) + simulated PDF text / OCR
+│       │   ├── exam/             # File reading (SheetJS); a PDF is read on the server
 │       │   └── gesture/, crypto/ # The hidden super-admin gate
 │       ├── hooks/                # TanStack Query hooks
 │       ├── stores/               # Zustand stores

@@ -8,6 +8,7 @@ import {
   aiKeySwitchSchema,
   aiSettingsSchema,
   companyStatusSchema,
+  emailGroupSwitchSchema,
   idParamSchema,
   industryCreateSchema,
   industryUpdateSchema,
@@ -16,6 +17,7 @@ import {
   type AiKeyAddBody,
   type AiSettingsBody,
   type MailAccountBody,
+  type EmailGroupSwitchBody,
   type CompanyStatusBody,
   type IndustryUpdateBody,
 } from "@shared/validation/platform.js";
@@ -23,7 +25,7 @@ import { actorOf, requireSuperAdmin } from "../middleware/requireAuth.js";
 import { validate } from "../middleware/validate.js";
 import { aiSearchSettingsSchema, type AiSearchSettingsBody } from "@shared/validation/search.js";
 import { addAiKey, getAiUsage, removeAiKey, switchAiKey, updateAiSearchSettings, updateAiSettings } from "../services/aiUsage.js";
-import { getEmailUsage, retryEmailsNow, setMailAccountPaused } from "../services/emailUsage.js";
+import { getEmailUsage, retryEmailsNow, setEmailGroupSwitch, setMailAccountPaused } from "../services/emailUsage.js";
 import { getHealthStatus, runHealthCheckNow } from "../services/health.js";
 import {
   addIndustry,
@@ -139,6 +141,10 @@ superRouter.get("/email", async (_req: Request, res: Response) => {
 
 superRouter.patch("/email/accounts", validate({ body: mailAccountSchema }), async (req: Request, res: Response) => {
   res.json(await setMailAccountPaused(actorOf(res), req.body as MailAccountBody));
+});
+
+superRouter.patch("/email/updates", validate({ body: emailGroupSwitchSchema }), async (req: Request, res: Response) => {
+  res.json(await setEmailGroupSwitch(actorOf(res), req.body as EmailGroupSwitchBody));
 });
 
 superRouter.post("/email/retry", async (_req: Request, res: Response) => {

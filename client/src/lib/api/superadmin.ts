@@ -21,6 +21,7 @@ import type {
   AiUsage,
   CompanyListItem,
   CompanyView,
+  EmailGroup,
   EmailUsage,
   HealthStatus,
   Industry,
@@ -126,6 +127,11 @@ export async function getEmailUsage(): Promise<EmailUsage> {
 /** PATCH /api/super/email/accounts — pause or resume one sending account. */
 export async function setMailAccountPaused(address: string, paused: boolean): Promise<EmailUsage> {
   return http.patch<EmailUsage>("/super/email/accounts", { address, paused });
+}
+
+/** PATCH /api/super/email/updates — one group of update emails on or off for everyone. */
+export async function setEmailGroupSwitch(group: EmailGroup, on: boolean): Promise<EmailUsage> {
+  return http.patch<EmailUsage>("/super/email/updates", { group, on });
 }
 
 /** POST /api/super/email/retry — try the waiting emails again now. */

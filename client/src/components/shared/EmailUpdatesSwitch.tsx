@@ -7,7 +7,7 @@ import type { Role } from "@shared/types";
 import { useEmailUpdates, useSetEmailUpdates } from "../../hooks/useEmailUpdates";
 import { useSessionStore } from "../../stores/sessionStore";
 import { toast } from "../../stores/uiStore";
-import { Card, Skeleton, humanizeError } from "../ui";
+import { Card, Skeleton, Switch, humanizeError } from "../ui";
 
 const WHAT: Partial<Record<Role, string>> = {
   candidate: "When an application is received and when you are selected.",
@@ -22,10 +22,14 @@ export function EmailUpdatesSwitch() {
   if (!user || !WHAT[user.role]) return null;
 
   const on = query.data?.enabled ?? true;
+  const paused = query.data?.paused ?? false;
   const toggle = () =>
     save.mutate(!on, {
       onSuccess: (now) =>
-        toast.success(now.enabled ? "Email updates are on" : "Email updates are off", now.enabled ? `We'll write to ${user.email}.` : "You'll still see every update in the app."),
+        toast.success(
+          now.enabled ? "Email updates are on" : "Email updates are off",
+          !now.enabled ? "You'll still see every update in the app." : now.paused ? "They start again when HireLens turns update emails back on." : `We'll write to ${user.email}.`
+        ),
       onError: (err) => {
         const { message, action } = humanizeError(err);
         toast.error(message, action);
@@ -41,6 +45,11 @@ export function EmailUpdatesSwitch() {
         <p id="email-updates-hint" className="mt-1 text-sm text-[var(--ink-muted)]">
           {WHAT[user.role]} Sent to {user.email}. Codes and account emails are always sent.
         </p>
+        {paused && (
+          <p role="status" className="mt-1 text-sm font-medium text-[var(--ink-2)]">
+            HireLens has paused update emails for now. You still get every update in the app, and your choice here is kept.
+          </p>
+        )}
         {query.isError && (
           <p role="alert" className="mt-1 text-sm text-[var(--danger)]">
             We couldn't load this setting. Refresh the page to try again.
@@ -50,22 +59,7 @@ export function EmailUpdatesSwitch() {
       {query.isLoading ? (
         <Skeleton className="h-7 w-12 rounded-full" />
       ) : (
-        <button
-          type="button"
-          role="switch"
-          aria-checked={on}
-          aria-labelledby="email-updates-label"
-          aria-describedby="email-updates-hint"
-          disabled={query.isError || save.isPending}
-          onClick={toggle}
-          className="relative h-7 w-12 shrink-0 rounded-full border border-[var(--glass-border-soft)] transition-colors disabled:opacity-60"
-          style={{ background: on ? "var(--role)" : "rgba(15,23,42,0.18)" }}
-        >
-          <span
-            className="absolute top-0.5 h-[1.375rem] w-[1.375rem] rounded-full bg-white shadow transition-[left]"
-            style={{ left: on ? "1.4rem" : "0.125rem" }}
-          />
-        </button>
+        <Switch checked={on} onChange={toggle} disabled={query.isError || save.isPending} aria-labelledby="email-updates-label" aria-describedby="email-updates-hint" />
       )}
     </Card>
   );

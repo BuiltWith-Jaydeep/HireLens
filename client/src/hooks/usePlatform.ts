@@ -17,6 +17,7 @@ import {
   removeAiKey,
   retryEmailsNow,
   runHealthCheck,
+  setEmailGroupSwitch,
   setMailAccountPaused,
   switchAiKey,
   getAllIndustries,
@@ -38,7 +39,7 @@ import {
   updateIndustry,
   updatePipelineTemplate,
 } from "../lib/api";
-import type { AiProvider, AiSearchSettings, AiSettings, CompanyKeyFieldsInput, CompanyProfileInput, PipelineTemplateInput } from "@shared/types";
+import type { AiProvider, AiSearchSettings, AiSettings, CompanyKeyFieldsInput, CompanyProfileInput, EmailGroup, PipelineTemplateInput } from "@shared/types";
 import { useSessionStore } from "../stores/sessionStore";
 import { invalidateHiring, qk } from "./queryKeys";
 
@@ -304,6 +305,18 @@ export function usePauseMailAccount() {
     mutationFn: (input: { address: string; paused: boolean }) => setMailAccountPaused(input.address, input.paused),
     onSuccess: (usage) => {
       qc.setQueryData(qk.emailUsage(), usage);
+      qc.invalidateQueries({ queryKey: [qk.audit()[0]] });
+    },
+  });
+}
+
+export function useSwitchEmailGroup() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { group: EmailGroup; on: boolean }) => setEmailGroupSwitch(input.group, input.on),
+    onSuccess: (usage) => {
+      qc.setQueryData(qk.emailUsage(), usage);
+      qc.invalidateQueries({ queryKey: qk.platformOverview() });
       qc.invalidateQueries({ queryKey: [qk.audit()[0]] });
     },
   });

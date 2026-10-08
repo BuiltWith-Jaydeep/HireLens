@@ -4,6 +4,7 @@
 // filtered by its id (docs/signup-and-approval-flow.md).
 
 import type { CompanyChange } from "./access.js";
+import type { EmailGroup } from "./platform.js";
 //
 // A company is created ONLY by its admin (CEO) signing up; a HireLens
 // super-admin approves it. There is exactly one admin per company.
@@ -122,6 +123,8 @@ export interface PlatformOverview {
   pendingChangeRequests: number;
   users: { candidates: number; recruiters: number; admins: number };
   jobs: { published: number; total: number };
+  /** The groups of update emails that are switched off for everyone (usually none). */
+  emailUpdatesOff: EmailGroup[];
 }
 
 /** Fields a company admin may save directly. */

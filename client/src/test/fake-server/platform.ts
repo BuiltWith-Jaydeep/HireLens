@@ -20,6 +20,7 @@ import type {
   CompanyProfileInput,
   CompanyStatus,
   CompanyView,
+  EmailGroup,
   EmailUsage,
   HealthReport,
   HealthStatus,
@@ -350,6 +351,7 @@ export function fakeGetPlatformOverview(superId: string): PlatformOverview {
       published: db.jobs.filter((j) => j.status === "published").length,
       total: db.jobs.length,
     },
+    emailUpdatesOff: [...updatesOff],
   };
 }
 
@@ -590,6 +592,7 @@ export function fakeRemoveAiKey(superId: string, keyId: string): AiUsage {
 // check always finds everything working.
 const FAKE_SENDER = "hirelens.mail@example.com";
 const pausedSenders = new Set<string>();
+const updatesOff = new Set<EmailGroup>();
 
 /** GET /api/super/email */
 export function fakeGetEmailUsage(superId: string): EmailUsage {
@@ -599,7 +602,8 @@ export function fakeGetEmailUsage(superId: string): EmailUsage {
     provider: "gmail",
     budgets: { event: 300, notice: 400, code: 480 },
     accounts: [{ address: FAKE_SENDER, paused: pausedSenders.has(FAKE_SENDER), sent: 0, failed: 0, sentWeek: 0 }],
-    day: { sent: 0, failed: 0, waiting: 0, lost: 0, logged: db.outbox.length },
+    updates: { candidate: !updatesOff.has("candidate"), company: !updatesOff.has("company") },
+    day: { sent: 0, failed: 0, waiting: 0, lost: 0, logged: db.outbox.length, switchedOff: 0 },
     byKind: [],
     history: trendDays(7).map((d) => ({ day: d.key, label: d.label, sent: 0, failed: 0 })),
     failures: [],
@@ -614,6 +618,21 @@ export function fakeSetMailAccountPaused(superId: string, input: { address?: str
   if (input.paused) pausedSenders.add(FAKE_SENDER);
   else pausedSenders.delete(FAKE_SENDER);
   return fakeGetEmailUsage(superId);
+}
+
+/** PATCH /api/super/email/updates */
+export function fakeSetEmailGroupSwitch(superId: string, input: { group?: string; on?: boolean }): EmailUsage {
+  requireSuperAdmin(superId);
+  if (input.group !== "candidate" && input.group !== "company") throw new ApiError("Choose candidate or company updates.", 400);
+  if (input.on === false) updatesOff.add(input.group);
+  else updatesOff.delete(input.group);
+  return fakeGetEmailUsage(superId);
+}
+
+/** Are this person's update emails switched off for everyone? */
+export function fakeUpdatesPaused(userId: string): boolean {
+  const role = db.users.find((u) => u.id === userId)?.role;
+  return updatesOff.has(role === "candidate" ? "candidate" : "company");
 }
 
 let healthReport: HealthReport | null = null;

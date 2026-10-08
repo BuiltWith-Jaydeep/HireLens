@@ -12,7 +12,7 @@
 > `shared/` (moved out of `client/src` in B2/B3) and are imported as `@shared/…`.
 > **Built against:** `docs/prd.md`, `architecture.md`, `pages-and-dataflow.md`,
 > `rules.md`, `design.md`, and the UML set in `Resources/UML` (with the deviations in §12).
-> **Last updated:** 2026-10-02 (folder map, paths, seed counts and §11 re-checked against the code after B3) · **Package manager:** bun (no npm)
+> **Last updated:** 2026-10-08 (the backend status table in §11 and the exam / email notes brought up to B15b — the full re-check of this file is phase B20) · 2026-10-02 (folder map, paths, seed counts and §11 re-checked against the code after B3) · **Package manager:** bun (no npm)
 
 ---
 
@@ -98,8 +98,7 @@ client/src/
 │   ├── pipeline.test.ts    ← Tests of shared/pipeline.ts (they need the client fixtures)
 │   ├── company/company.test.ts ← Tests of shared/company/*
 │   ├── exam/               ← The two exam files that need the browser, + the exam tests
-│   │   ├── extract.ts        validateExamFile, extractExamFile (SheetJS lazy; PDFs → mockOcr)
-│   │   ├── mockOcr.ts        SIMULATED PDF text / OCR + parseTextTable (text → rows)
+│   │   ├── extract.ts        validateExamFile, extractExamFile (SheetJS lazy; a PDF is uploaded and read on the server — B14)
 │   │   └── exam.test.ts, extract.test.ts
 │   ├── gesture/loop.ts     ← Pure "did the pointer draw a circle?" (hidden super-admin gate) + gesture.test.ts
 │   ├── config.ts           ← Public env values (support email, gate hash)
@@ -403,7 +402,7 @@ updateApplicationStage(id, stageId)   adapter re-checks the rules, writes the st
    └─ FAILURE → onError() restores the snapshot → card rolls back → error toast
 ```
 
-In the backend phase (phases.md B15) the same event will also send an email (Gmail SMTP now; Resend once a domain is verified).
+Since B15 some events also send an email in the same transaction (Gmail SMTP): a candidate's receipt and selection, close requested, capacity reached and the closing report. The super-admin can switch the candidate group or the company group off for everyone (`/super/email`); codes and account emails always go.
 
 ### Example: importing exam results (separate concerns, human confirm)
 
@@ -411,7 +410,7 @@ In the backend phase (phases.md B15) the same event will also send an email (Gma
 Recruiter clicks "Import results" under Exam 1
    ↓
 extractExamFile(file)            read locally (progress bar); .xlsx/.xls/.csv → SheetJS (no OCR)
-                                 .pdf / image-only workbook → mockOcr (SIMULATED text)
+                                 .pdf → uploaded, read on the server (its own text, or OCR)
 tableFromSheet + detectMapping   header row found; columns mapped conservatively (conflicts left
                                  unmapped); the recruiter can remap any field
 parseRows                        "45/50", "84%", "AB", "Qualified"… → typed values + row errors
@@ -622,13 +621,13 @@ by phase, is [docs/phases.md](docs/phases.md) (B0–B20). Where it stands:
 | Rules, types and Zod schemas shared by client and server (`shared/`) | ✅ B2 |
 | Database: Prisma 7 schema — 28 tables (the 28th, `Embedding`, since B13b) incl. `PipelineStage`, `ExamResult`/`ExamImport`, the score fields — migrations, base + demo seeds, tests for every table | ✅ B3 ([architecture.md §6.1](docs/architecture.md)) |
 | Client HTTP layer + MSW fake server for the tests | ✅ B4 ([architecture.md §3.1](docs/architecture.md)) |
-| Real auth (JWT in an httpOnly cookie), sessions, RBAC + company scope → `sessionStore` restores from `/api/auth/me` | ⏳ B5 |
+| Real auth (JWT in an httpOnly cookie), sessions, RBAC + company scope → `sessionStore` restores from `/api/auth/me` | ✅ B5 |
 | Files: presigned uploads to **Backblaze B2** replace `upload.ts`'s simulated progress; server checks, "upload anyway?" (`features/upload/useFileUpload`), preview / download (`features/upload/StoredResume`) | ✅ B6 |
 | Real emails (Gmail SMTP), hashed codes, the three signups; the Dev inbox is deleted; Turnstile on signups and "send code" | ✅ B7 |
-| Approvals, company profile, super-admin, templates, audit, notifications, server-side gate | ⏳ B8 |
-| Team management · jobs & pipelines · applications, moves, evaluations · analytics | ⏳ B9–B12 |
-| Gemini (`gemini-3.5-flash-lite`) replaces the heuristic; real PDF text + OCR replaces `lib/exam/mockOcr.ts` | ⏳ B13–B14 |
-| Event emails next to each `notify()` (incl. closing stats to the company's admin) | ⏳ B15 |
+| Approvals, company profile, super-admin, templates, audit, notifications, server-side gate | ✅ B8 |
+| Team management · jobs & pipelines · applications, moves, evaluations · analytics | ✅ B9–B12 |
+| Gemini (`gemini-3.5-flash-lite`) replaces the heuristic; real PDF text + OCR on the server (`lib/exam/mockOcr.ts` is deleted) | ✅ B13–B14 |
+| Event emails next to each `notify()` (incl. closing stats to the company's admin); retry, sending accounts that take turns, the weekly health check, AI keys from the app; the super-admin's update-email switches | ✅ B15, B15b, 2026-10-08 |
 | The mock leaves the app bundle and lives on as the tests' fake server (`client/src/test/fake-server/`) | ⏳ B16 |
 | Login, sessions, RBAC + company scope, invited setup, the server-side gate; demo logins removed | ✅ B5 |
 | Password reset/change, admin transfer, Turnstile, deployment | ⏳ B17–B19 |
@@ -655,7 +654,7 @@ The UML set in `Resources/UML` (use case, activity, sequence and class diagrams,
 | 8 | Guest diagram: no public recruiter signup; admin creates recruiters | **Company-aware recruiter signup** *and* admin creation: a signup is matched to an active or pending company (website → name → LinkedIn page; no match = refused), verified by an email code and approved by **that company's admin**, with impersonation flags; an admin-created recruiter verifies their email and sets their own password at first login | Companies bring their own team; the admin stays in control |
 | 9 | Email verification before login; no demo accounts | **Email verification built** (6-digit code, 10 min, 5 tries, resend after 60 s) for every account; the code arrives by real email since B7 (Gmail SMTP; at most 5 codes an hour to one inbox). **No demo logins:** the 1-click buttons and the role switcher were removed when login moved to the server (B5) — the dev database's demo accounts log in by typing their password; never one for the super-admin | S1 — stops email squatting |
 | 10 | Save Job, Schedule Interview, Email Candidate, Export, Change Password, Delete Account | Not built yet (Change Password planned in B17) | Out of this phase's scope |
-| 11 | Notifications in-app only | In-app everywhere; signup emails are real since B7 (Gmail SMTP, branded HTML); approval emails follow with B8; event emails in B15 | Approvals need email: the applicant can't log in yet |
+| 11 | Notifications in-app only | In-app everywhere; signup emails are real since B7 (Gmail SMTP, branded HTML); approval, rejection and company-disabled emails since B8; hiring-event emails since B15 (a candidate's receipt and selection, close requested, capacity reached, the closing report) | Approvals need email: the applicant can't log in yet |
 | 12 | No exams and no result import | **Exam stage type** with per-stage config; Excel/CSV import with mapping, matching (ID → email → name), preview and confirm; attempts kept; nothing auto-moves. Since B14 results are stored on the server and a PDF is really read (its own text, OCR for a scan) | Campus/exam hiring |
 | 13 | Delete recruiter reassigns active jobs; disable not modelled | Disabling **or** deleting a recruiter is blocked until every non-closed job (published, closing **and draft**) is reassigned to another **active recruiter of the same company** | Nothing is left with someone who can't log in |
 | 14 | One organisation; one seeded admin | **Multi-company platform** for companies of any field: each company has exactly one admin (CEO/owner) who registers it publicly (`/signup/company`, one company per website); every admin read/write is scoped to their company; candidates are global | HireLens serves many companies |
@@ -674,7 +673,7 @@ The UML set in `Resources/UML` (use case, activity, sequence and class diagrams,
 | Change company matching or the impersonation flags | `shared/company/matching.ts`, `shared/company/normalize.ts` (+ `client/src/lib/company/company.test.ts`) |
 | Recognise another exam export's column name | the `variants` in `EXAM_FIELDS` (`shared/exam/columns.ts`) + a test in `client/src/lib/exam/exam.test.ts` |
 | Change exam matching / scoring / categories | `shared/exam/matching.ts` / `shared/exam/scoring.ts` (defaults: `defaultExamConfig`) |
-| Swap simulated OCR for a real one | `client/src/lib/exam/mockOcr.ts` (return plain text; the rest stays) |
+| Change how a PDF of exam results is read | `server/src/lib/files/examFile.ts` (its own text) and `server/src/services/exams.ts` (OCR through the AI) — done in B14 |
 | Change a color / spacing / the glass look | `styles/glass.css` |
 | Add a nav item | `components/shared/navConfig.tsx` |
 | Add a route | `App.tsx` |

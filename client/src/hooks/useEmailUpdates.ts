@@ -17,7 +17,7 @@ export function useSetEmailUpdates(userId: string) {
     onMutate: async (enabled) => {
       await qc.cancelQueries({ queryKey: key });
       const before = qc.getQueryData<EmailUpdates>(key);
-      qc.setQueryData<EmailUpdates>(key, { enabled });
+      qc.setQueryData<EmailUpdates>(key, { paused: before?.paused ?? false, enabled });
       return { before };
     },
     onError: (_err, _enabled, ctx) => qc.setQueryData(key, ctx?.before),

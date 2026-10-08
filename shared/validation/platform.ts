@@ -120,6 +120,12 @@ export const mailAccountSchema = z
   .strict();
 export type MailAccountBody = z.infer<typeof mailAccountSchema>;
 
+/** PATCH /api/super/email/updates — one group of update emails on or off for everyone. */
+export const emailGroupSwitchSchema = z
+  .object({ group: z.enum(["candidate", "company"], { error: "Choose candidate or company updates." }), on: z.boolean({ error: "Choose on or off." }) })
+  .strict();
+export type EmailGroupSwitchBody = z.infer<typeof emailGroupSwitchSchema>;
+
 // ------------------------------------------------------------- templates ---
 
 export const TEMPLATE_NAME_MAX = 40;

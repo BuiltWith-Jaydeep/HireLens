@@ -34,7 +34,9 @@ import {
   fakeGetHealth,
   fakeRemoveAiKey,
   fakeRunHealth,
+  fakeSetEmailGroupSwitch,
   fakeSetMailAccountPaused,
+  fakeUpdatesPaused,
   fakeSwitchAiKey,
   fakeUpdateAiSearchSettings,
   fakeUpdateAiSettings,
@@ -312,6 +314,10 @@ export const superadminHandlers: HttpHandler[] = [
     const input = (await anyBodyOf(request)) as { address?: string; paused?: boolean };
     return respond(() => fakeSetMailAccountPaused(me(), input));
   }),
+  http.patch(`${API}/super/email/updates`, async ({ request }) => {
+    const input = (await anyBodyOf(request)) as { group?: string; on?: boolean };
+    return respond(() => fakeSetEmailGroupSwitch(me(), input));
+  }),
   http.post(`${API}/super/email/retry`, () => respond(() => ({ tried: 0, sent: 0 }))),
   http.get(`${API}/super/health`, () => respond(() => fakeGetHealth(me()))),
   http.post(`${API}/super/health/run`, () => respond(() => fakeRunHealth(me()))),
@@ -337,13 +343,13 @@ export const auditHandlers: HttpHandler[] = [
 /** "Email me about updates" (B15): on by default, kept per fake user. */
 const emailUpdatesOff = new Set<string>();
 export const emailUpdatesHandlers: HttpHandler[] = [
-  http.get(`${API}/me/email-updates`, () => respond(() => ({ enabled: !emailUpdatesOff.has(me()) }))),
+  http.get(`${API}/me/email-updates`, () => respond(() => ({ enabled: !emailUpdatesOff.has(me()), paused: fakeUpdatesPaused(me()) }))),
   http.patch(`${API}/me/email-updates`, async ({ request }) => {
     const { enabled } = await anyBodyOf(request);
     return respond(() => {
       if (enabled === false) emailUpdatesOff.add(me());
       else emailUpdatesOff.delete(me());
-      return { enabled: enabled !== false };
+      return { enabled: enabled !== false, paused: fakeUpdatesPaused(me()) };
     });
   }),
 ];

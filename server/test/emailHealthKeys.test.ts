@@ -33,7 +33,7 @@ beforeEach(async () => {
   await prisma.emailLog.deleteMany({});
   await prisma.notification.deleteMany({ where: { userId: SUPER } });
   await prisma.aiKey.deleteMany({});
-  await prisma.platformSetting.deleteMany({ where: { key: { in: ["mailPaused", "healthReport", "healthAutoAt"] } } });
+  await prisma.platformSetting.deleteMany({ where: { key: { in: ["mailPaused", "mailUpdatesOff", "healthReport", "healthAutoAt"] } } });
   forgetAiPool();
 });
 afterEach(() => {
@@ -129,6 +129,87 @@ describe("a failed email is tried again", () => {
     expect(code).toMatchObject({ status: "failed", payload: null });
     await prisma.emailLog.update({ where: { id: old!.id }, data: { createdAt: new Date(Date.now() - 25 * 3_600_000) } });
     expect(await retryEmails(10, true)).toEqual({ tried: 0, sent: 0 });
+  }, T);
+});
+
+describe("update emails switched off for everyone", () => {
+  const candidateMail = (over: Partial<OutgoingEmail> = {}) => notice({ kind: "application-received", audience: "candidate", subject: "We received your application", ...over });
+  const companyMail = () => notice({ kind: "job-closed", audience: "admin", subject: "Closing report" });
+  const flip = (group: string, on: boolean) => as(rhea).patch("/api/super/email/updates", { group, on });
+
+  test("only that group stops: codes, account emails and the other group still go; nothing is sent later", async () => {
+    const delivered: string[] = [];
+    setEmailTransport(async (mail) => void delivered.push(mail.kind));
+
+    expect((await as(neha).patch("/api/super/email/updates", { group: "candidate", on: false })).status).toBe(403);
+    expect((await flip("everything", false)).status).toBe(400);
+    const off = await flip("candidate", false);
+    expect(off.status).toBe(200);
+    expect((off.body as EmailUsage).updates).toEqual({ candidate: false, company: true });
+
+    await send(candidateMail());
+    await send(candidateMail({ kind: "application-selected" }));
+    await send(companyMail());
+    await send(notice());
+    await send(notice({ kind: "welcome", audience: "candidate" }));
+    await send(notice({ kind: "verification-code", subject: "Your HireLens code: 123456", text: "Your code is 123456.", code: "123456" }));
+    expect(delivered).toEqual(["job-closed", "request-received", "welcome", "verification-code"]);
+    const dropped = (await rows()).filter((r) => r.status === "logged");
+    expect(dropped.map((r) => r.kind)).toEqual(["application-received", "application-selected"]);
+    for (const row of dropped) expect(row).toMatchObject({ payload: null, tries: 0, sentAt: null, error: expect.stringContaining("switched off") });
+    expect(await notices()).toHaveLength(0);
+
+    const usage = (await as(rhea).get("/api/super/email")).body as EmailUsage;
+    expect(usage.day).toMatchObject({ switchedOff: 2, sent: 4, failed: 0, waiting: 0 });
+    expect(((await as(rhea).get("/api/super/overview")).body as { emailUpdatesOff: string[] }).emailUpdatesOff).toEqual(["candidate"]);
+
+    // The same click twice changes and logs nothing.
+    await flip("candidate", false);
+    expect(await prisma.auditLog.count({ where: { action: "email.updates-switched" } })).toBe(1);
+
+    // On again: new emails go; what was dropped stays dropped.
+    expect(((await flip("candidate", true)).body as EmailUsage).updates).toEqual({ candidate: true, company: true });
+    expect(await retryEmails(50, true)).toEqual({ tried: 0, sent: 0 });
+    await send(candidateMail());
+    expect(delivered).toHaveLength(5);
+    expect(delivered[4]).toBe("application-received");
+    expect(await prisma.platformSetting.findUnique({ where: { key: "mailUpdatesOff" } })).toMatchObject({ value: [] });
+  }, T);
+
+  test("an email already waiting for another try is dropped with the switch; the other group's keeps waiting", async () => {
+    let up = false;
+    const delivered: string[] = [];
+    setEmailTransport(async (mail) => {
+      if (!up) throw new Error("SMTP is down");
+      delivered.push(mail.kind);
+    });
+    await send(candidateMail());
+    await send(companyMail());
+    expect((await rows()).map((r) => r.status)).toEqual(["failed", "failed"]);
+
+    await flip("candidate", false);
+    up = true;
+    expect(await retryEmails(50, true)).toEqual({ tried: 1, sent: 1 });
+    expect(delivered).toEqual(["job-closed"]);
+    const [candidate] = await rows();
+    expect(candidate).toMatchObject({ status: "logged", payload: null });
+    expect(candidate!.error).toContain("switched off");
+  }, T);
+
+  test("a person's own switch says it is paused — for their group only — and keeps their choice", async () => {
+    const someone = await prisma.user.findFirstOrThrow({ where: { role: "candidate", status: "active", deletedAt: null } });
+    const priya = await sessionCookieOf(someone.id);
+    expect((await as(priya).get("/api/me/email-updates")).body).toEqual({ enabled: true, paused: false });
+    await flip("candidate", false);
+    expect((await as(priya).get("/api/me/email-updates")).body).toEqual({ enabled: true, paused: true });
+    expect((await as(neha).get("/api/me/email-updates")).body).toEqual({ enabled: true, paused: false });
+    expect((await as(priya).patch("/api/me/email-updates", { enabled: false })).body).toEqual({ enabled: false, paused: true });
+    await as(priya).patch("/api/me/email-updates", { enabled: true });
+
+    await flip("company", false);
+    expect((await as(neha).get("/api/me/email-updates")).body).toEqual({ enabled: true, paused: true });
+    await flip("candidate", true);
+    expect((await as(priya).get("/api/me/email-updates")).body).toEqual({ enabled: true, paused: false });
   }, T);
 });
 

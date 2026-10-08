@@ -8,6 +8,8 @@ import { http } from "./http";
 
 export interface EmailUpdates {
   enabled: boolean;
+  /** HireLens switched this reader's update emails off for everyone; `enabled` is kept for afterwards. */
+  paused: boolean;
 }
 
 /** GET /api/me/email-updates */

@@ -27,7 +27,7 @@ import type { Industry as IndustryRow } from "../generated/prisma/client.js";
 import type { Db } from "../lib/accounts.js";
 import { audit } from "../lib/audit.js";
 import { prisma } from "../lib/db.js";
-import { sendEmail } from "../lib/email.js";
+import { sendEmail, updatesOff } from "../lib/email.js";
 import { enums } from "../lib/enums.js";
 import { HttpError } from "../lib/errors.js";
 import { newId } from "../lib/ids.js";
@@ -55,7 +55,7 @@ import {
 /** GET /api/super/overview — counts only. */
 export async function getPlatformOverview(): Promise<PlatformOverview> {
   await sweepExpired();
-  const [companies, requests, users, jobs] = await Promise.all([
+  const [companies, requests, users, jobs, emailsOff] = await Promise.all([
     prisma.company.groupBy({ by: ["status"], _count: { _all: true } }),
     prisma.accessRequest.groupBy({ by: ["kind"], where: { status: "pending" }, _count: { _all: true } }),
     // People who can use HireLens: not waiting for approval, not turned away.
@@ -65,6 +65,7 @@ export async function getPlatformOverview(): Promise<PlatformOverview> {
       _count: { _all: true },
     }),
     prisma.job.groupBy({ by: ["status"], _count: { _all: true } }),
+    updatesOff(),
   ]);
   const companyCount = (s: CompanyStatus) => companies.find((c) => c.status === enums.companyStatus.toDb(s))?._count._all ?? 0;
   const requestCount = (kind: string) => requests.find((r) => r.kind === kind)?._count._all ?? 0;
@@ -83,6 +84,7 @@ export async function getPlatformOverview(): Promise<PlatformOverview> {
       published: jobs.find((j) => j.status === "published")?._count._all ?? 0,
       total: jobs.reduce((sum, j) => sum + j._count._all, 0),
     },
+    emailUpdatesOff: [...emailsOff],
   };
 }
 

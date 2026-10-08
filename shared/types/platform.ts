@@ -45,6 +45,7 @@ export type AuditAction =
   | "aikey.removed"
   | "aikey.switched"
   | "email.account-switched"
+  | "email.updates-switched"
   | "superadmin.login"
   | "superadmin.login-failed"
   | "superadmin.gate-locked";
@@ -91,15 +92,24 @@ export type EmailKind =
   // To the super-admin: the weekly check found too few working keys or accounts.
   | "health-report";
 
-/** The event emails a person can switch off (B15). Codes, the welcome and
- *  account notices always go. */
-export const EVENT_EMAIL_KINDS = [
-  "application-received",
-  "application-selected",
-  "close-requested",
-  "capacity-reached",
-  "job-closed",
-] as const satisfies readonly EmailKind[];
+/** The hiring-update emails, in the two groups the super-admin can switch off
+ *  for everyone (2026-10-08): what a candidate gets, and what a company's admin
+ *  and recruiters get. A new update email goes into one of them; an email
+ *  someone needs to use their account (a code, an approval, a password reset)
+ *  stays out and can never be switched off. */
+export type EmailGroup = "candidate" | "company";
+export const EMAIL_GROUPS = ["candidate", "company"] as const satisfies readonly EmailGroup[];
+export const EMAIL_GROUP_KINDS = {
+  candidate: ["application-received", "application-selected"],
+  company: ["close-requested", "capacity-reached", "job-closed"],
+} as const satisfies Record<EmailGroup, readonly EmailKind[]>;
+
+/** The event emails a person can switch off (B15) — every kind of both groups.
+ *  Codes, the welcome and account notices always go. */
+export const EVENT_EMAIL_KINDS = [...EMAIL_GROUP_KINDS.candidate, ...EMAIL_GROUP_KINDS.company] as const satisfies readonly EmailKind[];
+
+export const emailGroupOf = (kind: string): EmailGroup | null =>
+  EMAIL_GROUPS.find((group) => (EMAIL_GROUP_KINDS[group] as readonly string[]).includes(kind)) ?? null;
 
 /** Every email the platform sends. Mock: shown in the Dev inbox. Backend:
  *  the EmailLog table, sent through Gmail SMTP / Resend. */
@@ -234,8 +244,11 @@ export interface EmailUsage {
   /** What one account may send in 24 hours, per kind of email. */
   budgets: { event: number; notice: number; code: number };
   accounts: { address: string; paused: boolean; sent: number; failed: number; sentWeek: number }[];
-  /** The last 24 hours. `waiting` will be tried again; `lost` won't. */
-  day: { sent: number; failed: number; waiting: number; lost: number; logged: number };
+  /** The two groups of update emails: true = they are sent, false = switched off for everyone. */
+  updates: Record<EmailGroup, boolean>;
+  /** The last 24 hours. `waiting` will be tried again; `lost` won't;
+   *  `switchedOff` were never sent because their group is switched off. */
+  day: { sent: number; failed: number; waiting: number; lost: number; logged: number; switchedOff: number };
   byKind: { kind: string; sent: number; failed: number }[];
   /** The last 7 India days, oldest first. */
   history: { day: string; label: string; sent: number; failed: number }[];
