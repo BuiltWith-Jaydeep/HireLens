@@ -29,6 +29,18 @@ export const SAMPLES: { title: string; mail: EmailContent }[] = [
     },
   },
   {
+    title: "Password reset code (forgot password)",
+    mail: {
+      kind: "password-reset-code",
+      audience: "candidate",
+      subject: "Your HireLens password reset code: 615204",
+      name: "Priya",
+      code: "615204",
+      text: "Enter this code on the reset page and choose a new password.\n\nThe code works for 10 minutes and can be used once. If you didn't ask for it, ignore this email — your password stays as it is.",
+      cta: { label: "Reset your password", path: "/forgot-password" },
+    },
+  },
+  {
     title: "Welcome (candidate, after the code is accepted)",
     mail: {
       kind: "welcome",

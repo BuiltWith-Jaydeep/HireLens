@@ -48,7 +48,7 @@ export const DAILY_NOTICE_BUDGET = 400;
 export const DAILY_CODE_BUDGET = 480;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-const isCode = (kind: EmailKind) => kind === "verification-code" || kind === "account-setup-code";
+const isCode = (kind: EmailKind) => kind === "verification-code" || kind === "account-setup-code" || kind === "password-reset-code";
 const isEvent = (kind: EmailKind) => (EVENT_EMAIL_KINDS as readonly EmailKind[]).includes(kind);
 const budgetOf = (kind: EmailKind) => (isCode(kind) ? DAILY_CODE_BUDGET : isEvent(kind) ? DAILY_EVENT_BUDGET : DAILY_NOTICE_BUDGET);
 

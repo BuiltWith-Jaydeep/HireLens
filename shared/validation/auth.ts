@@ -64,3 +64,45 @@ export type SetupInput = z.infer<typeof setupSchema>;
 export const gateSchema = z.object({
   passphrase: z.string().min(1).max(MAX_SECRET),
 });
+
+// ------------------------------------------------ passwords (phases.md B17) ---
+
+const emailLike = z
+  .string({ error: "Enter your email address." })
+  .trim()
+  .toLowerCase()
+  .min(1, "Enter your email address.")
+  .max(254, "That email address is too long.")
+  .refine(clean, "That email address isn't valid.");
+
+const newPassword = z
+  .string({ error: "Choose a password." })
+  .min(1, "Choose a password.")
+  .max(MAX_SECRET, "That password is too long.")
+  .refine(clean, "That password contains characters we can't accept.");
+
+/** POST /api/auth/forgot-password — the email's format is not checked: a
+ *  malformed address gets the same answer as an unknown one. */
+export const forgotPasswordSchema = z.object({ email: emailLike, turnstileToken: z.string().max(4000).optional() });
+
+/** POST /api/auth/reset-password — the password's strength is checked by the
+ *  service (`passwordProblem`), so the answer names what is missing. */
+export const resetPasswordSchema = z.object({
+  email: emailLike,
+  code: z
+    .string({ error: "Enter the 6-digit code." })
+    .trim()
+    .regex(/^\d{6}$/, "Enter the 6-digit code."),
+  password: newPassword,
+});
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
+
+/** POST /api/me/password */
+export const changePasswordSchema = z.object({
+  currentPassword: z
+    .string({ error: "Enter your current password." })
+    .min(1, "Enter your current password.")
+    .max(MAX_SECRET, "That password is too long."),
+  newPassword,
+});
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;

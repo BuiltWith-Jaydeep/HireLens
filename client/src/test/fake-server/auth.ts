@@ -237,3 +237,74 @@ export function fakeUnlockSuperAdmin(passphrase: string): User {
   audit(user, { companyId: null, action: "superadmin.login", targetType: "session", targetId: user.id, summary: "Opened the super-admin panel." });
   return publicUser(user);
 }
+
+// ------------------------------------------------ passwords (phases.md B17) ---
+
+/** The account that may reset its password by email: one that can log in. */
+function resettable(email: string): User | undefined {
+  const norm = String(email).trim().toLowerCase();
+  const user = db.users.find((u) => !u.deletedAt && u.email.toLowerCase() === norm);
+  if (!user || user.role === "superadmin" || user.status !== "active" || !user.emailVerifiedAt) return undefined;
+  if (user.companyId && findCompany(user.companyId)?.status === "disabled") return undefined;
+  return user;
+}
+
+/** POST /api/auth/forgot-password — the same answer for every email. */
+export function fakeRequestPasswordReset(email: string): { resendIn: number } {
+  const user = resettable(email);
+  if (user) {
+    try {
+      issueCode(user, "password-reset");
+    } catch (err) {
+      // A code already on its way is fine: the answer stays the same.
+      if (!(err instanceof ApiError && err.status === 429)) throw err;
+    }
+  }
+  return { resendIn: db.settings.otpResendSeconds };
+}
+
+const wrongResetCode = () =>
+  new ApiError("That code isn't right, or it has expired.", 400, "Check the latest email, or go back and ask for a new code.");
+
+/** POST /api/auth/reset-password — nobody is signed in by it. */
+export function fakeResetPassword(input: { email: string; code: string; password: string }): { reset: true } {
+  const problem = passwordProblem(input.password);
+  if (problem) throw new ApiError(`That password is too weak. ${problem}`, 400, "Choose a stronger password.");
+  const user = resettable(input.email);
+  if (!user) throw wrongResetCode();
+  if (input.password === db.passwords[user.id]) {
+    throw new ApiError("That is your current password.", 400, "Choose a new one, or go back and log in with it.");
+  }
+  try {
+    consumeCode(user, "password-reset", input.code);
+  } catch (err) {
+    if (err instanceof ApiError) throw wrongResetCode();
+    throw err;
+  }
+  db.passwords[user.id] = input.password;
+  return { reset: true };
+}
+
+/** POST /api/me/password — the current password plus a new one. */
+export function fakeChangePassword(userId: string, input: { currentPassword: string; newPassword: string }): User {
+  const user = db.users.find((u) => u.id === userId && !u.deletedAt);
+  if (!user || user.role === "superadmin") throw new ApiError("You don't have access to this.", 403, "Go back to your dashboard.");
+  const stored = db.passwords[user.id];
+  if (stored != null ? input.currentPassword !== stored : String(input.currentPassword).length < 6) {
+    throw new ApiError("Your current password isn't right.", 400, "Type the password you log in with today.");
+  }
+  const problem = passwordProblem(input.newPassword);
+  if (problem) throw new ApiError(`That password is too weak. ${problem}`, 400, "Choose a stronger password.");
+  if (input.newPassword === input.currentPassword) throw new ApiError("That is your current password.", 400, "Choose a different one.");
+  db.passwords[user.id] = input.newPassword;
+  if (user.role !== "candidate") {
+    audit(user, {
+      companyId: user.companyId ?? null,
+      action: "user.password-changed",
+      targetType: "user",
+      targetId: user.id,
+      summary: `${user.name} changed their own password.`,
+    });
+  }
+  return publicUser(user);
+}

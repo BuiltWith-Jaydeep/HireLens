@@ -27,6 +27,8 @@ export type AuditAction =
   | "user.enabled"
   | "user.email-verified"
   | "user.setup-completed"
+  | "user.password-reset"
+  | "user.password-changed"
   | "jobs.reassigned"
   | "job.published"
   | "job.close-requested"
@@ -41,6 +43,8 @@ export type AuditAction =
   | "template.updated"
   | "template.deleted"
   | "settings.updated"
+  | "lookup.added"
+  | "lookup.removed"
   | "aikey.added"
   | "aikey.removed"
   | "aikey.switched"
@@ -72,6 +76,8 @@ export interface AuditEntry {
 export type EmailKind =
   | "verification-code"
   | "account-setup-code"
+  // B17: forgot password — the code that lets a person choose a new one.
+  | "password-reset-code"
   | "request-received"
   | "request-approved"
   | "request-rejected"
@@ -113,7 +119,7 @@ export const emailGroupOf = (kind: string): EmailGroup | null =>
 
 // ------------------------------------------------------- one-time codes ---
 
-export type CodePurpose = "verify-email" | "account-setup";
+export type CodePurpose = "verify-email" | "account-setup" | "password-reset";
 
 // ------------------------------------------------------ settings/lookups ---
 
@@ -274,6 +280,27 @@ export interface MatchingLookups {
   secondLevelSuffixes: string[];
   /** Words ignored when comparing company names (pvt, ltd, technologies…). */
   nameStopwords: string[];
-  /** Free email providers (flag only — S2 domain rules are not enforced yet). */
+  /** Free email providers — a flag for the reviewer only (S2 is not planned). */
   freeEmailDomains: string[];
 }
+
+// ------------------------------------- super-admin: lists and timers (B17) ---
+
+/** The matching lists the super-admin edits. `secondLevelSuffixes` stays seed-only. */
+export const LOOKUP_LISTS = ["sharedHosts", "nameStopwords", "freeEmailDomains"] as const;
+export type LookupList = (typeof LOOKUP_LISTS)[number];
+export type EditableLookups = Pick<MatchingLookups, LookupList>;
+
+/** The timers on `/super/settings`. The AI limits are set on `/super/ai`. */
+export const TIMER_SETTING_KEYS = [
+  "otpTtlMinutes",
+  "otpResendSeconds",
+  "otpMaxAttempts",
+  "unverifiedTtlHours",
+  "pendingTtlDays",
+  "rejectCooldownHours",
+  "superadminMaxAttempts",
+  "superadminLockMinutes",
+] as const satisfies readonly (keyof PlatformSettings)[];
+export type TimerSettingKey = (typeof TIMER_SETTING_KEYS)[number];
+export type TimerSettings = Pick<PlatformSettings, TimerSettingKey>;

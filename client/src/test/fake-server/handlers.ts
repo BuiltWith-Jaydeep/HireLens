@@ -7,7 +7,10 @@ import { http, HttpResponse, type HttpHandler } from "msw";
 import { API } from "./api";
 import {
   fakeAccountStatus,
+  fakeChangePassword,
   fakeCompleteSetup,
+  fakeRequestPasswordReset,
+  fakeResetPassword,
   fakeCurrentUser,
   fakeResendSetupCode,
   fakeSignIn,
@@ -15,6 +18,11 @@ import {
 } from "./auth";
 import {
   fakeAddIndustry,
+  fakeAddLookup,
+  fakeGetLookups,
+  fakeGetTimerSettings,
+  fakeRemoveLookup,
+  fakeUpdateTimerSettings,
   fakeApproveCompanyRequest,
   fakeApproveRecruiterRequest,
   fakeGetAllIndustries,
@@ -70,6 +78,7 @@ import {
 import { fakeGetJobPipelineAnalytics, fakeGetOrgAnalytics, fakeGetRecruiterAnalytics } from "./analytics";
 import { fakeCommitExamImport, fakeGetExamImports, fakeGetExamResults, fakeReadExamPdf, fakeRemoveExamImport } from "./exams";
 import { respond } from "./respond";
+import type { LookupList } from "@shared/types";
 import {
   fakeRecommendedJobs,
   fakeSearchApplicants,
@@ -151,6 +160,19 @@ export const authHandlers: HttpHandler[] = [
   http.post(`${API}/auth/setup`, async ({ request }) => {
     const { ticket, code, password } = await bodyOf(request);
     return respond(() => startSession(fakeCompleteSetup({ ticket, code, password })));
+  }),
+  // B17 — forgot password, and a signed-in person's own password.
+  http.post(`${API}/auth/forgot-password`, async ({ request }) => {
+    const { email } = await bodyOf(request);
+    return respond(() => fakeRequestPasswordReset(email));
+  }),
+  http.post(`${API}/auth/reset-password`, async ({ request }) => {
+    const { email, code, password } = await bodyOf(request);
+    return respond(() => fakeResetPassword({ email, code, password }));
+  }),
+  http.post(`${API}/me/password`, async ({ request }) => {
+    const { currentPassword, newPassword } = await bodyOf(request);
+    return respond(() => startSession(fakeChangePassword(requireFakeSession().id, { currentPassword, newPassword })));
   }),
   http.post(`${API}/auth/superadmin`, async ({ request }) => {
     const { passphrase } = await bodyOf(request);
@@ -290,6 +312,20 @@ export const superadminHandlers: HttpHandler[] = [
   http.patch(`${API}/super/industries/:id`, async ({ params, request }) => {
     const input = await anyBodyOf(request);
     return respond(() => fakeUpdateIndustry(me(), idOf(params), input));
+  }),
+  // B17 — the matching lists and the timers.
+  http.get(`${API}/super/lookups`, () => respond(() => fakeGetLookups(me()))),
+  http.post(`${API}/super/lookups/:list`, async ({ params, request }) => {
+    const { value } = await bodyOf(request);
+    return respond(() => fakeAddLookup(me(), String(params.list) as LookupList, value), 201);
+  }),
+  http.delete(`${API}/super/lookups/:list`, ({ params, request }) =>
+    respond(() => fakeRemoveLookup(me(), String(params.list) as LookupList, new URL(request.url).searchParams.get("value")))
+  ),
+  http.get(`${API}/super/settings`, () => respond(() => fakeGetTimerSettings(me()))),
+  http.patch(`${API}/super/settings`, async ({ request }) => {
+    const input = await anyBodyOf(request);
+    return respond(() => fakeUpdateTimerSettings(me(), input));
   }),
   http.get(`${API}/super/ai`, () => respond(() => fakeGetAiUsage(me()))),
   http.patch(`${API}/super/ai/settings`, async ({ request }) => {

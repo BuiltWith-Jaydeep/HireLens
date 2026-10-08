@@ -8,8 +8,8 @@
 > **Status:** built in the frontend + mock API (every rule is enforced by the mock adapters exactly
 > as the backend must enforce it; tests in §22). **The tables behind it exist since B3** (§15 — as
 > built in [architecture.md §6.1](architecture.md)). **On the server since B5 (2026-10-03):** login, logout, the session, RBAC + company
-> scope, an invited recruiter's setup and the hidden gate (§8, §5, §11, §16). The three signups and email verification followed in B7 (2026-10-03, with real email, Turnstile and per-inbox limits). **Approvals, the company profile and its change requests, the super-admin screens, templates, the audit log and notifications are on the server since B8 (2026-10-03)** (§9–§11, §16–§18). Still to come: S2 (B17).
-> **Last updated:** 2026-10-03 (B8: approvals, company profile and changes, super-admin screens, templates, audit log and notifications on the server — §9, §10, §16–§18, §21–§23) · 2026-10-03 (B7: signups, verify-email and real email on the server; Dev inbox deleted; inbox limits + Turnstile) · 2026-10-03 (B5: login, sessions, setup and the gate on the server; demo logins removed) · 2026-10-02 (§15 as built, §21/§22 paths after the move to `shared/`) · 2026-09-30
+> scope, an invited recruiter's setup and the hidden gate (§8, §5, §11, §16). The three signups and email verification followed in B7 (2026-10-03, with real email, Turnstile and per-inbox limits). **Approvals, the company profile and its change requests, the super-admin screens, templates, the audit log and notifications are on the server since B8 (2026-10-03)** (§9–§11, §16–§18). **Since B17 (2026-10-08):** forgot password by email code, change password, and the super-admin's pages for the matching lists and the timers (§8.4, §13, §14). **S2 and admin transfer are not planned** (owner, 2026-10-08 — §20).
+> **Last updated:** 2026-10-08 (B17: passwords, lists and timers; S2 and admin transfer dropped) · 2026-10-03 (B8: approvals, company profile and changes, super-admin screens, templates, audit log and notifications on the server — §9, §10, §16–§18, §21–§23) · 2026-10-03 (B7: signups, verify-email and real email on the server; Dev inbox deleted; inbox limits + Turnstile) · 2026-10-03 (B5: login, sessions, setup and the gate on the server; demo logins removed) · 2026-10-02 (§15 as built, §21/§22 paths after the move to `shared/`) · 2026-09-30
 
 ---
 
@@ -202,7 +202,7 @@ the `CompanyNameStopword` lookup). So `Acme Pvt Ltd` = `ACME Private Limited` = 
 | `duplicate-name` / `duplicate-phone` / `duplicate-linkedin` | ⚠ | **S14** — same person-name / mobile / LinkedIn profile as someone already at the company (or already requesting) |
 | `name-differs` | ℹ | Matched by website but typed another name |
 | `linkedin-differs` | ℹ | Typed company page isn't the company's page |
-| `free-email` | ℹ | Gmail/Yahoo/Outlook… (the `FreeEmailDomain` lookup). **S2 is not enforced yet** — this is a flag only |
+| `free-email` | ℹ | Gmail/Yahoo/Outlook… (the `FreeEmailDomain` lookup). A flag only — **S2 is not planned** (owner, 2026-10-08) |
 | `email-domain-differs` | ℹ | Email domain ≠ company domain |
 | `personal-linkedin` | ℹ | LinkedIn link is a personal profile |
 
@@ -318,6 +318,27 @@ delete / password reset — **since B9**) refuses every cookie issued before it.
 | a candidate | 409 "This email already has a candidate account on HireLens." |
 | anything else | 409 "An account with this email already exists." |
 
+### 8.4 Forgot and change password (B17, 2026-10-08)
+
+**Forgot** (`/forgot-password`): the person types their email and passes the "not a robot" check →
+HireLens emails a **6-digit code** (10 minutes, 5 tries, 60 s resend, the same per-inbox limits as every
+code) → they type the code and a new password → every session ends → they log in with the new password.
+
+| Who asks | What happens |
+|---|---|
+| An account that can log in (active, email verified, company not disabled) | a code is emailed |
+| Waiting for approval, rejected, disabled, invited (temporary password), email not verified yet | **nothing is sent** — once they may log in they can reset; an invited recruiter asks their admin |
+| The super-admin | nothing — it has no password, only the gate's passphrase |
+| An email with no account | nothing |
+
+The page and the API answer **the same in every row**. Typing the code: an unknown email, no code, an
+expired code and a wrong code are one message; wrong tries are counted per email whether or not it has
+an account (5 in 15 minutes → 15 minutes locked). A reset lifts that email's login lock.
+
+**Change** (Account page — `/app/account`, `/recruiter/account`, `/admin/account`): current password +
+new password. This device stays signed in; every other device is signed out. Five wrong "current
+password" tries lock the form for 15 minutes. No email is sent after a change or a reset (owner).
+
 ---
 
 ## 9. Company profile & change requests (S12) — `/admin/company`
@@ -423,7 +444,7 @@ nothing about the *person*. What protects each case now, and what is planned:
 
 | # | Threat | Protected now by | Later options (not built — owner's call) |
 |---|---|---|---|
-| T1 | Stranger uses their own Gmail + your company's public details | Company admin must approve; flags `free-email`, `matched-by-name`, `website-differs`; audit | **S2** email domain must match website (owner: "not now, S1 alone for testing") |
+| T1 | Stranger uses their own Gmail + your company's public details | Company admin must approve; flags `free-email`, `matched-by-name`, `website-differs`; audit | **S2** email domain must match website — **not planned** (owner, 2026-10-08: test accounts can't get company inboxes, and a person approves every request) |
 | T2 | Stranger uses **your** name / mobile / LinkedIn with their own email | **S14** `duplicate-name/phone/linkedin` flags; admin approval | S4 colleague vouching, S13 notify existing recruiters |
 | T3 | Stranger signs up with **your** email to squat it | **S1** — they can't enter the code; unverified signups expire in 24 h and can be restarted by the real owner | — |
 | T4 | Look-alike domain (`acme-careers.com`) | `website-differs` / `matched-by-name` flags | S2, edit-distance flag |
@@ -451,6 +472,8 @@ the real Amit, website `hirelens-careers.com` → matched by name, 5 warnings. `
 | `superadminMaxAttempts` | 3 | hidden gate wrong tries |
 | `superadminLockMinutes` | 5 | hidden gate quiet period |
 
+**Changing them (B17):** the super-admin edits these eight on `/super/settings` (`GET | PATCH /api/super/settings`), each inside its own limits (`TIMER_LIMITS` in `shared/validation/platform.ts`; nothing may be 0), with an audit row showing old → new. The AI limits are separate, on `/super/ai`.
+
 **Expiry sweep** (`sweepExpired`): runs on every relevant read (login, signup, request lists) and, in
 the backend, also as a daily Vercel cron — so a late cron never lets an expired request through.
 
@@ -461,12 +484,14 @@ the backend, also as a daily Vercel cron — so a late cron never lets an expire
 | Table | Used for | Managed by |
 |---|---|---|
 | `Industry` (20 rows: IT & Software, Retail & Fashion, Food & Beverage, Hospitality & Travel, Healthcare & Clinics, Education & Training, Manufacturing, Construction & Real Estate, Logistics & Delivery, Banking & Finance, E-commerce, Media & Entertainment, Marketing & Advertising, Agriculture & Food Production, Beauty & Wellness, Automotive, Textiles & Handicrafts, Legal/Accounting/Consulting, NGO & Social Impact, Government & Public Sector) + "Other (type it)" | signup + company profile dropdowns | super-admin `/super/industries` (add, rename, hide) |
-| `SharedHost` | website key + `shared-host` flag | seed (super-admin UI later) |
+| `SharedHost` | website key + `shared-host` flag | seed + super-admin `/super/lookups` (B17) |
 | `SecondLevelSuffix` | `co.in` etc. | seed |
-| `CompanyNameStopword` | name matching | seed |
-| `FreeEmailDomain` | `free-email` flag (and S2 later) | seed |
+| `CompanyNameStopword` | name matching | seed + super-admin `/super/lookups` (B17) |
+| `FreeEmailDomain` | `free-email` flag | seed + super-admin `/super/lookups` (B17) |
 | `PipelineTemplate` | job-form templates: 8 **global** (Standard ★default, Quick exam, Technical, Full corporate, Two exams, **Walk-in / Store staff**, **Skilled trade**, **Creative / portfolio**) + each company's own | super-admin (global) · company admin + recruiters (company; creator or admin edits) |
 | Enums | `CompanySize`, `AdminDesignation`, `RecruiterDesignation`, statuses | schema |
+
+**Editing a list (B17).** Every company stores keys worked out from the shared hosts and the name words (`domainKey`, `sharedHost`, `nameKey`). So an edit of one of those two lists **recomputes the keys of every company in the same transaction**, and is **refused when two companies would then look like the same one** — the same website key, or the same name key where they had different ones before. The refusal names both and changes nothing. Example: adding the word `foods` while both "Acme" and "Acme Foods" are on HireLens is refused. The free-email list only feeds a flag and re-keys nothing.
 
 ---
 
@@ -540,6 +565,9 @@ Notification    kind + "access-requested"
 | `getAllJobs`, `getJobOverview`, `getOrgAnalytics`, `finalizeJobClose` | `/api/admin/*` | company admin — **scoped to their company** |
 | `getPlatformOverview` · `getCompanyRequests` · `approveCompanyRequest` · `rejectCompanyRequest` · `getCompanies` · `setCompanyStatus` · `getAllIndustries` · `addIndustry` · `updateIndustry` ✅ B8 | `GET /api/super/overview` · `GET /api/super/requests` · `POST …/requests/:id/approve` · `POST …/requests/:id/reject` · `GET /api/super/companies` · `PATCH /api/super/companies/:id/status` · `GET/POST /api/super/industries` · `PATCH /api/super/industries/:id` | super-admin |
 | `getPipelineTemplates` · `createPipelineTemplate` · `updatePipelineTemplate` · `deletePipelineTemplate` ✅ B8 | `GET/POST /api/templates` · `PATCH/DELETE /api/templates/:id` | recruiter and admin of an active company (global + their company's; at most 20 of their own) · super-admin (global only) |
+| `requestPasswordReset` · `resetPassword` ✅ B17 | `POST /api/auth/forgot-password` (Turnstile) · `POST /api/auth/reset-password` | public, rate-limited |
+| `changePassword` ✅ B17 | `POST /api/me/password` | candidate, recruiter, admin — their own |
+| `getLookups` · `addLookup` · `removeLookup` · `getTimerSettings` · `updateTimerSettings` ✅ B17 | `GET /api/super/lookups` · `POST | DELETE /api/super/lookups/:list` · `GET | PATCH /api/super/settings` | super-admin |
 | `getAuditLog` ✅ B8 | `GET /api/audit?q=` (newest 200) | admin (own company) · super-admin (all) |
 | `getNotifications` · `markNotificationRead` · `markNotificationsUnread` · `markAllNotificationsRead` ✅ B8 | `GET /api/notifications` (newest 100) · `PATCH /api/notifications/:id/read` · `POST /api/notifications/unread` · `POST /api/notifications/read-all` | every signed-in user — their own notifications only |
 
@@ -597,7 +625,7 @@ days**; an unread one is never deleted.
 
 `company.registered/approved/rejected/disabled/enabled/profile-updated/change-requested/change-approved/change-rejected`,
 `recruiter.requested/approved/rejected/created/updated/password-reset/deleted`,
-`user.disabled/enabled/email-verified/setup-completed`, `jobs.reassigned`, `request.expired`,
+`user.disabled/enabled/email-verified/setup-completed/password-reset/password-changed` (the last two since B17, never for a candidate), `lookup.added/removed` and `settings.updated` (B17), `jobs.reassigned`, `request.expired`,
 `industry.added/updated`, `template.created/updated/deleted`, `superadmin.login`,
 `superadmin.login-failed`, `superadmin.gate-locked` (the last two: server only, since B5).
 Pages: `/admin/audit` (own company), `/super/audit` (all). Searchable. Never contains candidate data.
@@ -657,7 +685,10 @@ summary, the actor's name and the action, ignoring case.
 | 32 | Super-admin tries the normal login | "Invalid credentials" |
 | 33 | Wrong passphrase at the hidden gate | Field dissolves silently; 3 wrong → 5 min quiet |
 | 34 | No passphrase hash configured | The gate never opens |
-| 35 | The CEO leaves / loses access | **Not built** — planned: super-admin transfers the admin role to a verified recruiter (phases.md B17) |
+| 35 | The CEO leaves / loses access | The admin's inbox belongs to the company: the next CEO takes it over and uses **Forgot password** (B17). Moving the admin role to another person is **not planned** (owner, 2026-10-08); if ever needed it is a fix by hand in the database |
+| 36 | Someone forgets their password | `/forgot-password` → a 6-digit code by email → a new password → log in (§8.4) |
+| 37 | Forgot password for an account that is waiting, disabled or invited | Same answer on the page, no email (§8.4) |
+| 38 | The super-admin adds a list value that would make two companies look the same | Refused, both companies named, nothing changed (§14) |
 
 ---
 
@@ -690,12 +721,16 @@ summary, the actor's name and the action, ignoring case.
 | Disable recruiter | Blocked until all non-closed jobs (incl. drafts) are reassigned to an **active** same-company recruiter |
 | One email, one account | Enforced with a clear message |
 | Demo logins | Kept until the backend → **removed in B5** (2026-10-03), with the role switcher; never one for the super-admin |
-| Security picks | **S1 built** (email code), **S12 built**, **S14 built**, **S16 built**; **S2 not now** (flag only) → **planned for phases.md B17** (decided 2026-09-30, with a super-admin exemption for companies without their own email domain); D4 not an issue |
+| Security picks | **S1 built** (email code), **S12 built**, **S14 built**, **S16 built**; **S2 not planned** — a flag only (owner, 2026-10-08; it was planned for B17 on 2026-09-30 and dropped); D4 not an issue |
 | Candidates | Email verification too; otherwise unchanged |
 | Industry | DB list + Other |
 | Templates | DB table; global (super-admin) + company (admin & recruiters); non-IT templates added |
 | Admin recruits? | No — oversees only |
-| Admin transfer | Plan later (phases.md) |
+| Admin transfer | **Not planned** (owner, 2026-10-08): the admin's inbox is the company's, so the next CEO uses forgot password |
+| Forgot password (2026-10-08) | A 6-digit code, not a link; only accounts that can log in get one; afterwards the person logs in themselves; no "password changed" email |
+| Change password (2026-10-08) | On a new Account page per role; other devices are signed out |
+| Matching lists (2026-10-08) | An edit re-keys every company and is refused when two would clash |
+| Timers page (2026-10-08) | The eight timers only; AI limits stay on `/super/ai` |
 | Legal pages | Indian law + DPDP Act 2023; contact from `VITE_SUPPORT_EMAIL` (placeholder `support@hirelens.app`) |
 
 ---
@@ -751,7 +786,5 @@ request) · `seed.guard.test.ts`.
 
 ## 23. Not built yet
 
-Everything in this document runs on the real database except what follows (login, sessions, invited setup and the gate since B5; real email, the three signups and email verification since B7; approvals, the company profile and changes, the super-admin screens, templates, the audit log and notifications since B8; an admin creating / editing / resetting / disabling / deleting recruiters and the reassignment rule of §10 since B9). A disabled company's jobs leave the public board since B10. Not built: **S2** domain rule (flag only today — B17), admin transfer (B17), Turnstile
-(B18), password reset/change (B17), super-admin UI for the matching lookups and settings (B17) —
-all scheduled in [phases.md](phases.md). **Not planned** (owner, 2026-09-30): S4/S13 colleague
-vouching/notices, S6 DNS proof, S9 job reports, S11 re-verification.
+Everything in this document runs on the real database except what follows (login, sessions, invited setup and the gate since B5; real email, the three signups and email verification since B7; approvals, the company profile and changes, the super-admin screens, templates, the audit log and notifications since B8; an admin creating / editing / resetting / disabling / deleting recruiters and the reassignment rule of §10 since B9). A disabled company's jobs leave the public board since B10. Password reset and change and the super-admin pages for the matching lists and the timers are built since B17 (2026-10-08). Not built: Turnstile on login and the gate (B18) — scheduled in [phases.md](phases.md). **Not planned:** **S2** domain rule (a flag only) and **admin transfer** (owner, 2026-10-08); S4/S13 colleague
+vouching/notices, S6 DNS proof, S9 job reports, S11 re-verification (owner, 2026-09-30).

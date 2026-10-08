@@ -214,3 +214,23 @@ export interface SignupOptions {
 export async function getSignupOptions(): Promise<SignupOptions> {
   return http.get<SignupOptions>("/lookups/signup", { auth: false });
 }
+
+// ------------------------------------------------ passwords (phases.md B17) ---
+
+/** POST /api/auth/forgot-password — emails a 6-digit code to an account that
+ *  can log in. Always answers the same way, whether or not the email exists. */
+export async function requestPasswordReset(email: string, turnstileToken?: string): Promise<{ resendIn: number }> {
+  return http.post<{ resendIn: number }>("/auth/forgot-password", { email, turnstileToken }, { auth: false });
+}
+
+/** POST /api/auth/reset-password — the code plus a new password. Nobody is
+ *  signed in by it: the person logs in with the new password. */
+export async function resetPassword(input: { email: string; code: string; password: string }): Promise<void> {
+  await http.post("/auth/reset-password", input, { auth: false });
+}
+
+/** POST /api/me/password — the current password plus a new one. This browser
+ *  stays signed in (the server sets a new cookie); every other session ends. */
+export async function changePassword(input: { currentPassword: string; newPassword: string }): Promise<User> {
+  return (await http.post<SessionBody>("/me/password", input)).user;
+}

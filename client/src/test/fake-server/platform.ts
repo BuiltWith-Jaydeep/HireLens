@@ -27,11 +27,12 @@ import type {
   Industry,
   PlatformOverview,
 } from "@shared/types";
-import { COMPANY_SIZES, OTHER_INDUSTRY_ID } from "@shared/types";
+import { COMPANY_SIZES, LOOKUP_LISTS, OTHER_INDUSTRY_ID, TIMER_SETTING_KEYS } from "@shared/types";
+import type { EditableLookups, LookupList, TimerSettings } from "@shared/types";
 import { trendDays } from "@shared/analytics";
 import { companyRequestFlags } from "@shared/company/matching";
 import { companyNameKey, linkedInKey, normalizeWebsite, parseWebUrl, websiteKey } from "@shared/company/normalize";
-import { ABOUT_MAX, ABOUT_MIN, REASON_MAX, REASON_MIN, aiKeyAddSchema, aiSettingsSchema } from "@shared/validation/platform";
+import { ABOUT_MAX, ABOUT_MIN, REASON_MAX, REASON_MIN, aiKeyAddSchema, aiSettingsSchema, timerSettingsSchema } from "@shared/validation/platform";
 import { aiSearchSettingsSchema } from "@shared/validation/search";
 import { ApiError } from "../../lib/api/client";
 import {
@@ -771,4 +772,115 @@ export function fakeUpdateIndustry(superId: string, id: string, input: { name?: 
     summary: `Updated the industry "${row.name}"${input.active === false ? " (hidden from signup)" : input.active ? " (offered again)" : ""}.`,
   });
   return clone(row);
+}
+
+// --------------------------------------------- matching lists and timers (B17) ---
+
+const editableLookups = (): EditableLookups => ({
+  sharedHosts: [...db.lookups.sharedHosts].sort((a, b) => a.localeCompare(b)),
+  nameStopwords: [...db.lookups.nameStopwords].sort((a, b) => a.localeCompare(b)),
+  freeEmailDomains: [...db.lookups.freeEmailDomains].sort((a, b) => a.localeCompare(b)),
+});
+
+/** GET /api/super/lookups */
+export function fakeGetLookups(superId: string): EditableLookups {
+  requireSuperAdmin(superId);
+  return editableLookups();
+}
+
+function cleanLookup(list: LookupList, typed: unknown): string {
+  const value = String(typed ?? "").trim().toLowerCase();
+  if (!value) throw new ApiError("Type a value first.", 400, "Enter it, then add it.");
+  if (list === "nameStopwords") {
+    if (!/^[a-z0-9]{1,40}$/.test(value)) {
+      throw new ApiError("An ignored word is one word of letters or digits.", 400, 'Type a single word, for example "holdings".');
+    }
+    return value;
+  }
+  const host = (parseWebUrl(value)?.hostname ?? "").toLowerCase().replace(/^www\./, "");
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(host)) {
+    throw new ApiError("That doesn't look like a domain.", 400, 'Type a domain such as "example.com".');
+  }
+  return host;
+}
+
+/** POST / DELETE /api/super/lookups/:list — recomputes every company's keys
+ *  and refuses a change that would make two companies look the same. */
+function fakeChangeLookup(superId: string, list: LookupList, typed: unknown, adding: boolean) {
+  const reviewer = requireSuperAdmin(superId);
+  if (!(LOOKUP_LISTS as readonly string[]).includes(list)) throw new ApiError("We don't know that list.", 400);
+  const value = cleanLookup(list, typed);
+  const has = db.lookups[list].includes(value);
+  if (adding && has) throw new ApiError(`"${value}" is already in the list.`, 409, "Nothing to add.");
+  if (!adding && !has) throw new ApiError(`"${value}" is not in the list.`, 404, "Refresh the page.");
+  const before = db.lookups;
+  const next = { ...before, [list]: adding ? [...before[list], value] : before[list].filter((v) => v !== value) };
+
+  let companiesUpdated = 0;
+  if (list !== "freeEmailDomains") {
+    const rekeyed = db.companies.map((c) => {
+      const site = websiteKey(c.website, next);
+      return {
+        c,
+        domainKey: site?.key ?? c.domainKey,
+        sharedHost: site?.sharedHost ?? c.sharedHost,
+        nameKey: companyNameKey(c.name, next.nameStopwords),
+        oldNameKey: companyNameKey(c.name, before.nameStopwords),
+      };
+    });
+    const live = rekeyed.filter((r) => r.c.status !== "rejected");
+    for (let i = 0; i < live.length; i++) {
+      for (let j = i + 1; j < live.length; j++) {
+        const a = live[i]!;
+        const b = live[j]!;
+        if (a.domainKey === b.domainKey || (a.nameKey === b.nameKey && a.oldNameKey !== b.oldNameKey)) {
+          throw new ApiError(
+            `This change would make ${a.c.name} and ${b.c.name} look like the same company.`,
+            409,
+            "Nothing was changed. Leave the list as it is, or sort the two companies out first."
+          );
+        }
+      }
+    }
+    for (const r of rekeyed) {
+      if (r.domainKey === r.c.domainKey && r.sharedHost === r.c.sharedHost && r.nameKey === r.c.nameKey) continue;
+      Object.assign(r.c, { domainKey: r.domainKey, sharedHost: r.sharedHost, nameKey: r.nameKey });
+      companiesUpdated += 1;
+    }
+  }
+  db.lookups = next;
+  audit(reviewer, {
+    companyId: null,
+    action: adding ? "lookup.added" : "lookup.removed",
+    targetType: "setting",
+    targetId: list,
+    summary: `${adding ? "Added" : "Removed"} "${value}".`,
+  });
+  return { ...editableLookups(), companiesUpdated };
+}
+
+export const fakeAddLookup = (superId: string, list: LookupList, value: unknown) => fakeChangeLookup(superId, list, value, true);
+export const fakeRemoveLookup = (superId: string, list: LookupList, value: unknown) => fakeChangeLookup(superId, list, value, false);
+
+const timersOf = (): TimerSettings =>
+  Object.fromEntries(TIMER_SETTING_KEYS.map((key) => [key, db.settings[key]])) as unknown as TimerSettings;
+
+/** GET /api/super/settings */
+export function fakeGetTimerSettings(superId: string): TimerSettings {
+  requireSuperAdmin(superId);
+  return timersOf();
+}
+
+/** PATCH /api/super/settings */
+export function fakeUpdateTimerSettings(superId: string, input: unknown): TimerSettings {
+  const reviewer = requireSuperAdmin(superId);
+  const checked = timerSettingsSchema.safeParse(input);
+  if (!checked.success) throw new ApiError(checked.error.issues[0]!.message, 400, "Fix it and save again.");
+  const changed = TIMER_SETTING_KEYS.filter((key) => db.settings[key] !== checked.data[key]);
+  if (changed.length > 0) {
+    const summary = `Changed the timers: ${changed.map((key) => `${key} ${db.settings[key]} → ${checked.data[key]}`).join(", ")}.`;
+    Object.assign(db.settings, checked.data);
+    audit(reviewer, { companyId: null, action: "settings.updated", targetType: "setting", targetId: "timers", summary });
+  }
+  return timersOf();
 }

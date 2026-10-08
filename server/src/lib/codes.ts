@@ -37,6 +37,33 @@ function activeCode(userId: string, purpose: CodePurpose) {
   });
 }
 
+/** What the email of each purpose says. */
+function codeEmail(purpose: CodePurpose, code: string, minutes: number) {
+  const once = `The code works for ${minutes} minutes and can be used once.`;
+  if (purpose === "verify-email") {
+    return {
+      kind: "verification-code" as const,
+      subject: `Your HireLens code: ${code}`,
+      text: `Enter this code on the verification page to finish creating your account.\n\n${once} If you didn't sign up, ignore this email — no account is created without the code.`,
+      cta: { label: "Enter the code", path: "/verify-email" },
+    };
+  }
+  if (purpose === "account-setup") {
+    return {
+      kind: "account-setup-code" as const,
+      subject: `Your HireLens setup code: ${code}`,
+      text: `Enter this code to confirm your email and choose your own password.\n\n${once}`,
+      cta: { label: "Finish setting up", path: "/setup-account" },
+    };
+  }
+  return {
+    kind: "password-reset-code" as const,
+    subject: `Your HireLens password reset code: ${code}`,
+    text: `Enter this code on the reset page and choose a new password.\n\n${once} If you didn't ask for it, ignore this email — your password stays as it is.`,
+    cta: { label: "Reset your password", path: "/forgot-password" },
+  };
+}
+
 /** Seconds until a new code may be sent (0 = now). */
 function secondsLeft(sentAt: Date | undefined, settings: PlatformSettings): number {
   if (!sentAt) return 0;
@@ -109,16 +136,10 @@ export async function issueCode(user: CodeUser, purpose: CodePurpose): Promise<v
       });
       await sendEmail(tx, {
         to: user.email,
-        kind: purpose === "verify-email" ? "verification-code" : "account-setup-code",
         audience: user.role === "candidate" ? "candidate" : user.role === "recruiter" ? "recruiter" : "admin",
         name: user.name.split(" ")[0] ?? user.name,
-        subject: purpose === "verify-email" ? `Your HireLens code: ${code}` : `Your HireLens setup code: ${code}`,
-        text:
-          purpose === "verify-email"
-            ? `Enter this code on the verification page to finish creating your account.\n\nThe code works for ${settings.otpTtlMinutes} minutes and can be used once. If you didn't sign up, ignore this email — no account is created without the code.`
-            : `Enter this code to confirm your email and choose your own password.\n\nThe code works for ${settings.otpTtlMinutes} minutes and can be used once.`,
         code,
-        cta: purpose === "verify-email" ? { label: "Enter the code", path: "/verify-email" } : { label: "Finish setting up", path: "/setup-account" },
+        ...codeEmail(purpose, code, settings.otpTtlMinutes),
       });
     });
   } catch (err) {

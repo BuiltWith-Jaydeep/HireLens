@@ -203,3 +203,52 @@ export type UserStatusBody = z.infer<typeof userStatusSchema>;
 
 /** DELETE /api/admin/recruiters/:id?reassignTo= */
 export const reassignQuerySchema = z.object({ reassignTo: z.string().min(1).max(100).optional() });
+
+// ------------------------------------- super-admin: lists and timers (B17) ---
+
+/** The smallest and largest value each timer may take — one table for the
+ *  form and the route. Nothing may be 0: a zero would switch a limit off. */
+export const TIMER_LIMITS = {
+  otpTtlMinutes: { min: 1, max: 60, label: "A code works for", unit: "minutes" },
+  otpResendSeconds: { min: 15, max: 600, label: "A new code can be asked after", unit: "seconds" },
+  otpMaxAttempts: { min: 3, max: 10, label: "Wrong tries allowed per code", unit: "tries" },
+  unverifiedTtlHours: { min: 1, max: 168, label: "A signup without a verified email is removed after", unit: "hours" },
+  pendingTtlDays: { min: 1, max: 30, label: "A request nobody reviewed expires after", unit: "days" },
+  rejectCooldownHours: { min: 1, max: 168, label: "After a rejection, the same email or website may apply again after", unit: "hours" },
+  superadminMaxAttempts: { min: 1, max: 10, label: "Wrong passphrase tries before the gate goes quiet", unit: "tries" },
+  superadminLockMinutes: { min: 1, max: 1440, label: "The gate stays quiet for", unit: "minutes" },
+} as const satisfies Record<string, { min: number; max: number; label: string; unit: string }>;
+
+/** The one message for a value outside a timer's range. */
+export const timerRange = (key: keyof typeof TIMER_LIMITS) =>
+  `Enter a number from ${TIMER_LIMITS[key].min} to ${TIMER_LIMITS[key].max.toLocaleString("en-IN")}.`;
+
+const timer = (key: keyof typeof TIMER_LIMITS) => {
+  const range = timerRange(key);
+  const { min, max } = TIMER_LIMITS[key];
+  return z.number({ error: "Enter a whole number." }).int("Enter a whole number.").min(min, range).max(max, range);
+};
+
+/** PATCH /api/super/settings — all eight timers, every time. */
+export const timerSettingsSchema = z.object({
+  otpTtlMinutes: timer("otpTtlMinutes"),
+  otpResendSeconds: timer("otpResendSeconds"),
+  otpMaxAttempts: timer("otpMaxAttempts"),
+  unverifiedTtlHours: timer("unverifiedTtlHours"),
+  pendingTtlDays: timer("pendingTtlDays"),
+  rejectCooldownHours: timer("rejectCooldownHours"),
+  superadminMaxAttempts: timer("superadminMaxAttempts"),
+  superadminLockMinutes: timer("superadminLockMinutes"),
+});
+export type TimerSettingsBody = z.infer<typeof timerSettingsSchema>;
+
+/** A matching list holds at most this many values. */
+export const LOOKUP_LIST_MAX = 500;
+
+export const lookupListParamSchema = z.object({
+  list: z.enum(["sharedHosts", "nameStopwords", "freeEmailDomains"], { error: "We don't know that list." }),
+});
+
+/** POST /api/super/lookups/:list (body) and DELETE …/:list (query). The value's
+ *  own rule — a host name or a single word — is checked by the service. */
+export const lookupValueSchema = z.object({ value: line(120, "Type a value.") });

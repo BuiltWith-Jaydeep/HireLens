@@ -12,7 +12,10 @@ import {
   ChartIcon,
   DashboardIcon,
   FileTextIcon,
+  ClockIcon,
   InboxIcon,
+  ListChecksIcon,
+  LockIcon,
   MailIcon,
   SearchIcon,
   SparklesIcon,
@@ -43,6 +46,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: "/app/applications", label: "My applications", icon: <FileTextIcon size={size} /> },
     { to: "/app/notifications", label: "Notifications", icon: <BellIcon size={size} />, badge: "notifications" },
     { to: "/app/profile", label: "Profile & resume", icon: <UserIcon size={size} />, secondary: true },
+    { to: "/app/account", label: "Account & password", icon: <LockIcon size={size} />, secondary: true },
   ],
   recruiter: [
     { to: "/recruiter", label: "Dashboard", icon: <DashboardIcon size={size} />, end: true },
@@ -51,6 +55,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: "/recruiter/candidates", label: "Find candidates", icon: <SearchIcon size={size} />, secondary: true },
     { to: "/recruiter/analytics", label: "Analytics", icon: <ChartIcon size={size} /> },
     { to: "/recruiter/notifications", label: "Notifications", icon: <BellIcon size={size} />, badge: "notifications" },
+    { to: "/recruiter/account", label: "Account & password", icon: <LockIcon size={size} />, secondary: true },
   ],
   admin: [
     { to: "/admin", label: "Dashboard", icon: <DashboardIcon size={size} />, end: true },
@@ -62,6 +67,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: "/admin/company", label: "Company profile", icon: <BuildingIcon size={size} />, secondary: true },
     { to: "/admin/audit", label: "Audit log", icon: <AuditIcon size={size} />, secondary: true },
     { to: "/admin/notifications", label: "Notifications", icon: <BellIcon size={size} />, badge: "notifications", secondary: true },
+    { to: "/admin/account", label: "Account & password", icon: <LockIcon size={size} />, secondary: true },
   ],
   superadmin: [
     { to: "/super", label: "Overview", icon: <DashboardIcon size={size} />, end: true },
@@ -70,6 +76,8 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: "/super/notifications", label: "Notifications", icon: <BellIcon size={size} />, badge: "notifications" },
     { to: "/super/industries", label: "Industries", icon: <TagIcon size={size} />, secondary: true },
     { to: "/super/templates", label: "Pipeline templates", icon: <TemplateIcon size={size} />, secondary: true },
+    { to: "/super/lookups", label: "Matching lists", icon: <ListChecksIcon size={size} />, secondary: true },
+    { to: "/super/settings", label: "Timers", icon: <ClockIcon size={size} />, secondary: true },
     { to: "/super/ai", label: "AI usage", icon: <SparklesIcon size={size} />, secondary: true },
     { to: "/super/email", label: "Email usage", icon: <MailIcon size={size} />, secondary: true },
     { to: "/super/health", label: "Health check", icon: <ActivityIcon size={size} />, secondary: true },

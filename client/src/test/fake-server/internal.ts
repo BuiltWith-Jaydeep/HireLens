@@ -313,10 +313,12 @@ export function issueCode(user: User, purpose: CodePurpose): VerificationCode {
   const first = user.name.split(" ")[0];
   sendEmail(
     user.email,
-    purpose === "verify-email" ? "verification-code" : "account-setup-code",
+    purpose === "verify-email" ? "verification-code" : purpose === "account-setup" ? "account-setup-code" : "password-reset-code",
     purpose === "verify-email"
       ? `Your HireLens code: ${code.code}`
-      : `Finish setting up your HireLens account: ${code.code}`,
+      : purpose === "account-setup"
+        ? `Finish setting up your HireLens account: ${code.code}`
+        : `Your HireLens password reset code: ${code.code}`,
     `Hi ${first},\n\nYour HireLens code is ${code.code}. It expires in ${otpTtlMinutes} minutes.\n\nIf you didn't ask for this, ignore this email — nothing happens without the code.`
   );
   return code;

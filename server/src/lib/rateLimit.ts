@@ -44,7 +44,17 @@ export const CODE_IP_RULE: LimitRule = { limit: 20, windowMs: HOUR, lockMs: HOUR
  *  admin typed (B9, owner decision 2026-10-03). */
 export const RECRUITER_CREATE_RULE: LimitRule = { limit: RECRUITER_CREATES_PER_HOUR, windowMs: HOUR, lockMs: HOUR };
 
+/** Forgot password (B17): reset codes asked by one address. */
+export const RESET_IP_RULE: LimitRule = { limit: 10, windowMs: HOUR, lockMs: HOUR };
+/** Wrong reset codes typed for one email — whether or not it has an account. */
+export const RESET_TRY_RULE: LimitRule = { limit: 5, windowMs: 15 * MINUTE, lockMs: 15 * MINUTE };
+/** Wrong "current password" tries by one signed-in user. */
+export const PASSWORD_CHANGE_RULE: LimitRule = { limit: 5, windowMs: 15 * MINUTE, lockMs: 15 * MINUTE };
+
 export const limitKey = {
+  resetIp: (ip: string) => `reset:ip:${ip}`,
+  resetTry: (email: string) => `reset:try:${email}`,
+  passwordChange: (userId: string) => `password:user:${userId}`,
   recruiterCreate: (adminId: string) => `recruiter-create:user:${adminId}`,
   loginEmail: (email: string) => `login:email:${email}`,
   loginIp: (ip: string) => `login:ip:${ip}`,

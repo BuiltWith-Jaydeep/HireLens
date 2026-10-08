@@ -8,7 +8,7 @@
 > (auth, companies, approvals — the most detailed spec) · [architecture.md](architecture.md) (how) ·
 > [rules.md](rules.md) (do/avoid + UX rules) · [env-setup.md](env-setup.md) (every outside service,
 > already created and tested) · [pages-and-dataflow.md](pages-and-dataflow.md) · [design.md](design.md).
-> **Last updated:** 2026-10-08 (three new phases after B13b — **B13c** AI quality and safety, **B13d** profile suggestions, **B13e** similar resume badge: server parts built, client parts open; Turnstile decisions under B17 / B18; "After the deploy" under B19) · 2026-10-08 (B16 built — "As built" under Phase B16: the in-app mock is test-only, the build checks the bundle) · 2026-10-08 (the super-admin's two "update emails" switches — "Added 2026-10-08" at the end of Phase B15b; §0 brought up to B15b) · 2026-10-04 (B15 and B15b built — "As built" under both phases: event emails, the redesign of every email, the sender pool, retry, `/super/email`, the weekly health check, AI keys from the app) · 2026-10-04 (B14 built — "As built" under Phase B14: exam results on the server, a PDF read from its own text or by OCR, the kept file, the import history with Remove) · 2026-10-04 (B13a + B13b built — "As built" under both phases: the Ctrl+K palette; search by meaning with its own embedding budget, words first, closeness measured from the corpus average) · 2026-10-04 (B13 built — "As built" under Phase B13: Gemini scoring with Groq as backup, no AI for guests, the two-vote "not a resume" rule, the match with summary / strengths / gaps at apply, the daily budget and the super-admin AI usage page) · 2026-10-04 (planned, not built: two new phases after B13 — **B13a** Ctrl+K command palette and **B13b** search by meaning) · 2026-10-03 (B12 built — "As built" under Phase B12: analytics counted in SQL, India days, drafts left out, top 10 jobs, the "Former recruiters" row, a 60-second refresh) · 2026-10-03 (B10 + B11 built together — "As built" under Phases B10 and B11: jobs, pipelines, applications, moves and evaluations on the server; the job board is paged; apply uses the profile's resume or another file; the AI plan under B13) · 2026-10-03 (B9 built — "As built" under Phase B9: the admin's team management on the server; a temporary password works 7 days; emails on disable and reset) · 2026-10-03 (B8 built — "As built" under Phase B8: recruiter approvals, company profile and change requests, the super-admin screens, templates, the audit log and notifications on the server; the bell asks every 60 s) · 2026-10-03 (B7 built — "As built" under Phase B7: real email with HTML templates, the three signups, verify-email, the sweep, Turnstile and email limits pulled forward from B18; the Gemini key pool noted under B13) · 2026-10-03 (B6 built — "As built" under Phase B6: uploads, checks, compression, preview/download) · 2026-10-03 (B5 built — "As built" under Phase B5; the gate and invited setup moved into it; demo logins removed) · 2026-10-02 (B4 built — "As built" notes under Phases B3 and B4) · 2026-09-30 (re-planned: domain-by-domain switch, uploads early, clean production)
+> **Last updated:** 2026-10-08 (B17 built — "As built" under Phase B17: forgot password by 6-digit code, change password on a new Account page, the super-admin's matching lists and timers; **S2 and admin transfer dropped by the owner**) · 2026-10-08 (three new phases after B13b — **B13c** AI quality and safety, **B13d** profile suggestions, **B13e** similar resume badge: server parts built, client parts open; Turnstile decisions under B17 / B18; "After the deploy" under B19) · 2026-10-08 (B16 built — "As built" under Phase B16: the in-app mock is test-only, the build checks the bundle) · 2026-10-08 (the super-admin's two "update emails" switches — "Added 2026-10-08" at the end of Phase B15b; §0 brought up to B15b) · 2026-10-04 (B15 and B15b built — "As built" under both phases: event emails, the redesign of every email, the sender pool, retry, `/super/email`, the weekly health check, AI keys from the app) · 2026-10-04 (B14 built — "As built" under Phase B14: exam results on the server, a PDF read from its own text or by OCR, the kept file, the import history with Remove) · 2026-10-04 (B13a + B13b built — "As built" under both phases: the Ctrl+K palette; search by meaning with its own embedding budget, words first, closeness measured from the corpus average) · 2026-10-04 (B13 built — "As built" under Phase B13: Gemini scoring with Groq as backup, no AI for guests, the two-vote "not a resume" rule, the match with summary / strengths / gaps at apply, the daily budget and the super-admin AI usage page) · 2026-10-04 (planned, not built: two new phases after B13 — **B13a** Ctrl+K command palette and **B13b** search by meaning) · 2026-10-03 (B12 built — "As built" under Phase B12: analytics counted in SQL, India days, drafts left out, top 10 jobs, the "Former recruiters" row, a 60-second refresh) · 2026-10-03 (B10 + B11 built together — "As built" under Phases B10 and B11: jobs, pipelines, applications, moves and evaluations on the server; the job board is paged; apply uses the profile's resume or another file; the AI plan under B13) · 2026-10-03 (B9 built — "As built" under Phase B9: the admin's team management on the server; a temporary password works 7 days; emails on disable and reset) · 2026-10-03 (B8 built — "As built" under Phase B8: recruiter approvals, company profile and change requests, the super-admin screens, templates, the audit log and notifications on the server; the bell asks every 60 s) · 2026-10-03 (B7 built — "As built" under Phase B7: real email with HTML templates, the three signups, verify-email, the sweep, Turnstile and email limits pulled forward from B18; the Gemini key pool noted under B13) · 2026-10-03 (B6 built — "As built" under Phase B6: uploads, checks, compression, preview/download) · 2026-10-03 (B5 built — "As built" under Phase B5; the gate and invited setup moved into it; demo logins removed) · 2026-10-02 (B4 built — "As built" notes under Phases B3 and B4) · 2026-09-30 (re-planned: domain-by-domain switch, uploads early, clean production)
 
 ---
 
@@ -45,7 +45,7 @@
 | Production data | **Clean platform:** production gets only the base seed (super-admin, industries, global templates, settings, lookups). The demo world is for Neon `dev` only. |
 | Super-admin identity | Seeded from `SUPERADMIN_EMAIL` + `SUPERADMIN_NAME` (server env). Local dev falls back to `rhea@hirelens.app` / Rhea Menon; production refuses to seed without them. |
 | Demo logins | **Removed in B5** (2026-10-03, buttons + role switcher — real sessions made both impossible without shipping a password to the browser). Dev demo accounts share `DEMO_PASSWORD` (server/.env), typed by hand. |
-| Security extensions | **S2** (recruiter email domain must match the company website, super-admin override) is built in B17, plus password reset/change and admin transfer. S4, S6, S9, S11, S13 stay "not planned". |
+| Security extensions | Password reset and change are built in B17. **S2** (recruiter email domain must match the company website) and **admin transfer** were planned for B17 and **dropped by the owner on 2026-10-08** — see "As built" under Phase B17. S4, S6, S9, S11, S13 stay "not planned". |
 | Untracked tool files | `.claude/`, `.mcp.json`, `skills-lock.json` → `.gitignore` (B0). |
 
 ---
@@ -2177,6 +2177,67 @@ recruiter signup with a Gmail address to a company with its own domain → refus
 **Done when:** tests green. **Docs to update:** signup-and-approval-flow.md §12 + decisions log (S2
 built), rules.md, prd.md, memory.md.
 
+### As built (2026-10-08)
+
+Owner decisions of 2026-10-08 are marked ★. The plan above is kept as it was written; this is what exists.
+
+- ★ **S2 is not built** (Build 4). A recruiter whose email is on another domain stays a flag on the
+  admin's screen (`free-email`, `email-domain-differs`); nobody is refused. Why: test accounts can't get
+  company-domain inboxes, and a person already approves every request.
+- ★ **Admin transfer is not built** (Build 3). Why: the admin's inbox (`admin@x.com`) belongs to the
+  company, not to the person — a new CEO takes over the inbox and uses forgot password. If it is ever
+  needed: by hand in the database (swap the two users' `role`, set `Company.adminUserId`, bump both
+  `tokenVersion`s).
+- ★ **Forgot password is a 6-digit code, not a link with a token** (Build 1) — so the rule "an email
+  link never carries a code or a token" (rules.md) stays whole. `POST /api/auth/forgot-password`
+  (`requireHuman`, 10 an hour per network) emails a code of the new purpose `password-reset` through the
+  same `issueCode` as every other code (10 minutes, 5 tries, 60 s resend, the per-inbox limits).
+  `POST /api/auth/reset-password` takes email + code + new password.
+  - ★ **Only an account that can log in gets a code:** active, email verified, company not disabled,
+    never the super-admin. A waiting, rejected, disabled, invited or unverified account gets nothing.
+    The first route answers `{ resendIn }` for every address.
+  - **The second route gives one answer too:** an unknown email, no code, an expired code and a wrong
+    code are all "That code isn't right, or it has expired."; wrong tries are counted **per email
+    whether or not it has an account** (5 in 15 minutes → locked 15 minutes), so neither the message
+    nor the lock tells an account from thin air.
+  - ★ **Nobody is signed in by a reset:** the page goes to `/login` with a notice. `tokenVersion` is
+    bumped (every session ends), and the login lock of that email is lifted — the person who forgot
+    their password has usually locked it.
+- **Change password** (Build 2): `POST /api/me/password` (candidate, recruiter, admin; the super-admin
+  has no password → 403). Current password + new one; the new one must pass the usual rule and differ.
+  `tokenVersion` is bumped and **this** browser gets a new cookie, so only the other sessions end. Five
+  wrong "current password" tries lock the form for 15 minutes. A reset code asked for earlier is retired.
+  - ★ **A new Account page** per role — `/app/account`, `/recruiter/account`, `/admin/account`
+    (`pages/shared/AccountPage.tsx`): who you are signed in as, and the form. In the side menu as
+    "Account & password"; the avatar in the top bar opens it.
+  - ★ **No "your password was changed" email.**
+  - Audit: `user.password-reset` and `user.password-changed` for recruiters and admins; none for a
+    candidate (the log never holds candidate data).
+- **Matching lists** (Build 5): `/super/lookups` — `GET /api/super/lookups`, `POST` and `DELETE
+  /api/super/lookups/:list`. Three lists: shared website hosts, words ignored in company names, free
+  email providers. The two-part endings (`co.in` …) stay seed-only. A pasted address is cleaned to its
+  domain; a list holds at most 500 values.
+  - ★ **An edit re-keys every company in the same transaction** (`domainKey`, `sharedHost`, `nameKey`)
+    **and is refused when two companies would clash:** the same website key, or a name key that two
+    companies did not share before the edit. The refusal names both companies and changes nothing. A
+    rejected company never blocks an edit. The free-email list feeds only a flag, so it re-keys nothing.
+  - Audit: `lookup.added`, `lookup.removed`.
+- **Timers** (Build 5): `/super/settings` — `GET | PATCH /api/super/settings`.
+  ★ **The eight timers only**; the four AI limits stay on `/super/ai`, so each number is edited in one
+  place. Limits in one table for the form and the route (`TIMER_LIMITS` in `shared/validation/platform.ts`);
+  nothing may be 0. Audit `settings.updated` with old → new; saving the same values logs nothing.
+- **Database:** one migration, `20261008200000_b17_password_reset` (a third value of the `CodePurpose`
+  enum), applied to dev and test. One new email kind, `password-reset-code` (a code: never retried,
+  counted in the codes tier).
+- **Client:** `pages/ForgotPasswordPage.tsx` rewritten (two steps on one page; the "not a robot" box
+  keeps its place so it survives the step change), `pages/shared/AccountPage.tsx`,
+  `pages/super/{SuperLookups,SuperSettings}.tsx`; adapters in `lib/api/{auth,superadmin}.ts`; hooks in
+  `hooks/usePlatform.ts`; fake-server routes.
+- **Tests:** server `test/passwords.test.ts` (19) and `test/platformLists.test.ts` (11); client
+  `pages/account.test.tsx` (6). Totals: see memory.md.
+- **Left for B18:** only to check that forgot password still has its Turnstile; the shared widget frame
+  of B18 will be used by this page too.
+
 ---
 
 ## Phase B18 — Demo cleanup & hardening · M
@@ -2357,7 +2418,7 @@ codes, approvals + flags, hidden gate and why the passphrase is only a server-si
 
 **Finish (B16–B20)**
 - [x] B16 in-app mock retired (test-only fake server; `bun run build` checks the bundle) — 2026-10-08
-- [ ] B17 password reset/change, admin transfer, S2, lookups/settings UI
+- [x] B17 password reset (6-digit code) and change (Account page), lookups/settings UI — **S2 and admin transfer dropped** (owner, 2026-10-08)
 - [ ] B18 Turnstile on login (after 3 failed tries) / the gate / forgot password (built with its route in B17) in one designed frame, rate limits on every public write, security review, speed (pages on demand, fonts, cached logos) (demo logins removed: done in B5; Turnstile + limits on signups and "send code": done in B7)
 - [ ] B19 deployed on Vercel, clean production, smoke-tested live (+ normal URLs, robots.txt, sitemap.xml, page titles / descriptions / canonical tags, Search Console; after the deploy: error monitoring, the Neon restore window, `ai:eval` on production's keys)
 - [ ] B20 docs + viva notes
@@ -2379,7 +2440,7 @@ The UML set in `Resources/UML` (use case, activity, sequence and class diagrams,
 | 7 | Resume scoring not modelled | **AI scoring**: a general score (candidate-visible) and a per-application match score (recruiter/admin only) with a score filter | New requirement |
 | 8 | Guest diagram: no public recruiter signup; admin creates recruiters | **Company-aware recruiter signup** *and* admin creation: a signup is matched to an active or pending company (website → name → LinkedIn page; no match = refused), verified by an email code and approved by **that company's admin**, with impersonation flags; an admin-created recruiter verifies their email and sets their own password at first login | Companies bring their own team; the admin stays in control |
 | 9 | Email verification before login; no demo accounts | **Email verification built** (6-digit code, 10 min, 5 tries, resend after 60 s) for every account; the code arrives by real email since B7 (Gmail SMTP; at most 5 codes an hour to one inbox). **No demo logins:** the 1-click buttons and the role switcher were removed when login moved to the server (B5) — the dev database's demo accounts log in by typing their password; never one for the super-admin | S1 — stops email squatting |
-| 10 | Save Job, Schedule Interview, Email Candidate, Export, Change Password, Delete Account | Not built yet (Change Password planned in B17) | Out of this phase's scope |
+| 10 | Save Job, Schedule Interview, Email Candidate, Export, Change Password, Delete Account | **Change Password built in B17** (with forgot password by email code); the others are not built | Out of this phase's scope |
 | 11 | Notifications in-app only | In-app everywhere; signup emails are real since B7 (Gmail SMTP, branded HTML); approval, rejection and company-disabled emails since B8; hiring-event emails since B15 (a candidate's receipt and selection, close requested, capacity reached, the closing report) | Approvals need email: the applicant can't log in yet |
 | 12 | No exams and no result import | **Exam stage type** with per-stage config; Excel/CSV import with mapping, matching (ID → email → name), preview and confirm; attempts kept; nothing auto-moves. Since B14 results are stored on the server and a PDF is really read (its own text, OCR for a scan) | Campus/exam hiring |
 | 13 | Delete recruiter reassigns active jobs; disable not modelled | Disabling **or** deleting a recruiter is blocked until every non-closed job (published, closing **and draft**) is reassigned to another **active recruiter of the same company** | Nothing is left with someone who can't log in |

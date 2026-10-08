@@ -6,6 +6,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   addIndustry,
+  addLookup,
+  getLookups,
+  getTimerSettings,
+  removeLookup,
+  updateTimerSettings,
   approveCompanyRequest,
   approveRecruiterRequest,
   createPipelineTemplate,
@@ -39,7 +44,17 @@ import {
   updateIndustry,
   updatePipelineTemplate,
 } from "../lib/api";
-import type { AiProvider, AiSearchSettings, AiSettings, CompanyKeyFieldsInput, CompanyProfileInput, EmailGroup, PipelineTemplateInput } from "@shared/types";
+import type {
+  AiProvider,
+  AiSearchSettings,
+  AiSettings,
+  CompanyKeyFieldsInput,
+  CompanyProfileInput,
+  EmailGroup,
+  LookupList,
+  PipelineTemplateInput,
+  TimerSettings,
+} from "@shared/types";
 import { useSessionStore } from "../stores/sessionStore";
 import { invalidateHiring, qk } from "./queryKeys";
 
@@ -342,6 +357,49 @@ export function useRunHealthCheck() {
     onSuccess: (status) => {
       qc.setQueryData(qk.health(), status);
       qc.invalidateQueries({ queryKey: qk.aiUsage() });
+    },
+  });
+}
+
+// ------------------------------------------ matching lists and timers (B17) ---
+
+export function useLookups() {
+  const id = useActorId();
+  return useQuery({ queryKey: qk.lookups(), queryFn: () => getLookups(), enabled: Boolean(id) });
+}
+
+/** An edit can re-key companies, so the company screens are refreshed too. */
+function useInvalidateLookups() {
+  const qc = useQueryClient();
+  return () => {
+    qc.invalidateQueries({ queryKey: qk.lookups() });
+    qc.invalidateQueries({ queryKey: ["companies"] });
+    qc.invalidateQueries({ queryKey: [qk.audit()[0]] });
+  };
+}
+
+export function useAddLookup() {
+  const invalidate = useInvalidateLookups();
+  return useMutation({ mutationFn: (v: { list: LookupList; value: string }) => addLookup(v.list, v.value), onSuccess: invalidate });
+}
+
+export function useRemoveLookup() {
+  const invalidate = useInvalidateLookups();
+  return useMutation({ mutationFn: (v: { list: LookupList; value: string }) => removeLookup(v.list, v.value), onSuccess: invalidate });
+}
+
+export function useTimerSettings() {
+  const id = useActorId();
+  return useQuery({ queryKey: qk.timerSettings(), queryFn: () => getTimerSettings(), enabled: Boolean(id) });
+}
+
+export function useUpdateTimerSettings() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: TimerSettings) => updateTimerSettings(input),
+    onSuccess: (saved) => {
+      qc.setQueryData(qk.timerSettings(), saved);
+      qc.invalidateQueries({ queryKey: [qk.audit()[0]] });
     },
   });
 }

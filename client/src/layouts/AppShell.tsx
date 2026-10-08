@@ -210,7 +210,8 @@ export function AppShell({ role }: AppShellProps) {
 
           <button
             type="button"
-            onClick={() => navigate(HOME_FOR_ROLE[role])}
+            // The account page of this role; the super-admin has none (no password).
+            onClick={() => navigate(items.find((i) => i.to.endsWith("/account"))?.to ?? HOME_FOR_ROLE[role])}
             className="hidden items-center gap-2 rounded-xl px-2 py-1.5 transition-colors hover:bg-white/60 md:flex"
             aria-label="Your account"
           >
