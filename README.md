@@ -12,7 +12,7 @@
 
 ![Frontend](https://img.shields.io/badge/Frontend-complete-34d399?style=flat-square)
 ![Backend](https://img.shields.io/badge/Backend-in_progress-fbbf24?style=flat-square)
-![Data](https://img.shields.io/badge/Data-in--memory_mock-94a3b8?style=flat-square)
+![Data](https://img.shields.io/badge/Data-PostgreSQL_on_Neon-94a3b8?style=flat-square)
 
 ![React](https://img.shields.io/badge/React_19-20232a?style=flat-square&logo=react&logoColor=61DAFB)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
@@ -45,9 +45,9 @@ HireLens replaces that with one visual pipeline. Candidates browse and apply, re
 
 | Part | Status |
 | :--- | :--- |
-| Frontend (`client/`) | ✅ Built for all four roles on a **multi-company** platform (candidate · recruiter · company admin · HireLens super-admin). Runs on an in-memory mock layer that enforces the backend's rules |
+| Frontend (`client/`) | ✅ Built for all four roles on a **multi-company** platform (candidate · recruiter · company admin · HireLens super-admin). Every screen gets its data from the API server — no mock code is left in the app (B16) |
 | Signup & approvals | ✅ Company, recruiter and candidate signups with 6-digit email codes (real emails since B7 — Gmail SMTP), company approval by HireLens, recruiter approval by their company's admin, audit log — [spec](docs/signup-and-approval-flow.md) |
-| Backend (`server/`) | 🚧 Built through phase B15b — every domain runs on the server: auth and sessions, file uploads to Backblaze B2, the three signups with real email, approvals, team management, jobs and pipelines, applications and evaluations, analytics, AI resume scoring, search, exam results with real PDF text / OCR, event emails with retry, the weekly health check. 29 tables on Neon PostgreSQL with Prisma 7 (pgvector for search). Still to come (B16–B20): the mock leaves the app bundle, password reset, hardening, deployment ([plan](docs/phases.md)) |
+| Backend (`server/`) | 🚧 Built through phase B15b — every domain runs on the server: auth and sessions, file uploads to Backblaze B2, the three signups with real email, approvals, team management, jobs and pipelines, applications and evaluations, analytics, AI resume scoring, search, exam results with real PDF text / OCR, event emails with retry, the weekly health check. 29 tables on Neon PostgreSQL with Prisma 7 (pgvector for search). Still to come (B17–B20): password reset, hardening, deployment ([plan](docs/phases.md)) |
 | Shared rules (`shared/`) | ✅ Types, Zod schemas, pipeline / matching / exam / scoring rules and the seed data, imported by both client and server |
 | AI resume scoring | ✅ Real since B13 (2026-10-04): Google Gemini (`gemini-3.5-flash-lite`) with Groq as backup, a daily budget and a super-admin usage page |
 | Search | ✅ Ctrl+K command palette (B13a) and search by meaning — exact words in a resume, then meaning — on the Kanban board, Find candidates, the job board, the candidate dashboard and a job's page (B13b) — 2026-10-04 |
@@ -204,8 +204,7 @@ flowchart LR
     UI["Pages and components"] --> Hooks["TanStack Query hooks"]
     Hooks --> Adapter["API adapters<br/>client/src/lib/api"]
     Rules["Shared rules<br/>shared/ (pipeline, matching, exam, Zod)"] --- Adapter
-    Adapter -->|today| Mock[("In-memory store")]
-    Adapter -.->|domain by domain| API["Express 5 API<br/>server/"]
+    Adapter -->|fetch /api| API["Express 5 API<br/>server/"]
     Rules --- API
     API --> DB[("PostgreSQL on Neon<br/>29 tables, Prisma 7")]
 ```
@@ -264,11 +263,11 @@ cd ../client && bun install
 bun run dev
 ```
 
-The app runs at `http://localhost:5173`. It uses HashRouter, so routes look like `http://localhost:5173/#/jobs`. The app still runs on mock data, so the frontend needs no backend. (`client/.env` is only needed for the hidden super-admin gate — see `docs/env-setup.md` §7.)
+The app runs at `http://localhost:5173`. It uses HashRouter, so routes look like `http://localhost:5173/#/jobs`. Every page gets its data from the API server, so start it too (next section).
 
-### Running the server (optional for now)
+### Running the server
 
-Login, sessions, an invited recruiter's setup and the hidden gate run on the server, so the app needs it to sign in (the other pages still use the in-memory mock). Log in with a demo email (e.g. `amit@hirelens.com`) and your `DEMO_PASSWORD`. You need `server/.env` (copy `server/.env.example`; every value is explained in `docs/env-setup.md`) pointing at a Neon **dev** branch.
+Every page reads from and saves to the server — nothing is kept in the browser, so nothing resets on reload. Log in with a demo email (e.g. `amit@hirelens.com`) and your `DEMO_PASSWORD`. You need `server/.env` (copy `server/.env.example`; every value is explained in `docs/env-setup.md`) pointing at a Neon **dev** branch.
 
 ```bash
 cd HireLens/server
@@ -338,12 +337,7 @@ Secrets live only in `server/.env` (git-ignored) — never in a `VITE_*` variabl
 
 <br/>
 
-In the browser console:
-
-```js
-__hirelensFailureRate(0.5)  // 50% of adapter calls fail
-__hirelensFailureRate(0)    // back to normal
-```
+The app has no failure switch of its own any more (it left with the in-app mock in B16). Use the browser's DevTools → Network → **Offline** or **Slow 4G**, or stop the API server: every page then shows its error state with a Retry button.
 
 </details>
 
@@ -357,14 +351,14 @@ HireLens/
 │   ├── types/                    # Domain types (User, Company, Job + PipelineStage, Application, ...)
 │   ├── validation/               # Zod schemas
 │   ├── pipeline.ts               # Per-job pipeline rules (pure, tested)
-│   ├── scoring.ts                # Mock AI resume scoring
+│   ├── scoring.ts                # Score bands and colours (the scores come from the server)
 │   ├── company/                  # Company matching: website / name / LinkedIn keys, impersonation flags
 │   ├── exam/                     # Exam import: column mapping, normalization, matching, scoring, preview
 │   └── demo/                     # Seed data: base data (every environment) + the demo world
 ├── client/                       # React frontend
 │   └── src/
 │       ├── lib/
-│       │   ├── api/              # API adapters (mock now, fetch domain by domain) + in-memory store
+│       │   ├── api/              # API adapters: one function per server endpoint (fetch)
 │       │   ├── exam/             # File reading (SheetJS); a PDF is read on the server
 │       │   └── gesture/, crypto/ # The hidden super-admin gate
 │       ├── hooks/                # TanStack Query hooks

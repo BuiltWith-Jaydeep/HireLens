@@ -10,7 +10,7 @@
 
 import * as api from "../lib/api";
 import type { AdminJobFilters, JobFilters } from "../lib/api";
-import { db } from "../lib/api/store";
+import { db } from "./fake-server/store";
 import { fakeGetApplications, fakeGetEvaluations } from "./fake-server/applications";
 import { fakeGetJob } from "./fake-server/jobs";
 import { fakeSession, setFakeSession } from "./fake-server/session";

@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import * as XLSX from "xlsx";
 import { ExamFileError, extractExamFile, validateExamFile } from "./extract";
-import { db } from "../api/store";
+import { db } from "../../test/fake-server/store";
 import { setFakeSession } from "../../test/fake-server/session";
 
 const opts = {};

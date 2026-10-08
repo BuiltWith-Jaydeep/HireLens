@@ -4,7 +4,7 @@
 
 import type { ApiError } from "../lib/api";
 import { applyToJob, createJob } from "./hiring";
-import { db } from "../lib/api/store";
+import { db } from "./fake-server/store";
 import { fakeGetNotifications } from "./fake-server/notifications";
 import { buildPipeline, pipelineFromTemplate } from "@shared/pipeline";
 import { mockTemplates } from "@shared/demo/mockPlatform";

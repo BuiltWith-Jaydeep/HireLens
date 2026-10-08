@@ -7,7 +7,7 @@ import SuperEmail from "./SuperEmail";
 import SuperDashboard from "./SuperDashboard";
 import { EmailUpdatesSwitch } from "../../components/shared/EmailUpdatesSwitch";
 import { renderApp } from "../../test/render";
-import { db } from "../../lib/api/store";
+import { db } from "../../test/fake-server/store";
 
 const rhea = () => db.users.find((u) => u.id === "u-super-1")!;
 

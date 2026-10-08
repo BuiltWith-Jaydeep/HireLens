@@ -7,17 +7,17 @@
 import type { Application, ApplicationRecord, Evaluation, Job, ResumeFile, User } from "@shared/types";
 import { DECLINED_STAGE_ID, WITHDRAWN_STAGE_ID } from "@shared/types";
 import { checkMove, isOpenKind, stageInfo, APPLIED_STAGE_ID } from "@shared/pipeline";
-import { scoreJobMatch } from "@shared/scoring";
+import { scoreJobMatch } from "@shared/demo/scoring";
 import {
   APPLICATIONS_PER_DAY,
   DECLINE_REASON_MAX,
   DEFAULT_REJECTION_REASON,
   REJECTION_REASON_MAX,
 } from "@shared/validation/jobs";
-import { ApiError, clone, nextId } from "../../lib/api/client";
+import { ApiError } from "../../lib/api/client";
 import type { ApplyInput } from "../../lib/api/applications";
-import { companyAdmins, findCompany, moveRecord, notify, syncCapacity, toApplication, toCandidateApplication } from "../../lib/api/internal";
-import { db } from "../../lib/api/store";
+import { companyAdmins, findCompany, moveRecord, notify, syncCapacity, toApplication, toCandidateApplication } from "./internal";
+import { clone, db, nextId } from "./store";
 import { fakeClaimUpload } from "./uploads";
 
 const forbidden = () => new ApiError("You don't have access to this.", 403, "Go back to your dashboard.");

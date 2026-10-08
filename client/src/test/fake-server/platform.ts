@@ -33,7 +33,7 @@ import { companyRequestFlags } from "@shared/company/matching";
 import { companyNameKey, linkedInKey, normalizeWebsite, parseWebUrl, websiteKey } from "@shared/company/normalize";
 import { ABOUT_MAX, ABOUT_MIN, REASON_MAX, REASON_MIN, aiKeyAddSchema, aiSettingsSchema } from "@shared/validation/platform";
 import { aiSearchSettingsSchema } from "@shared/validation/search";
-import { ApiError, clone, nextId } from "../../lib/api/client";
+import { ApiError } from "../../lib/api/client";
 import {
   audit,
   findCompany,
@@ -45,8 +45,8 @@ import {
   sendEmail,
   superAdmins,
   sweepExpired,
-} from "../../lib/api/internal";
-import { db } from "../../lib/api/store";
+} from "./internal";
+import { clone, db, nextId } from "./store";
 import { fakeClaimUpload } from "./uploads";
 
 // ------------------------------------------------------- response shapes ---

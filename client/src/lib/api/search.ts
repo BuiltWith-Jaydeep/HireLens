@@ -1,5 +1,5 @@
 // Search endpoints (phases.md B13a + B13b) — server/src/services/search.ts.
-// Never on the in-app mock: the actor is the session cookie's user, and WHAT
+// The actor is the session cookie's user, and WHAT
 // is searched (own jobs, the company's, the public board) is decided there.
 //
 //   B13a  the Ctrl+K palette's job search — plain words, no AI.

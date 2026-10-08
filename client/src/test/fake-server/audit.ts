@@ -6,8 +6,8 @@
 
 import type { AuditEntry } from "@shared/types";
 import { AUDIT_PAGE } from "@shared/validation/platform";
-import { ApiError, clone } from "../../lib/api/client";
-import { db } from "../../lib/api/store";
+import { ApiError } from "../../lib/api/client";
+import { clone, db } from "./store";
 
 /** GET /api/audit?q= — newest first, at most AUDIT_PAGE rows. */
 export function fakeGetAuditLog(userId: string, q = ""): AuditEntry[] {

@@ -1,7 +1,7 @@
 // TanStack Query client + provider.
 //
-// Defaults tuned for the mock adapter: no aggressive refetching (the data is
-// local), one retry so a simulated failure surfaces quickly rather than
+// Defaults: no refetch on window focus (the screens that need fresh numbers
+// ask for it themselves), one retry so a failure shows quickly instead of
 // spinning for ages (rules.md Rule 10: show the error as soon as you can).
 
 import { useEffect, useRef, useState } from "react";

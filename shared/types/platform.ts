@@ -111,33 +111,9 @@ export const EVENT_EMAIL_KINDS = [...EMAIL_GROUP_KINDS.candidate, ...EMAIL_GROUP
 export const emailGroupOf = (kind: string): EmailGroup | null =>
   EMAIL_GROUPS.find((group) => (EMAIL_GROUP_KINDS[group] as readonly string[]).includes(kind)) ?? null;
 
-/** Every email the platform sends. Mock: shown in the Dev inbox. Backend:
- *  the EmailLog table, sent through Gmail SMTP / Resend. */
-export interface EmailMessage {
-  id: string;
-  to: string;
-  subject: string;
-  text: string;
-  kind: EmailKind;
-  createdAt: string;
-}
-
 // ------------------------------------------------------- one-time codes ---
 
 export type CodePurpose = "verify-email" | "account-setup";
-
-/** A 6-digit one-time code. The backend stores only a hash of `code`. */
-export interface VerificationCode {
-  id: string;
-  userId: string;
-  email: string;
-  purpose: CodePurpose;
-  code: string;
-  expiresAt: string;
-  attempts: number;
-  sentAt: string;
-  usedAt: string | null;
-}
 
 // ------------------------------------------------------ settings/lookups ---
 

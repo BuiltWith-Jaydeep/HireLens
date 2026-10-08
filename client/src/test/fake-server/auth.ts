@@ -2,13 +2,13 @@
 // HTTP in phases.md B5 (login, account status, invited setup, the hidden
 // gate). The MSW handlers call these; the real rules live in server/src and
 // are tested there with Supertest. These keep the client tests running
-// without a server, on the same in-memory tables as the still-mocked domains.
+// without a server, on the same in-memory tables as the rest of the fake server.
 //
 // Passwords: accounts created in a test must use their exact password; seeded
 // demo accounts accept any password of 6+ characters.
 
 import type { User } from "@shared/types";
-import { ApiError, nextId } from "../../lib/api/client";
+import { ApiError } from "../../lib/api/client";
 import {
   audit,
   consumeCode,
@@ -22,8 +22,8 @@ import {
   resendWait,
   superAdmins,
   sweepExpired,
-} from "../../lib/api/internal";
-import { db } from "../../lib/api/store";
+} from "./internal";
+import { db, nextId } from "./store";
 import type { AccountStatus } from "../../lib/api/users";
 import { formatDateTime } from "../../lib/utils/format";
 import { passwordProblem } from "@shared/validation/auth";

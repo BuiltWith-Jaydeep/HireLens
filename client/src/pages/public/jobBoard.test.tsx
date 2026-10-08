@@ -6,7 +6,7 @@ import userEvent from "@testing-library/user-event";
 import PublicJobList from "./PublicJobList";
 import { pageList } from "../../lib/utils/pageList";
 import { renderApp } from "../../test/render";
-import { db } from "../../lib/api/store";
+import { db } from "../../test/fake-server/store";
 import { JOBS_PAGE_SIZE } from "../../lib/api";
 
 /** Enough published jobs for three pages (the seed has 8 public ones). */

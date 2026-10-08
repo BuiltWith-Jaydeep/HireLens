@@ -9,7 +9,7 @@ import { Link, MemoryRouter, Route, Routes, useLocation } from "react-router-dom
 import { QueryProvider } from "../app/QueryProvider";
 import { getSession, signInWithPassword, signOutSession } from "../lib/api";
 import { SESSION_ENDED_NOTICE } from "../lib/api/http";
-import { db } from "../lib/api/store";
+import { db } from "../test/fake-server/store";
 import { useSessionStore } from "../stores/sessionStore";
 import { fakeAccountStatus } from "../test/fake-server/auth";
 import { respond } from "../test/fake-server/respond";

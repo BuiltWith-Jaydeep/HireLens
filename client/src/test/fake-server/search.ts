@@ -14,9 +14,9 @@ import {
   SIMILAR_JOBS,
   SMART_Q_MIN,
 } from "@shared/validation/search";
-import { ApiError, clone } from "../../lib/api/client";
-import { findCompany, requireCompanyMember } from "../../lib/api/internal";
-import { db } from "../../lib/api/store";
+import { ApiError } from "../../lib/api/client";
+import { findCompany, requireCompanyMember } from "./internal";
+import { clone, db } from "./store";
 import { fakeGetApplications } from "./applications";
 import { fakeGetJob } from "./jobs";
 

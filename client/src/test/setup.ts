@@ -1,11 +1,10 @@
-// Test setup: DOM matchers, cleanup between tests, an instant mock API (no
-// simulated latency) with a fresh seed database for every test, and MSW
-// answering HTTP calls with the fake server (phases.md B4).
+// Test setup: DOM matchers, cleanup between tests, a fresh seed database in
+// the fake server for every test, and MSW answering the app's HTTP calls with
+// that fake server (phases.md B4, B16).
 import "@testing-library/jest-dom/vitest";
 import { afterAll, afterEach, beforeAll, beforeEach } from "vitest";
 import { cleanup } from "@testing-library/react";
-import { setFailureRate, setLatencyEnabled } from "../lib/api/client";
-import { resetDb } from "../lib/api/store";
+import { resetDb } from "./fake-server/store";
 import { setFakeGatePassphrase } from "./fake-server/auth";
 import { setFakeSession } from "./fake-server/session";
 import { server } from "./msw/server";
@@ -24,8 +23,6 @@ Element.prototype.scrollIntoView ??= () => {};
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 
 beforeEach(() => {
-  setLatencyEnabled(false);
-  setFailureRate(0);
   resetDb();
   setFakeSession(null);
   setFakeGatePassphrase(null);

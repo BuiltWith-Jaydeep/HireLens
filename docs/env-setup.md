@@ -25,7 +25,7 @@
 | Session | JWT in an httpOnly cookie, **1 day** | Plus bcrypt, rate limits (IP + email), same error for wrong email/password, account lockout, `tokenVersion` logout-everywhere, strong password rule. |
 | CAPTCHA | **Cloudflare Turnstile** on login, signup, forgot password, recruiter access request | Free; test keys work on localhost with no setup. |
 | API URL | `VITE_API_BASE_URL=/api` everywhere: Vite proxy → `localhost:5000` in dev, same Vercel domain in production | Same-origin in both, so cookies behave the same. |
-| Mocks | Leave the app once every domain is switched (phases.md B16) and live on as the client tests' fake server behind **MSW** | Server rules are tested with `bun test` + Supertest. |
+| Mocks | Left the app in B16; they live on as the client tests' fake server behind **MSW** (`bun run build` fails if any reaches the bundle) | Server rules are tested with `bun test` + Supertest. |
 
 ---
 
@@ -150,6 +150,7 @@ All from `server/`, all with **bun**. The Prisma CLI reads the **direct** URL (`
 | `bun run db:seed:files` | (B6, dev) uploads a generated PDF for every demo resume row that has no file yet, under `dev/` — needs the whole `server/.env` (storage keys) |
 | `bun run db:seed:files --refresh` | (B13b, dev) writes the generated demo resumes again — each demo candidate now has a background of their own. Follow with `bun run ai:embed --reread` |
 | `bun run ai:check` · `--real` | (B13) asks every AI key one small question · puts each key alone through the real scoring work |
+| `bun run ai:eval` · `--groq` · `--only=<text>` · `--pdfs` | (B13c) does the AI judge **well**? Sends 22 made-up resumes (32 resume–job pairs with a known band) and 11 prompt-injection cases to the real model through the app's own scoring code; passes at 90% in band and every injection held. About 50 requests from the day's budget. The report goes to `Resources/Testing Docs/AI eval/`. `--groq`: the same set on the backup · `--only`: the cases whose id holds the text · `--pdfs`: write the PDFs and stop (no AI). **Run it after every change to a prompt** (and raise `PROMPT_VERSION`). |
 | `bun run ai:embed` | (B13b) reads every published job and every resume that has no numbers yet for search by meaning — run once after the B13b migration and after changing `GEMINI_EMBED_MODEL`. It also keeps the text of resumes read before the exact-word match existed (no AI call). `--check` asks every Gemini key for one embedding; `--reread` reads every resume again |
 | `bun test` | server tests (425, about 15 minutes) — **they empty and re-seed the Neon `test` branch** (`TEST_DATABASE_URL` + `TEST_DIRECT_URL` in `server/.env`; `test/helpers/env.ts`, preloaded through `bunfig.toml`, swaps them in). Your `dev` data is never touched. Without both variables — or if they equal `DATABASE_URL` / `DIRECT_URL` — the tests refuse to start (owner decision 2026-10-02; before that they wiped `dev`). One file: `bun test test/db.tables.hiring.test.ts`. After a run, `bun run db:reset:dev && bun run db:seed` gives a clean demo world again |
 | `bunx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script` | drift check — must print "This is an empty migration" |

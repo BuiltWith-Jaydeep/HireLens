@@ -722,7 +722,7 @@ summary, the actor's name and the action, ignoring case.
 
 ## 22. Tests covering it
 
-Client (`client/src/…`): `lib/company/company.test.ts` (normalisation, matching order, flags, names) · `lib/gesture/gesture.test.ts`
+Client (`client/src/…`): `shared/company/company.test.ts` (in `shared/` — normalisation, matching order, flags, names) · `lib/gesture/gesture.test.ts`
 · `lib/api/platform.test.ts` (company + recruiter flows, one admin per website, cooldown, expiry with
 fake clocks, change requests, company disable, hidden gate + lockout, tenancy, templates, audit) ·
 `lib/api/auth.test.ts` (login states, invited setup, email codes, one email one account) ·

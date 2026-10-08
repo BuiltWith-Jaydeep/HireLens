@@ -24,7 +24,7 @@ import {
 import { didYouMean } from "@shared/suggest";
 import { jobSchema } from "@shared/validation/jobSchema";
 import { JOBS_PAGE_SIZE } from "@shared/validation/jobs";
-import { ApiError, clone, nextId } from "../../lib/api/client";
+import { ApiError } from "../../lib/api/client";
 import type { AdminJobFilters, JobFilters, JobOverview, JobPage } from "../../lib/api/jobs";
 import {
   audit,
@@ -39,8 +39,8 @@ import {
   requireCompanyMember,
   syncCapacity,
   userName,
-} from "../../lib/api/internal";
-import { db } from "../../lib/api/store";
+} from "./internal";
+import { clone, db, nextId } from "./store";
 
 const notFound = () =>
   new ApiError("We couldn't find that job — it may have been removed.", 404, "Go back to the job list.");

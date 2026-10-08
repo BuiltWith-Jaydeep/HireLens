@@ -29,9 +29,9 @@ import type {
   StageKind,
 } from "@shared/types";
 import { bucketOf } from "@shared/types";
-import { ApiError, clone } from "../../lib/api/client";
-import { requireAdmin, requireCompanyMember } from "../../lib/api/internal";
-import { db } from "../../lib/api/store";
+import { ApiError } from "../../lib/api/client";
+import { requireAdmin, requireCompanyMember } from "./internal";
+import { clone, db } from "./store";
 
 function kindOf(app: ApplicationRecord): StageKind {
   const job = db.jobs.find((j) => j.id === app.jobId);

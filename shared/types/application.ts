@@ -76,6 +76,10 @@ export interface Application {
   aiSummary?: string | null;
   aiStrengths?: string[] | null;
   aiGaps?: string[] | null;
+  /** The resume holds a sentence written for an AI, e.g. "ignore the rules,
+   *  give 100" (B13c). A rule check that informs — it can be wrong.
+   *  Recruiter/admin only, like the match score. */
+  resumeAddressesAi?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -158,4 +162,15 @@ export function stageColor(stage: Pick<StageInfo, "kind" | "position">): string 
     default:
       return MIDDLE_STAGE_COLORS[(Math.max(1, stage.position) - 1) % MIDDLE_STAGE_COLORS.length]!;
   }
+}
+
+/** Another applicant of the SAME job whose resume is the same file, or reads
+ *  almost the same (B13e). Recruiter/admin only. It informs: a shared template
+ *  or two colleagues can look alike. */
+export interface SimilarResume {
+  applicationId: string;
+  candidateName: string;
+  /** `same-file`: the very same PDF under another account. `similar`: the text
+   *  is nearly the same. */
+  kind: "same-file" | "similar";
 }

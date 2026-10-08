@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { mockLookups as L } from "@shared/demo/mockPlatform";
-import { companyRequestFlags, matchCompany, recruiterRequestFlags, type MatchableCompany } from "@shared/company/matching";
-import { companyNameKey, linkedInKey, normalizeWebsite, parseWebUrl, personNameKey, phoneKey, websiteKey } from "@shared/company/normalize";
-import { isPersonName } from "@shared/validation/names";
+import { mockLookups as L } from "../demo/mockPlatform.js";
+import { companyRequestFlags, matchCompany, recruiterRequestFlags, type MatchableCompany } from "./matching.js";
+import { companyNameKey, linkedInKey, normalizeWebsite, parseWebUrl, personNameKey, phoneKey, websiteKey } from "./normalize.js";
+import { isPersonName } from "../validation/names.js";
 
 const key = (w: string) => websiteKey(w, L)?.key;
 

@@ -6,7 +6,7 @@
 //   const approve = withActor(approveCompanyRequest);
 //   await approve("u-super-1", requestId);
 
-import { db } from "../lib/api/store";
+import { db } from "./fake-server/store";
 import { setFakeSession } from "./fake-server/session";
 
 export function withActor<A extends unknown[], R>(fn: (...args: A) => Promise<R>) {

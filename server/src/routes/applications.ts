@@ -21,6 +21,7 @@ import {
   getMyApplication,
   listMyApplications,
   listRecruiterApplications,
+  similarResumes,
   updateApplicationStage,
   withdrawApplication,
 } from "../services/applications.js";
@@ -50,6 +51,10 @@ applicationsRouter.patch(
 
 applicationsRouter.get("/:id/evaluations", requireCompanyMember, withId, async (req: Request, res: Response) => {
   res.json(await listEvaluations(actorOf(res), idOf(req)));
+});
+
+applicationsRouter.get("/:id/similar-resumes", requireCompanyMember, withId, async (req: Request, res: Response) => {
+  res.json(await similarResumes(actorOf(res), idOf(req)));
 });
 
 // --------------------------------------------------------------- candidate ---

@@ -1,12 +1,12 @@
-import { fakeAccountStatus } from "../../test/fake-server/auth";
-import { setFakeSession } from "../../test/fake-server/session";
+import { fakeAccountStatus } from "./auth";
+import { setFakeSession } from "./session";
 import { describe, expect, it } from "vitest";
-import { latestCode, refusal } from "../../test/fixtures";
-import { uploadResume } from "./upload";
-import * as api from "./index";
-import { completeAccountSetup, getProfile, registerCandidate, signInWithPassword, verifyEmail } from "./index";
-import { withActor } from "../../test/withActor";
-import { getJob } from "../../test/hiring";
+import { latestCode, refusal } from "../fixtures";
+import { uploadResume } from "../../lib/api/upload";
+import * as api from "../../lib/api";
+import { completeAccountSetup, getProfile, registerCandidate, signInWithPassword, verifyEmail } from "../../lib/api";
+import { withActor } from "../withActor";
+import { getJob } from "../hiring";
 
 // Team management takes no actor since B9: the first argument becomes the fake session.
 const createRecruiter = withActor(api.createRecruiter);

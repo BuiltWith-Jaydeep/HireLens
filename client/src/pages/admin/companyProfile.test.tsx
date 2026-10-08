@@ -6,7 +6,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import CompanyProfile from "./CompanyProfile";
 import * as api from "../../lib/api";
-import { db } from "../../lib/api/store";
+import { db } from "../../test/fake-server/store";
 import { setFakeSession } from "../../test/fake-server/session";
 import { DEMO_USERS, latestCode, outbox, refusal } from "../../test/fixtures";
 import { renderApp } from "../../test/render";

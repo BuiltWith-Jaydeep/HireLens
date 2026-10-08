@@ -6,7 +6,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import SuperAiUsage from "./SuperAiUsage";
 import { renderApp } from "../../test/render";
-import { db } from "../../lib/api/store";
+import { db } from "../../test/fake-server/store";
 
 const rhea = () => db.users.find((u) => u.id === "u-super-1")!;
 

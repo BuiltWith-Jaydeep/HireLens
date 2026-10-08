@@ -199,6 +199,7 @@ export async function registerCandidate(input: CandidateSignupBody, ip: string):
             sizeBytes: upload.sizeBytes,
             sha256: upload.sha256,
             warning: upload.warning,
+            addressesAi: upload.addressesAi,
           },
         });
         await tx.upload.update({ where: { key: upload.key }, data: { claimedAt: new Date(), ownerId: userId } });

@@ -110,6 +110,10 @@ export interface ResumeFile {
   /** Set when the upload checks had a doubt the candidate chose to ignore;
    *  shown as a badge to the candidate, recruiter and admin. */
   warning?: ResumeWarning | null;
+  /** What the AI found in the file (B13d), on the candidate's OWN profile only:
+   *  offered as "Found in your resume"; the candidate adds it or not. Null
+   *  while the resume has no score. */
+  found?: { headline: string | null; skills: string[] } | null;
 }
 
 /** Result of the (future Gemini) general resume scoring call. */

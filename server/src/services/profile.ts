@@ -25,6 +25,9 @@ export function toResumeFile(r: Resume): ResumeFile {
     generalFeedback: r.generalScore === null ? null : r.generalFeedback,
     scoredAt: r.scoredAt ? r.scoredAt.toISOString() : null,
     warning: r.warning ? enums.resumeWarning.fromDb(r.warning) : null,
+    // What the AI found in the file (B13d) — the profile page offers it; the
+    // candidate adds it or not. Nothing is written to the profile here.
+    found: r.generalScore === null ? null : { headline: r.foundHeadline, skills: r.foundSkills },
   };
 }
 
@@ -118,6 +121,7 @@ export async function setResume(actor: Actor, uploadKey: string): Promise<Resume
             fileName: upload.fileName,
             sizeBytes: upload.sizeBytes,
             sha256: upload.sha256,
+            addressesAi: upload.addressesAi,
             ...resumeScoreData(verdict, upload.warning),
           },
         }));

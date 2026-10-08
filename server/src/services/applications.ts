@@ -9,10 +9,10 @@
 // never an id from the request.
 //
 // PRIVACY: a candidate-facing answer never carries the match score, its
-// feedback, the AI's summary / strengths / gaps or a recruiter's score
-// (toCandidate strips them).
+// feedback, the AI's summary / strengths / gaps, a recruiter's score or the
+// "addressed to an AI" badge (toCandidate strips them).
 import { checkMove, isOpenKind, stageInfo, APPLIED_STAGE_ID } from "@shared/pipeline.js";
-import type { Application as ApiApplication, PipelineStage as ApiStage, ResumeFile, StageEvent } from "@shared/types/index.js";
+import type { Application as ApiApplication, PipelineStage as ApiStage, ResumeFile, SimilarResume, StageEvent } from "@shared/types/index.js";
 import { DECLINED_STAGE_ID, REJECTED_STAGE_ID, WITHDRAWN_STAGE_ID } from "@shared/types/index.js";
 import {
   APPLICATIONS_PER_DAY,
@@ -24,6 +24,7 @@ import {
 } from "@shared/validation/jobs.js";
 import { MAX_RESUME_BYTES } from "@shared/validation/upload.js";
 import type { Application, Resume, StageEvent as EventRow } from "../generated/prisma/client.js";
+import { config } from "../config.js";
 import type { Db } from "../lib/accounts.js";
 import { prisma } from "../lib/db.js";
 import { enums } from "../lib/enums.js";
@@ -119,6 +120,7 @@ function toApi(a: AppRow, job: JobView, latestScore: number | null): ApiApplicat
     aiSummary: a.aiSummary,
     aiStrengths: a.matchScore === null ? null : a.aiStrengths,
     aiGaps: a.matchScore === null ? null : a.aiGaps,
+    resumeAddressesAi: a.resume.addressesAi,
     createdAt: a.createdAt.toISOString(),
     updatedAt: a.updatedAt.toISOString(),
   };
@@ -136,6 +138,7 @@ function toCandidate(a: AppRow, job: JobView): ApiApplication {
   delete out.aiSummary;
   delete out.aiStrengths;
   delete out.aiGaps;
+  delete out.resumeAddressesAi;
   return out;
 }
 
@@ -225,6 +228,53 @@ export async function getMyApplication(actor: Actor, id: string): Promise<ApiApp
   return toCandidate(row, jobView(row.job));
 }
 
+// -------------------------------------------------------- similar resumes ---
+
+/**
+ * How close two resumes' meanings must be to be called "very similar" (1 = the
+ * same text). Measured on the dev database's real embeddings (2026-10-08, 1,072
+ * pairs of different people's resumes): the demo resumes, all made from ONE
+ * template, reach 0.9625 and never 0.97; the same text is 1. So 0.97 gives no
+ * badge to a shared template there. Real resumes will need it looked at again:
+ * raise it if templates cause false badges, lower it if copies slip through.
+ */
+export const SIMILAR_RESUME_CLOSENESS = 0.97;
+
+/**
+ * GET /api/applications/:id/similar-resumes — other applicants of the SAME job
+ * whose resume is the same file (the same bytes under another account: a
+ * fake-account signal) or reads almost the same (B13e). Read by the job's
+ * owner recruiter and its company's admin; anyone else gets the board's 404.
+ *
+ * No AI call: the same-file check compares stored hashes, the other compares
+ * the numbers search by meaning already keeps (services/embeddings.ts). So a
+ * scan — no text, no numbers — is only ever found as the same file. Worked out
+ * on the read, from stored values, so an earlier applicant's panel shows a
+ * later copy too. It informs and never blocks: a shared template or two
+ * colleagues can look alike.
+ */
+export async function similarResumes(actor: Actor, id: string): Promise<SimilarResume[]> {
+  const app = await prisma.application.findUnique({ where: { id }, select: { jobId: true } });
+  if (!app) throw boardNotFound();
+  await readableBoard(actor, app.jobId);
+  const rows = await prisma.$queryRaw<{ applicationId: string; candidateName: string; sameFile: boolean }[]>`
+    SELECT other."id" AS "applicationId", u."name" AS "candidateName",
+           (r1."sha256" IS NOT NULL AND r1."sha256" = r2."sha256") AS "sameFile"
+    FROM "Application" mine
+    JOIN "Resume" r1 ON r1."id" = mine."resumeId"
+    JOIN "Application" other ON other."jobId" = mine."jobId" AND other."id" <> mine."id"
+    JOIN "Resume" r2 ON r2."id" = other."resumeId"
+    JOIN "User" u ON u."id" = other."candidateId"
+    LEFT JOIN "Embedding" e1 ON e1."kind" = 'resume' AND e1."refId" = r1."id" AND e1."model" = ${config.ai.embedModel}
+    LEFT JOIN "Embedding" e2 ON e2."kind" = 'resume' AND e2."refId" = r2."id" AND e2."model" = ${config.ai.embedModel}
+    WHERE mine."id" = ${id}
+      AND ((r1."sha256" IS NOT NULL AND r1."sha256" = r2."sha256")
+        OR 1 - (e1."embedding" <=> e2."embedding") >= ${SIMILAR_RESUME_CLOSENESS})
+    ORDER BY "sameFile" DESC, other."createdAt" ASC
+    LIMIT 10`;
+  return rows.map((r) => ({ applicationId: r.applicationId, candidateName: r.candidateName, kind: r.sameFile ? "same-file" : "similar" }));
+}
+
 // ------------------------------------------------------------------ apply ---
 
 /**
@@ -292,7 +342,7 @@ export async function applyToJob(actor: Actor, body: ApplyBody): Promise<ApiAppl
     let verdict: ResumeVerdict = { kind: "unscored", why: "busy" };
     const [general, match] = await Promise.all([
       bytes && !picked.existing ? judgeResume(actor.id, bytes, deadline) : verdict,
-      bytes ? judgeMatch(bytes, job, body.coverNote || null, deadline) : null,
+      bytes ? judgeMatch(bytes, job, body.coverNote || null, actor.user.name, deadline) : null,
     ]);
     verdict = general;
     if (picked.upload && !picked.existing) {
@@ -321,6 +371,7 @@ export async function applyToJob(actor: Actor, body: ApplyBody): Promise<ApiAppl
             fileName: picked.upload.fileName,
             sizeBytes: picked.upload.sizeBytes,
             sha256: picked.upload.sha256,
+            addressesAi: picked.upload.addressesAi,
             ...resumeScoreData(verdict, picked.upload.warning),
           },
         });

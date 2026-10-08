@@ -13,7 +13,7 @@ export default mergeConfig(
         "src/**/*.test.{ts,tsx}",
         // shared/ has its own node_modules — list its folders so package tests aren't picked up.
         "../shared/*.test.ts",
-        "../shared/{company,exam,types,validation}/**/*.test.ts",
+        "../shared/{company,demo,exam,types,validation}/**/*.test.ts",
       ],
       css: false,
       // The longest form test takes ~5 s when every file runs in parallel.

@@ -7,7 +7,7 @@ export interface Evaluation {
   applicationId: string;
   recruiterId: string;
   recruiterName: string;
-  /** 1–10 inclusive; validated on the form and in the mock adapter. */
+  /** 1–10 inclusive; validated on the form and on the server. */
   score: number;
   note: string;
   /** The stage the candidate was in when this evaluation was written. */

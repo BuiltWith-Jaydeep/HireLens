@@ -6,8 +6,8 @@
 
 import type { AppNotification } from "@shared/types";
 import { NOTIFICATION_PAGE } from "@shared/validation/platform";
-import { ApiError, clone } from "../../lib/api/client";
-import { db } from "../../lib/api/store";
+import { ApiError } from "../../lib/api/client";
+import { clone, db } from "./store";
 
 /** The rows the list shows: the user's own, newest first, at most NOTIFICATION_PAGE. */
 function shown(userId: string): AppNotification[] {

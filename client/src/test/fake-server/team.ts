@@ -6,9 +6,9 @@
 // and session endings exist only there).
 
 import type { CreateRecruiterInput, Job, RecruiterSummary, RecruiterWithPassword, User, UserStatus } from "@shared/types";
-import { ApiError, nextId } from "../../lib/api/client";
-import { audit, capacityOf, latestSignupRequest, notify, publicUser, requireAdmin, sendEmail } from "../../lib/api/internal";
-import { db } from "../../lib/api/store";
+import { ApiError } from "../../lib/api/client";
+import { audit, capacityOf, latestSignupRequest, notify, publicUser, requireAdmin, sendEmail } from "./internal";
+import { db, nextId } from "./store";
 import { canReceiveJobs } from "../../lib/api/users";
 
 const visible = (u: User) => !u.deletedAt;

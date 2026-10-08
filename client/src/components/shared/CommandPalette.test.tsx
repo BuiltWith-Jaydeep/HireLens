@@ -10,7 +10,7 @@ import { AppShell } from "../../layouts/AppShell";
 import { renderApp } from "../../test/render";
 import { API, server } from "../../test/msw/server";
 import { DEMO_USERS, type DemoRole } from "../../test/fixtures";
-import { db } from "../../lib/api/store";
+import { db } from "../../test/fake-server/store";
 import { readRecent } from "../../lib/recent";
 import { useSessionStore } from "../../stores/sessionStore";
 import { useUiStore } from "../../stores/uiStore";

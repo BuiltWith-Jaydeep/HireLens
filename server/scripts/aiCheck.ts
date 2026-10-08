@@ -68,7 +68,7 @@ async function realWork(): Promise<number> {
       const scanned = await judgeResume(null, scan);
       line("scanned PDF", scanned.kind === "scored", scanned.kind === "scored" ? `${scanned.score}/100 · ${scanned.feedback[0]}` : "no answer");
     }
-    const match = await judgeMatch(resume, JOB, "I have built two React dashboards.");
+    const match = await judgeMatch(resume, JOB, "I have built two React dashboards.", null);
     line("job match", match !== null, match ? `${match.matchScore}/100 · ${match.aiSummary}` : "no answer");
   }
   await prisma.$disconnect();

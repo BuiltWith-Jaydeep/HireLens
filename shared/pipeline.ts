@@ -1,7 +1,7 @@
 // Per-job pipeline rules — pure functions, no React, no store.
 //
-// Shared by the mock adapters (which enforce the rules like the backend will)
-// and by the UI (which uses them to explain a move BEFORE it is attempted).
+// Shared by the server (which enforces the rules), the client tests' fake
+// server, and the UI (which uses them to explain a move BEFORE it is attempted).
 // Everything here is unit-tested in pipeline.test.ts.
 //
 // The rules (UML 3.2.5, adapted to per-job pipelines):
