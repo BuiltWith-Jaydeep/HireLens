@@ -163,7 +163,8 @@ export function fakeUpdateProfile(userId: string, input: ProfileInput): Candidat
 function scored(resume: ResumeFile): ResumeFile {
   if (resume.warning === "scanned") return { ...resume, generalScore: null, generalFeedback: null, scoredAt: null };
   const s = scoreResumeGeneral(resume, true);
-  return { ...resume, generalScore: s.score, generalFeedback: s.feedback, scoredAt: new Date().toISOString() };
+  // The real server also reads a headline and skills from the file (B13d); the fake finds none.
+  return { ...resume, generalScore: s.score, generalFeedback: s.feedback, scoredAt: new Date().toISOString(), found: { headline: null, skills: [] } };
 }
 
 /** PUT /api/me/resume { key } */

@@ -48,6 +48,7 @@ export function toCandidateApplication(record: ApplicationRecord): Application {
   delete app.aiSummary;
   delete app.aiStrengths;
   delete app.aiGaps;
+  delete app.resumeAddressesAi;
   return app;
 }
 

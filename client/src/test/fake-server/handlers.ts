@@ -57,6 +57,7 @@ import {
   fakeGetApplication,
   fakeGetApplications,
   fakeGetEvaluations,
+  fakeGetSimilarResumes,
   fakeGetMyApplications,
   fakeGetRecruiterApplications,
   fakeUpdateApplicationStage,
@@ -459,6 +460,7 @@ export const applicationHandlers: HttpHandler[] = [
     const input = await anyBodyOf(request);
     return respond(() => fakeApplyToJob(me(), input as Parameters<typeof fakeApplyToJob>[1]), 201);
   }),
+  http.get(`${API}/applications/:id/similar-resumes`, ({ params }) => respond(() => fakeGetSimilarResumes(me(), idOf(params)))),
   http.get(`${API}/applications/:id/evaluations`, ({ params }) => respond(() => fakeGetEvaluations(me(), idOf(params)))),
   http.get(`${API}/applications/:id`, ({ params }) => respond(() => fakeGetApplication(me(), idOf(params)))),
   http.patch(`${API}/applications/:id/stage`, async ({ params, request }) => {

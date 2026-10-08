@@ -17,6 +17,7 @@ export const qk = {
     ["recruiter-applications", recruiterId] as const,
 
   evaluations: (applicationId: string) => ["evaluations", applicationId] as const,
+  similarResumes: (applicationId: string) => ["similar-resumes", applicationId] as const,
 
   examResults: (jobId: string) => ["exam-results", jobId] as const,
   examImports: (jobId: string) => ["exam-imports", jobId] as const,

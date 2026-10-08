@@ -6,7 +6,7 @@
 // application's stage belongs to its own job's pipeline. A candidate-facing
 // answer never carries the match score or a recruiter's score.
 
-import type { Application } from "@shared/types";
+import type { Application, SimilarResume } from "@shared/types";
 import { http } from "./http";
 
 export {
@@ -90,4 +90,11 @@ export async function declineOffer(applicationId: string, reason?: string): Prom
  *  is KEPT with the Withdrawn outcome, and the job's recruiter is notified. */
 export async function withdrawApplication(applicationId: string): Promise<Application> {
   return http.patch<Application>(`/applications/${id(applicationId)}/withdraw`, {});
+}
+
+/** GET /api/applications/:id/similar-resumes — other applicants of the SAME
+ *  job whose resume is the same file or reads almost the same (B13e). The
+ *  job's owner recruiter and its company's admin only. */
+export async function getSimilarResumes(applicationId: string): Promise<SimilarResume[]> {
+  return http.get<SimilarResume[]>(`/applications/${id(applicationId)}/similar-resumes`);
 }

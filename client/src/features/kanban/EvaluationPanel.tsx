@@ -9,7 +9,7 @@
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useAddEvaluation, useEvaluations } from "../../hooks/useEvaluations";
+import { useAddEvaluation, useEvaluations, useSimilarResumes } from "../../hooks/useEvaluations";
 import { toast } from "../../stores/uiStore";
 import {
   Avatar,
@@ -54,6 +54,11 @@ interface EvaluationPanelProps {
   readOnly?: boolean;
   /** This job's exam results; shown per exam stage (recruiter/admin only). */
   examResults?: ExamResult[];
+  /** Open another applicant of this job (the name on a "similar resume"
+   *  notice). Left out, or for an applicant the page doesn't list: plain text. */
+  onOpenApplicant?: (applicationId: string) => void;
+  /** The applicants the page can open — the ids `onOpenApplicant` accepts. */
+  openableIds?: readonly string[];
 }
 
 export function EvaluationPanel({
@@ -64,9 +69,13 @@ export function EvaluationPanel({
   onStageChange,
   readOnly,
   examResults = [],
+  onOpenApplicant,
+  openableIds = [],
 }: EvaluationPanelProps) {
   const jobId = job.id;
   const history = useEvaluations(app?.id);
+  // Its own request: if it fails the panel simply shows no notice (Rule 1).
+  const similar = useSimilarResumes(open && app?.resume ? app.id : undefined);
   const addEvaluation = useAddEvaluation(jobId);
 
   const {
@@ -111,6 +120,10 @@ export function EvaluationPanel({
   // A typed-but-unsaved note is lost on close, so ask first.
   const [confirmClose, setConfirmClose] = useState(false);
   const requestClose = () => (note.trim() ? setConfirmClose(true) : onClose());
+  // Opening another applicant from here loses a typed note in the same way.
+  const [openNext, setOpenNext] = useState<string | null>(null);
+  const requestOpen = (applicationId: string) =>
+    note.trim() ? setOpenNext(applicationId) : onOpenApplicant?.(applicationId);
 
   if (!app) return null;
 
@@ -219,6 +232,39 @@ export function EvaluationPanel({
                 <ResumeWarningBadge resume={app.resume} />
               </div>
               <ResumeActions resume={app.resume} />
+              {app.resumeAddressesAi && (
+                <div className="basis-full">
+                  <Badge color="var(--warning)" size="sm">
+                    This resume contains text addressed to an AI
+                  </Badge>
+                  <p className="mt-1 text-xs text-[var(--ink-muted)]">The score ignores it. It can be a false alarm.</p>
+                </div>
+              )}
+              {(similar.data?.length ?? 0) > 0 && (
+                <div className="basis-full">
+                  <ul className="flex flex-col gap-1">
+                    {similar.data!.map((other) => (
+                      <li key={other.applicationId} className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-[var(--ink-2)]">
+                        <Badge color="var(--warning)" size="sm">
+                          {other.kind === "same-file" ? "Same file as another applicant" : "Very similar to another applicant's resume"}
+                        </Badge>
+                        {onOpenApplicant && openableIds.includes(other.applicationId) ? (
+                          <button
+                            type="button"
+                            onClick={() => requestOpen(other.applicationId)}
+                            className="-my-1.5 rounded px-1 py-1.5 font-semibold text-[var(--role)] underline-offset-2 hover:underline"
+                          >
+                            {other.candidateName}
+                          </button>
+                        ) : (
+                          <span className="font-semibold text-[var(--ink)]">{other.candidateName}</span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-1 text-xs text-[var(--ink-muted)]">A shared template can look alike — check before you decide.</p>
+                </div>
+              )}
             </div>
           ) : (
             <p className="text-sm text-[var(--ink-muted)]">
@@ -370,6 +416,21 @@ export function EvaluationPanel({
         }}
         title="Discard your note?"
         description="Your score and note for this candidate haven't been saved."
+        confirmLabel="Discard note"
+        cancelLabel="Keep writing"
+        destructive
+      />
+      <ConfirmModal
+        open={openNext !== null}
+        onClose={() => setOpenNext(null)}
+        onConfirm={() => {
+          const next = openNext;
+          setOpenNext(null);
+          reset({ score: 7, note: "" });
+          if (next) onOpenApplicant?.(next);
+        }}
+        title="Discard your note?"
+        description="Your score and note for this candidate haven't been saved. Opening the other applicant discards them."
         confirmLabel="Discard note"
         cancelLabel="Keep writing"
         destructive

@@ -8,7 +8,7 @@ import { Link } from "react-router-dom";
 import { LegalDocument, type LegalSection } from "../../features/legal/LegalDocument";
 import { supportEmail } from "../../lib/config";
 
-export const PRIVACY_UPDATED = "30 September 2026";
+export const PRIVACY_UPDATED = "8 October 2026";
 
 export default function PrivacyPage() {
   useEffect(() => {
@@ -61,8 +61,12 @@ export default function PrivacyPage() {
           <li>To check that people who register a company, or join one, are who they say they are.</li>
           <li>To run hiring: show jobs, deliver applications to the right company, move them through its stages, and notify you.</li>
           <li>
-            To score resumes with AI — the score only informs a person and never decides anything. For this, the full text
-            of your resume (which includes your contact details) is sent to the AI provider.
+            To score resumes with AI — the score only informs a person and never decides anything. For your own
+            resume score, the full text of your resume (which includes your contact details) is sent to the AI provider;
+            the same reading also picks out your job title and skills, which are offered to you on your profile and added
+            only if you choose. For the match with a job you apply to, your name, email addresses, phone numbers and
+            links are taken out of the text and of your cover note before they are sent. This can't be done for a scanned
+            resume: a scan is sent as the file itself.
           </li>
           <li>
             To search by meaning — so a recruiter of a company you applied to can find your application by what your

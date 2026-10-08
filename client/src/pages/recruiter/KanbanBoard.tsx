@@ -456,6 +456,8 @@ function Board({ job, apps: storedApps, examResults }: { job: Job; apps: Applica
         onStageChange={requestMove}
         readOnly={readOnly}
         examResults={examResults}
+        onOpenApplicant={setSelectedId}
+        openableIds={apps.map((a) => a.id)}
       />
 
       {pending && (

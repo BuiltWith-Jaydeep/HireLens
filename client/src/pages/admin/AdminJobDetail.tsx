@@ -198,6 +198,8 @@ export default function AdminJobDetail() {
                   onClose={closePanel}
                   readOnly
                   examResults={results.data ?? []}
+                  onOpenApplicant={setSelectedId}
+                  openableIds={rows.map((a) => a.id)}
                 />
 
                 {closing && (

@@ -513,7 +513,7 @@ Partial indexes use Prisma's `partialIndexes` preview feature. Their conditions 
 - **Privacy.** Match score, feedback, summary, strengths and gaps are stripped from every candidate-facing answer. The resume text is sent as it is (owner decision); the Terms and Privacy pages say so. The super-admin's page shows counts and key positions only.
 - **Tests never reach a provider:** `server/test/helpers/ai.ts` is preloaded and answers instead. `bun run ai:check` asks every key one small question; `bun run ai:check --real` puts each key alone through the real scoring work.
 
-**Added by B13c / B13d / B13e (2026-10-08, server part; the client part is open — phases.md).** Where a line above differs, these are right.
+**Added by B13c / B13d / B13e (2026-10-08; the screens were built the same day — phases.md).** Where a line above differs, these are right.
 
 - **Temperature 0** for both providers (`lib/ai.ts → AI_TEMPERATURE`; 0.2 before). `askAiTraced` answers the JSON **and** the model's name; `askAi` is the same call without the name.
 - **Traceability.** Every score is stored with `aiModel` and `aiPrompt` (`scoring.ts → PROMPT_VERSION`, now `"2"`) on `Resume` and `Application`. Nothing shows them; they are for tracing a score to the model and the words that produced it. Raise `PROMPT_VERSION` with every change to a prompt, a schema or what is sent.

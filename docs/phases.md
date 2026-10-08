@@ -8,7 +8,7 @@
 > (auth, companies, approvals — the most detailed spec) · [architecture.md](architecture.md) (how) ·
 > [rules.md](rules.md) (do/avoid + UX rules) · [env-setup.md](env-setup.md) (every outside service,
 > already created and tested) · [pages-and-dataflow.md](pages-and-dataflow.md) · [design.md](design.md).
-> **Last updated:** 2026-10-08 (B17 built — "As built" under Phase B17: forgot password by 6-digit code, change password on a new Account page, the super-admin's matching lists and timers; **S2 and admin transfer dropped by the owner**) · 2026-10-08 (three new phases after B13b — **B13c** AI quality and safety, **B13d** profile suggestions, **B13e** similar resume badge: server parts built, client parts open; Turnstile decisions under B17 / B18; "After the deploy" under B19) · 2026-10-08 (B16 built — "As built" under Phase B16: the in-app mock is test-only, the build checks the bundle) · 2026-10-08 (the super-admin's two "update emails" switches — "Added 2026-10-08" at the end of Phase B15b; §0 brought up to B15b) · 2026-10-04 (B15 and B15b built — "As built" under both phases: event emails, the redesign of every email, the sender pool, retry, `/super/email`, the weekly health check, AI keys from the app) · 2026-10-04 (B14 built — "As built" under Phase B14: exam results on the server, a PDF read from its own text or by OCR, the kept file, the import history with Remove) · 2026-10-04 (B13a + B13b built — "As built" under both phases: the Ctrl+K palette; search by meaning with its own embedding budget, words first, closeness measured from the corpus average) · 2026-10-04 (B13 built — "As built" under Phase B13: Gemini scoring with Groq as backup, no AI for guests, the two-vote "not a resume" rule, the match with summary / strengths / gaps at apply, the daily budget and the super-admin AI usage page) · 2026-10-04 (planned, not built: two new phases after B13 — **B13a** Ctrl+K command palette and **B13b** search by meaning) · 2026-10-03 (B12 built — "As built" under Phase B12: analytics counted in SQL, India days, drafts left out, top 10 jobs, the "Former recruiters" row, a 60-second refresh) · 2026-10-03 (B10 + B11 built together — "As built" under Phases B10 and B11: jobs, pipelines, applications, moves and evaluations on the server; the job board is paged; apply uses the profile's resume or another file; the AI plan under B13) · 2026-10-03 (B9 built — "As built" under Phase B9: the admin's team management on the server; a temporary password works 7 days; emails on disable and reset) · 2026-10-03 (B8 built — "As built" under Phase B8: recruiter approvals, company profile and change requests, the super-admin screens, templates, the audit log and notifications on the server; the bell asks every 60 s) · 2026-10-03 (B7 built — "As built" under Phase B7: real email with HTML templates, the three signups, verify-email, the sweep, Turnstile and email limits pulled forward from B18; the Gemini key pool noted under B13) · 2026-10-03 (B6 built — "As built" under Phase B6: uploads, checks, compression, preview/download) · 2026-10-03 (B5 built — "As built" under Phase B5; the gate and invited setup moved into it; demo logins removed) · 2026-10-02 (B4 built — "As built" notes under Phases B3 and B4) · 2026-09-30 (re-planned: domain-by-domain switch, uploads early, clean production)
+> **Last updated:** 2026-10-08 (the screens of B13c / B13d / B13e built — "Client part — built" under each; a reload bug on public pages fixed in `app/QueryProvider.tsx`) · 2026-10-08 (B17 built — "As built" under Phase B17: forgot password by 6-digit code, change password on a new Account page, the super-admin's matching lists and timers; **S2 and admin transfer dropped by the owner**) · 2026-10-08 (three new phases after B13b — **B13c** AI quality and safety, **B13d** profile suggestions, **B13e** similar resume badge: server parts built, client parts open; Turnstile decisions under B17 / B18; "After the deploy" under B19) · 2026-10-08 (B16 built — "As built" under Phase B16: the in-app mock is test-only, the build checks the bundle) · 2026-10-08 (the super-admin's two "update emails" switches — "Added 2026-10-08" at the end of Phase B15b; §0 brought up to B15b) · 2026-10-04 (B15 and B15b built — "As built" under both phases: event emails, the redesign of every email, the sender pool, retry, `/super/email`, the weekly health check, AI keys from the app) · 2026-10-04 (B14 built — "As built" under Phase B14: exam results on the server, a PDF read from its own text or by OCR, the kept file, the import history with Remove) · 2026-10-04 (B13a + B13b built — "As built" under both phases: the Ctrl+K palette; search by meaning with its own embedding budget, words first, closeness measured from the corpus average) · 2026-10-04 (B13 built — "As built" under Phase B13: Gemini scoring with Groq as backup, no AI for guests, the two-vote "not a resume" rule, the match with summary / strengths / gaps at apply, the daily budget and the super-admin AI usage page) · 2026-10-04 (planned, not built: two new phases after B13 — **B13a** Ctrl+K command palette and **B13b** search by meaning) · 2026-10-03 (B12 built — "As built" under Phase B12: analytics counted in SQL, India days, drafts left out, top 10 jobs, the "Former recruiters" row, a 60-second refresh) · 2026-10-03 (B10 + B11 built together — "As built" under Phases B10 and B11: jobs, pipelines, applications, moves and evaluations on the server; the job board is paged; apply uses the profile's resume or another file; the AI plan under B13) · 2026-10-03 (B9 built — "As built" under Phase B9: the admin's team management on the server; a temporary password works 7 days; emails on disable and reset) · 2026-10-03 (B8 built — "As built" under Phase B8: recruiter approvals, company profile and change requests, the super-admin screens, templates, the audit log and notifications on the server; the bell asks every 60 s) · 2026-10-03 (B7 built — "As built" under Phase B7: real email with HTML templates, the three signups, verify-email, the sweep, Turnstile and email limits pulled forward from B18; the Gemini key pool noted under B13) · 2026-10-03 (B6 built — "As built" under Phase B6: uploads, checks, compression, preview/download) · 2026-10-03 (B5 built — "As built" under Phase B5; the gate and invited setup moved into it; demo logins removed) · 2026-10-02 (B4 built — "As built" notes under Phases B3 and B4) · 2026-09-30 (re-planned: domain-by-domain switch, uploads early, clean production)
 
 ---
 
@@ -1680,7 +1680,7 @@ Where they differ from the plan above, these are right.
 traceable; keep who the candidate is out of the match; resist a resume that talks to the AI.
 **Depends on:** B13, B13b. **Read first:** `server/src/services/scoring.ts`, `server/src/lib/ai.ts`,
 `server/scripts/aiEval.ts`, `Resources/Testing Docs/AI eval/README.md`.
-**Server part built 2026-10-08. Client part not built yet** (see "Client part" below).
+**Server part and client part built 2026-10-08** (see "Client part" below).
 
 **Owner decisions (2026-10-08)**
 | Topic | Decision |
@@ -1740,7 +1740,7 @@ traceable; keep who the candidate is out of the match; resist a resume that talk
   contact detail while the general call still does; the badge reaches the board and **no** candidate
   route.
 
-**Client part — not built yet**
+**Client part — built 2026-10-08** (as planned; tests in `client/src/features/ai/aiQualityUi.test.tsx`)
 1. `features/kanban/EvaluationPanel.tsx`: a badge "This resume contains text addressed to an AI"
    when `resumeAddressesAi` is true, with one line under it: "The score ignores it. It can be a
    false alarm." Recruiter and company admin only.
@@ -1769,7 +1769,7 @@ traceable; keep who the candidate is out of the match; resist a resume that talk
 ## Phase B13d — Profile suggestions from the resume · S
 
 **Goal:** the general resume call also reads the headline and the skills, and the profile page
-offers them. **Depends on:** B13c. **Server part built 2026-10-08. Client part not built yet.**
+offers them. **Depends on:** B13c. **Server part and client part built 2026-10-08.**
 
 **Owner decisions (2026-10-08):** skills and headline **only** (no experience field, no work
 history); **suggest, the candidate accepts** — nothing is written to the profile by itself.
@@ -1786,7 +1786,7 @@ history); **suggest, the candidate accepts** — nothing is written to the profi
   a recruiter doesn't receive it. The same file again reuses the stored row, suggestions included.
 - **Tests:** two in `server/test/aiQuality.test.ts`.
 
-**Client part — not built yet**
+**Client part — built 2026-10-08** (`features/ai/FoundInResume.tsx`, under the Skills field of the profile form. ★ Owner, 2026-10-08: a headline suggestion is offered even when the profile already has a headline — "Use this headline" replaces the text in the form, and nothing is saved until Save. Skills are compared whatever their case; at 20 skills the chips are disabled and the reason is shown.)
 1. `pages/candidate/Profile` (the resume card or the skills field): "Found in your resume" with the
    headline and the skills as chips, an **Add** button per item and "Add all". Adding fills the
    form; the candidate still presses Save (`updateProfile` — no new endpoint). Skills already on the
@@ -1802,7 +1802,7 @@ history); **suggest, the candidate accepts** — nothing is written to the profi
 
 **Goal:** tell the recruiter and the company admin when two applicants of one job sent the same
 file or nearly the same text. **Depends on:** B13b (the stored embeddings).
-**Server part built 2026-10-08. Client part not built yet.**
+**Server part and client part built 2026-10-08.**
 
 **Owner decision (2026-10-08): same job only.** Both checks compare applicants of one job — the
 reader can already see both people, so nothing about anyone else is revealed.
@@ -1826,7 +1826,7 @@ reader can already see both people, so nothing about anyone else is revealed.
 - **Tests:** two in `server/test/aiQuality.test.ts` (same file, similar text, both directions, same
   job only; the RBAC matrix).
 
-**Client part — not built yet**
+**Client part — built 2026-10-08** (`useSimilarResumes` in `hooks/useEvaluations.ts`; the panel takes `onOpenApplicant` + `openableIds` from `KanbanBoard` and `AdminJobDetail`. The name is a button only for an applicant the page lists; with a typed, unsaved note the panel asks "Discard your note?" before it opens the other card. If the request fails the panel simply shows no notice.)
 1. New adapter `getSimilarResumes(applicationId)` + hook; asked when `EvaluationPanel` opens.
 2. A badge in `EvaluationPanel.tsx`: "Same file as another applicant: <name>" /
    "Very similar to another applicant's resume: <name>", the name opening that applicant's card.
@@ -2409,9 +2409,9 @@ codes, approvals + flags, hidden gate and why the passphrase is only a server-si
 - [x] B13 Gemini scoring (+ Groq backup, the super-admin AI usage page) — 2026-10-04
 - [x] B13a Ctrl+K command palette (pages, actions incl. the page's own, jobs, Recent wiped at sign-out) — 2026-10-04
 - [x] B13b search by meaning (Kanban box, Find candidates, public board, Recommended for you, Similar roles; its own embedding budget) — 2026-10-04
-- [ ] B13c AI quality and safety — **server built 2026-10-08** (temperature 0, model + prompt version stored, score bands, blind match, the "addressed to an AI" flag, `bun run ai:eval`: 30 of 32 in band, 11 of 11 injection cases); **client part open** (the badge, Terms / Privacy)
-- [ ] B13d profile suggestions from the resume — **server built 2026-10-08** (headline + skills from the same call); **client part open** ("Found in your resume" on the profile)
-- [ ] B13e similar resume badge — **server built 2026-10-08** (`/api/applications/:id/similar-resumes`, same job only); **client part open** (the badge in the candidate panel)
+- [x] B13c AI quality and safety — **server built 2026-10-08** (temperature 0, model + prompt version stored, score bands, blind match, the "addressed to an AI" flag, `bun run ai:eval`: 30 of 32 in band, 11 of 11 injection cases); **client part built 2026-10-08** (the badge, Terms / Privacy)
+- [x] B13d profile suggestions from the resume — **server built 2026-10-08** (headline + skills from the same call); **client part built 2026-10-08** ("Found in your resume" on the profile)
+- [x] B13e similar resume badge — **server built 2026-10-08** (`/api/applications/:id/similar-resumes`, same job only); **client part built 2026-10-08** (the badge in the candidate panel)
 - [x] B14 exams + OCR (results on the server, PDFs really read, files kept until the job closes, import history with Remove) — 2026-10-04
 - [x] B15 event emails
 - [x] B15b email reliability (accounts take turns, retry, `/super/email`), the weekly health check (`/super/health`), AI keys added from the app — 2026-10-04
