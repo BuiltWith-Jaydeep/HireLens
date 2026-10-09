@@ -10,7 +10,7 @@
 // The shell also owns the role accent class, which re-points --role for every
 // descendant (design.md §2).
 
-import { useEffect } from "react";
+import { Suspense, useEffect } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { signOutSession } from "../lib/api";
 import { HOME_FOR_ROLE, useSessionStore } from "../stores/sessionStore";
@@ -19,7 +19,7 @@ import { useNotifications } from "../hooks/useNotifications";
 import { NAV, ROLE_TAGLINE, type NavItem } from "../components/shared/navConfig";
 import { NotificationBell } from "../components/shared/NotificationBell";
 import { CommandPalette, PaletteButton } from "../components/shared/CommandPalette";
-import { Avatar, Button, ErrorBoundary } from "../components/ui";
+import { Avatar, Button, ErrorBoundary, SkeletonRows, SkeletonTiles } from "../components/ui";
 import { LogOutIcon, MenuIcon, XIcon } from "../components/ui/icons";
 import { ROLE_LABEL, type Role } from "@shared/types";
 import { cn } from "../lib/utils";
@@ -225,7 +225,17 @@ export function AppShell({ role }: AppShellProps) {
         {/* pb-24 on mobile clears the fixed bottom tab bar. */}
         <main className="hl-rise mx-auto w-full max-w-[1400px] flex-1 px-4 pb-24 pt-6 sm:px-6 md:pb-10 lg:px-8">
           <ErrorBoundary area="this page">
-            <Outlet />
+            {/* The page's code is fetched on demand (B18): its skeleton meanwhile. */}
+            <Suspense
+              fallback={
+                <div role="status" aria-label="Loading" className="space-y-6">
+                  <SkeletonTiles />
+                  <SkeletonRows />
+                </div>
+              }
+            >
+              <Outlet />
+            </Suspense>
           </ErrorBoundary>
         </main>
       </div>

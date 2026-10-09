@@ -16,7 +16,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { z } from "zod";
 import { Building2, Eye, EyeOff, Globe, Lock, Mail, Phone } from "lucide-react";
 import { ABOUT_MAX, ABOUT_MIN, LOGO_ACCEPT, registerCompany, uploadLogo, validateLogo } from "../../lib/api";
-import { HUMAN_CHECK_PENDING, useTurnstile } from "./Turnstile";
+import { humanCheckMessage, useTurnstile } from "./Turnstile";
 import { humanizeError } from "../../components/ui/humanizeError";
 import { useSignupOptions } from "../../hooks/usePlatform";
 import { linkedInKey, parseWebUrl } from "@shared/company/normalize";
@@ -165,7 +165,7 @@ export default function CompanySignupForm() {
   const onFinalSubmit = async (values: Step3Values) => {
     setSubmitError(null);
     if (!human.ready) {
-      setSubmitError({ message: HUMAN_CHECK_PENDING });
+      setSubmitError({ message: humanCheckMessage(human.status) });
       return;
     }
     setSubmitting(true);

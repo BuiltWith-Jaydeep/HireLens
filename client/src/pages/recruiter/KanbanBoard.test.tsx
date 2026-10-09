@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
 import KanbanBoard from "./KanbanBoard";
+import { API, server } from "../../test/msw/server";
 import { renderApp } from "../../test/render";
 import { applyMany, createJobs, notificationsOf, CANDIDATES } from "../../test/fixtures";
 import { getApplications, getJob } from "../../test/hiring";
@@ -183,5 +185,11 @@ describe("dynamic Kanban", () => {
   it("refuses to open another recruiter's board", async () => {
     board("/recruiter/jobs/job-3/board"); // owned by Sara
     expect(await screen.findByText("This board belongs to another recruiter")).toBeInTheDocument();
+  });
+
+  it("a job that fails to load shows the error with Retry, not the skeleton for ever", async () => {
+    server.use(http.get(`${API}/jobs/:id`, () => HttpResponse.json({ error: { message: "Down" } }, { status: 500 })));
+    board("/recruiter/jobs/job-1/board");
+    expect(await screen.findByRole("button", { name: /retry|try again/i })).toBeInTheDocument();
   });
 });

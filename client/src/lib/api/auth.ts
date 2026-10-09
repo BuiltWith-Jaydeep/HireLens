@@ -36,8 +36,17 @@ interface SessionBody {
 
 /** POST /api/auth/login — every account state has its own answer (an
  *  `ApiError` with a `code`), revealed only after the password matched. */
-export async function signInWithPassword(email: string, password: string): Promise<User> {
-  return (await http.post<SessionBody>("/auth/login", { email, password }, { auth: false })).user;
+export async function signInWithPassword(
+  email: string,
+  password: string,
+  options: {
+    /** "Remember me": false = signed out when the browser closes (B18). */
+    remember?: boolean;
+    /** Needed only after three wrong tries — the server answers `human-check` when it is. */
+    turnstileToken?: string;
+  } = {}
+): Promise<User> {
+  return (await http.post<SessionBody>("/auth/login", { email, password, ...options }, { auth: false })).user;
 }
 
 /** GET /api/auth/me — the signed-in user, or null when there is no session
@@ -197,8 +206,8 @@ export async function completeAccountSetup(input: { ticket: string; code: string
  * failure looks the same, and after `superadminMaxAttempts` failures the gate
  * stays shut for `superadminLockMinutes` — even for the right passphrase.
  */
-export async function unlockSuperAdmin(passphrase: string): Promise<User> {
-  return (await http.post<SessionBody>("/auth/superadmin", { passphrase }, { auth: false })).user;
+export async function unlockSuperAdmin(passphrase: string, turnstileToken?: string): Promise<User> {
+  return (await http.post<SessionBody>("/auth/superadmin", { passphrase, turnstileToken }, { auth: false })).user;
 }
 
 // --------------------------------------------------------- signup lookups ---

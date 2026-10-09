@@ -6,8 +6,16 @@ import { config } from "../config.js";
 import { PrismaClient } from "../generated/prisma/client.js";
 import { pgConnectionString } from "./pgUrl.js";
 
+export const QUERY_TIMEOUT_MS = 30_000;
+
 export function createPrisma(url: string = config.databaseUrl): PrismaClient {
-  return new PrismaClient({ adapter: new PrismaPg({ connectionString: pgConnectionString(url) }) });
+  // No query may hold a request longer than 30 seconds (B18). The database has
+  // the same limit of its own (migration b18_statement_timeout), but Neon's
+  // pooled address can hand out a connection opened before it was set — this
+  // one always applies: the query's caller gets an error and the request ends.
+  return new PrismaClient({
+    adapter: new PrismaPg({ connectionString: pgConnectionString(url), query_timeout: QUERY_TIMEOUT_MS }),
+  });
 }
 
 export const prisma = createPrisma();

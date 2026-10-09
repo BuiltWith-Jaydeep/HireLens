@@ -22,11 +22,14 @@ export interface SessionClaims {
   companyId: string | null;
   /** The user's tokenVersion when the session was issued. */
   tv: number;
+  /** false = "Remember me" was left unticked at login (B18): the cookie has no
+   *  lifetime of its own, so the browser drops it when it closes. */
+  remember?: boolean | undefined;
 }
 
 export function signSession(claims: SessionClaims): string {
-  const { sub, ...rest } = claims;
-  return jwt.sign(rest, config.jwtSecret, {
+  const { sub, remember, ...rest } = claims;
+  return jwt.sign(remember === false ? { ...rest, rm: false } : rest, config.jwtSecret, {
     algorithm: ALGORITHM,
     subject: sub,
     issuer: ISSUER,
@@ -49,7 +52,8 @@ export function readSession(token: unknown, options: { ignoreExpiration?: boolea
     const { sub, tv } = payload as { sub?: unknown; tv?: unknown };
     if (typeof sub !== "string" || sub === "" || typeof tv !== "number" || !Number.isInteger(tv)) return null;
     const { role, companyId } = payload as { role: Role; companyId: string | null };
-    return { sub, role, companyId: companyId ?? null, tv };
+    const remember = (payload as { rm?: unknown }).rm !== false;
+    return { sub, role, companyId: companyId ?? null, tv, remember };
   } catch {
     return null;
   }
@@ -65,7 +69,9 @@ function cookieOptions(): CookieOptions {
 }
 
 export function setSessionCookie(res: Response, claims: SessionClaims): void {
-  res.cookie(SESSION_COOKIE, signSession(claims), { ...cookieOptions(), maxAge: config.sessionTtlSeconds * 1000 });
+  // The token inside expires after a day either way; only the cookie's own lifetime differs.
+  const lifetime = claims.remember === false ? {} : { maxAge: config.sessionTtlSeconds * 1000 };
+  res.cookie(SESSION_COOKIE, signSession(claims), { ...cookieOptions(), ...lifetime });
 }
 
 export function clearSessionCookie(res: Response): void {

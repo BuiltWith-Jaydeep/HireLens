@@ -27,8 +27,10 @@ export function createFakeStorage(): FakeStorage {
     async presignPut(key, { contentType, size }) {
       return { url: `${FAKE_HOST}/put/${key}?size=${size}`, headers: { "Content-Type": contentType } };
     },
-    async presignGet(key, { fileName, contentType, inline }) {
+    async presignGet(key, { fileName, contentType, inline, expiresIn, cacheControl }) {
       const query = new URLSearchParams({ type: contentType, disposition: contentDisposition(fileName, inline) });
+      if (expiresIn) query.set("expires", String(expiresIn));
+      if (cacheControl) query.set("cache", cacheControl);
       return `${FAKE_HOST}/get/${key}?${query}`;
     },
     async head(key) {

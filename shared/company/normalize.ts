@@ -28,6 +28,14 @@ export function parseWebUrl(input: string): URL | null {
   }
 }
 
+/** A typed link as it is stored and shown: always with http(s)://, so it can be
+ *  used as a link ("linkedin.com/in/x" alone would open inside our own site).
+ *  Null when it isn't a web address — never a `javascript:` or `data:` link. */
+export function normalizeLink(input: string): string | null {
+  const url = parseWebUrl(input);
+  return url ? url.href.replace(/\/$/, "") : null;
+}
+
 /** "https://acme.com" form for storage and display. */
 export function normalizeWebsite(input: string): string {
   const url = parseWebUrl(input);

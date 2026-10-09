@@ -77,6 +77,8 @@ async function attachments(mail: OutgoingEmail) {
 }
 
 const smtp = new Map<number, Transporter>();
+/** A mail server that doesn't answer is a failed send (retried later), never a request left hanging (B18). */
+const SEND_TIMEOUT_MS = 20_000;
 
 const realTransport: Transport = async (mail, html, sender) => {
   const text = renderEmailText(mail);
@@ -93,6 +95,7 @@ const realTransport: Transport = async (mail, html, sender) => {
         html,
         attachments: files.map((f) => ({ filename: f.file, content: f.content.toString("base64"), content_id: f.cid })),
       }),
+      signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
     });
     if (!res.ok) throw new Error(`Resend answered ${res.status}`);
     return;
@@ -100,7 +103,15 @@ const realTransport: Transport = async (mail, html, sender) => {
   const account = config.email.senders[sender]!;
   let line = smtp.get(sender);
   if (!line) {
-    line = nodemailer.createTransport({ service: "gmail", pool: true, maxConnections: 1, auth: { user: account.user, pass: account.pass } });
+    line = nodemailer.createTransport({
+      service: "gmail",
+      pool: true,
+      maxConnections: 1,
+      auth: { user: account.user, pass: account.pass },
+      connectionTimeout: SEND_TIMEOUT_MS,
+      greetingTimeout: SEND_TIMEOUT_MS,
+      socketTimeout: SEND_TIMEOUT_MS,
+    });
     smtp.set(sender, line);
   }
   // The first account keeps EMAIL_FROM; a backup sends under the same name from its own address.

@@ -241,7 +241,7 @@ Pages call hooks, hooks call the adapters, and the pure hiring rules in `shared/
 | Server | Express 5 + TypeScript. bun locally, Node on Vercel Functions (Singapore) | ✅ Built through phase B15b; B16–B20 to go ([docs/phases.md](docs/phases.md)) |
 | Database | PostgreSQL 18 on Neon (Singapore) with Prisma 7 + `@prisma/adapter-pg`: 29 tables, real enums, partial unique indexes, 71 CHECK constraints, pgvector | ✅ Built, seeded, tested |
 | Shared code | `shared/`: types, Zod schemas and rules used by client and server | ✅ Built |
-| Auth | JWT in an httpOnly cookie (1 day) + bcrypt, rate limits and lockout in Postgres, Cloudflare Turnstile | ✅ Built (B5; Turnstile on signups since B7) |
+| Auth | JWT in an httpOnly cookie (1 day) + bcrypt, rate limits and lockout in Postgres, Cloudflare Turnstile | ✅ Built (B5; Turnstile on signups since B7; on login after 3 wrong tries, the gate and forgot password, with raised per-network limits and a real Remember Me, since B18) |
 | Hardening | Helmet (in place), same-origin cookies, body limits | 🚧 Partly |
 | Files | Backblaze B2 (S3-compatible) with presigned uploads; server-side PDF / image checks, compression, preview + download | ✅ Built (B6) |
 | Email | Gmail SMTP now, Resend once a domain is verified | ✅ Built (B7) |

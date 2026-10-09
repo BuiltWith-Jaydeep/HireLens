@@ -626,7 +626,8 @@ by phase, is [docs/phases.md](docs/phases.md) (B0–B20). Where it stands:
 | Event emails next to each `notify()` (incl. closing stats to the company's admin); retry, sending accounts that take turns, the weekly health check, AI keys from the app; the super-admin's update-email switches | ✅ B15, B15b, 2026-10-08 |
 | The mock left the app bundle and lives on as the tests' fake server (`client/src/test/fake-server/`); `bun run build` checks it | ✅ B16 |
 | Login, sessions, RBAC + company scope, invited setup, the server-side gate; demo logins removed | ✅ B5 |
-| Password reset/change, admin transfer, Turnstile, deployment | ⏳ B17–B19 |
+| Password reset/change (B17), Turnstile on every form + hardening + pages on demand (B18, built 2026-10-09, awaiting review) | ✅ B17, B18 |
+| Deployment | ⏳ B19 |
 
 Each domain phase swaps that domain's `lib/api/*` function bodies from mock to `fetch()` —
 signatures stay identical. The server enforces the rules by importing the same `shared/` files the

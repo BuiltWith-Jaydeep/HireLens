@@ -14,7 +14,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Eye, EyeOff, Lock, Mail } from "lucide-react";
 import AuthLayout from "../features/auth/AuthLayout";
 import { OTP_LENGTH, OtpInput } from "../features/auth/OtpInput";
-import { HUMAN_CHECK_PENDING, useTurnstile } from "../features/auth/Turnstile";
+import { humanCheckMessage, useTurnstile } from "../features/auth/Turnstile";
 import { humanizeError } from "../components/ui/humanizeError";
 import { passwordProblem, requestPasswordReset, resetPassword } from "../lib/api";
 
@@ -71,7 +71,7 @@ export default function ForgotPasswordPage() {
       return;
     }
     if (!human.ready) {
-      setError(HUMAN_CHECK_PENDING);
+      setError(humanCheckMessage(human.status));
       return;
     }
     setBusy(true);

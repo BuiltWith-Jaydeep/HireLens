@@ -5,10 +5,11 @@
 // swaps its CTAs for a link back into their dashboard, so the pages are
 // reusable inside the candidate experience (pages-and-dataflow.md §2).
 
+import { Suspense } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { HOME_FOR_ROLE, useSessionStore } from "../stores/sessionStore";
 import { NotificationBell } from "../components/shared/NotificationBell";
-import { Avatar, ErrorBoundary } from "../components/ui";
+import { Avatar, ErrorBoundary, SkeletonGrid } from "../components/ui";
 import SiteNav from "../components/site/SiteNav";
 import SiteFooter from "../components/site/SiteFooter";
 import { cn } from "../lib/utils";
@@ -42,7 +43,15 @@ export function PublicAppLayout() {
       <div className={cn("hl-app site-app-page", user && `role-${user.role}`)}>
         <main className="hl-rise mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
           <ErrorBoundary area="this page">
-            <Outlet />
+            <Suspense
+              fallback={
+                <div role="status" aria-label="Loading">
+                  <SkeletonGrid />
+                </div>
+              }
+            >
+              <Outlet />
+            </Suspense>
           </ErrorBoundary>
         </main>
       </div>

@@ -256,6 +256,12 @@ Every button is designed for all six:
 
 ---
 
+## Rule 17 — Counting tries, and the robot check (B18)
+
+- **Count a try before looking at it.** A login (or any guess) is counted first and given back if it turns out right; otherwise tries sent at the same instant are all checked before the lock engages.
+- **The robot check comes before the password.** After three wrong tries every try needs a token; a try without one is turned away and not counted as a wrong try (if it would have been the last allowed one, the count is refunded so it cannot lock the email).
+- **One exception to `no-store`:** a live company's logo may be kept for an hour. Never a resume or an exam file.
+
 ## Quick per-page checklist (paste this into every new page)
 
 - [ ] Types defined and imported (no `any`).

@@ -17,8 +17,13 @@ const MINUTE = 60_000;
 
 /** phases.md B5: 5 wrong logins for one email in 15 min → locked 15 min. */
 export const LOGIN_EMAIL_RULE: LimitRule = { limit: 5, windowMs: 15 * MINUTE, lockMs: 15 * MINUTE };
-/** One address guessing across many emails (owner decision 2026-10-03). */
-export const LOGIN_IP_RULE: LimitRule = { limit: 20, windowMs: 15 * MINUTE, lockMs: 15 * MINUTE };
+/** One address guessing across many emails. 60, not 20, since B18 (owner,
+ *  2026-10-08): a college lab or an office is one address, and from the third
+ *  wrong try on every login from it needs the "not a robot" check anyway. */
+export const LOGIN_IP_RULE: LimitRule = { limit: 60, windowMs: 15 * MINUTE, lockMs: 15 * MINUTE };
+/** Wrong logins (for one email, or from one address) after which the next try
+ *  must carry a Turnstile token (B18, owner decision 2026-10-08). */
+export const LOGIN_HUMAN_AFTER = 3;
 /** The hidden gate, per address — on top of its own global 3-tries lock. */
 export const GATE_IP_RULE: LimitRule = { limit: 10, windowMs: 15 * MINUTE, lockMs: 15 * MINUTE };
 
@@ -35,10 +40,10 @@ const HOUR = 60 * MINUTE;
 /** Code emails to one inbox, across every signup, login and resend. */
 export const MAIL_HOUR_RULE: LimitRule = { limit: 5, windowMs: HOUR, lockMs: HOUR };
 export const MAIL_DAY_RULE: LimitRule = { limit: 10, windowMs: 24 * HOUR, lockMs: 24 * HOUR };
-/** Signups started by one address. */
-export const SIGNUP_IP_RULE: LimitRule = { limit: 10, windowMs: HOUR, lockMs: HOUR };
-/** "Send me a code" asked by one address. */
-export const CODE_IP_RULE: LimitRule = { limit: 20, windowMs: HOUR, lockMs: HOUR };
+/** Signups started by one address — 50 since B18 (a classroom signs up together). */
+export const SIGNUP_IP_RULE: LimitRule = { limit: 50, windowMs: HOUR, lockMs: HOUR };
+/** "Send me a code" asked by one address — 100 since B18. */
+export const CODE_IP_RULE: LimitRule = { limit: 100, windowMs: HOUR, lockMs: HOUR };
 
 /** Recruiter accounts one admin creates — each sends an email to an address the
  *  admin typed (B9, owner decision 2026-10-03). */
@@ -51,7 +56,14 @@ export const RESET_TRY_RULE: LimitRule = { limit: 5, windowMs: 15 * MINUTE, lock
 /** Wrong "current password" tries by one signed-in user. */
 export const PASSWORD_CHANGE_RULE: LimitRule = { limit: 5, windowMs: 15 * MINUTE, lockMs: 15 * MINUTE };
 
+/** Every other public write from one address (B18): entering a code, a reset,
+ *  an invited setup, confirming or discarding an upload. Each has its own tighter
+ *  rule too; this one only stops a flood — 300, because a classroom is one
+ *  address. Signing out is never counted: refusing it would help nobody. */
+export const PUBLIC_WRITE_RULE: LimitRule = { limit: 300, windowMs: 15 * MINUTE, lockMs: 15 * MINUTE };
+
 export const limitKey = {
+  publicWrite: (ip: string) => `public:ip:${ip}`,
   resetIp: (ip: string) => `reset:ip:${ip}`,
   resetTry: (email: string) => `reset:try:${email}`,
   passwordChange: (userId: string) => `password:user:${userId}`,
@@ -113,6 +125,51 @@ export async function recordFailure(key: string, rule: LimitRule): Promise<void>
         WHEN (CASE WHEN r."windowStart" <= ${staleBefore}::timestamptz THEN 1 ELSE r."count" + 1 END) >= ${rule.limit}::int THEN ${lockUntil}::timestamptz
         ELSE r."lockedUntil" END,
       "updatedAt" = ${now}::timestamptz`;
+}
+
+/**
+ * Count one try BEFORE it is looked at (B18) — unless the key is locked, when
+ * nothing is counted and `counted` is false. One atomic statement: of many
+ * tries sent at the same instant only as many as the limit allows get through
+ * (counting after the check let every one of them be checked first).
+ * `tries` = how many are now counted in this window (the limit itself for the
+ * try that just locked the key).
+ */
+export async function countTry(key: string, rule: LimitRule): Promise<{ counted: boolean; tries: number }> {
+  const now = new Date();
+  const staleBefore = new Date(now.getTime() - rule.windowMs);
+  const lockUntil = new Date(now.getTime() + rule.lockMs);
+  const rows = await prisma.$queryRaw<{ count: number; locked: boolean }[]>`
+    INSERT INTO "RateLimit" AS r ("key", "count", "windowStart", "lockedUntil", "updatedAt")
+    VALUES (${key}, CASE WHEN ${rule.limit}::int <= 1 THEN 0 ELSE 1 END, ${now}::timestamptz,
+            CASE WHEN ${rule.limit}::int <= 1 THEN ${lockUntil}::timestamptz ELSE NULL END, ${now}::timestamptz)
+    ON CONFLICT ("key") DO UPDATE SET
+      "count" = CASE
+        WHEN (CASE WHEN r."windowStart" <= ${staleBefore}::timestamptz THEN 1 ELSE r."count" + 1 END) >= ${rule.limit}::int THEN 0
+        WHEN r."windowStart" <= ${staleBefore}::timestamptz THEN 1
+        ELSE r."count" + 1 END,
+      "windowStart" = CASE
+        WHEN r."windowStart" <= ${staleBefore}::timestamptz THEN ${now}::timestamptz
+        WHEN r."count" + 1 >= ${rule.limit}::int THEN ${now}::timestamptz
+        ELSE r."windowStart" END,
+      "lockedUntil" = CASE
+        WHEN (CASE WHEN r."windowStart" <= ${staleBefore}::timestamptz THEN 1 ELSE r."count" + 1 END) >= ${rule.limit}::int THEN ${lockUntil}::timestamptz
+        ELSE NULL END,
+      "updatedAt" = ${now}::timestamptz
+    WHERE r."lockedUntil" IS NULL OR r."lockedUntil" <= ${now}::timestamptz
+    RETURNING "count", ("lockedUntil" IS NOT NULL AND "lockedUntil" > ${now}::timestamptz) AS "locked"`;
+  const row = rows[0];
+  if (!row) return { counted: false, tries: rule.limit };
+  return { counted: true, tries: row.locked ? rule.limit : row.count };
+}
+
+/** Take one counted try back without touching a lock — for a try that was
+ *  counted and then turned away before it was looked at. */
+export async function uncount(key: string): Promise<void> {
+  const now = new Date();
+  await prisma.$executeRaw`
+    UPDATE "RateLimit" SET "count" = GREATEST("count" - 1, 0), "updatedAt" = ${now}::timestamptz
+    WHERE "key" = ${key} AND ("lockedUntil" IS NULL OR "lockedUntil" <= ${now}::timestamptz)`;
 }
 
 /**

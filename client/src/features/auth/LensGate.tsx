@@ -8,13 +8,16 @@
 // nothing happened — the same for Escape, clicking away or waiting. After a
 // few wrong tries the adapter keeps the gate shut for a while (silently).
 //
-// Security: the passphrase is never in the code or the repo — client/.env
-// holds only its SHA-256 (frontend phase). The backend phase moves the check
-// to the server (bcrypt hash in server/.env, rate limit, Turnstile).
+// Security: the passphrase is never in the code, the repo or the browser —
+// the server compares it with a bcrypt hash from its own environment, behind
+// a lock, a per-network limit and a "not a robot" check (phases.md B5, B18).
+// That check must not give the gate away: Cloudflare's script is loaded only
+// once the circle is drawn, and its box shows only if it wants a click.
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { unlockSuperAdmin } from "../../lib/api";
 import { createLoopTracker } from "../../lib/gesture/loop";
+import { useTurnstile } from "./Turnstile";
 import type { User } from "@shared/types";
 
 type Phase = "idle" | "focus" | "ask" | "checking" | "dissolve" | "granted";
@@ -31,6 +34,8 @@ export const GATE_OUTER = 120;
 const TRAIL_MS = 900;
 const IDLE_CLOSE_MS = 20000;
 const RING_R = 46;
+/** How long Enter waits for the robot check before sending anyway. */
+const HUMAN_WAIT_MS = 15000;
 
 export function LensGate({ children, onUnlock }: { children: ReactNode; onUnlock: (user: User) => void }) {
   const anchorRef = useRef<HTMLDivElement>(null);
@@ -45,6 +50,8 @@ export function LensGate({ children, onUnlock }: { children: ReactNode; onUnlock
     phaseRef.current = phase;
   }, [phase]);
   const timers = useRef<number[]>([]);
+  // Asked for only while the passphrase field is on screen: its box lives under that field.
+  const human = useTurnstile({ enabled: phase === "ask" || phase === "checking", bare: true });
 
   const later = (fn: () => void, ms: number) => {
     timers.current.push(window.setTimeout(fn, ms));
@@ -99,13 +106,17 @@ export function LensGate({ children, onUnlock }: { children: ReactNode; onUnlock
     if (phase !== "ask") return;
     const t = window.setTimeout(dissolve, IDLE_CLOSE_MS);
     return () => window.clearTimeout(t);
-  }, [phase, value, dissolve]);
+  }, [phase, value, human.status, dissolve]);
 
   const submit = async () => {
     if (phase !== "ask" || !value) return;
+    // Cloudflare is waiting for a click on its box: Enter does nothing until then
+    // (the box under the field is the only hint — the gate stays silent).
+    if (human.status === "click") return;
     setPhase("checking");
     try {
-      const user = await unlockSuperAdmin(value);
+      // Without a token the server refuses silently, like a wrong passphrase.
+      const user = await unlockSuperAdmin(value, await human.waitForToken(HUMAN_WAIT_MS));
       setPhase("granted");
       later(() => onUnlock(user), 520);
     } catch {
@@ -197,11 +208,18 @@ export function LensGate({ children, onUnlock }: { children: ReactNode; onUnlock
               if (e.key === "Escape") dissolve();
             }}
             onBlur={() => {
-              if (phaseRef.current === "ask") dissolve();
+              // A click on Cloudflare's box (it sits inside the gate) takes the
+              // focus away too: that isn't "clicking away". Looked at a moment
+              // later, once the browser has moved the focus.
+              window.setTimeout(() => {
+                if (phaseRef.current === "ask" && !anchorRef.current?.contains(document.activeElement)) dissolve();
+              }, 0);
             }}
             placeholder="• • •"
             className="w-full rounded-full border border-cyan-400/40 bg-slate-950/85 px-4 py-1.5 text-center text-xs tracking-[0.4em] text-cyan-100 shadow-[0_0_24px_rgba(34,211,238,0.25)] outline-none backdrop-blur-md placeholder:text-cyan-200/30 focus:border-amber-300/70"
           />
+          {/* Nothing, unless Cloudflare wants a click. */}
+          <div className="absolute left-1/2 top-[calc(100%+0.5rem)] -translate-x-1/2">{human.widget}</div>
         </div>
       )}
     </div>

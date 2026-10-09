@@ -6,7 +6,7 @@
 //     live until then.
 // The company is always the actor's own: no id ever comes from the request.
 import { companyRequestFlags } from "@shared/company/matching.js";
-import { linkedInKey, normalizeWebsite, parseWebUrl, websiteKey } from "@shared/company/normalize.js";
+import { linkedInKey, normalizeLink, normalizeWebsite, parseWebUrl, websiteKey } from "@shared/company/normalize.js";
 import { OTHER_INDUSTRY_ID, type CompanyChange, type CompanyView } from "@shared/types/index.js";
 import { ABOUT_MAX, ABOUT_MIN, type CompanyChangeBody, type CompanyProfileBody } from "@shared/validation/platform.js";
 import type { Prisma } from "../generated/prisma/client.js";
@@ -140,7 +140,7 @@ export async function requestCompanyChange(actor: Actor, input: CompanyChangeBod
         "Paste a link like https://www.linkedin.com/company/your-company."
       );
     }
-    changes.linkedInUrl = { from: company.linkedInUrl, to: input.linkedInUrl };
+    changes.linkedInUrl = { from: company.linkedInUrl, to: normalizeLink(input.linkedInUrl) ?? input.linkedInUrl };
   }
   if (Object.keys(changes).length === 0) {
     throw bad("Nothing changed.", "Edit the name, website or LinkedIn first.");

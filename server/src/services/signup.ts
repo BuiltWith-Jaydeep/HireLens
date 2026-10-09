@@ -10,7 +10,7 @@
 // The role is set here, never by the client. Nothing is created for an inbox
 // that has had its share of codes, or for an address that signs up too often.
 import { matchCompany, companyRequestFlags, recruiterRequestFlags } from "@shared/company/matching.js";
-import { companyNameKey, linkedInKey, normalizeWebsite, parseWebUrl, websiteKey } from "@shared/company/normalize.js";
+import { companyNameKey, linkedInKey, normalizeLink, normalizeWebsite, parseWebUrl, websiteKey } from "@shared/company/normalize.js";
 import {
   ADMIN_DESIGNATIONS,
   OTHER_INDUSTRY_ID,
@@ -313,7 +313,7 @@ export async function registerCompany(input: CompanySignupBody, ip: string): Pro
 
   const name = details.name;
   const website = normalizeWebsite(details.website);
-  const linkedInUrl = details.linkedInUrl;
+  const linkedInUrl = normalizeLink(details.linkedInUrl) ?? details.linkedInUrl;
   const others = await prisma.company.findMany({ where: { status: { in: ["active", "pending"] } }, select: matchable });
   const flags = companyRequestFlags({ applicant: { email: input.email }, typed: { name, website, linkedInUrl }, others }, lookups);
   const passwordHash = await hashPassword(input.password);
@@ -419,7 +419,11 @@ export async function requestRecruiterAccess(input: RecruiterSignupBody, ip: str
   assertPassword(input.password);
   const [lookups, settings] = await Promise.all([loadLookups(), getSettings()]);
 
-  const typed = { name: details.name, website: details.website, linkedInUrl: details.linkedInUrl };
+  const typed = {
+    name: details.name,
+    website: details.website,
+    linkedInUrl: normalizeLink(details.linkedInUrl) ?? details.linkedInUrl,
+  };
   const joinable = await prisma.company.findMany({ where: { status: { in: ["active", "pending"] } }, select: matchable });
   const match = matchCompany(typed, joinable, lookups);
   if (match.status === "none") {

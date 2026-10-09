@@ -4,6 +4,7 @@
 import type { ErrorRequestHandler, RequestHandler } from "express";
 import { ZodError } from "zod";
 import { config } from "../config.js";
+import { loggedPath } from "../middleware/requestLog.js";
 
 /** Machine-readable reasons the UI branches on — mirrors the client's ApiErrorCode. */
 export type ErrorCode =
@@ -14,7 +15,9 @@ export type ErrorCode =
   | "company-disabled"
   | "company-not-found"
   | "company-ambiguous"
-  | "cooldown";
+  | "cooldown"
+  /** Login: the next try must carry a Turnstile token (B18). */
+  | "human-check";
 
 export class HttpError extends Error {
   status: number;
@@ -76,7 +79,7 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
   const known = toHttpError(err);
   if (!known) {
     // Details only in the log — never in the response (rules.md Rule 9.1).
-    if (!config.isTest) console.error(`[${res.locals.requestId}] ${req.method} ${req.originalUrl}`, err);
+    if (!config.isTest) console.error(`[${res.locals.requestId}] ${req.method} ${loggedPath(req)}`, err);
     res.status(500).json({ error: { message: GENERIC_MESSAGE } });
     return;
   }

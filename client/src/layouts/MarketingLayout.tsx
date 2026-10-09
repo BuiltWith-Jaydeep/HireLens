@@ -1,7 +1,7 @@
 // Dark layout for the public information pages (/about, /contact, /help):
 // the shared navbar and footer around a page.
 
-import { useEffect } from "react";
+import { Suspense, useEffect } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import SiteNav from "../components/site/SiteNav";
 import SiteFooter from "../components/site/SiteFooter";
@@ -22,7 +22,9 @@ export function MarketingLayout() {
     <div className="lp mk">
       <SiteNav tag={TAGS[pathname]} />
       <main className="mk-main">
-        <Outlet />
+        <Suspense fallback={<div role="status" aria-label="Loading" className="min-h-[60vh]" />}>
+          <Outlet />
+        </Suspense>
       </main>
       <SiteFooter />
     </div>

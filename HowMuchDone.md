@@ -34,7 +34,7 @@ This document is the developer manual for the whole project: what is built, wher
 | Backend — exam results + real PDF text / OCR (B14), event emails with the redesigned emails (B15), email retry + sending accounts that take turns + the weekly health check + AI keys from the app (B15b) | ✅ Built (2026-10-04) — [docs/phases.md](docs/phases.md) |
 | Super-admin: switch candidate or company update emails off for everyone (`/super/email`) | ✅ Built (2026-10-08) — codes and account emails always go |
 | The in-app mock retired (B16): the app bundle holds no mock code or demo data, and `bun run build` fails if it does | ✅ Built (2026-10-08) |
-| Password reset + admin transfer + S2 (B17), hardening (B18), deployment (B19), final docs (B20) | ⏳ Planned — [docs/phases.md](docs/phases.md) |
+| Password reset + admin transfer + S2 (B17), hardening (B18 — built 2026-10-09, awaiting review), deployment (B19), final docs (B20) | ⏳ Planned — [docs/phases.md](docs/phases.md) |
 | Demo-login removal | ✅ Done in B5 (buttons and role switcher) |
 | Password reset, admin transfer | ⏳ B17 |
 
@@ -63,7 +63,7 @@ All app data is in **PostgreSQL** (Neon) since B14 — nothing resets on reload.
 *   **Database (built):** PostgreSQL 18 on Neon + Prisma 7 with `@prisma/adapter-pg` — 28 tables, 21 enums, partial unique indexes, 69 CHECK constraints, pgvector, six migrations; base seed (every environment) + demo seed (dev and tests).
 *   **Installed for later phases:** `bcryptjs` + `jsonwebtoken` (auth, B5).
 *   **Built (B6):** Backblaze B2 uploads for resumes and logos — presigned PUT, server-side checks (real PDF / image, not encrypted, no scripts, ≤ 5 pages; "upload anyway?" for a scan or a non-resume), compression, preview + download through `/api/files`.
-*   **Planned:** Gmail SMTP email (Resend once a domain is verified), Google Gemini `gemini-3.5-flash-lite` (resume scoring, exam OCR), Cloudflare Turnstile. No `cors` package: the site and `/api` share one origin.
+*   **Built since:** Cloudflare Turnstile (every public form, login after 3 wrong tries, the gate — B18). **Planned:** Resend once a domain is verified. No `cors` package: the site and `/api` share one origin.
 
 ### 3. Shared (`shared/`)
 *   Pure TypeScript used by both sides (`@shared/…`): types, Zod schemas, `pipeline.ts`, `scoring.ts`, `company/`, `exam/`, and the seed data in `demo/`. Its own `package.json` (zod) — run `bun install` there once.

@@ -36,6 +36,8 @@ export interface DownloadOptions {
   /** true = show in the browser tab; false = save as a file. */
   inline: boolean;
   expiresIn?: number;
+  /** Sent back by the bucket as the file's Cache-Control (logos only — B18). */
+  cacheControl?: string;
 }
 
 export interface Storage {
@@ -53,6 +55,8 @@ export interface Storage {
 
 export const PRESIGN_PUT_SECONDS = 10 * 60;
 export const PRESIGN_GET_SECONDS = 60;
+/** How long a browser may keep a company logo (owner decision 2026-10-08, B18). */
+export const LOGO_CACHE_SECONDS = 60 * 60;
 
 /** `filename` for old clients (ASCII only) + `filename*` for the real name. */
 export function contentDisposition(fileName: string, inline: boolean): string {
@@ -74,6 +78,8 @@ export function createS3Storage(settings = config.storage): Storage {
     region: settings.region,
     forcePathStyle: true,
     credentials: { accessKeyId: settings.accessKeyId, secretAccessKey: settings.secretAccessKey },
+    // A bucket that doesn't answer is an error, never a request left hanging (B18).
+    requestHandler: { connectionTimeout: 5_000, requestTimeout: 30_000 },
     // B2 doesn't take the SDK's newer default checksum headers.
     requestChecksumCalculation: "WHEN_REQUIRED",
     responseChecksumValidation: "WHEN_REQUIRED",
@@ -93,7 +99,7 @@ export function createS3Storage(settings = config.storage): Storage {
       return { url, headers: { "Content-Type": contentType } };
     },
 
-    presignGet(key, { fileName, contentType, inline, expiresIn = PRESIGN_GET_SECONDS }) {
+    presignGet(key, { fileName, contentType, inline, expiresIn = PRESIGN_GET_SECONDS, cacheControl }) {
       return getSignedUrl(
         client,
         new GetObjectCommand({
@@ -101,6 +107,7 @@ export function createS3Storage(settings = config.storage): Storage {
           Key: full(key),
           ResponseContentType: contentType,
           ResponseContentDisposition: contentDisposition(fileName, inline),
+          ...(cacheControl ? { ResponseCacheControl: cacheControl } : {}),
         }),
         { expiresIn }
       );

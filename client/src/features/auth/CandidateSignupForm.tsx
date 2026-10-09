@@ -9,7 +9,7 @@ import { RESUME_ACCEPT, registerCandidate, validateResume, type UploadedFile } f
 import { useFileUpload } from "../upload/useFileUpload";
 import { humanizeError } from "../../components/ui/humanizeError";
 import { PERSON_NAME_MESSAGE, isPersonName } from "@shared/validation/names";
-import { HUMAN_CHECK_PENDING, useTurnstile } from "./Turnstile";
+import { humanCheckMessage, useTurnstile } from "./Turnstile";
 
 // Form schemas
 const step1Schema = z.object({
@@ -49,8 +49,8 @@ const step3Schema = z.object({
     .refine((file) => !file || validateResume(file).ok, {
       message: "Upload your resume as a PDF of up to 5 MB."
     }),
-  linkedIn: z.string().url("Enter a valid URL").optional().or(z.literal("")),
-  portfolio: z.string().url("Enter a valid URL").optional().or(z.literal("")),
+  linkedIn: z.string().regex(/^https?:\/\/\S+$/i, "Enter a full URL, starting with https://").optional().or(z.literal("")),
+  portfolio: z.string().regex(/^https?:\/\/\S+$/i, "Enter a full URL, starting with https://").optional().or(z.literal("")),
   preferredLocation: z.string().optional(),
   expectedSalary: z.string().optional(),
   workPreference: z.enum(["Remote", "Hybrid", "Onsite"]),
@@ -224,7 +224,7 @@ export default function CandidateSignupForm() {
   const onFinalSubmit = async (values: Step3Values) => {
     setSubmitError(null);
     if (!human.ready) {
-      setSubmitError(HUMAN_CHECK_PENDING);
+      setSubmitError(humanCheckMessage(human.status));
       return;
     }
     setSubmitState("submitting");

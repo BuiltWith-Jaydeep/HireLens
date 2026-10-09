@@ -32,6 +32,10 @@ export const loginSchema = z.object({
     .string({ error: "Enter your password." })
     .min(1, "Enter your password.")
     .max(MAX_SECRET, "That password is too long."),
+  /** "Remember me" (B18). false = the cookie ends with the browser; missing = remembered. */
+  remember: z.boolean().optional(),
+  /** Needed only after three wrong tries (B18) — the server says when. */
+  turnstileToken: z.string().max(4000).optional(),
 });
 export type LoginInput = z.infer<typeof loginSchema>;
 
@@ -63,6 +67,7 @@ export type SetupInput = z.infer<typeof setupSchema>;
 /** POST /api/auth/superadmin */
 export const gateSchema = z.object({
   passphrase: z.string().min(1).max(MAX_SECRET),
+  turnstileToken: z.string().max(4000).optional(),
 });
 
 // ------------------------------------------------ passwords (phases.md B17) ---

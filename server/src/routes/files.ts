@@ -31,6 +31,12 @@ filesRouter.get("/exams/*rest", requireAuth, async (req: Request, res: Response)
   answer(req, res, await examFileLink(actorOf(res), keyOf(req, "exams")));
 });
 
+// The one answer under /api that a browser may keep (B18): a live company's
+// logo, as the redirect an <img> follows. Resumes and exam files never are.
 filesRouter.get("/logos/*rest", optionalAuth, async (req: Request, res: Response) => {
-  answer(req, res, await logoLink(keyOf(req, "logos"), actorOrNull(res)));
+  const { url, cacheSeconds } = await logoLink(keyOf(req, "logos"), actorOrNull(res));
+  if (cacheSeconds > 0 && req.query.as !== "json") {
+    res.setHeader("Cache-Control", `private, max-age=${cacheSeconds}`);
+  }
+  answer(req, res, url);
 });
