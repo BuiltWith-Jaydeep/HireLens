@@ -1,5 +1,6 @@
-// Cloudflare Turnstile (B7: the three signups and "send code" — the routes
-// that make HireLens send an email to an address nobody has proved yet).
+// Cloudflare Turnstile. B7: the three signups and "send code" — the routes
+// that make HireLens send an email to an address nobody has proved yet.
+// B17: forgot password. B18: login after three wrong tries, and the hidden gate.
 // The browser's widget gives a one-time token; only Cloudflare can say whether
 // it is real. Anything but a clear "yes" is a refusal.
 import type { RequestHandler } from "express";
@@ -34,10 +35,25 @@ export async function turnstilePasses(
   }
 }
 
-/** Refuses a request whose body has no valid `turnstileToken`. Skipped only in tests. */
+type HumanChecker = (token: unknown, ip: string) => Promise<boolean>;
+let checker: HumanChecker | undefined;
+
+/** Tests swap in their own answer; `undefined` puts the real check back. */
+export function setHumanChecker(next: HumanChecker | undefined): void {
+  checker = next;
+}
+
+/** Did a person send this? Tests never reach Cloudflare: there every token passes
+ *  unless a test installed its own checker. */
+export function isHuman(token: unknown, ip: string): Promise<boolean> {
+  if (checker) return checker(token, ip);
+  if (config.isTest) return Promise.resolve(true);
+  return turnstilePasses(token, ip);
+}
+
+/** Refuses a request whose body has no valid `turnstileToken`. */
 export const requireHuman: RequestHandler = async (req, _res, next) => {
-  if (config.isTest) return next();
   const token = (req.body as { turnstileToken?: unknown } | undefined)?.turnstileToken;
-  if (!(await turnstilePasses(token, clientIp(req)))) throw notHuman();
+  if (!(await isHuman(token, clientIp(req)))) throw notHuman();
   next();
 };

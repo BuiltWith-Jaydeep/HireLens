@@ -9,6 +9,7 @@ import {
   type PresignInput,
 } from "@shared/validation/upload.js";
 import { clientIp } from "../lib/rateLimit.js";
+import { publicWriteLimit } from "../middleware/publicWriteLimit.js";
 import { actorOrNull, optionalAuth } from "../middleware/requireAuth.js";
 import { validate } from "../middleware/validate.js";
 import { confirmUpload, discardUpload, presignUpload } from "../services/uploads.js";
@@ -21,12 +22,14 @@ uploadsRouter.post("/presign", validate({ body: presignSchema }), async (req, re
   res.json(await presignUpload(req.body as PresignInput, actorOrNull(res), clientIp(req)));
 });
 
-uploadsRouter.post("/confirm", validate({ body: confirmUploadSchema }), async (req, res) => {
+// Presign has its own count (per user, or per address for a guest); these two
+// are counted per address with the other public writes (B18).
+uploadsRouter.post("/confirm", publicWriteLimit, validate({ body: confirmUploadSchema }), async (req, res) => {
   res.json(await confirmUpload(req.body as ConfirmUploadInput, actorOrNull(res)));
 });
 
 // Idempotent: discarding something already gone is not an error.
-uploadsRouter.post("/discard", validate({ body: uploadKeySchema }), async (req, res) => {
+uploadsRouter.post("/discard", publicWriteLimit, validate({ body: uploadKeySchema }), async (req, res) => {
   await discardUpload((req.body as { key: string }).key, actorOrNull(res));
   res.status(204).end();
 });

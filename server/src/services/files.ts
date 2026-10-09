@@ -10,7 +10,7 @@
 // the API.
 import { prisma } from "../lib/db.js";
 import { HttpError } from "../lib/errors.js";
-import { storage } from "../lib/storage.js";
+import { LOGO_CACHE_SECONDS, storage } from "../lib/storage.js";
 import type { Actor } from "../middleware/requireAuth.js";
 
 const notFound = () => new HttpError(404, "This file is no longer available.", "It may have been replaced or removed.");
@@ -41,10 +41,30 @@ export async function resumeLink(actor: Actor, key: string, download: boolean): 
   return storage().presignGet(key, { fileName: resume.fileName, contentType: "application/pdf", inline: !download });
 }
 
-/** GET /api/files/logos/… — public for a company that is live. A company that
- *  is waiting for review or disabled shows its logo only to the super-admin. */
-export async function logoLink(key: string, actor: Actor | null): Promise<string> {
+export interface LogoLink {
+  url: string;
+  /** Seconds the browser may keep the answer; 0 = not at all. */
+  cacheSeconds: number;
+}
+
+/**
+ * GET /api/files/logos/… — public for a company that is live. A company that
+ * is waiting for review or disabled shows its logo only to the super-admin.
+ *
+ * A live company's logo may be kept by the browser for an hour (B18): its key
+ * is new with every upload, so one address never shows two images. The link
+ * lives a little longer than the cache, or a kept redirect would lead to a
+ * dead link. A logo only the super-admin may see is never kept.
+ */
+export async function logoLink(key: string, actor: Actor | null): Promise<LogoLink> {
   const company = await prisma.company.findFirst({ where: { logoKey: key }, select: { status: true } });
   if (!company || (company.status !== "active" && actor?.role !== "superadmin")) throw notFound();
-  return storage().presignGet(key, { fileName: "logo.webp", contentType: "image/webp", inline: true });
+  const file = { fileName: "logo.webp", contentType: "image/webp", inline: true };
+  if (company.status !== "active") return { url: await storage().presignGet(key, file), cacheSeconds: 0 };
+  const url = await storage().presignGet(key, {
+    ...file,
+    expiresIn: LOGO_CACHE_SECONDS + 5 * 60,
+    cacheControl: `private, max-age=${LOGO_CACHE_SECONDS}, immutable`,
+  });
+  return { url, cacheSeconds: LOGO_CACHE_SECONDS };
 }

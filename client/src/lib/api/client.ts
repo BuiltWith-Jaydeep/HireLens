@@ -36,5 +36,7 @@ export type ApiErrorCode =
   | "company-disabled"
   | "company-not-found"
   | "company-ambiguous"
-  | "cooldown";
+  | "cooldown"
+  /** Login: the next try must pass the "not a robot" check (B18). */
+  | "human-check";
 

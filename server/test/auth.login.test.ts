@@ -81,14 +81,17 @@ describe("wrong credentials never reveal anything", () => {
   test("unknown email, wrong password, the super-admin and a deleted account: the SAME answer", async () => {
     const superadmin = await prisma.user.findFirstOrThrow({ where: { role: "superadmin" } });
     const deleted = await mkLoginUser({ deletedAt: new Date() });
-    const answers = [
-      await postLogin(app, "nobody.at.all@hirelens.com", DEMO_PASSWORD),
-      await postLogin(app, "amit@hirelens.com", "Wrong#Password1"),
-      await postLogin(app, superadmin.email, DEMO_PASSWORD),
-      await postLogin(app, deleted.email, TEST_PASSWORD),
-      await postLogin(app, "not-an-email", DEMO_PASSWORD),
+    const tries: [string, string][] = [
+      ["nobody.at.all@hirelens.com", DEMO_PASSWORD],
+      ["amit@hirelens.com", "Wrong#Password1"],
+      [superadmin.email, DEMO_PASSWORD],
+      [deleted.email, TEST_PASSWORD],
+      ["not-an-email", DEMO_PASSWORD],
     ];
-    for (const res of answers) {
+    for (const [email, password] of tries) {
+      // From the third wrong try on the answer also asks for the robot check (B18).
+      await clearRateLimits();
+      const res = await postLogin(app, email, password);
       expect(res.status).toBe(401);
       expect(res.body).toEqual(INVALID);
       expect(sessionSetCookie(res)).toBeUndefined();
@@ -98,6 +101,7 @@ describe("wrong credentials never reveal anything", () => {
   test("a wrong password never reveals the account's state", async () => {
     // Seeded: Rajesh is invited, Farhan disabled, Mohan pending.
     for (const email of ["rajesh@hirelens.com", "farhan@hirelens.com", "mohan@greenleaf.co.in"]) {
+      await clearRateLimits(); // the third wrong try from one address also asks for the robot check (B18)
       const res = await postLogin(app, email, "Wrong#Password1");
       expect(res.status).toBe(401);
       expect(res.body).toEqual(INVALID);
@@ -340,8 +344,11 @@ describe("rate limit and lockout (counters live in Postgres)", () => {
     expect(ipRows[0]!.key).not.toContain("10.0.0.");
   }, T);
 
-  test("one address spraying many emails is locked after 20 wrong tries", async () => {
-    for (let i = 0; i < 20; i++) expect((await wrong(`spray${i}@hirelens.com`)).status).toBe(401);
+  test("one address spraying many emails is locked after 60 wrong tries", async () => {
+    expect((await wrong("spray0@hirelens.com")).status).toBe(401);
+    // 58 more, written straight into the counter (60 real tries take a minute).
+    await prisma.rateLimit.updateMany({ where: { key: { startsWith: "login:ip:" } }, data: { count: 59 } });
+    expect((await wrong("spray59@hirelens.com")).status).toBe(401); // the 60th locks the address
     const next = await postLogin(app, "amit@hirelens.com", DEMO_PASSWORD);
     expect(next.status).toBe(429);
   }, T);

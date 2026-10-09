@@ -44,6 +44,25 @@ describe("login with email + password", () => {
     expect(await screen.findByText("at /recruiter")).toBeInTheDocument();
   });
 
+  it("Log In stays clickable with nothing typed: it says what is missing and sends nothing", async () => {
+    login();
+    const button = screen.getByRole("button", { name: "Log In" });
+    expect(button).toBeEnabled();
+    await userEvent.click(button);
+    expect(await screen.findByText(/Email address is required/)).toBeInTheDocument();
+    expect(screen.getByText(/Password is required/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Email Address")).toHaveFocus();
+    expect(useSessionStore.getState().user).toBeNull();
+  });
+
+  it("Remember me says what each choice means, and no robot check shows on a normal login", async () => {
+    login();
+    expect(screen.getByText(/signed out when you close the browser/)).toBeInTheDocument();
+    await userEvent.click(screen.getByLabelText("Remember me"));
+    expect(screen.getByText(/stay signed in on this device for a day/)).toBeInTheDocument();
+    expect(screen.queryByTestId("human-check")).toBeNull();
+  });
+
   it("offers no one-click demo logins — every login types a real password", () => {
     login();
     expect(screen.queryByText(/demo/i)).toBeNull();

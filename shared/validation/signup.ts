@@ -54,7 +54,10 @@ const password = z
 const personName = (missing: string) =>
   required(80, missing).refine(isPersonName, PERSON_NAME_MESSAGE);
 
-const optionalUrl = line(300, "Enter a valid URL").optional();
+/** A web link or nothing — the same rule as the profile page (formSchemas.ts). */
+const optionalUrl = line(300, "Enter a valid URL")
+  .refine((value) => value === "" || /^https?:\/\//i.test(value), "Enter a full URL, starting with https://")
+  .optional();
 
 /** The Turnstile widget's answer; checked by the server before anything else. */
 const turnstileToken = z.string().max(4000).optional();

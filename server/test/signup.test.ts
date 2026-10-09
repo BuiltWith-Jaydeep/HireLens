@@ -481,15 +481,23 @@ describe("email abuse limits", () => {
     expect((await post("signup", candidateBody(`${uid()}@example.com`))).status).toBe(201);
   }, T);
 
-  test("one network: 10 signups an hour, 20 code requests an hour", async () => {
-    for (let i = 0; i < 10; i++) expect((await post("signup", candidateBody(`${uid()}@example.com`, { password: "weak" }))).status).toBe(400);
+  test("one network: 50 signups an hour, 100 code requests an hour", async () => {
+    // One real try, then the counter is set one short of the limit (50 and 100
+    // real requests would take minutes): the next is the last one let through.
+    const nearly = (prefix: string, count: number) =>
+      prisma.rateLimit.updateMany({ where: { key: { startsWith: prefix } }, data: { count } });
+    expect((await post("signup", candidateBody(`${uid()}@example.com`, { password: "weak" }))).status).toBe(400);
+    await nearly("signup:ip:", 49);
+    expect((await post("signup", candidateBody(`${uid()}@example.com`, { password: "weak" }))).status).toBe(400);
     const blocked = await post("signup", candidateBody(`${uid()}@example.com`));
     expect(blocked.status).toBe(429);
     expect(blocked.body.error.message).toBe("Too many signups from this network.");
     expect((await post("company-signup", companyBody(`${uid()}@x.example`, uid()))).status).toBe(429);
     expect((await post("recruiter-requests", recruiterBody(`${uid()}@hirelens.com`, {}))).status).toBe(429);
 
-    for (let i = 0; i < 20; i++) expect((await post("verify-email/send", { email: "nobody-here@example.com" })).status).toBe(200);
+    expect((await post("verify-email/send", { email: "nobody-here@example.com" })).status).toBe(200);
+    await nearly("code:ip:", 99);
+    expect((await post("verify-email/send", { email: "nobody-here@example.com" })).status).toBe(200);
     const tooMany = await post("verify-email/send", { email: "nobody-here@example.com" });
     expect(tooMany.status).toBe(429);
     expect(tooMany.body.error.message).toBe("Too many code requests from this network.");

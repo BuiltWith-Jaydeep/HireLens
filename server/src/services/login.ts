@@ -13,19 +13,38 @@ import { HttpError } from "../lib/errors.js";
 import { verifyPassword } from "../lib/password.js";
 import {
   clearFailures,
+  countTry,
   limitKey,
   lockedUntil,
   LOGIN_EMAIL_RULE,
+  LOGIN_HUMAN_AFTER,
   LOGIN_IP_RULE,
-  recordFailure,
+  refund,
+  uncount,
 } from "../lib/rateLimit.js";
 import { getSettings } from "../lib/settings.js";
+import { isHuman } from "../lib/turnstile.js";
 import { sweepExpired } from "./sweep.js";
 
 const SETUP_TICKET_MINUTES = 30;
 
-const invalid = () =>
-  new HttpError(401, "Invalid credentials.", "Check your email and password, then try again.");
+/** `needsHuman`: this was the third wrong try (or later), so the form must show
+ *  the "not a robot" check before the next one. */
+const invalid = (needsHuman = false) =>
+  new HttpError(
+    401,
+    "Invalid credentials.",
+    "Check your email and password, then try again.",
+    needsHuman ? "human-check" : undefined
+  );
+
+const humanCheck = () =>
+  new HttpError(
+    400,
+    "Confirm you're not a robot to log in.",
+    "Wait for the check under the password to finish, then press Log In again.",
+    "human-check"
+  );
 
 function tooManyAttempts(until: Date): HttpError {
   const seconds = Math.max(1, Math.ceil((until.getTime() - Date.now()) / 1000));
@@ -133,6 +152,29 @@ export async function login(input: LoginInput, ip: string): Promise<UserWithComp
   // — the right password too, until the lock ends.
   const locked = await lockedUntil([emailKey, ipKey]);
   if (locked) throw tooManyAttempts(locked);
+  // Every try is counted BEFORE the password is looked at (B18): of many tries
+  // sent at the same instant only as many as the limit allows are ever checked.
+  // A right password gives its count back below.
+  const [byEmail, byIp] = await Promise.all([countTry(emailKey, LOGIN_EMAIL_RULE), countTry(ipKey, LOGIN_IP_RULE)]);
+  if (!byEmail.counted || !byIp.counted) {
+    // Locked a moment ago by a try that arrived with this one.
+    await Promise.all([byEmail.counted ? uncount(emailKey) : null, byIp.counted ? uncount(ipKey) : null]);
+    throw tooManyAttempts((await lockedUntil([emailKey, ipKey])) ?? new Date(Date.now() + LOGIN_EMAIL_RULE.lockMs));
+  }
+  // After three wrong tries for this email or from this address, every further
+  // try must come from a person. Asked before the password is looked at, so the
+  // answer says nothing about it — and a try turned away here is not a wrong try.
+  if (
+    (byEmail.tries > LOGIN_HUMAN_AFTER || byIp.tries > LOGIN_HUMAN_AFTER) &&
+    !(await isHuman(input.turnstileToken, ip))
+  ) {
+    // A try that just hit the limit has locked the key: only `refund` unlocks it.
+    await Promise.all([
+      byEmail.tries >= LOGIN_EMAIL_RULE.limit ? refund(emailKey, LOGIN_EMAIL_RULE) : uncount(emailKey),
+      byIp.tries >= LOGIN_IP_RULE.limit ? refund(ipKey, LOGIN_IP_RULE) : uncount(ipKey),
+    ]);
+    throw humanCheck();
+  }
   // A late cron must never let an expired signup or request log in.
   await sweepExpired();
 
@@ -141,10 +183,11 @@ export async function login(input: LoginInput, ip: string): Promise<UserWithComp
   const user = found && found.role !== "superadmin" ? found : null;
   const matches = await verifyPassword(input.password, user?.passwordHash);
   if (!user || !matches) {
-    // Counted for unknown emails too, so the lockout never shows which exist.
-    await Promise.all([recordFailure(emailKey, LOGIN_EMAIL_RULE), recordFailure(ipKey, LOGIN_IP_RULE)]);
-    throw invalid();
+    // Counted (above) for unknown emails too, so the lockout never shows which exist.
+    throw invalid(byEmail.tries >= LOGIN_HUMAN_AFTER || byIp.tries >= LOGIN_HUMAN_AFTER);
   }
+  // The password was right: this try is not a failure, and the email's earlier ones are forgotten.
+  await Promise.all([refund(emailKey, LOGIN_EMAIL_RULE), refund(ipKey, LOGIN_IP_RULE)]);
   await clearFailures(emailKey);
 
   // Checked only after the password matched, so an account's state never

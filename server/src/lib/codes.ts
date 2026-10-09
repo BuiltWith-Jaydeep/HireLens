@@ -119,6 +119,17 @@ export async function issueCode(user: CodeUser, purpose: CodePurpose): Promise<v
   const dbPurpose = enums.codePurpose.toDb(purpose);
   try {
     await prisma.$transaction(async (tx) => {
+      // One at a time per person (B18): two requests at the same moment both saw
+      // "no recent code" above, and the second retired the first one's code and
+      // sent another. With the person's row locked, the second finds the code
+      // the first just wrote and is told to wait.
+      await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${user.id} FOR UPDATE`;
+      const newest = await tx.verificationCode.findFirst({
+        where: { userId: user.id, purpose: dbPurpose, usedAt: null },
+        select: { sentAt: true },
+      });
+      const stillWaiting = secondsLeft(newest?.sentAt, settings);
+      if (stillWaiting > 0) throw justSent(stillWaiting);
       await tx.verificationCode.updateMany({
         where: { userId: user.id, purpose: dbPurpose, usedAt: null },
         data: { usedAt: now },
@@ -181,15 +192,15 @@ export async function checkCode(user: CodeUser, purpose: CodePurpose, entered: s
     throw new HttpError(400, "This code has expired.", "Ask for a new code — each code works for a few minutes.");
   }
   const tooMany = () => new HttpError(429, "Too many wrong tries for this code.", "Ask for a new code.");
-  if (code.attempts >= settings.otpMaxAttempts) throw tooMany();
-  if (sameHash(code.codeHash, hashCode(code.id, entered))) return code.id;
-
-  // Atomic, so simultaneous guesses can't share one attempt.
+  // Counted BEFORE the code is compared (B18), in one atomic statement: of many
+  // guesses sent at the same instant only `otpMaxAttempts` are ever compared.
+  // (Counting after the comparison let every one of them be compared first.)
   const counted = await prisma.verificationCode.updateMany({
     where: { id: code.id, attempts: { lt: settings.otpMaxAttempts } },
     data: { attempts: { increment: 1 } },
   });
   if (counted.count === 0) throw tooMany();
+  if (sameHash(code.codeHash, hashCode(code.id, entered))) return code.id;
   const left = settings.otpMaxAttempts - (code.attempts + 1);
   throw new HttpError(
     400,

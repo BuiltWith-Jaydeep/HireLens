@@ -1,4 +1,4 @@
-import { Router } from "express";
+import { Router, type Router as ApiRouter } from "express";
 import { emailOutbox } from "../lib/email.js";
 import { HttpError } from "../lib/errors.js";
 import { readEmailView } from "../lib/emailView.js";
@@ -21,7 +21,33 @@ import { superRouter } from "./super.js";
 import { templatesRouter } from "./templates.js";
 import { uploadsRouter } from "./uploads.js";
 
-/** Everything under /api. Each phase mounts its domain's router here. */
+/**
+ * Every router under /api and where it is mounted. One list, so a test can
+ * walk the whole route table (B18): a route answers 401 without a session
+ * unless that test names it as public.
+ */
+export const API_MOUNTS: [path: string, router: ApiRouter][] = [
+  ["/health", healthRouter],
+  ["/auth", authRouter],
+  ["/lookups", lookupsRouter],
+  ["/internal", internalRouter],
+  ["/me", meRouter],
+  ["/uploads", uploadsRouter],
+  ["/files", filesRouter],
+  ["/admin", adminRouter],
+  ["/super", superRouter],
+  ["/templates", templatesRouter],
+  ["/audit", auditRouter],
+  ["/notifications", notificationsRouter],
+  ["/jobs", jobsRouter],
+  ["/applications", applicationsRouter],
+  ["/evaluations", evaluationsRouter],
+  ["/exam-text", examTextRouter],
+  ["/analytics", analyticsRouter],
+  ["/search", searchRouter],
+];
+
+/** Everything under /api. Each phase adds its domain's router to API_MOUNTS. */
 export function createApiRouter(): Router {
   const api = Router();
   // Answers depend on who is asking — no browser or proxy may reuse one.
@@ -38,27 +64,10 @@ export function createApiRouter(): Router {
   api.use(sameOrigin);
   // Emails a request queues are delivered once it has answered (lib/email.ts).
   api.use(emailOutbox);
-  api.use("/health", healthRouter);
-  api.use("/auth", authRouter);
-  api.use("/lookups", lookupsRouter);
-  api.use("/internal", internalRouter);
   // "View in browser" (B15): public, but only what the signed link itself carries.
   api.get("/email-view/:token", (req, res) => {
     res.json(readEmailView(String(req.params.token)));
   });
-  api.use("/me", meRouter);
-  api.use("/uploads", uploadsRouter);
-  api.use("/files", filesRouter);
-  api.use("/admin", adminRouter);
-  api.use("/super", superRouter);
-  api.use("/templates", templatesRouter);
-  api.use("/audit", auditRouter);
-  api.use("/notifications", notificationsRouter);
-  api.use("/jobs", jobsRouter);
-  api.use("/applications", applicationsRouter);
-  api.use("/evaluations", evaluationsRouter);
-  api.use("/exam-text", examTextRouter);
-  api.use("/analytics", analyticsRouter);
-  api.use("/search", searchRouter);
+  for (const [path, router] of API_MOUNTS) api.use(path, router);
   return api;
 }

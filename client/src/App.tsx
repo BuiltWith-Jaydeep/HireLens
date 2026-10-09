@@ -1,85 +1,97 @@
+import { lazy, Suspense } from "react";
 import { Routes, Route } from "react-router-dom";
 import LandingPage from "./pages/LandingPage";
-import LoginForm from "./features/auth/LoginForm";
-import RoleSelector from "./features/auth/RoleSelector";
-import CandidateSignupForm from "./features/auth/CandidateSignupForm";
-import RecruiterSignupForm from "./features/auth/RecruiterSignupForm";
-import CompanySignupForm from "./features/auth/CompanySignupForm";
-import ForgotPasswordPage from "./pages/ForgotPasswordPage";
-import AccountPage from "./pages/shared/AccountPage";
-import SuperLookups from "./pages/super/SuperLookups";
-import SuperSettings from "./pages/super/SuperSettings";
-import VerifyEmailPage from "./pages/VerifyEmailPage";
-import SetupAccountPage from "./pages/SetupAccountPage";
-import TermsPage from "./pages/legal/TermsPage";
-import PrivacyPage from "./pages/legal/PrivacyPage";
-import NotFoundPage from "./pages/NotFoundPage";
-import EmailViewPage from "./pages/public/EmailViewPage";
+const LoginForm = lazy(() => import("./features/auth/LoginForm"));
+const RoleSelector = lazy(() => import("./features/auth/RoleSelector"));
+const CandidateSignupForm = lazy(() => import("./features/auth/CandidateSignupForm"));
+const RecruiterSignupForm = lazy(() => import("./features/auth/RecruiterSignupForm"));
+const CompanySignupForm = lazy(() => import("./features/auth/CompanySignupForm"));
+const ForgotPasswordPage = lazy(() => import("./pages/ForgotPasswordPage"));
+const AccountPage = lazy(() => import("./pages/shared/AccountPage"));
+const SuperLookups = lazy(() => import("./pages/super/SuperLookups"));
+const SuperSettings = lazy(() => import("./pages/super/SuperSettings"));
+const VerifyEmailPage = lazy(() => import("./pages/VerifyEmailPage"));
+const SetupAccountPage = lazy(() => import("./pages/SetupAccountPage"));
+const TermsPage = lazy(() => import("./pages/legal/TermsPage"));
+const PrivacyPage = lazy(() => import("./pages/legal/PrivacyPage"));
+const NotFoundPage = lazy(() => import("./pages/NotFoundPage"));
+const EmailViewPage = lazy(() => import("./pages/public/EmailViewPage"));
 
-// --- HireLens app (frontend phase) -----------------------------------------
-// Everything below the existing landing/auth routes. The app pages live behind
-// role layouts and use the glass design system scoped to `.hl-app`.
+// Pages on demand (phases.md B18): only the landing page is part of the first
+// file a visitor downloads. Every other page, and each layout, is fetched when
+// its route is opened — so the landing page ships no Kanban, chart or
+// super-admin code. While a page's code is on its way the layout shows its
+// skeleton (the <Suspense> around each layout's <Outlet />); a layout that is
+// itself still loading shows the quiet full-page fallback below.
 import { QueryProvider } from "./app/QueryProvider";
 import { Toaster } from "./components/ui";
 import { RoleRoute } from "./routes/RoleRoute";
-import { PublicAppLayout } from "./layouts/PublicAppLayout";
-import { MarketingLayout } from "./layouts/MarketingLayout";
-import AboutPage from "./pages/public/AboutPage";
-import ContactPage from "./pages/public/ContactPage";
-import HelpPage from "./pages/public/HelpPage";
-import {
-  AdminLayout,
-  CandidateLayout,
-  RecruiterLayout,
-  SuperAdminLayout,
-} from "./layouts/RoleLayouts";
+const PublicAppLayout = lazy(() => import("./layouts/PublicAppLayout").then((m) => ({ default: m.PublicAppLayout })));
+const MarketingLayout = lazy(() => import("./layouts/MarketingLayout").then((m) => ({ default: m.MarketingLayout })));
+const AboutPage = lazy(() => import("./pages/public/AboutPage"));
+const ContactPage = lazy(() => import("./pages/public/ContactPage"));
+const HelpPage = lazy(() => import("./pages/public/HelpPage"));
+// One chunk for the signed-in shell (side menu, bell, Ctrl+K); each role's pages come on demand.
+const roleLayouts = () => import("./layouts/RoleLayouts");
+const AdminLayout = lazy(() => roleLayouts().then((m) => ({ default: m.AdminLayout })));
+const CandidateLayout = lazy(() => roleLayouts().then((m) => ({ default: m.CandidateLayout })));
+const RecruiterLayout = lazy(() => roleLayouts().then((m) => ({ default: m.RecruiterLayout })));
+const SuperAdminLayout = lazy(() => roleLayouts().then((m) => ({ default: m.SuperAdminLayout })));
 import DashboardRouter from "./pages/DashboardRouter";
 
 // Public job board
-import PublicJobList from "./pages/public/PublicJobList";
-import JobDetail from "./pages/public/JobDetail";
+const PublicJobList = lazy(() => import("./pages/public/PublicJobList"));
+const JobDetail = lazy(() => import("./pages/public/JobDetail"));
 
 // Candidate
-import CandidateDashboard from "./pages/candidate/CandidateDashboard";
-import MyApplications from "./pages/candidate/MyApplications";
-import ApplicationDetail from "./pages/candidate/ApplicationDetail";
-import CandidateProfile from "./pages/candidate/CandidateProfile";
+const CandidateDashboard = lazy(() => import("./pages/candidate/CandidateDashboard"));
+const MyApplications = lazy(() => import("./pages/candidate/MyApplications"));
+const ApplicationDetail = lazy(() => import("./pages/candidate/ApplicationDetail"));
+const CandidateProfile = lazy(() => import("./pages/candidate/CandidateProfile"));
 
 // Recruiter
-import RecruiterDashboard from "./pages/recruiter/RecruiterDashboard";
-import ManageJobs from "./pages/recruiter/ManageJobs";
-import JobForm from "./pages/recruiter/JobForm";
-import KanbanBoard from "./pages/recruiter/KanbanBoard";
-import RecruiterAnalytics from "./pages/recruiter/RecruiterAnalytics";
+const RecruiterDashboard = lazy(() => import("./pages/recruiter/RecruiterDashboard"));
+const ManageJobs = lazy(() => import("./pages/recruiter/ManageJobs"));
+const JobForm = lazy(() => import("./pages/recruiter/JobForm"));
+const KanbanBoard = lazy(() => import("./pages/recruiter/KanbanBoard"));
+const RecruiterAnalytics = lazy(() => import("./pages/recruiter/RecruiterAnalytics"));
 
 // Admin
-import AdminDashboard from "./pages/admin/AdminDashboard";
-import AdminJobs from "./pages/admin/AdminJobs";
-import AdminJobDetail from "./pages/admin/AdminJobDetail";
-import Recruiters from "./pages/admin/Recruiters";
-import RecruiterDetail from "./pages/admin/RecruiterDetail";
-import UserManagement from "./pages/admin/UserManagement";
-import OrgAnalytics from "./pages/admin/OrgAnalytics";
-import CompanyProfile from "./pages/admin/CompanyProfile";
+const AdminDashboard = lazy(() => import("./pages/admin/AdminDashboard"));
+const AdminJobs = lazy(() => import("./pages/admin/AdminJobs"));
+const AdminJobDetail = lazy(() => import("./pages/admin/AdminJobDetail"));
+const Recruiters = lazy(() => import("./pages/admin/Recruiters"));
+const RecruiterDetail = lazy(() => import("./pages/admin/RecruiterDetail"));
+const UserManagement = lazy(() => import("./pages/admin/UserManagement"));
+const OrgAnalytics = lazy(() => import("./pages/admin/OrgAnalytics"));
+const CompanyProfile = lazy(() => import("./pages/admin/CompanyProfile"));
 
 // Super-admin (HireLens platform)
-import SuperDashboard from "./pages/super/SuperDashboard";
-import SuperRequests from "./pages/super/SuperRequests";
-import SuperCompanies from "./pages/super/SuperCompanies";
-import SuperAiUsage from "./pages/super/SuperAiUsage";
-import SuperEmail from "./pages/super/SuperEmail";
-import SuperHealth from "./pages/super/SuperHealth";
-import SuperIndustries from "./pages/super/SuperIndustries";
-import SuperTemplates from "./pages/super/SuperTemplates";
+const SuperDashboard = lazy(() => import("./pages/super/SuperDashboard"));
+const SuperRequests = lazy(() => import("./pages/super/SuperRequests"));
+const SuperCompanies = lazy(() => import("./pages/super/SuperCompanies"));
+const SuperAiUsage = lazy(() => import("./pages/super/SuperAiUsage"));
+const SuperEmail = lazy(() => import("./pages/super/SuperEmail"));
+const SuperHealth = lazy(() => import("./pages/super/SuperHealth"));
+const SuperIndustries = lazy(() => import("./pages/super/SuperIndustries"));
+const SuperTemplates = lazy(() => import("./pages/super/SuperTemplates"));
 
 // Shared
-import NotificationsPage from "./pages/shared/NotificationsPage";
-import FindCandidates from "./pages/shared/FindCandidates";
-import AuditLogPage from "./pages/shared/AuditLogPage";
+const NotificationsPage = lazy(() => import("./pages/shared/NotificationsPage"));
+const FindCandidates = lazy(() => import("./pages/shared/FindCandidates"));
+const AuditLogPage = lazy(() => import("./pages/shared/AuditLogPage"));
+
+/** Shown while a layout's or a full-page route's code is fetched: the page's own
+ *  dark background and nothing else — no spinner for a wait that is usually
+ *  shorter than a second (rules.md Rule 10). */
+function RouteLoading() {
+  return <div role="status" aria-label="Loading" className="min-h-screen bg-[#050816]" />;
+}
 
 export default function App() {
   return (
     <QueryProvider>
+      <Suspense fallback={<RouteLoading />}>
       <Routes>
         {/* ---------- Existing landing + auth (unchanged) ---------- */}
         <Route path="/" element={<LandingPage />} />
@@ -201,6 +213,7 @@ export default function App() {
 
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
+      </Suspense>
 
       {/* Global toast host (rules.md Rule 6). */}
       <Toaster />

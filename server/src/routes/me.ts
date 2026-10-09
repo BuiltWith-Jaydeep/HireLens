@@ -43,7 +43,14 @@ meRouter.patch("/email-updates", emailed, validate({ body: emailUpdatesSchema })
 meRouter.post("/password", emailed, validate({ body: changePasswordSchema }), async (req: Request, res: Response) => {
   const user = await changePassword(actorOf(res), req.body as ChangePasswordInput);
   // Every session issued before is dead now; this browser gets a new one.
-  setSessionCookie(res, { sub: user.id, role: enums.role.fromDb(user.role), companyId: user.companyId, tv: user.tokenVersion });
+  setSessionCookie(res, {
+    sub: user.id,
+    role: enums.role.fromDb(user.role),
+    companyId: user.companyId,
+    tv: user.tokenVersion,
+    // Still "not remembered" if that is how this browser signed in.
+    remember: sessionFromRequest(req)?.remember,
+  });
   res.json(sessionBody(user));
 });
 

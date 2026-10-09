@@ -2297,6 +2297,16 @@ tab shows no Kanban, chart or super-admin code; a logo seen once is not requeste
 **Done when:** checklist complete; security review clean. **Docs to update:** README, FRONTEND-GUIDE,
 HowMuchDone (demo logins gone), rules.md, architecture.md (the logo exception to `no-store`), memory.md.
 
+### As built (2026-10-09)
+
+Built and verified, uncommitted on `jaydeep`, waiting for the owner's review. Full record: `docs/security-checklist.md`.
+- **Robot check:** one frame for all six forms; login asks after 3 wrong tries (`human-check`); the gate checks it first and silently; counted-before-checked tries (`countTry`, `uncount`); real Remember Me; limits raised (signups 50 / h, codes 100 / h, wrong logins 60 / 15 min, other public writes 300 / 15 min).
+- **Hardening:** outbound timeouts; 30 s `statement_timeout` (migration `20261008230000`); path-only request log; links must start with `http(s)://`; the route table is one exported list; IDOR matrix kept as a permanent test (`idor.test.ts`); 12 + 26 tests in `hardening.test.ts`.
+- **Speed:** pages on demand (1,729 KB → 480 KB first file), one font request, 1-hour logo cache, safe page headers in `client/vercel.json`.
+- **Dependencies:** `bun update` in server and client; `proxy-addr` and `react-router` advisories gone. Left: Prisma tooling, `qs` inside Express, build tools.
+- **Owner decisions:** `b18-hardening-decisions` memory (13). No second factor for the super-admin is an accepted risk.
+- **Passes:** server tests green on the Neon test branch; client 449 tests; browser passes in visible Edge (login, gate, IDOR round, Slow 4G on all 59 pages, error states, the frame on a signup form).
+
 ---
 
 ## Phase B19 — Deployment (clean production) · M
@@ -2419,7 +2429,7 @@ codes, approvals + flags, hidden gate and why the passphrase is only a server-si
 **Finish (B16–B20)**
 - [x] B16 in-app mock retired (test-only fake server; `bun run build` checks the bundle) — 2026-10-08
 - [x] B17 password reset (6-digit code) and change (Account page), lookups/settings UI — **S2 and admin transfer dropped** (owner, 2026-10-08)
-- [ ] B18 Turnstile on login (after 3 failed tries) / the gate / forgot password (built with its route in B17) in one designed frame, rate limits on every public write, security review, speed (pages on demand, fonts, cached logos) (demo logins removed: done in B5; Turnstile + limits on signups and "send code": done in B7)
+- [x] B18 (built 2026-10-09, awaiting review) Turnstile on login (after 3 failed tries) / the gate / forgot password (built with its route in B17) in one designed frame, rate limits on every public write, security review, speed (pages on demand, fonts, cached logos) (demo logins removed: done in B5; Turnstile + limits on signups and "send code": done in B7)
 - [ ] B19 deployed on Vercel, clean production, smoke-tested live (+ normal URLs, robots.txt, sitemap.xml, page titles / descriptions / canonical tags, Search Console; after the deploy: error monitoring, the Neon restore window, `ai:eval` on production's keys)
 - [ ] B20 docs + viva notes
 
@@ -2447,3 +2457,5 @@ The UML set in `Resources/UML` (use case, activity, sequence and class diagrams,
 | 14 | One organisation; one seeded admin | **Multi-company platform** for companies of any field: each company has exactly one admin (CEO/owner) who registers it publicly (`/signup/company`, one company per website); every admin read/write is scoped to their company; candidates are global | HireLens serves many companies |
 | 15 | No platform-owner role | **Super-admin** (seeded 4th role): reviews company registrations and name/website/LinkedIn changes, disables/enables companies, manages industries and global templates, reads the full audit log — never a company's candidates. Logs in only through a hidden gesture gate on `/login` | Governance without data access |
 | 16 | No audit trail | **Audit log** of approvals, rejections, account and company changes (company admin: own company; super-admin: all) | S16 accountability |
+6. **From B18** (`docs/security-checklist.md`): turn on **Vercel Deployment Protection** for Previews (they are public and use the dev database with the demo accounts); add the **strict content security policy** and test it on a Preview; run the live checks (default credentials, cookie `Secure`, `X-Forwarded-For` behind Vercel, source maps, `/.env` and `/.git/config` on the live domain, database network access, branch protection).
+

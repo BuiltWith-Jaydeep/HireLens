@@ -17,6 +17,7 @@ import { enums } from "../lib/enums.js";
 import { clientIp } from "../lib/rateLimit.js";
 import { clearSessionCookie, sessionFromRequest, setSessionCookie } from "../lib/session.js";
 import { actorOf, requireAuth } from "../middleware/requireAuth.js";
+import { publicWriteLimit } from "../middleware/publicWriteLimit.js";
 import { validate } from "../middleware/validate.js";
 import { unlockSuperadmin } from "../services/gate.js";
 import { login } from "../services/login.js";
@@ -39,19 +40,21 @@ import { sendVerificationCode, verifyEmail } from "../services/verifyEmail.js";
 export const authRouter = Router();
 
 /** Start a session for `user`: a fresh cookie, bound to their current tokenVersion. */
-function signIn(res: Parameters<typeof setSessionCookie>[0], user: UserWithCompany) {
+function signIn(res: Parameters<typeof setSessionCookie>[0], user: UserWithCompany, remember?: boolean) {
   setSessionCookie(res, {
     sub: user.id,
     role: enums.role.fromDb(user.role),
     companyId: user.companyId,
     tv: user.tokenVersion,
+    remember,
   });
   res.json(sessionBody(user));
 }
 
 // Public. Every refusal is an HttpError from the service (401 / 403 / 429).
 authRouter.post("/login", validate({ body: loginSchema }), async (req, res) => {
-  signIn(res, await login(req.body as LoginInput, clientIp(req)));
+  const input = req.body as LoginInput;
+  signIn(res, await login(input, clientIp(req)), input.remember);
 });
 
 // Public and idempotent: it never errors on "not signed in". Bumping the
@@ -74,11 +77,11 @@ authRouter.get("/me", requireAuth, (_req, res) => {
 });
 
 // The setup ticket is the credential of these two routes.
-authRouter.post("/setup/resend", validate({ body: setupResendSchema }), async (req, res) => {
+authRouter.post("/setup/resend", publicWriteLimit, validate({ body: setupResendSchema }), async (req, res) => {
   res.json(await resendSetupCode((req.body as { ticket: string }).ticket));
 });
 
-authRouter.post("/setup", validate({ body: setupSchema }), async (req, res) => {
+authRouter.post("/setup", publicWriteLimit, validate({ body: setupSchema }), async (req, res) => {
   signIn(res, await completeSetup(req.body as SetupInput));
 });
 
@@ -104,7 +107,7 @@ authRouter.post("/verify-email/send", validate({ body: sendCodeSchema }), requir
 
 // A candidate (or anyone re-verifying) is signed in by the code; a company or
 // recruiter signup is told who reviews it next.
-authRouter.post("/verify-email", validate({ body: verifyEmailSchema }), async (req, res) => {
+authRouter.post("/verify-email", publicWriteLimit, validate({ body: verifyEmailSchema }), async (req, res) => {
   const { email, code } = req.body as { email: string; code: string };
   const result = await verifyEmail(email, code);
   if (result.outcome !== "signed-in") {
@@ -124,13 +127,15 @@ authRouter.post("/forgot-password", validate({ body: forgotPasswordSchema }), re
 });
 
 // Nobody is signed in by a reset: the person logs in with the new password.
-authRouter.post("/reset-password", validate({ body: resetPasswordSchema }), async (req, res) => {
+authRouter.post("/reset-password", publicWriteLimit, validate({ body: resetPasswordSchema }), async (req, res) => {
   await resetPassword(req.body as ResetPasswordInput);
   res.json({ reset: true });
 });
 
-// Public. A malformed body gets the same silent refusal as a wrong passphrase.
+// Public. A malformed body gets the same silent refusal as a wrong passphrase —
+// and so does a missing "not a robot" token, which is checked first (B18).
 authRouter.post("/superadmin", async (req, res) => {
   const parsed = gateSchema.safeParse(req.body);
-  signIn(res, await unlockSuperadmin(parsed.success ? parsed.data.passphrase : null, clientIp(req)));
+  const token = (req.body as { turnstileToken?: unknown } | undefined)?.turnstileToken;
+  signIn(res, await unlockSuperadmin(parsed.success ? parsed.data.passphrase : null, clientIp(req), token));
 });

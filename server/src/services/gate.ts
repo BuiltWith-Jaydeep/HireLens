@@ -13,6 +13,7 @@ import { HttpError } from "../lib/errors.js";
 import { verifyPassword } from "../lib/password.js";
 import { GATE_IP_RULE, limitKey, lockedUntil, recordFailure } from "../lib/rateLimit.js";
 import { getSettings } from "../lib/settings.js";
+import { isHuman } from "../lib/turnstile.js";
 
 const GATE_TARGET = "superadmin-gate";
 
@@ -41,9 +42,13 @@ async function countFailure(maxAttempts: number, lockMinutes: number): Promise<b
   return rows[0]?.locked === true;
 }
 
-export async function unlockSuperadmin(passphrase: unknown, ip: string): Promise<UserWithCompany> {
+export async function unlockSuperadmin(passphrase: unknown, ip: string, turnstileToken?: unknown): Promise<UserWithCompany> {
   const ipKey = limitKey.gateIp(ip);
   if (await lockedUntil([ipKey])) throw nope();
+  // A person, before anything is counted (B18): three wrong tries shut the gate
+  // for everyone, so a script that could post here without a token could keep
+  // the super-admin out for good. Refused with the gate's one silent answer.
+  if (!(await isHuman(turnstileToken, ip))) throw nope();
 
   const gate = await prisma.superadminGate.findUnique({ where: { id: 1 } });
   if (gate?.lockedUntil && gate.lockedUntil.getTime() > Date.now()) throw nope();

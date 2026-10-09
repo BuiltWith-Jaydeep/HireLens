@@ -279,6 +279,8 @@ person retype it; the result is either **signed in** (candidates, re-verificatio
 
 ### 8.1 Order of checks
 
+> **B18 (2026-10-09):** every try is **counted before** the password is looked at (and given back when it was right). After three wrong tries for an email or from a network, every try must carry a Turnstile token (error code `human-check`); a try without a valid one is turned away before the password is checked and does not count as wrong. Remember Me is real: unticked, the session cookie ends when the browser closes. Limits per network: 60 wrong logins / 15 min.
+
 1. Sweep expiries (server: since B7, after the lock check). Find the non-deleted user by email (the demo aliases exist only in the client tests' fake server). **Server:** a locked email or address is refused first — 5 wrong tries per email in 15 min lock it for 15 min, 20 per IP likewise (`429`, the right password too).
 2. **Super-admin → "Invalid credentials"** (same as a wrong password — the hidden gate is its only door).
 3. Wrong password → "Invalid credentials" (same message as unknown email).
@@ -430,7 +432,7 @@ has no shortcut anywhere (the demo buttons and the role switcher were removed in
   Nothing about it reaches the browser: `VITE_SUPERADMIN_PASSPHRASE_SHA256` and the browser-side
   SHA-256 are deleted. The lock counter is one row in Postgres; one address is also limited to 10
   wrong tries per 15 minutes; a success, every wrong try and every lock are written to the audit log
-  (never what was typed). Turnstile is added in B18. Production (Vercel) needs its own value.
+  (never what was typed). Turnstile on the gate was added in B18 (checked first; a request without a token is refused silently and not counted). Production (Vercel) needs its own value.
 - **Powers** (decision: govern, not snoop): review company registrations and key-field changes,
   disable/enable companies, manage industries and global pipeline templates, read the full audit
   log and platform counts. **Never** a company's candidates, resumes, scores, notes or boards.
@@ -450,7 +452,7 @@ nothing about the *person*. What protects each case now, and what is planned:
 | T4 | Look-alike domain (`acme-careers.com`) | `website-differs` / `matched-by-name` flags | S2, edit-distance flag |
 | T5 | Ex-employee keeps access | Admin disables (reassign first) | S11 periodic re-verification |
 | T6 | Approved recruiter switches company / posts as another company | **S12**: company fields locked, job company from the company record | — |
-| T7 | Bots flood requests, or use HireLens to flood someone's inbox | **Built in B7:** Turnstile on the three signups and "send code"; 10 signups and 20 code requests per IP an hour; 5 codes an hour / 10 a day per inbox however many signups are restarted; a daily budget that keeps Gmail's last 80 emails for codes; expiries + resend cooldown | Turnstile on login, the gate and forgot-password (B18) |
+| T7 | Bots flood requests, or use HireLens to flood someone's inbox | **Built in B7:** Turnstile on the three signups and "send code"; 10 signups and 20 code requests per IP an hour; 5 codes an hour / 10 a day per inbox however many signups are restarted; a daily budget that keeps Gmail's last 80 emails for codes; expiries + resend cooldown | **Built in B18:** Turnstile on login (after 3 wrong tries), the gate and forgot-password; per-network limits raised; other public writes 300 / 15 min |
 | T8 | Fake CEO registers a real company first | **Super-admin review** with flags (`similar-company-name`, shared host, free email…) + manual checks (call the number on the website) | S6 DNS/website proof for new companies |
 
 Seed demo of T1+T2: request `req-4` — "Amit Verma", `amit.verma.hiring@gmail.com`, same mobile as
@@ -786,5 +788,5 @@ request) · `seed.guard.test.ts`.
 
 ## 23. Not built yet
 
-Everything in this document runs on the real database except what follows (login, sessions, invited setup and the gate since B5; real email, the three signups and email verification since B7; approvals, the company profile and changes, the super-admin screens, templates, the audit log and notifications since B8; an admin creating / editing / resetting / disabling / deleting recruiters and the reassignment rule of §10 since B9). A disabled company's jobs leave the public board since B10. Password reset and change and the super-admin pages for the matching lists and the timers are built since B17 (2026-10-08). Not built: Turnstile on login and the gate (B18) — scheduled in [phases.md](phases.md). **Not planned:** **S2** domain rule (a flag only) and **admin transfer** (owner, 2026-10-08); S4/S13 colleague
+Everything in this document runs on the real database except what follows (login, sessions, invited setup and the gate since B5; real email, the three signups and email verification since B7; approvals, the company profile and changes, the super-admin screens, templates, the audit log and notifications since B8; an admin creating / editing / resetting / disabling / deleting recruiters and the reassignment rule of §10 since B9). A disabled company's jobs leave the public board since B10. Password reset and change and the super-admin pages for the matching lists and the timers are built since B17 (2026-10-08). Turnstile on login (after 3 wrong tries), the gate and forgot-password, and the other B18 hardening, are built since 2026-10-09. **Not planned:** **S2** domain rule (a flag only) and **admin transfer** (owner, 2026-10-08); S4/S13 colleague
 vouching/notices, S6 DNS proof, S9 job reports, S11 re-verification (owner, 2026-09-30).

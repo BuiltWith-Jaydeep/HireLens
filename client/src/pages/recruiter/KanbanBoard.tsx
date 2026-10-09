@@ -106,7 +106,9 @@ export default function KanbanBoard() {
           />
         ) : (
         <StateWrapper
-          isLoading={job.isLoading || !ownJobId || apps.isLoading || results.isLoading}
+          // A job that failed to load is an error, not "still loading": without
+          // the first test the board waited for ever on its skeleton (found in B18).
+          isLoading={!job.isError && (job.isLoading || !ownJobId || apps.isLoading || results.isLoading)}
           isError={job.isError || apps.isError || results.isError}
           error={job.error ?? apps.error ?? results.error}
           data={

@@ -14,7 +14,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from "react-router-do
 import { CheckCircle2, Hourglass, Mail } from "lucide-react";
 import AuthLayout from "../features/auth/AuthLayout";
 import { OTP_LENGTH, OtpInput } from "../features/auth/OtpInput";
-import { HUMAN_CHECK_PENDING, useTurnstile } from "../features/auth/Turnstile";
+import { humanCheckMessage, useTurnstile } from "../features/auth/Turnstile";
 import { humanizeError } from "../components/ui/humanizeError";
 import { sendVerificationCode, verifyEmail, type VerifyOutcome } from "../lib/api";
 import { HOME_FOR_ROLE, useSessionStore } from "../stores/sessionStore";
@@ -75,7 +75,7 @@ export default function VerifyEmailPage() {
     setError(null);
     setNotice(null);
     if (!human.ready) {
-      setError(HUMAN_CHECK_PENDING);
+      setError(humanCheckMessage(human.status));
       return;
     }
     try {
