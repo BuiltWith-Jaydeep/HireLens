@@ -3,7 +3,9 @@
 // company (reason required, emailed to its admin): its jobs leave the board
 // and its team is logged out. Enable brings it back.
 
+import { Select } from "../../components/ui/Select";
 import { useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   Avatar,
   Badge,
@@ -15,22 +17,37 @@ import {
   PageHeader,
   SkeletonGrid,
   StateWrapper,
-  humanizeError,
 } from "../../components/ui";
 import { BuildingIcon, SearchIcon } from "../../components/ui/icons";
 import { RejectRequestModal } from "../../features/access/RejectRequestModal";
 import { useCompanies, useSetCompanyStatus } from "../../hooks/usePlatform";
 import type { CompanyListItem } from "../../lib/api";
-import { toast } from "../../stores/uiStore";
+import { useUndoable } from "../../hooks/useUndoable";
 import { COMPANY_SIZE_LABEL, COMPANY_STATUS_COLOR, COMPANY_STATUS_LABEL, type CompanyStatus } from "@shared/types";
 
 export default function SuperCompanies() {
   const companies = useCompanies();
   const setStatus = useSetCompanyStatus();
   const [q, setQ] = useState("");
-  const [status, setStatusFilter] = useState<CompanyStatus | "all">("all");
+  // The filter lives in the URL, so a KPI tile (and Back) can land on it.
+  const [params, setParams] = useSearchParams();
+  const raw = params.get("status");
+  const status: CompanyStatus | "all" = raw === "active" || raw === "pending" || raw === "disabled" ? raw : "all";
+  const setStatusFilter = (next: CompanyStatus | "all") =>
+    setParams(
+      (p) => {
+        const n = new URLSearchParams(p);
+        if (next === "all") n.delete("status");
+        else n.set("status", next);
+        return n;
+      },
+      { replace: true }
+    );
   const [disabling, setDisabling] = useState<CompanyListItem | null>(null);
   const [enabling, setEnabling] = useState<CompanyListItem | null>(null);
+  // Disable / enable is shown at once and saved after a 5 s Undo window (the
+  // "company disabled" email goes out only when it is saved).
+  const undo = useUndoable<CompanyStatus>();
 
   const rows = useMemo(() => {
     const needle = q.trim().toLowerCase();
@@ -39,16 +56,16 @@ export default function SuperCompanies() {
       .filter((c) => (needle ? `${c.name} ${c.website} ${c.industryName} ${c.adminName}`.toLowerCase().includes(needle) : true));
   }, [companies.data, q, status]);
 
-  const enable = async () => {
-    if (!enabling) return;
-    try {
-      await setStatus.mutateAsync({ companyId: enabling.id, status: "active" });
-      toast.success("Company enabled", `${enabling.name} is active again.`);
-      setEnabling(null);
-    } catch (err) {
-      const { message, action } = humanizeError(err);
-      toast.error(message, action);
-    }
+  const enable = () => {
+    const c = enabling;
+    setEnabling(null);
+    if (!c) return;
+    undo.schedule(c.id, {
+      value: "active",
+      title: `${c.name} is enabled`,
+      description: "Its team can log in again — saved in 5 seconds.",
+      commit: () => setStatus.mutateAsync({ companyId: c.id, status: "active" }),
+    });
   };
 
   return (
@@ -66,12 +83,12 @@ export default function SuperCompanies() {
             className="hl-input pl-10"
           />
         </div>
-        <select value={status} onChange={(e) => setStatusFilter(e.target.value as CompanyStatus | "all")} aria-label="Filter by status" className="hl-select sm:w-44">
+        <Select value={status} onChange={(e) => setStatusFilter(e.target.value as CompanyStatus | "all")} aria-label="Filter by status" className="hl-select sm:w-44">
           <option value="all">All statuses</option>
           <option value="active">Active</option>
           <option value="pending">Pending review</option>
           <option value="disabled">Disabled</option>
-        </select>
+        </Select>
       </Card>
 
       <StateWrapper
@@ -97,7 +114,9 @@ export default function SuperCompanies() {
       >
         {(list) => (
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {list.map((c) => (
+            {list.map((row) => {
+              const c = { ...row, status: undo.valueOf(row.id) ?? row.status };
+              return (
               <Card key={c.id} className="flex flex-col gap-3">
                 <div className="flex items-start gap-3">
                   {c.logoUrl ? (
@@ -123,19 +142,20 @@ export default function SuperCompanies() {
                 </p>
                 <div className="flex justify-end">
                   {c.status === "active" && (
-                    <Button size="sm" variant="ghost" onClick={() => setDisabling(c)}>
+                    <Button size="sm" variant="ghost" onClick={() => setDisabling(row)}>
                       Disable company
                     </Button>
                   )}
                   {c.status === "disabled" && (
-                    <Button size="sm" variant="secondary" onClick={() => setEnabling(c)}>
+                    <Button size="sm" variant="secondary" onClick={() => setEnabling(row)}>
                       Enable company
                     </Button>
                   )}
                   {c.status === "pending" && <span className="text-xs text-[var(--ink-muted)]">Review it under Requests</span>}
                 </div>
               </Card>
-            ))}
+              );
+            })}
           </div>
         )}
       </StateWrapper>
@@ -148,9 +168,14 @@ export default function SuperCompanies() {
           confirmLabel="Disable company"
           onClose={() => setDisabling(null)}
           onReject={async (reason) => {
-            await setStatus.mutateAsync({ companyId: disabling.id, status: "disabled", reason });
-            toast.success("Company disabled", `${disabling.name}'s admin was emailed your reason.`);
+            const c = disabling;
             setDisabling(null);
+            undo.schedule(c.id, {
+              value: "disabled",
+              title: `${c.name} is disabled`,
+              description: "Its admin is emailed your reason when this is saved, in 5 seconds.",
+              commit: () => setStatus.mutateAsync({ companyId: c.id, status: "disabled", reason }),
+            });
           }}
         />
       )}
@@ -158,7 +183,6 @@ export default function SuperCompanies() {
         open={Boolean(enabling)}
         onClose={() => setEnabling(null)}
         onConfirm={enable}
-        loading={setStatus.isPending}
         title={`Enable ${enabling?.name ?? ""}?`}
         description="Its team can log in again and its published jobs return to the job board."
         confirmLabel="Enable company"

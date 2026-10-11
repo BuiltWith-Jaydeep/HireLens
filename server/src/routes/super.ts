@@ -5,6 +5,8 @@
 import { Router, type Request, type Response } from "express";
 import {
   aiKeyAddSchema,
+  auditQuerySchema,
+  type AuditQuery,
   aiKeySwitchSchema,
   aiSettingsSchema,
   companyStatusSchema,
@@ -30,6 +32,7 @@ import { actorOf, requireSuperAdmin } from "../middleware/requireAuth.js";
 import { validate } from "../middleware/validate.js";
 import { aiSearchSettingsSchema, type AiSearchSettingsBody } from "@shared/validation/search.js";
 import { addAiKey, getAiUsage, removeAiKey, switchAiKey, updateAiSearchSettings, updateAiSettings } from "../services/aiUsage.js";
+import { exportAudit } from "../services/audit.js";
 import { getEmailUsage, retryEmailsNow, setEmailGroupSwitch, setMailAccountPaused } from "../services/emailUsage.js";
 import { getHealthStatus, runHealthCheckNow } from "../services/health.js";
 import { addLookup, getLookups, getTimerSettings, removeLookup, updateTimerSettings } from "../services/platformLists.js";
@@ -49,6 +52,13 @@ export const superRouter = Router();
 superRouter.use(requireSuperAdmin);
 
 const idOf = (req: Request) => (req.params as { id: string }).id;
+
+// The audit log as one file's worth of rows (the page itself shows the newest
+// 200): same filters as GET /api/audit, super-admin only, and the export itself
+// is written to the log.
+superRouter.get("/audit/export", validate({ query: auditQuerySchema }), async (req: Request, res: Response) => {
+  res.json(await exportAudit(actorOf(res), req.query as AuditQuery));
+});
 
 superRouter.get("/overview", async (_req: Request, res: Response) => {
   res.json(await getPlatformOverview());

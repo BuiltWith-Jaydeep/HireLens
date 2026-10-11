@@ -2407,6 +2407,20 @@ which was deleted once everything was fixed or recorded; each id is explained in
   before the fixes was 751 in 35 files on 2026-10-10),
   client **473 tests in 40 files** (`bun run test`, all passing).
 
+### UI polish pass (2026-10-11, after the audit fixes)
+
+An app-wide pass on how the controls look and behave. No new table, no migration, one new server route.
+
+- **No system controls** (rules.md Rule 18): `<Select>` replaces all 26 native dropdowns; `TitleTooltips` draws every `title=`; every form is `noValidate`; one custom scrollbar in `index.css` (no arrow buttons, no second bar).
+- **Number fields** (Rule 19): letters, `-`, `e`, `+` can't be typed or pasted (`lib/utils/numeric.ts`, `TextField numeric`, `NumberInput`).
+- **KPI tiles** (Rule 20): every `StatTile` with somewhere to go is a link with its filter in the URL (`?status=`, `?progress=`) or scrolls to its section; the super-admin's *Candidates* stays plain.
+- **Short Undo** (owner, 2026-10-11): `useUndoable` — shown at once, **saved after a 5 s window**, flushed when the page is left. For industries hide/offer, matching-list removal, template delete, the update-email switches and disable/enable of a company, recruiter or user. The 10 s Kanban and pipeline Undos are unchanged.
+- **Bell** rings when the unread count rises (Rule 21); **account menu** for all four roles with a read-only `/super/profile` for the super-admin.
+- **Audit log:** filters (who · kind · period · company) on `GET /api/audit`; `GET /api/super/audit/export` (super-admin only, up to 10,000 rows, writes an `audit.exported` row) and an Excel file built in the browser.
+- **Not changed, on purpose:** the super-admin gate and its robot check (Cloudflare Turnstile) — it refuses automated browsers, so the super-admin screens cannot be driven by the browser MCP; they are checked by hand.
+- **Known limitation:** closing the tab inside the 5 s window drops the change (the Kanban's Undo saves on `pagehide`; this one does not).
+- **Counts:** server 813 tests in 39 files (9 new for the audit filters and export); the 147 tests of the 8 audit / super-admin files were run and pass — not the full suite. Client 484 tests in 42 files: 483 pass in a full run, the one that failed passes alone (a load time-out, as one `JobForm` test did earlier).
+
 ---
 
 ## Phase B19 — Deployment (clean production) · M

@@ -26,6 +26,8 @@ import {
 import { CheckCircleIcon, ClockIcon, MailIcon, SendIcon, UndoIcon, WarningIcon } from "../../components/ui/icons";
 import { useEmailUsage, usePauseMailAccount, useRetryEmails, useSwitchEmailGroup } from "../../hooks/usePlatform";
 import { formatDateTime } from "../../lib/utils/format";
+import { scrollToSection } from "../../lib/utils/scroll";
+import { useUndoable } from "../../hooks/useUndoable";
 import { toast } from "../../stores/uiStore";
 import type { EmailGroup, EmailUsage } from "@shared/types";
 
@@ -66,7 +68,11 @@ function Usage({ u }: { u: EmailUsage }) {
   const flip = useSwitchEmailGroup();
   /** The group whose "switch off?" question is open. */
   const [asking, setAsking] = useState<EmailGroup | null>(null);
-  const off = GROUPS.filter((g) => !u.updates[g.group]);
+  // A switch is shown at once and saved after a 5 s Undo window (nothing is
+  // dropped or skipped until it is saved).
+  const undo = useUndoable<boolean>();
+  const isOn = (group: EmailGroup) => undo.valueOf(group) ?? u.updates[group];
+  const off = GROUPS.filter((g) => !isOn(g.group));
   const peak = Math.max(1, ...u.history.map((d) => d.sent + d.failed));
   const sending = u.accounts.filter((a) => !a.paused).length;
 
@@ -91,16 +97,15 @@ function Usage({ u }: { u: EmailUsage }) {
     }
   };
 
-  const onFlip = async (group: EmailGroup, on: boolean) => {
+  const onFlip = (group: EmailGroup, on: boolean) => {
     const title = GROUPS.find((g) => g.group === group)!.title;
-    try {
-      await flip.mutateAsync({ group, on });
-      setAsking(null);
-      toast.success(`${title} are ${on ? "on" : "off"}`, on ? "New updates are emailed again." : "Nothing in this group is emailed until you turn it back on.");
-    } catch (err) {
-      const { message, action } = humanizeError(err);
-      toast.error(message, action);
-    }
+    setAsking(null);
+    undo.schedule(group, {
+      value: on,
+      title: `${title} are ${on ? "on" : "off"}`,
+      description: `${on ? "New updates are emailed again" : "Nothing in this group is emailed until you turn it back on"} — saved in 5 seconds.`,
+      commit: () => flip.mutateAsync({ group, on }),
+    });
   };
 
   return (
@@ -119,10 +124,10 @@ function Usage({ u }: { u: EmailUsage }) {
       )}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatTile label="Sent, last 24 hours" value={u.day.sent} hint={u.day.logged ? `${u.day.logged} only recorded` : "Delivered to the mail server"} icon={<SendIcon size={20} />} tone="var(--success)" />
-        <StatTile label="Not sent" value={u.day.failed} hint="Failed or skipped" icon={<WarningIcon size={20} />} tone={u.day.failed ? "var(--warning)" : "var(--success)"} />
-        <StatTile label="Waiting for another try" value={u.day.waiting} hint={`Up to ${u.maxTries} tries within a day`} icon={<ClockIcon size={20} />} tone={u.day.waiting ? "var(--info)" : "var(--success)"} />
-        <StatTile label="Given up" value={u.day.lost} hint="Codes, and emails out of tries" icon={<WarningIcon size={20} />} tone={u.day.lost ? "var(--danger)" : "var(--success)"} />
+        <StatTile label="Sent, last 24 hours" onClick={() => scrollToSection("mail-week")} value={u.day.sent} hint={u.day.logged ? `${u.day.logged} only recorded` : "Delivered to the mail server"} icon={<SendIcon size={20} />} tone="var(--success)" />
+        <StatTile label="Not sent" onClick={() => scrollToSection("mail-notsent")} value={u.day.failed} hint="Failed or skipped" icon={<WarningIcon size={20} />} tone={u.day.failed ? "var(--warning)" : "var(--success)"} />
+        <StatTile label="Waiting for another try" onClick={() => scrollToSection("mail-notsent")} value={u.day.waiting} hint={`Up to ${u.maxTries} tries within a day`} icon={<ClockIcon size={20} />} tone={u.day.waiting ? "var(--info)" : "var(--success)"} />
+        <StatTile label="Given up" onClick={() => scrollToSection("mail-notsent")} value={u.day.lost} hint="Codes, and emails out of tries" icon={<WarningIcon size={20} />} tone={u.day.lost ? "var(--danger)" : "var(--success)"} />
       </div>
 
       <Section
@@ -132,7 +137,7 @@ function Usage({ u }: { u: EmailUsage }) {
         <Card className="p-0">
           <ul className="divide-y divide-[var(--glass-border-soft)]">
             {GROUPS.map((g) => {
-              const on = u.updates[g.group];
+              const on = isOn(g.group);
               return (
                 <li key={g.group} className="flex flex-wrap items-center gap-3 px-4 py-3">
                   <label htmlFor={`updates-${g.group}`} className="min-w-0 flex-1 cursor-pointer">
@@ -152,7 +157,7 @@ function Usage({ u }: { u: EmailUsage }) {
                     disabled={flip.isPending}
                     aria-labelledby={`updates-${g.group}-label`}
                     aria-describedby={`updates-${g.group}-hint`}
-                    onChange={(next) => (next ? void onFlip(g.group, true) : setAsking(g.group))}
+                    onChange={(next) => (next ? onFlip(g.group, true) : setAsking(g.group))}
                   />
                 </li>
               );
@@ -164,7 +169,7 @@ function Usage({ u }: { u: EmailUsage }) {
       <ConfirmModal
         open={asking !== null}
         onClose={() => setAsking(null)}
-        onConfirm={() => asking && void onFlip(asking, false)}
+        onConfirm={() => asking && onFlip(asking, false)}
         title={`Switch ${asking === "company" ? "company" : "candidate"} updates off?`}
         description={
           asking === "company"
@@ -173,7 +178,6 @@ function Usage({ u }: { u: EmailUsage }) {
         }
         confirmLabel="Switch off"
         destructive
-        loading={flip.isPending}
       >
         <p className="text-sm text-[var(--ink-2)]">
           Emails skipped while it is off are never sent later, and the ones waiting to go out now are dropped. Everyone still sees the update in the app. Codes and account emails are not
@@ -212,7 +216,7 @@ function Usage({ u }: { u: EmailUsage }) {
         )}
       </Section>
 
-      <Section title="Last 7 days" description="Emails sent per day; the darker cap is what failed.">
+      <Section id="mail-week" title="Last 7 days" description="Emails sent per day; the darker cap is what failed.">
         <Card>
           <ul className="flex h-40 items-end gap-2" aria-label="Emails per day">
             {u.history.map((d) => (
@@ -252,6 +256,7 @@ function Usage({ u }: { u: EmailUsage }) {
       )}
 
       <Section
+        id="mail-notsent"
         title="Emails that were not sent"
         description={`The newest of the last 7 days. A failed email is tried again by itself — with the next email that goes out and once a day — up to ${u.maxTries} times within 24 hours. A code is never sent again: it expires in minutes.`}
         action={

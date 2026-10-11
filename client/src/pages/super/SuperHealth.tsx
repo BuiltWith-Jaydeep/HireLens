@@ -9,6 +9,7 @@ import { Badge, Button, Card, EmptyState, PageHeader, Section, SkeletonTiles, St
 import { ActivityIcon, MailIcon, SparklesIcon, WarningIcon } from "../../components/ui/icons";
 import { useHealth, useRunHealthCheck } from "../../hooks/usePlatform";
 import { formatDateTime } from "../../lib/utils/format";
+import { scrollToSection } from "../../lib/utils/scroll";
 import { toast } from "../../stores/uiStore";
 import type { HealthReport, HealthStatus } from "@shared/types";
 
@@ -90,9 +91,9 @@ function Result({ s, report }: { s: HealthStatus; report: HealthReport }) {
       )}
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <StatTile label="Gemini keys working" value={`${working(gemini)} / ${gemini.length}`} icon={<SparklesIcon size={20} />} tone={tone(gemini, report.shortage.ai)} />
-        <StatTile label="Groq keys working" value={`${working(groq)} / ${groq.length}`} hint="The backup" icon={<SparklesIcon size={20} />} tone={tone(groq)} />
-        <StatTile label="Mail accounts working" value={`${working(accounts)} / ${accounts.length}`} icon={<MailIcon size={20} />} tone={tone(accounts, report.shortage.mail)} />
+        <StatTile label="Gemini keys working" onClick={() => scrollToSection("health-ai")} value={`${working(gemini)} / ${gemini.length}`} icon={<SparklesIcon size={20} />} tone={tone(gemini, report.shortage.ai)} />
+        <StatTile label="Groq keys working" onClick={() => scrollToSection("health-ai")} value={`${working(groq)} / ${groq.length}`} hint="The backup" icon={<SparklesIcon size={20} />} tone={tone(groq)} />
+        <StatTile label="Mail accounts working" onClick={() => scrollToSection("health-mail")} value={`${working(accounts)} / ${accounts.length}`} icon={<MailIcon size={20} />} tone={tone(accounts, report.shortage.mail)} />
       </div>
 
       <p className="text-sm text-[var(--ink-muted)]">
@@ -101,6 +102,7 @@ function Result({ s, report }: { s: HealthStatus; report: HealthReport }) {
       </p>
 
       <Section
+        id="health-ai"
         title="AI keys"
         description="Working: it answered. Used up: its quota is spent and comes back by itself. Broken: the provider refused it — replace it on the AI usage page."
       >
@@ -129,7 +131,7 @@ function Result({ s, report }: { s: HealthStatus; report: HealthReport }) {
         )}
       </Section>
 
-      <Section title="Mail accounts" description="Each account is logged in to; no email is sent by the check.">
+      <Section id="health-mail" title="Mail accounts" description="Each account is logged in to; no email is sent by the check.">
         {report.mail.length === 0 ? (
           <EmptyState icon={<MailIcon size={24} />} title="No sending account" description="Set SMTP_USER and SMTP_PASS in the server's environment." />
         ) : (

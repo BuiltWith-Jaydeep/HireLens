@@ -8,10 +8,11 @@
 // the recruiter's management page. Pending recruiter signups are approved
 // under Recruiters → Access requests.
 
+import { Select } from "../../components/ui/Select";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useRecruiters, useSetUserStatus, useUsers } from "../../hooks/useUsers";
-import { toast } from "../../stores/uiStore";
+import { useUndoable } from "../../hooks/useUndoable";
 import {
   Avatar,
   Badge,
@@ -24,7 +25,6 @@ import {
   PageHeader,
   SkeletonRows,
   StateWrapper,
-  humanizeError,
   type Column,
 } from "../../components/ui";
 import { SearchIcon, UserPlusIcon, UsersIcon } from "../../components/ui/icons";
@@ -81,30 +81,30 @@ export default function UserManagement() {
       .filter((u) => (q ? `${u.name} ${u.email}`.toLowerCase().includes(q) : true));
   }, [users.data, search, roleFilter, statusFilter]);
 
-  const onToggle = async () => {
+  // Disable / enable is shown at once and saved after a 5 s Undo window.
+  const undo = useUndoable<UserStatus>();
+  const onToggle = () => {
     if (!toggling) return;
-    const enable = toggling.status === "disabled";
-    try {
-      await setStatus.mutateAsync({
-        id: toggling.id,
-        status: enable ? "active" : "disabled",
-        reassignToId: needsReassign ? target : undefined,
-      });
-      const receiver = recruiters.data?.find((r) => r.id === target);
-      toast.success(
-        enable ? "Account enabled" : "Account disabled",
-        enable
-          ? `${toggling.name} can log in again.`
-          : needsReassign && receiver
-            ? `${toggling.name} can no longer log in. Their active jobs were moved to ${receiver.name}.`
-            : `${toggling.name} can no longer log in.`
-      );
-      closeToggle();
-    } catch (err) {
-      const { message, action } = humanizeError(err);
-      toast.error(message, action);
-    }
+    const person = toggling;
+    const enable = person.status === "disabled";
+    const next: UserStatus = enable ? "active" : "disabled";
+    const reassignToId = needsReassign ? target : undefined;
+    const receiver = recruiters.data?.find((r) => r.id === target);
+    closeToggle();
+    undo.schedule(person.id, {
+      value: next,
+      title: enable ? `${person.name} is enabled` : `${person.name} is disabled`,
+      description: enable
+        ? "They can log in again — saved in 5 seconds."
+        : reassignToId && receiver
+          ? `They can no longer log in, and their active jobs move to ${receiver.name} — saved in 5 seconds.`
+          : "They can no longer log in — saved in 5 seconds.",
+      commit: () => setStatus.mutateAsync({ id: person.id, status: next, reassignToId }),
+    });
   };
+
+  // What the screen shows while a change waits out its Undo window.
+  const view = filtered.map((u) => ({ ...u, status: undo.valueOf(u.id) ?? u.status }));
 
   const columns: Column<User>[] = [
     {
@@ -215,7 +215,7 @@ export default function UserManagement() {
             className="hl-input pl-10"
           />
         </div>
-        <select
+        <Select
           value={roleFilter}
           onChange={(e) => setRoleFilter(e.target.value as Role | "all")}
           aria-label="Filter by role"
@@ -225,8 +225,8 @@ export default function UserManagement() {
           <option value="candidate">Candidates</option>
           <option value="recruiter">Recruiters</option>
           <option value="admin">Company admin</option>
-        </select>
-        <select
+        </Select>
+        <Select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value as UserStatus | "all")}
           aria-label="Filter by status"
@@ -237,14 +237,14 @@ export default function UserManagement() {
           <option value="invited">Invited</option>
           <option value="pending">Pending approval</option>
           <option value="disabled">Disabled</option>
-        </select>
+        </Select>
       </Card>
 
       <StateWrapper
         isLoading={users.isLoading}
         isError={users.isError}
         error={users.error}
-        data={filtered}
+        data={view}
         onRetry={() => users.refetch()}
         loading={<SkeletonRows count={6} />}
         empty={
@@ -319,7 +319,6 @@ export default function UserManagement() {
         }
         confirmLabel={toggling?.status === "disabled" ? "Enable" : needsReassign ? "Reassign & disable" : "Disable"}
         destructive={toggling?.status !== "disabled"}
-        loading={setStatus.isPending}
         // A recruiter's job counts must be known before we can say whether
         // their jobs need a new owner.
         confirmDisabled={

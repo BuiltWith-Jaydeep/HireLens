@@ -10,6 +10,8 @@
 // What the recruiter types about the company is only used to FIND it and is
 // shown to the admin — the company's own profile (the admin's) never changes.
 
+import { pick } from "../../lib/utils/pick";
+import { Select } from "../../components/ui/Select";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -42,8 +44,7 @@ import {
   inputCls,
   jumpToFirstError,
   labelCls,
-  selectCls,
-} from "./signup/SignupKit";
+  selectCls } from "./signup/SignupKit";
 import { industryOptions } from "./signup/signupHelpers";
 
 const step1Schema = z.object({
@@ -181,7 +182,7 @@ export default function RecruiterSignupForm() {
           </div>
         }
       >
-        <form onSubmit={step1Form.handleSubmit(() => setStep(2), jumpToFirstError)} className="space-y-4">
+        <form noValidate onSubmit={step1Form.handleSubmit(() => setStep(2), jumpToFirstError)} className="space-y-4">
           <label className={labelCls}>
             <span>Full Name</span>
             <input {...step1Form.register("fullName")} autoComplete="name" className={inputCls} />
@@ -239,7 +240,7 @@ export default function RecruiterSignupForm() {
 
       {/* Card 2: Company */}
       <SignupCard active={step === 2} title="Step 2: Your Company & Role">
-        <form onSubmit={step2Form.handleSubmit(() => setStep(3), jumpToFirstError)} className="space-y-4">
+        <form noValidate onSubmit={step2Form.handleSubmit(() => setStep(3), jumpToFirstError)} className="space-y-4">
           <p className="text-[11px] leading-relaxed text-slate-400">
             Tell us which company you recruit for. We use this to find your company on HireLens — its profile is managed by
             your company's admin.
@@ -252,28 +253,28 @@ export default function RecruiterSignupForm() {
           <div className="grid gap-3 sm:grid-cols-2">
             <label className={labelCls}>
               <span>Company Size</span>
-              <select {...step2Form.register("companySize")} className={selectCls}>
+              <Select tone="dark" {...pick(step2Form, "companySize")} className={selectCls}>
                 {COMPANY_SIZES.map((s) => (
                   <option key={s} value={s} className="bg-slate-900 text-white">
                     {COMPANY_SIZE_LABEL[s]}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label className={labelCls}>
               <span>Your Designation</span>
-              <select {...step2Form.register("designation")} className={selectCls}>
+              <Select tone="dark" {...pick(step2Form, "designation")} className={selectCls}>
                 {RECRUITER_DESIGNATIONS.map((d) => (
                   <option key={d} value={d} className="bg-slate-900 text-white">
                     {d}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
           </div>
           <label className={labelCls}>
             <span>Company Industry</span>
-            <select {...step2Form.register("industryId")} className={selectCls} disabled={options.isLoading}>
+            <Select tone="dark" {...pick(step2Form, "industryId")} className={selectCls} disabled={options.isLoading}>
               <option value="" className="bg-slate-900 text-white">
                 {options.isLoading ? "Loading industries…" : options.isError ? "Couldn't load — pick Other" : "Choose an industry"}
               </option>
@@ -282,7 +283,7 @@ export default function RecruiterSignupForm() {
                   {o.label}
                 </option>
               ))}
-            </select>
+            </Select>
             <FieldError message={e2.industryId?.message} />
           </label>
           {industryId === OTHER_INDUSTRY_ID && (
@@ -306,7 +307,7 @@ export default function RecruiterSignupForm() {
 
       {/* Card 3: Web presence */}
       <SignupCard active={step === 3} title="Step 3: Web Presence">
-        <form onSubmit={step3Form.handleSubmit(onFinalSubmit, jumpToFirstError)} className="space-y-4">
+        <form noValidate onSubmit={step3Form.handleSubmit(onFinalSubmit, jumpToFirstError)} className="space-y-4">
           <label className={labelCls}>
             <span>Company Website</span>
             <div className="relative">

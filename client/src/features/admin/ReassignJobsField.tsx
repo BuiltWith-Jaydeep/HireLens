@@ -1,6 +1,7 @@
 // "Move their jobs to…" — shared by Delete recruiter and Disable recruiter, so
 // a recruiter's jobs are never left without an owner who can work them.
 
+import { Select } from "../../components/ui/Select";
 import type { RecruiterSummary } from "../../lib/api";
 import { reassignReceivers } from "../../lib/api";
 
@@ -29,7 +30,7 @@ export function ReassignJobsField({ recruiter, others, value, onChange, what }: 
   return (
     <label className="flex flex-col gap-1.5">
       <span className="text-xs font-medium text-[var(--ink)]">Move their {what} to</span>
-      <select className="hl-select" value={value} onChange={(e) => onChange(e.target.value)}>
+      <Select className="hl-select" value={value} onChange={(e) => onChange(e.target.value)}>
         <option value="" disabled>
           Choose a recruiter…
         </option>
@@ -39,7 +40,7 @@ export function ReassignJobsField({ recruiter, others, value, onChange, what }: 
             {r.jobCounts.published === 1 ? "" : "s"}
           </option>
         ))}
-      </select>
+      </Select>
     </label>
   );
 }

@@ -8,6 +8,7 @@ import { resetDb } from "./fake-server/store";
 import { setFakeGatePassphrase } from "./fake-server/auth";
 import { setFakeSession } from "./fake-server/session";
 import { server } from "./msw/server";
+import { useUiStore } from "../stores/uiStore";
 
 // The command palette's list (cmdk) observes its size and scrolls the chosen
 // row into view — jsdom implements neither.
@@ -30,6 +31,9 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  // Toasts live in a store, not in the rendered tree: a test must not inherit
+  // the previous test's (an Undo toast of its own would be clicked by mistake).
+  useUiStore.setState({ toasts: [] });
   server.resetHandlers();
 });
 

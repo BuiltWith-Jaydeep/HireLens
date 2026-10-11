@@ -2,6 +2,8 @@
 // exam name, maximum marks, pass mark, who can receive results, and the
 // editable category bands. Every value belongs to THIS stage only.
 
+import { NumberInput } from "../../components/ui/NumberInput";
+import { Select } from "../../components/ui/Select";
 import { useId } from "react";
 import { PlusIcon, TrashIcon } from "../../components/ui/icons";
 import { useLatest } from "../../hooks/useLatest";
@@ -21,9 +23,6 @@ interface ExamStageConfigProps {
   value: ExamConfig;
   onChange: (next: ExamConfig) => void;
 }
-
-/** "" → null, otherwise a number (NaN is kept so validation can flag it). */
-const optionalNumber = (raw: string): number | null => (raw.trim() === "" ? null : Number(raw));
 
 export function ExamStageConfig({ stageName, value, onChange }: ExamStageConfigProps) {
   const id = useId();
@@ -63,7 +62,7 @@ export function ExamStageConfig({ stageName, value, onChange }: ExamStageConfigP
         </label>
         <label className="flex flex-col gap-1 text-xs font-medium text-[var(--ink-2)]" htmlFor={`${id}-elig`}>
           Who can receive results
-          <select
+          <Select
             id={`${id}-elig`}
             className="hl-select min-h-9 py-1.5 text-sm"
             value={value.eligibility}
@@ -74,33 +73,26 @@ export function ExamStageConfig({ stageName, value, onChange }: ExamStageConfigP
                 {EXAM_ELIGIBILITY_LABEL[k]}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <label className="flex flex-col gap-1 text-xs font-medium text-[var(--ink-2)]" htmlFor={`${id}-max`}>
           Maximum marks (optional)
-          <input
+          <NumberInput
             id={`${id}-max`}
-            type="number"
-            min={1}
-            inputMode="decimal"
             className="hl-input min-h-9 py-1.5 text-sm"
             placeholder="Used when the file has no Total column"
-            value={value.maxMarks ?? ""}
-            onChange={(e) => set({ maxMarks: optionalNumber(e.target.value) })}
+            value={value.maxMarks}
+            onValueChange={(n) => set({ maxMarks: n })}
           />
         </label>
         <label className="flex flex-col gap-1 text-xs font-medium text-[var(--ink-2)]" htmlFor={`${id}-pass`}>
           Pass mark % (optional)
-          <input
+          <NumberInput
             id={`${id}-pass`}
-            type="number"
-            min={0}
-            max={100}
-            inputMode="decimal"
             className="hl-input min-h-9 py-1.5 text-sm"
             placeholder="Empty = use the file's Result column"
-            value={value.passPercent ?? ""}
-            onChange={(e) => set({ passPercent: optionalNumber(e.target.value) })}
+            value={value.passPercent}
+            onValueChange={(n) => set({ passPercent: n })}
           />
         </label>
       </div>
@@ -126,18 +118,13 @@ export function ExamStageConfig({ stageName, value, onChange }: ExamStageConfigP
               <label className="sr-only" htmlFor={`${id}-${c.id}-m`}>
                 Minimum percent for {c.name || "this category"}
               </label>
-              <input
+              <NumberInput
                 id={`${id}-${c.id}-m`}
-                type="number"
-                min={0}
-                max={100}
                 className="hl-input min-h-8 w-20 py-1 text-sm"
-                value={Number.isFinite(c.minPercent) ? c.minPercent : ""}
-                onChange={(e) =>
+                value={c.minPercent}
+                onValueChange={(n) =>
                   set({
-                    categories: value.categories.map((x) =>
-                      x.id === c.id ? { ...x, minPercent: e.target.value === "" ? Number.NaN : Number(e.target.value) } : x
-                    ),
+                    categories: value.categories.map((x) => (x.id === c.id ? { ...x, minPercent: n ?? Number.NaN } : x)),
                   })
                 }
               />

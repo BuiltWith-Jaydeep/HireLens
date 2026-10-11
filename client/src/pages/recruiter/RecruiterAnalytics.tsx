@@ -6,6 +6,7 @@
 // (Applied / In progress / Selected / Rejected / Withdrawn / Offer declined); the "One job"
 // section shows a single job's real stages. Each chart owns its empty state.
 
+import { Select } from "../../components/ui/Select";
 import { useState } from "react";
 import { useJobPipelineAnalytics, useRecruiterAnalytics } from "../../hooks/useAnalytics";
 import { useRecruiterJobs } from "../../hooks/useJobs";
@@ -76,11 +77,12 @@ export default function RecruiterAnalytics() {
         {(a) => (
           <>
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              <StatTile label="Open jobs" value={a.openJobs} hint="Published or waiting to be closed" icon={<BriefcaseIcon size={20} />} />
+              <StatTile label="Open jobs" value={a.openJobs} hint="Published or waiting to be closed" icon={<BriefcaseIcon size={20} />} to="/recruiter/jobs?status=open" />
               <StatTile
                 label="Total applications"
                 value={a.totalApplications}
                 icon={<UsersIcon size={20} />}
+                to="/recruiter/jobs"
               />
               <StatTile
                 label="In progress"
@@ -88,6 +90,7 @@ export default function RecruiterAnalytics() {
                 hint="Between Applied and the final stage"
                 icon={<ClockIcon size={20} />}
                 tone="var(--stage-interview)"
+                to="/recruiter/jobs?progress=in-progress"
               />
               <StatTile
                 label="Confirmed"
@@ -95,6 +98,7 @@ export default function RecruiterAnalytics() {
                 hint="In a job's final stage"
                 icon={<UsersIcon size={20} />}
                 tone="var(--stage-hired)"
+                to="/recruiter/jobs?progress=final"
               />
             </div>
 
@@ -164,7 +168,7 @@ function JobPipelineSection({ recruiterId }: { recruiterId: string }) {
       description="The real stages of a single job — counts and average days in each."
       action={
         jobs.data && jobs.data.length > 0 ? (
-          <select
+          <Select
             className="hl-select min-h-9 py-1.5 text-sm sm:w-64"
             value={jobId}
             onChange={(e) => setPicked(e.target.value)}
@@ -175,7 +179,7 @@ function JobPipelineSection({ recruiterId }: { recruiterId: string }) {
                 {j.title}
               </option>
             ))}
-          </select>
+          </Select>
         ) : undefined
       }
     >

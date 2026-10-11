@@ -9,6 +9,8 @@
 // A website that already has a company on HireLens is refused (one admin per
 // company) — the person is pointed to the recruiter signup instead.
 
+import { pick } from "../../lib/utils/pick";
+import { Select } from "../../components/ui/Select";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -41,8 +43,7 @@ import {
   inputCls,
   jumpToFirstError,
   labelCls,
-  selectCls,
-} from "./signup/SignupKit";
+  selectCls } from "./signup/SignupKit";
 import { industryOptions } from "./signup/signupHelpers";
 
 const THIS_YEAR = new Date().getFullYear();
@@ -221,7 +222,7 @@ export default function CompanySignupForm() {
           </div>
         }
       >
-        <form onSubmit={step1Form.handleSubmit(() => setStep(2), jumpToFirstError)} className="space-y-4">
+        <form noValidate onSubmit={step1Form.handleSubmit(() => setStep(2), jumpToFirstError)} className="space-y-4">
           <p className="text-[11px] leading-relaxed text-slate-400">
             For the company's CEO, owner or founder. You'll be its one admin on HireLens.
           </p>
@@ -255,13 +256,13 @@ export default function CompanySignupForm() {
             </label>
             <label className={labelCls}>
               <span>Designation</span>
-              <select {...step1Form.register("designation")} className={selectCls}>
+              <Select tone="dark" {...pick(step1Form, "designation")} className={selectCls}>
                 {ADMIN_DESIGNATIONS.map((d) => (
                   <option key={d} value={d} className="bg-slate-900 text-white">
                     {d}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
           </div>
           <div className="space-y-2">
@@ -300,7 +301,7 @@ export default function CompanySignupForm() {
 
       {/* Card 2: Company */}
       <SignupCard active={step === 2} title="Step 2: Your Company">
-        <form onSubmit={step2Form.handleSubmit(() => setStep(3), jumpToFirstError)} className="space-y-4">
+        <form noValidate onSubmit={step2Form.handleSubmit(() => setStep(3), jumpToFirstError)} className="space-y-4">
           <div className={labelCls}>
             <span>Company Logo (optional)</span>
             <div className="flex items-center gap-4 bg-slate-950/40 p-2.5 rounded-2xl border border-white/5 w-full">
@@ -330,7 +331,7 @@ export default function CompanySignupForm() {
           </label>
           <label className={labelCls}>
             <span>Industry</span>
-            <select {...step2Form.register("industryId")} className={selectCls} disabled={options.isLoading}>
+            <Select tone="dark" {...pick(step2Form, "industryId")} className={selectCls} disabled={options.isLoading}>
               <option value="" className="bg-slate-900 text-white">
                 {options.isLoading ? "Loading industries…" : options.isError ? "Couldn't load — pick Other" : "Choose an industry"}
               </option>
@@ -339,7 +340,7 @@ export default function CompanySignupForm() {
                   {o.label}
                 </option>
               ))}
-            </select>
+            </Select>
             <FieldError message={e2.industryId?.message} />
           </label>
           {industryId === OTHER_INDUSTRY_ID && (
@@ -352,17 +353,23 @@ export default function CompanySignupForm() {
           <div className="grid gap-3 sm:grid-cols-2">
             <label className={labelCls}>
               <span>Company Size</span>
-              <select {...step2Form.register("companySize")} className={selectCls}>
+              <Select tone="dark" {...pick(step2Form, "companySize")} className={selectCls}>
                 {COMPANY_SIZES.map((s) => (
                   <option key={s} value={s} className="bg-slate-900 text-white">
                     {COMPANY_SIZE_LABEL[s]}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label className={labelCls}>
               <span>Founded (optional)</span>
-              <input {...step2Form.register("foundedYear")} inputMode="numeric" placeholder="e.g. 2019" className={inputCls} />
+              <input
+                value={step2Form.watch("foundedYear") ?? ""}
+                onChange={(e) => step2Form.setValue("foundedYear", e.target.value.replace(/\D/g, "").slice(0, 4), { shouldValidate: true, shouldDirty: true })}
+                inputMode="numeric"
+                placeholder="e.g. 2019"
+                className={inputCls}
+              />
               <FieldError message={e2.foundedYear?.message} />
             </label>
           </div>
@@ -380,7 +387,7 @@ export default function CompanySignupForm() {
 
       {/* Card 3: Web presence */}
       <SignupCard active={step === 3} title="Step 3: Web Presence">
-        <form onSubmit={step3Form.handleSubmit(onFinalSubmit, jumpToFirstError)} className="space-y-4">
+        <form noValidate onSubmit={step3Form.handleSubmit(onFinalSubmit, jumpToFirstError)} className="space-y-4">
           <label className={labelCls}>
             <span>Company Website</span>
             <div className="relative">

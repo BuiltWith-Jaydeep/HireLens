@@ -7,6 +7,7 @@ import { useState } from "react";
 import { Badge, Button, Card, EmptyState, Modal, PageHeader, SkeletonRows, StateWrapper, TextField, humanizeError } from "../../components/ui";
 import { PlusIcon, TagIcon } from "../../components/ui/icons";
 import { useAddIndustry, useAllIndustries, useUpdateIndustry } from "../../hooks/usePlatform";
+import { useUndoable } from "../../hooks/useUndoable";
 import { toast } from "../../stores/uiStore";
 import type { Industry } from "@shared/types";
 
@@ -28,21 +29,28 @@ export default function SuperIndustries() {
     }
   };
 
-  const toggle = async (i: Industry) => {
-    try {
-      await update.mutateAsync({ industryId: i.id, input: { active: !i.active } });
-      toast.success(i.active ? "Hidden from signup" : "Offered again", `"${i.name}"`);
-    } catch (err) {
-      const { message, action } = humanizeError(err);
-      toast.error(message, action);
+  // Hide / Offer again is shown at once and saved after a 5 s Undo window.
+  const undo = useUndoable<boolean>();
+  const toggle = (i: Industry) => {
+    // A second click while it waits is the same as Undo.
+    if (undo.isWaiting(i.id)) {
+      undo.cancel(i.id);
+      return;
     }
+    const next = !i.active;
+    undo.schedule(i.id, {
+      value: next,
+      title: next ? "Offered at signup again" : "Hidden from signup",
+      description: `"${i.name}" — saved in 5 seconds.`,
+      commit: () => update.mutateAsync({ industryId: i.id, input: { active: next } }),
+    });
   };
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title="Industries" description="The industry list offered when a company or recruiter signs up. Companies can also type their own with Other." />
       <Card>
-        <form
+        <form noValidate
           className="flex flex-col gap-3 sm:flex-row sm:items-end"
           onSubmit={(e) => {
             e.preventDefault();
@@ -69,7 +77,9 @@ export default function SuperIndustries() {
         {(rows) => (
           <Card className="p-0">
             <ul className="divide-y divide-[var(--glass-border-soft)]">
-              {rows.map((i) => (
+              {rows.map((row) => {
+                const i = { ...row, active: undo.valueOf(row.id) ?? row.active };
+                return (
                 <li key={i.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
                   <span className="flex-1 text-sm text-[var(--ink)]">{i.name}</span>
                   <Badge size="sm" color={i.active ? "var(--success)" : "var(--ink-muted)"}>
@@ -78,11 +88,12 @@ export default function SuperIndustries() {
                   <Button size="sm" variant="ghost" onClick={() => setRenaming(i)}>
                     Rename
                   </Button>
-                  <Button size="sm" variant="secondary" onClick={() => void toggle(i)} disabled={update.isPending}>
+                  <Button size="sm" variant="secondary" onClick={() => toggle(row)}>
                     {i.active ? "Hide" : "Offer again"}
                   </Button>
                 </li>
-              ))}
+                );
+              })}
             </ul>
           </Card>
         )}

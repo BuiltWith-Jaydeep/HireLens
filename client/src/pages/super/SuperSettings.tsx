@@ -112,7 +112,7 @@ function TimersForm({ saved }: { saved: TimerSettings }) {
                     inputs.current[key] = el;
                   }}
                   label={`${label} (${unit})`}
-                  inputMode="numeric"
+                  numeric="int"
                   value={typed[key]}
                   maxLength={6}
                   hint={`${min} to ${max.toLocaleString("en-IN")} ${unit}`}

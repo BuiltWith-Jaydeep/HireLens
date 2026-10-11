@@ -148,8 +148,43 @@ export type TemplateBody = z.infer<typeof templateSchema>;
 /** The audit pages show the newest rows only. */
 export const AUDIT_PAGE = 200;
 
-/** GET /api/audit?q= */
-export const auditQuerySchema = z.object({ q: line(100, "Type what to search for.").optional() });
+/** The Excel export holds every matching row, up to this many. */
+export const AUDIT_EXPORT_MAX = 10_000;
+
+/** Who did it — the five kinds of actor a row can name. */
+export const AUDIT_ACTOR_ROLES = ["candidate", "recruiter", "admin", "superadmin", "system"] as const;
+
+/** What kind of action: a filter over the action codes' prefixes (company.*,
+ *  user.* …). The labels are what the screens show. */
+export const AUDIT_KINDS = [
+  { id: "companies", label: "Companies", prefixes: ["company."] },
+  { id: "people", label: "Recruiters and accounts", prefixes: ["recruiter.", "user.", "jobs."] },
+  { id: "hiring", label: "Jobs and exams", prefixes: ["job.", "exam."] },
+  { id: "requests", label: "Requests and expiries", prefixes: ["request."] },
+  { id: "platform", label: "Platform settings", prefixes: ["industry.", "template.", "settings.", "lookup.", "aikey.", "email.", "audit."] },
+  { id: "signins", label: "Super-admin sign-ins", prefixes: ["superadmin."] },
+] as const;
+export type AuditKindId = (typeof AUDIT_KINDS)[number]["id"];
+
+/** How far back, counted from now. */
+export const AUDIT_PERIODS = [
+  { id: "day", label: "Last 24 hours", hours: 24 },
+  { id: "week", label: "Last 7 days", hours: 24 * 7 },
+  { id: "month", label: "Last 30 days", hours: 24 * 30 },
+] as const;
+export type AuditPeriodId = (typeof AUDIT_PERIODS)[number]["id"];
+
+/** GET /api/audit and GET /api/super/audit/export — the same filters. A company
+ *  admin's rows are always their own company's; `companyId` narrows the
+ *  super-admin's view only. */
+export const auditQuerySchema = z.object({
+  q: line(100, "Type what to search for.").optional(),
+  role: z.enum(AUDIT_ACTOR_ROLES, { error: "Pick who did it from the list." }).optional(),
+  kind: z.enum(AUDIT_KINDS.map((k) => k.id) as [AuditKindId, ...AuditKindId[]], { error: "Pick the kind of action from the list." }).optional(),
+  period: z.enum(AUDIT_PERIODS.map((p) => p.id) as [AuditPeriodId, ...AuditPeriodId[]], { error: "Pick the period from the list." }).optional(),
+  companyId: line(60, "Pick the company from the list.").optional(),
+});
+export type AuditQuery = z.infer<typeof auditQuerySchema>;
 
 // ---------------------------------------------------------- notifications ---
 

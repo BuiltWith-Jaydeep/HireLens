@@ -3,6 +3,7 @@
 // and the super-admin screens. Pages call these, never the
 // adapters. The actor is always the signed-in user (backend: the cookie).
 
+import type { AuditQuery } from "@shared/validation/platform";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   addIndustry,
@@ -163,11 +164,11 @@ export function useDeleteTemplate() {
 
 // ------------------------------------------------------------- audit log ---
 
-export function useAuditLog(q: string) {
+export function useAuditLog(filters: AuditQuery) {
   const userId = useActorId();
   return useQuery({
-    queryKey: [...qk.audit(), q],
-    queryFn: () => getAuditLog(q),
+    queryKey: [...qk.audit(), filters],
+    queryFn: () => getAuditLog(filters),
     enabled: Boolean(userId),
     placeholderData: (prev) => prev,
   });

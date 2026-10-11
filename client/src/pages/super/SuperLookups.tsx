@@ -10,6 +10,7 @@ import { useState } from "react";
 import { Button, Card, ConfirmModal, EmptyState, PageHeader, SkeletonRows, StateWrapper, TextField, humanizeError } from "../../components/ui";
 import { ListChecksIcon, PlusIcon, XIcon } from "../../components/ui/icons";
 import { useAddLookup, useLookups, useRemoveLookup } from "../../hooks/usePlatform";
+import { useUndoable } from "../../hooks/useUndoable";
 import { toast } from "../../stores/uiStore";
 import type { LookupList } from "@shared/types";
 
@@ -77,6 +78,9 @@ function ListCard({ spec, values }: { spec: (typeof LISTS)[number]; values: stri
   const [value, setValue] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
+  // A removal is shown at once and saved after a 5 s Undo window.
+  const undo = useUndoable();
+  const shown = values.filter((v) => !undo.isWaiting(`${spec.list}:${v}`));
 
   const onAdd = async () => {
     if (!value.trim()) {
@@ -95,23 +99,25 @@ function ListCard({ spec, values }: { spec: (typeof LISTS)[number]; values: stri
     }
   };
 
-  const onRemove = async () => {
-    if (!removing) return;
-    try {
-      const done = await remove.mutateAsync({ list: spec.list, value: removing });
-      toast.success("Removed", done.companiesUpdated ? companies(done.companiesUpdated) : `“${removing}” is no longer in the list.`);
-    } catch (err) {
-      const { message, action } = humanizeError(err);
-      toast.error(message, action);
-    } finally {
-      setRemoving(null);
-    }
+  const onRemove = () => {
+    const v = removing;
+    setRemoving(null);
+    if (!v) return;
+    undo.schedule(`${spec.list}:${v}`, {
+      value: true,
+      title: `Removed “${v}”`,
+      description: "Saved in 5 seconds.",
+      commit: async () => {
+        const done = await remove.mutateAsync({ list: spec.list, value: v });
+        toast.success("Removed", done.companiesUpdated ? companies(done.companiesUpdated) : `“${v}” is no longer in the list.`);
+      },
+    });
   };
 
   return (
     <Card>
       <h2 className="text-base font-semibold text-[var(--ink)]">
-        {spec.title} <span className="font-normal text-[var(--ink-muted)]">· {values.length}</span>
+        {spec.title} <span className="font-normal text-[var(--ink-muted)]">· {shown.length}</span>
       </h2>
       <p className="mt-1 text-sm text-[var(--ink-2)]">{spec.what}</p>
       <form
@@ -141,11 +147,11 @@ function ListCard({ spec, values }: { spec: (typeof LISTS)[number]; values: stri
           </Button>
         </div>
       </form>
-      {values.length === 0 ? (
+      {shown.length === 0 ? (
         <p className="mt-4 text-sm text-[var(--ink-muted)]">Nothing in this list yet. Add the first value above.</p>
       ) : (
         <ul className="mt-4 flex flex-wrap gap-2" aria-label={spec.title}>
-          {values.map((v) => (
+          {shown.map((v) => (
             <li
               key={v}
               className="flex items-center rounded-full border border-[var(--glass-border-soft)] bg-white/50 pl-3 text-sm text-[var(--ink)]"
@@ -176,7 +182,6 @@ function ListCard({ spec, values }: { spec: (typeof LISTS)[number]; values: stri
         }
         confirmLabel="Remove"
         destructive
-        loading={remove.isPending}
       />
     </Card>
   );

@@ -10,6 +10,9 @@ export {
 } from "./Badge";
 export { CapacityMeter } from "./CapacityMeter";
 export { TextField, TextAreaField, SelectField, FieldShell } from "./Field";
+export { Select } from "./Select";
+export { NumberInput } from "./NumberInput";
+export type { SelectChange, SelectProps } from "./Select";
 export {
   Skeleton,
   SkeletonText,

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { choose, optionsOf } from "../../test/select";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import JobForm from "./JobForm";
@@ -78,9 +79,9 @@ describe("Edit a job — removing a stage that holds candidates", () => {
     const go = within(dialog).getByRole("button", { name: /Move candidates & save/ });
     expect(go).toBeDisabled();
     // Only open stages are offered (never the final stage).
-    const options = within(within(dialog).getByRole("combobox")).getAllByRole("option").map((o) => o.textContent);
+    const options = (await optionsOf(within(dialog).getByRole("combobox"))).map((o) => o.text);
     expect(options).toEqual(["Choose a stage…", "Applied", "Interview", "Offer"]);
-    await userEvent.selectOptions(within(dialog).getByRole("combobox"), "applied");
+    await choose(within(dialog).getByRole("combobox"), "applied");
     await userEvent.click(go);
 
     expect(await screen.findByText("at /recruiter/jobs")).toBeInTheDocument();

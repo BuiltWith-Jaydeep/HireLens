@@ -31,6 +31,29 @@ export function NotificationBell() {
   const markRead = useMarkNotificationRead(user?.id ?? "");
   const unread = data?.filter((n) => !n.read).length ?? 0;
 
+  // The bell rings when the unread count goes UP while the page is open (the
+  // list is re-read every minute and on focus) — never for the count the page
+  // loaded with, and not when something is marked read.
+  const [ringing, setRinging] = useState(false);
+  const lastUnread = useRef<number | null>(null);
+  const stopRinging = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const loaded = data !== undefined;
+  useEffect(() => {
+    if (!loaded) return;
+    const before = lastUnread.current;
+    lastUnread.current = unread;
+    if (before === null || unread <= before) return;
+    clearTimeout(stopRinging.current);
+    setRinging(false);
+    // One frame off, then on: a second notice in a row rings again.
+    const frame = requestAnimationFrame(() => {
+      setRinging(true);
+      stopRinging.current = setTimeout(() => setRinging(false), 1300);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [unread, loaded]);
+  useEffect(() => () => clearTimeout(stopRinging.current), []);
+
   // Close on outside click / Escape.
   useEffect(() => {
     if (!open) return;
@@ -60,10 +83,15 @@ export function NotificationBell() {
         aria-expanded={open}
         className="relative grid h-10 w-10 place-items-center rounded-xl text-[var(--ink-2)] transition-colors hover:bg-white/60 hover:text-[var(--ink)]"
       >
-        <BellIcon size={19} />
+        <span className={cn("grid place-items-center", ringing && "hl-bell-ring")} aria-hidden>
+          <BellIcon size={19} />
+        </span>
         {unread > 0 && (
           <span
-            className="absolute right-1.5 top-1.5 grid h-4 min-w-4 place-items-center rounded-full px-1 text-[10px] font-bold text-white tabular-nums"
+            className={cn(
+              "absolute right-1.5 top-1.5 grid h-4 min-w-4 place-items-center rounded-full px-1 text-[10px] font-bold text-white tabular-nums",
+              ringing && "hl-badge-pop"
+            )}
             style={{ background: "var(--danger)" }}
           >
             {unread > 9 ? "9+" : unread}
@@ -72,7 +100,11 @@ export function NotificationBell() {
       </button>
 
       {open && (
-        <div className="hl-pop glass-strong absolute right-0 z-50 mt-2 w-[min(20rem,calc(100vw-2rem))] overflow-hidden p-0">
+        <div
+          // Nearly opaque (see AccountMenu): nested backdrop blur can't see the page.
+          style={{ background: "rgba(255, 255, 255, 0.97)" }}
+          className="hl-pop glass-strong absolute right-0 z-50 mt-2 w-[min(20rem,calc(100vw-2rem))] overflow-hidden p-0"
+        >
           <div className="flex items-center justify-between border-b border-[var(--glass-border-soft)] px-4 py-3">
             <p className="text-sm font-semibold text-[var(--ink)]">
               Notifications

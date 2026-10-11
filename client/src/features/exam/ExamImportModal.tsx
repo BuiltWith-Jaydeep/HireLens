@@ -12,6 +12,7 @@
 // PDF is uploaded first and read on the server (OCR for a scan). Either way
 // the file is kept with the import until the job closes.
 
+import { Select } from "../../components/ui/Select";
 import { useMemo, useState } from "react";
 import { useCommitExamImport } from "../../hooks/useExams";
 import { discardUpload, uploadExamFile } from "../../lib/api/upload";
@@ -292,13 +293,13 @@ function ImportFlow({ onClose, job, stage, apps, existing, imports = [] }: ExamI
             {extracted.sheets.length > 1 && (
               <label className="flex flex-col gap-1 text-sm">
                 <span className="text-xs font-medium text-[var(--ink-2)]">Sheet</span>
-                <select className="hl-select" value={sheetIndex} onChange={(e) => selectSheet(extracted, Number(e.target.value))}>
+                <Select className="hl-select" value={sheetIndex} onChange={(e) => selectSheet(extracted, Number(e.target.value))}>
                   {extracted.sheets.map((s, i) => (
                     <option key={s.name} value={i}>
                       {s.name} ({s.rows.length} rows)
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
             )}
 
@@ -516,7 +517,7 @@ function MappingEditor({
                 <tr key={f} className="border-t border-[var(--glass-border-soft)]">
                   <td className="py-1.5 pr-2 font-medium text-[var(--ink)]">{FIELD_LABEL[f]}</td>
                   <td className="py-1.5 pr-2">
-                    <select
+                    <Select
                       aria-label={`Column for ${FIELD_LABEL[f]}`}
                       className={cn("hl-select min-h-8 py-1 text-xs", conflicted.has(f) && col == null && "ring-2 ring-[var(--danger)]")}
                       value={col ?? ""}
@@ -528,7 +529,7 @@ function MappingEditor({
                           {colLabel(i)}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </td>
                   <td className="max-w-[12rem] truncate py-1.5 text-[var(--ink-2)]">{col != null ? sample[col] || "—" : ""}</td>
                 </tr>
@@ -701,7 +702,7 @@ function RowAction({
   return (
     <div className="flex flex-col gap-1">
       {choices.length > 0 && (
-        <select
+        <Select
           aria-label={label}
           className="hl-select min-h-8 w-40 py-1 text-xs"
           value=""
@@ -713,7 +714,7 @@ function RowAction({
               {c.name} · {c.email}
             </option>
           ))}
-        </select>
+        </Select>
       )}
       {row.matchedBy === "manual" && (
         <button type="button" className="text-left text-xs font-medium underline" style={{ color: "var(--role)" }} onClick={() => onDecide(i, null)}>

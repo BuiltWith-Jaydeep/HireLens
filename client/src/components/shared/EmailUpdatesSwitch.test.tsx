@@ -24,7 +24,10 @@ describe("email me about updates", () => {
     await waitFor(() => expect(again).toHaveAttribute("aria-checked", "false"));
     await userEvent.click(again);
     await waitFor(() => expect(again).toHaveAttribute("aria-checked", "true"));
-  });
+    // Let the 5 s window pass so the save lands before the test ends (the fake
+    // server is then left as it was).
+    await new Promise((r) => setTimeout(r, 5600));
+  }, 20_000);
 
   it("goes back when the server refuses", async () => {
     server.use(http.patch(`${API}/me/email-updates`, () => HttpResponse.json({ error: { message: "Down" } }, { status: 500 })));
@@ -32,7 +35,28 @@ describe("email me about updates", () => {
     const toggle = await screen.findByRole("switch", { name: "Email me about updates" });
     await waitFor(() => expect(toggle).toHaveAttribute("aria-checked", "true"));
     await userEvent.click(toggle);
+    // Shown at once, saved only after the 5 s Undo window; refused → it goes back.
+    await waitFor(() => expect(toggle).toHaveAttribute("aria-checked", "false"));
+    await waitFor(() => expect(toggle).toHaveAttribute("aria-checked", "true"), { timeout: 8000 });
+    expect((await screen.findAllByText("Down")).length).toBeGreaterThan(0);
+  }, 20_000);
+
+  it("Undo inside the window sends nothing", async () => {
+    let sent = 0;
+    server.use(
+      http.patch(`${API}/me/email-updates`, () => {
+        sent += 1;
+        return HttpResponse.json({ enabled: false, paused: false });
+      })
+    );
+    renderApp(<EmailUpdatesSwitch />, { as: "candidate" });
+    const toggle = await screen.findByRole("switch", { name: "Email me about updates" });
     await waitFor(() => expect(toggle).toHaveAttribute("aria-checked", "true"));
+    await userEvent.click(toggle);
+    await waitFor(() => expect(toggle).toHaveAttribute("aria-checked", "false"));
+    await userEvent.click(await screen.findByRole("button", { name: /Undo/ }));
+    await waitFor(() => expect(toggle).toHaveAttribute("aria-checked", "true"));
+    expect(sent).toBe(0);
   });
 
   it("sits on the recruiter's notifications page, not on the admin's (theirs is on the company profile)", async () => {

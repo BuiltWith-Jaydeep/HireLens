@@ -85,16 +85,17 @@ export default function AdminDashboard() {
         {(a) => (
           <>
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              <StatTile label="Total jobs" value={a.totalJobs} icon={<BriefcaseIcon size={20} />} />
-              <StatTile label="Total applications" value={a.totalApplications} icon={<UsersIcon size={20} />} />
+              <StatTile label="Total jobs" value={a.totalJobs} icon={<BriefcaseIcon size={20} />} to="/admin/jobs" />
+              <StatTile label="Total applications" value={a.totalApplications} icon={<UsersIcon size={20} />} to="/admin/jobs" />
               <StatTile
                 label="Confirmed hires"
                 value={a.totalHires}
                 hint="In a job's final stage"
                 icon={<UsersIcon size={20} />}
                 tone="var(--stage-hired)"
+                to="/admin/jobs"
               />
-              <StatTile label="Recruiters" value={a.totalRecruiters} icon={<UserPlusIcon size={20} />} />
+              <StatTile label="Recruiters" value={a.totalRecruiters} icon={<UserPlusIcon size={20} />} to="/admin/recruiters" />
             </div>
 
             <div className="grid gap-6 xl:grid-cols-2">

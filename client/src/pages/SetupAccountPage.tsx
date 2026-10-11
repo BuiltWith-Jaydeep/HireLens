@@ -117,7 +117,7 @@ export default function SetupAccountPage() {
       description={`Enter the code we sent to ${email ?? "your email"}, then choose your own password.`}
       documentTitle="Set up your account — HireLens"
     >
-      <form
+      <form noValidate
         className="flex flex-col gap-5"
         onSubmit={(e) => {
           e.preventDefault();

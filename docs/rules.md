@@ -4,7 +4,7 @@
 > Part A = engineering do/avoid. Part B = the UI/UX rules (loading, empty, error,
 > forms, etc.) — follow these on **every** page. Companion to [prd.md](prd.md),
 > [architecture.md](architecture.md), [design.md](design.md).
-> **Last updated:** 2026-10-08 (B17: password rules, list edits re-key companies) · 2026-10-04 (UI rules 14–16: Fitts's law, disabled buttons, the six button states; Rule 7.1 rewritten) · 2026-10-04 (B14: exam results on the server) · 2026-10-04 (B13a + B13b: search rules) · 2026-10-03 (B8: one guard per router, one event one transaction, notification and template rules) · 2026-10-03 (B7: email rules) · 2026-10-03 (B6: upload rules) · 2026-10-03 (B5: server auth rules — guards, company scope, sessions, the gate's hash) · 2026-10-02 (B3: database rules for the server; every file path now names the real location) · 2026-09-30 (multi-company rules — see [signup-and-approval-flow.md](signup-and-approval-flow.md))
+> **Last updated:** 2026-10-11 (UI rules 18–21: no system controls, number fields, KPI tiles, the bell; the 5 s Undo) · 2026-10-08 (B17: password rules, list edits re-key companies) · 2026-10-04 (UI rules 14–16: Fitts's law, disabled buttons, the six button states; Rule 7.1 rewritten) · 2026-10-04 (B14: exam results on the server) · 2026-10-04 (B13a + B13b: search rules) · 2026-10-03 (B8: one guard per router, one event one transaction, notification and template rules) · 2026-10-03 (B7: email rules) · 2026-10-03 (B6: upload rules) · 2026-10-03 (B5: server auth rules — guards, company scope, sessions, the gate's hash) · 2026-10-02 (B3: database rules for the server; every file path now names the real location) · 2026-09-30 (multi-company rules — see [signup-and-approval-flow.md](signup-and-approval-flow.md))
 
 ---
 
@@ -59,6 +59,7 @@
 - **Exam results on the server (B14):** the server re-checks every confirmed row and one bad row refuses the whole import. A PDF's own text is read first (free); the AI reads it only when there is no usable text — at most 3 pages, through `askAi`, counted in the day's budget, 10 reads an hour per recruiter — and what it reads is never trusted (banner, `?` for an unreadable value). Photos aren't accepted: a picture must be saved as a PDF. Every imported file is kept under `exams/<job>/` for the owner and the company's admin, and is deleted with its import and when the job closes. Removing an import is the one place rows are hard-deleted (owner decision 2026-10-04); it is refused on a closed job and leaves an audit row. No candidate route returns an exam result.
 - **Closing a job is always a human decision.** Reaching vacancies only notifies (once per crossing). Recruiter requests → admin finalizes.
 - **Destructive or irreversible hiring actions confirm first:** moving into the final stage, Rejected or Offer declined, going over capacity, removing an occupied stage, switching template on an existing or customised pipeline, requesting or withdrawing a close, finalizing a close, disabling or deleting a recruiter, replacing a resume, importing exam results (preview first, then an explicit Import).
+- **A second, shorter safety net (2026-10-11):** switches, list edits and disable / enable use `useUndoable` — shown at once, **saved only after a 5 s Undo window** (`UNDO_SHORT_MS`), so an Undo is a plain cancel and nothing is audited or emailed before the window ends; leaving the page saves what is waiting (closing the tab inside the window drops it). Industries hide / offer, matching-list removals, template deletes, the update-email switches (the super-admin's two and a person's own), and disable / enable of a company, recruiter or user. The Kanban and pipeline Undos below keep their 10 s.
 - **Then give a safety net where it's cheap:** a 10-second **Undo** toast (`toast.undo`, `UNDO_MS`) after final Kanban moves (delayed commit: nothing is saved or sent until the window ends), removing a pipeline stage, list item or exam category, turning an exam stage back to normal, switching template, and "Mark all read". Undo restores into the *current* state (`useLatest`), never a stale snapshot.
 - **Never lose typed work silently:** closing a dialog with unsaved input (evaluation note, apply form, exam import at review) or leaving the job form with changes asks "Discard?" first.
 - **Ownership checks live in the adapter too:** a candidate reads/withdraws/declines only their own applications; draft jobs are readable only by their owner or their company's admin; a job's board (applicants) only by its owner recruiter or its company's admin — pages decide "not yours" from the job and never request someone else's applicants.
@@ -262,6 +263,28 @@ Every button is designed for all six:
 - **The robot check comes before the password.** After three wrong tries every try needs a token; a try without one is turned away and not counted as a wrong try (if it would have been the last allowed one, the count is refunded so it cannot lock the email).
 - **One exception to `no-store`:** a live company's logo may be kept for an hour. Never a resume or an exam file.
 
+## Rule 18 — No system controls (2026-10-11)
+
+The browser's own widgets can't wear the glass, so none of them reaches the screen:
+
+- **Dropdowns** are `<Select>` (`components/ui/Select.tsx`) — a drop-in for `<select>` with `<option>` children; a react-hook-form field uses `pick(form, name)` from `lib/utils/pick.ts`. Never a native `<select>`.
+- **Tooltips:** a `title="…"` is drawn by the one `TitleTooltips` (mounted beside the Toaster) as a glass tip on hover and focus. Don't build another.
+- **Validation messages:** every `<form>` is `noValidate`; messages are the inline `FieldShell` line (Rule 7), never the browser's bubble.
+- **Scrollbars:** one custom bar for the whole site, defined once in `index.css`. Never set `scrollbar-width` / `scrollbar-color` on an element in Chrome — it switches the custom bar off and brings the system one (with arrows) back.
+- **Dates:** no native date picker; offer presets (last 24 hours · 7 days · 30 days) until a custom one is built.
+
+## Rule 19 — A number field takes numbers (2026-10-11)
+
+Letters, a minus, `e` and `+` can't be typed or pasted into a number field — the character never appears. Use `TextField numeric="int" | "decimal" | "money" | "phone"` or, for a number-valued state, `<NumberInput>`; both go through `lib/utils/numeric.ts`. The Zod schema still decides what is *valid* (range, whole number) and the message stays inline — this only keeps junk out. Never `type="number"` (it accepts `e`, `-` and a wheel).
+
+## Rule 20 — A KPI tile is a way in (2026-10-11)
+
+Every `StatTile` that has somewhere to go is one link or button: `to="/path?filter=…"` lands on the list with its filter applied (the filter lives in the URL — `?status=`, `?progress=` — so Back and a shared link keep it); `onClick={() => scrollToSection(id)}` scrolls to and flashes the section behind the number on the same page. A tile whose number is private stays plain, with a comment saying why (the super-admin's *Candidates* — counts only).
+
+## Rule 21 — The bell rings (2026-10-11)
+
+`NotificationBell` rings once and pops its badge when the unread count goes **up** while the page is open — not for the count the page loaded with, not when something is read. No motion under `prefers-reduced-motion`.
+
 ## Quick per-page checklist (paste this into every new page)
 
 - [ ] Types defined and imported (no `any`).
@@ -274,6 +297,7 @@ Every button is designed for all six:
 - [ ] Forms: submit stays clickable and a submit with missing info shows a message, highlights the fields and jumps to the first one; inline live validation, prefill, char count where relevant, forgiving formatting (Rule 7).
 - [ ] Tap targets: tappable area larger than the icon, labels clickable, a scroll never triggers a tap (Rule 14).
 - [ ] Buttons: all six states — default, hover, focus, pressed, loading (loader inside the button), disabled only when truly unavailable (Rules 15/16).
+- [ ] No system controls: `<Select>`, glass tooltips, `noValidate` forms, `numeric` number fields (Rules 18–19); KPI tiles link to their filtered list (Rule 20).
 - [ ] Glassmorphism styling per [design.md](design.md); role accent applied.
 - [ ] Role protection correct (right layout/route).
 - [ ] Scores/notes hidden from candidates; stage names come from the job's own pipeline.

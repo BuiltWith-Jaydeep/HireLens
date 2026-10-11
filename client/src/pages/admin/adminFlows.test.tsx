@@ -1,4 +1,5 @@
 import { fakeAccountStatus } from "../../test/fake-server/auth";
+import { choose, optionsOf } from "../../test/select";
 import { describe, expect, it } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -77,17 +78,20 @@ describe("admin: recruiter management", () => {
     const confirm = await screen.findByRole("dialog", { name: "Disable Amit Verma?" });
     expect(within(confirm).getByText(/must first move to another active recruiter of your company/)).toBeInTheDocument();
     // Only active recruiters of the same company are offered (not invited Rajesh, not disabled Farhan).
-    const offered = within(within(confirm).getByRole("combobox")).getAllByRole("option").map((o) => o.getAttribute("value"));
+    const offered = (await optionsOf(within(confirm).getByRole("combobox"))).map((o) => o.value);
     expect(offered).toEqual(["", "u-rec-2"]);
     const go = within(confirm).getByRole("button", { name: "Reassign & disable" });
     expect(go).toBeDisabled();
-    await userEvent.selectOptions(within(confirm).getByRole("combobox"), "u-rec-2");
+    await choose(within(confirm).getByRole("combobox"), "u-rec-2");
     await userEvent.click(go);
-    await waitFor(async () => expect(await fakeAccountStatus("u-rec-1")).toBe("disabled"));
+    // Shown at once; saved after the 5 s Undo window.
+    expect(await screen.findByRole("button", { name: "Enable account" })).toBeInTheDocument();
+    expect(await fakeAccountStatus("u-rec-1")).toBe("active");
+    await waitFor(async () => expect(await fakeAccountStatus("u-rec-1")).toBe("disabled"), { timeout: 9000 });
     await userEvent.click(await screen.findByRole("button", { name: "Enable account" }));
     await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Enable account" }));
-    await waitFor(async () => expect(await fakeAccountStatus("u-rec-1")).toBe("active"));
-  });
+    await waitFor(async () => expect(await fakeAccountStatus("u-rec-1")).toBe("active"), { timeout: 9000 });
+  }, 30_000);
 
   it("delete requires reassigning active jobs", async () => {
     renderApp(<RecruiterDetail />, {
@@ -100,7 +104,7 @@ describe("admin: recruiter management", () => {
     const dialog = await screen.findByRole("dialog", { name: "Delete Sara Iyer?" });
     const go = within(dialog).getByRole("button", { name: "Reassign & delete" });
     expect(go).toBeDisabled();
-    await userEvent.selectOptions(within(dialog).getByRole("combobox"), "u-rec-1");
+    await choose(within(dialog).getByRole("combobox"), "u-rec-1");
     await userEvent.click(go);
     expect(await screen.findByText("at /admin/recruiters")).toBeInTheDocument();
     expect(await fakeAccountStatus("u-rec-2")).toBe("deleted");

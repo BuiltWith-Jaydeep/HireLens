@@ -145,6 +145,7 @@ function SummaryTiles({ apps, jobs }: { apps: Application[]; jobs: Job[] }) {
         value={openJobs}
         hint={`${jobs.length} total posted`}
         icon={<BriefcaseIcon size={20} />}
+        to="/recruiter/jobs?status=published"
       />
       <StatTile
         label="New applicants"
@@ -152,6 +153,7 @@ function SummaryTiles({ apps, jobs }: { apps: Application[]; jobs: Job[] }) {
         hint="Waiting for screening"
         icon={<UsersIcon size={20} />}
         tone="var(--stage-applied)"
+        to="/recruiter/jobs?progress=applied"
       />
       <StatTile
         label="In progress"
@@ -159,6 +161,7 @@ function SummaryTiles({ apps, jobs }: { apps: Application[]; jobs: Job[] }) {
         hint="Between Applied and the final stage"
         icon={<ClockIcon size={20} />}
         tone="var(--stage-interview)"
+        to="/recruiter/jobs?progress=in-progress"
       />
       <StatTile
         label="Confirmed"
@@ -166,6 +169,7 @@ function SummaryTiles({ apps, jobs }: { apps: Application[]; jobs: Job[] }) {
         hint="In a job's final stage"
         icon={<UsersIcon size={20} />}
         tone="var(--stage-hired)"
+        to="/recruiter/jobs?progress=final"
       />
     </div>
   );

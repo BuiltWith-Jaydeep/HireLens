@@ -3,6 +3,8 @@
 // Needs-review row, the confirmed result on the card, and persistence
 // across a re-render. Plus the exam toggle in the Pipeline Builder.
 
+import { EXAM_ELIGIBILITY_LABEL } from "@shared/types";
+import { choose } from "../../test/select";
 import { describe, expect, it } from "vitest";
 import { useState } from "react";
 import { render, screen, waitFor, within } from "@testing-library/react";
@@ -78,7 +80,7 @@ describe("exam stages on the board", () => {
     expect(await getExamResults("job-8")).toEqual([]);
 
     // The ambiguous "Aarav Kumar" is resolved by the recruiter, not guessed.
-    await userEvent.selectOptions(within(dialog).getByLabelText("Choose applicant for row 4"), "app-44");
+    await choose(within(dialog).getByLabelText("Choose applicant for row 4"), "app-44");
     expect(within(filters).getByRole("radio", { name: /Matched\s*4/ })).toBeInTheDocument();
 
     await userEvent.click(within(dialog).getByRole("button", { name: "Import 4 results" }));
@@ -119,7 +121,7 @@ describe("exam stages on the board", () => {
     board("job-8");
     const dialog = await openImport("Exam 1", csv("Name,Marks,Score\nRohan Mehta,45,90"));
     expect(within(dialog).getAllByRole("alert").map((a) => a.textContent).join(" ")).toMatch(/both look like Obtained marks/);
-    await userEvent.selectOptions(within(dialog).getByLabelText("Column for Obtained marks"), "1");
+    await choose(within(dialog).getByLabelText("Column for Obtained marks"), "1");
     expect(within(dialog).getByRole("button", { name: "Import 1 result" })).toBeEnabled();
   });
 
@@ -180,7 +182,7 @@ describe("Pipeline Builder exam stages", () => {
     render(<Harness initial={fromTemplate("quick-exam")} />);
     expect(screen.getByTestId("types")).toHaveTextContent("Applied:normal > Exam:exam > Selected:normal");
     const settings = screen.getByRole("group", { name: "Exam settings" });
-    expect(within(settings).getByLabelText("Who can receive results")).toHaveValue("in-stage");
+    expect(within(settings).getByLabelText("Who can receive results")).toHaveTextContent(EXAM_ELIGIBILITY_LABEL["in-stage"]);
     expect(within(settings).getAllByLabelText("Category name").map((i) => (i as HTMLInputElement).value)).toEqual([
       "Excellent",
       "Good",

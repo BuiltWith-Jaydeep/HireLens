@@ -108,3 +108,7 @@ export const toast = {
 /** How long an undo window stays open (rules.md: destructive actions get a
  *  short safety net after their confirm). */
 export const UNDO_MS = 10_000;
+
+/** The shorter window of `useUndoable` (switches, list edits, disable/enable):
+ *  nothing is saved until it has passed (owner decision 2026-10-11). */
+export const UNDO_SHORT_MS = 5_000;

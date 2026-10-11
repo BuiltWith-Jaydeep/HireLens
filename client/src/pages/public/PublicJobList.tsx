@@ -14,6 +14,7 @@
 // matches, never instead of them. A guest keeps the word search (no AI for a
 // guest), and when the AI can't be asked the board simply answers by words.
 
+import { Select } from "../../components/ui/Select";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useJobLocations, useJobs } from "../../hooks/useJobs";
@@ -117,7 +118,7 @@ export default function PublicJobList() {
 
       {/* ---- Filter row (its own section — Rule 1) ---- */}
       <Card className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <form
+        <form noValidate
           role="search"
           className="relative flex-1"
           onSubmit={(e) => {
@@ -147,7 +148,7 @@ export default function PublicJobList() {
           />
         </form>
 
-        <select
+        <Select
           value={location}
           onChange={(e) => {
             setLocation(e.target.value);
@@ -162,9 +163,9 @@ export default function PublicJobList() {
               {l}
             </option>
           ))}
-        </select>
+        </Select>
 
-        <select
+        <Select
           value={type}
           onChange={(e) => {
             setType(e.target.value as JobType | "all");
@@ -178,7 +179,7 @@ export default function PublicJobList() {
               {o.label}
             </option>
           ))}
-        </select>
+        </Select>
       </Card>
 
       {/* A quiet line, only for someone who can use it (design: no new control). */}

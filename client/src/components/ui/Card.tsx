@@ -1,7 +1,9 @@
 // Glass surface primitives + the page section shell.
 
 import type { HTMLAttributes, ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { cn } from "../../lib/utils";
+import { ArrowRightIcon } from "./icons";
 
 interface CardProps extends HTMLAttributes<HTMLDivElement> {
   /** design.md §3 surface levels. */
@@ -37,6 +39,8 @@ export function Card({
 }
 
 interface SectionProps {
+  /** An anchor: a KPI tile on the same page scrolls here (lib/utils/scroll.ts). */
+  id?: string;
   title?: string;
   description?: string;
   /** Right-aligned controls (buttons, filters). */
@@ -47,6 +51,7 @@ interface SectionProps {
 
 /** A titled page section. Each one owns its own data + states (Rule 1). */
 export function Section({
+  id,
   title,
   description,
   action,
@@ -54,7 +59,7 @@ export function Section({
   className,
 }: SectionProps) {
   return (
-    <section className={cn("flex flex-col gap-4", className)}>
+    <section id={id} className={cn("flex scroll-mt-24 flex-col gap-4", className)}>
       {(title || action) && (
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="min-w-0">
@@ -117,12 +122,18 @@ interface StatTileProps {
   icon?: ReactNode;
   /** Optional accent color for the icon chip. */
   tone?: string;
+  /** Makes the whole tile a link: where this number lives, with its filter
+   *  (e.g. `/super/companies?status=active`). */
+  to?: string;
+  /** Or an action on the same page (scroll to the section behind the number). */
+  onClick?: () => void;
 }
 
-/** Summary tile used on all three dashboards. */
-export function StatTile({ label, value, hint, icon, tone }: StatTileProps) {
-  return (
-    <Card className="flex items-start gap-4">
+/** Summary tile used on every dashboard. With `to` / `onClick` the whole tile
+ *  is one button — a KPI is a way in, not just a number. */
+export function StatTile({ label, value, hint, icon, tone, to, onClick }: StatTileProps) {
+  const body = (
+    <>
       {icon && (
         <span
           className="grid h-11 w-11 shrink-0 place-items-center rounded-xl"
@@ -135,7 +146,7 @@ export function StatTile({ label, value, hint, icon, tone }: StatTileProps) {
           {icon}
         </span>
       )}
-      <div className="min-w-0">
+      <div className="min-w-0 flex-1">
         <p className="text-sm font-medium text-[var(--ink-2)]">{label}</p>
         <p className="mt-0.5 text-2xl font-bold tabular-nums text-[var(--ink)]">
           {value}
@@ -144,6 +155,31 @@ export function StatTile({ label, value, hint, icon, tone }: StatTileProps) {
           <p className="mt-0.5 text-xs text-[var(--ink-muted)]">{hint}</p>
         )}
       </div>
+    </>
+  );
+
+  if (!to && !onClick) {
+    return <Card className="flex items-start gap-4">{body}</Card>;
+  }
+
+  const inner = (
+    <Card interactive className="flex h-full items-start gap-4">
+      {body}
+      <ArrowRightIcon
+        size={16}
+        aria-hidden
+        className="mt-1 shrink-0 text-[var(--ink-muted)] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-[var(--role)]"
+      />
     </Card>
+  );
+  const cls = "group block h-full rounded-2xl text-left no-underline";
+  return to ? (
+    <Link to={to} className={cls}>
+      {inner}
+    </Link>
+  ) : (
+    <button type="button" onClick={onClick} className={cn(cls, "w-full")}>
+      {inner}
+    </button>
   );
 }
