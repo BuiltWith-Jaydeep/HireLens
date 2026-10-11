@@ -36,6 +36,7 @@ import {
   useUpdateAiSettings,
 } from "../../hooks/usePlatform";
 import { formatDateTime } from "../../lib/utils/format";
+import { scrollToSection } from "../../lib/utils/scroll";
 import { toast } from "../../stores/uiStore";
 import { AI_DAILY_CALLS_MAX, AI_LOW_BUDGET_SHARE, AI_RESUME_FILES_MAX, aiKeyAddSchema, aiSettingsSchema } from "@shared/validation/platform";
 import { AI_DAILY_EMBEDS_MAX, AI_SEARCHES_PER_HOUR_MAX, aiSearchSettingsSchema } from "@shared/validation/search";
@@ -97,23 +98,23 @@ function Usage({ u }: { u: AiUsage }) {
       ) : null}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatTile label="AI calls today" value={u.calls} hint={`of ${cap.toLocaleString("en-IN")} allowed`} icon={<SparklesIcon size={20} />} />
+        <StatTile label="AI calls today" onClick={() => scrollToSection("ai-today")} value={u.calls} hint={`of ${cap.toLocaleString("en-IN")} allowed`} icon={<SparklesIcon size={20} />} />
         <StatTile
-          label="Keys working"
+          label="Keys working" onClick={() => scrollToSection("ai-keys")}
           value={`${working} / ${inUse}`}
           hint={working === inUse ? "All keys are answering" : "The others are resting"}
           icon={<UsersIcon size={20} />}
           tone={working === inUse ? "var(--success)" : "var(--warning)"}
         />
         <StatTile
-          label="Failed today"
+          label="Failed today" onClick={() => scrollToSection("ai-week")}
           value={u.failures}
           hint="Requests no key could answer"
           icon={<WarningIcon size={20} />}
           tone={u.failures ? "var(--warning)" : "var(--success)"}
         />
         <StatTile
-          label="Waiting for a score"
+          label="Waiting for a score" onClick={() => scrollToSection("ai-today")}
           value={waiting}
           hint={`${u.waiting.applications} application${u.waiting.applications === 1 ? "" : "s"}, ${u.waiting.resumes} resume${u.waiting.resumes === 1 ? "" : "s"}`}
           icon={<ClockIcon size={20} />}
@@ -121,7 +122,7 @@ function Usage({ u }: { u: AiUsage }) {
         />
       </div>
 
-      <Section title="Today" description={`India time, ${u.day}. The count starts again at midnight.`}>
+      <Section id="ai-today" title="Today" description={`India time, ${u.day}. The count starts again at midnight.`}>
         <Card className="flex flex-col gap-4">
           <Progress value={used} label="Share of today's limit used" />
           <ul className="grid gap-3 sm:grid-cols-3">
@@ -135,7 +136,7 @@ function Usage({ u }: { u: AiUsage }) {
         </Card>
       </Section>
 
-      <Section title="Last 7 days" description="AI calls per day.">
+      <Section id="ai-week" title="Last 7 days" description="AI calls per day.">
         <Card>
           <ul className="flex h-40 items-end gap-2" aria-label="AI calls per day">
             {u.history.map((d) => (
@@ -173,6 +174,7 @@ function SmartSearch({ s }: { s: AiSearchUsage }) {
   return (
     <>
       <Section
+        id="ai-search"
         title="Smart search"
         description={`Search by meaning uses the Gemini keys with its own model (${s.model}) and its own daily budget — it never spends the scoring budget above, and a key resting for search still scores.`}
       >
@@ -189,23 +191,23 @@ function SmartSearch({ s }: { s: AiSearchUsage }) {
         ) : null}
 
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <StatTile label="Search calls today" value={s.calls} hint={`of ${cap.toLocaleString("en-IN")} allowed`} icon={<SearchIcon size={20} />} />
+          <StatTile label="Search calls today" onClick={() => scrollToSection("ai-search")} value={s.calls} hint={`of ${cap.toLocaleString("en-IN")} allowed`} icon={<SearchIcon size={20} />} />
           <StatTile
-            label="Keys working for search"
+            label="Keys working for search" onClick={() => scrollToSection("ai-keys")}
             value={`${s.keys.working} / ${s.keys.total}`}
             hint={s.keys.working === s.keys.total ? "All Gemini keys are answering" : "The others are resting"}
             icon={<UsersIcon size={20} />}
             tone={s.keys.working === s.keys.total ? "var(--success)" : "var(--warning)"}
           />
           <StatTile
-            label="Failed today"
+            label="Failed today" onClick={() => scrollToSection("ai-search")}
             value={s.failures}
             hint="Requests no key could answer"
             icon={<WarningIcon size={20} />}
             tone={s.failures ? "var(--warning)" : "var(--success)"}
           />
           <StatTile
-            label="Waiting to be read"
+            label="Waiting to be read" onClick={() => scrollToSection("ai-search")}
             value={s.waiting}
             hint="Jobs and resumes the nightly run will read"
             icon={<ClockIcon size={20} />}
@@ -254,6 +256,7 @@ function Keys({ u }: { u: AiUsage }) {
 
   return (
     <Section
+      id="ai-keys"
       title="Keys"
       description="In the order they are tried. A key rests after Google or Groq refuses it, then comes back by itself. The backup is asked only when no Gemini key can answer."
     >
@@ -430,7 +433,7 @@ function LimitsForm({ settings }: { settings: AiSettings }) {
           <div className="grid gap-4 sm:grid-cols-2">
             <TextField
               label="AI calls a day, whole platform"
-              inputMode="numeric"
+              numeric="int"
               value={daily}
               onChange={(e) => setDaily(e.target.value.replace(/\D/g, ""))}
               error={daily.trim() ? errorOf("aiDailyCalls") : "Enter the daily limit."}
@@ -438,7 +441,7 @@ function LimitsForm({ settings }: { settings: AiSettings }) {
             />
             <TextField
               label="New resume files a day, per candidate"
-              inputMode="numeric"
+              numeric="int"
               value={files}
               onChange={(e) => setFiles(e.target.value.replace(/\D/g, ""))}
               error={files.trim() ? errorOf("aiResumeFilesPerDay") : "Enter the limit."}
@@ -493,7 +496,7 @@ function SearchLimitsForm({ settings }: { settings: AiSearchSettings }) {
           <div className="grid gap-4 sm:grid-cols-2">
             <TextField
               label="Search calls a day, whole platform"
-              inputMode="numeric"
+              numeric="int"
               value={daily}
               onChange={(e) => setDaily(e.target.value.replace(/\D/g, ""))}
               error={daily.trim() ? errorOf("aiDailyEmbeds") : "Enter the daily limit."}
@@ -501,7 +504,7 @@ function SearchLimitsForm({ settings }: { settings: AiSearchSettings }) {
             />
             <TextField
               label="New smart searches an hour, per person"
-              inputMode="numeric"
+              numeric="int"
               value={hourly}
               onChange={(e) => setHourly(e.target.value.replace(/\D/g, ""))}
               error={hourly.trim() ? errorOf("aiSearchesPerHour") : "Enter the limit."}

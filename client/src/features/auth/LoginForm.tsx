@@ -136,7 +136,7 @@ export default function LoginForm() {
         </LensGate>
       )}
     >
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+      <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         {/* Email Field */}
         <div className="space-y-1.5 text-left">
           <label

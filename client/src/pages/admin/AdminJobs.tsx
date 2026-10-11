@@ -5,6 +5,7 @@
 // how many are confirmed against the vacancies. Admins can't edit jobs or
 // move candidates — they oversee, and they finalize closes.
 
+import { Select } from "../../components/ui/Select";
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAllJobs } from "../../hooks/useJobs";
@@ -166,7 +167,7 @@ export default function AdminJobs() {
               className="hl-input pl-10"
             />
           </div>
-          <select
+          <Select
             className="hl-select sm:w-56"
             value={ownerId}
             onChange={(e) => setOwnerId(e.target.value)}
@@ -178,7 +179,7 @@ export default function AdminJobs() {
                 {r.name}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
       </Card>
 

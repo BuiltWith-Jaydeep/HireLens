@@ -332,7 +332,7 @@ export default function CandidateSignupForm() {
                 Step 1: Personal & Login
               </h2>
               
-              <form onSubmit={step1Form.handleSubmit(() => setStep(2), jumpToFirstError)} className="space-y-4">
+              <form noValidate onSubmit={step1Form.handleSubmit(() => setStep(2), jumpToFirstError)} className="space-y-4">
                 <div className="grid gap-3 sm:grid-cols-2">
                   <label className="space-y-1.5 text-xs font-semibold flex flex-col text-slate-300">
                     <span>First Name</span>
@@ -479,7 +479,7 @@ export default function CandidateSignupForm() {
                 Step 2: Experience & Skills
               </h2>
 
-              <form onSubmit={step2Form.handleSubmit(() => setStep(3), jumpToFirstError)} className="space-y-5">
+              <form noValidate onSubmit={step2Form.handleSubmit(() => setStep(3), jumpToFirstError)} className="space-y-5">
                 <label className="space-y-1.5 text-xs font-semibold flex flex-col text-slate-300">
                   <span>Current Location</span>
                   <input
@@ -603,7 +603,7 @@ export default function CandidateSignupForm() {
                 Step 3: Profile & Preferences
               </h2>
 
-              <form onSubmit={step3Form.handleSubmit(onFinalSubmit, jumpToFirstError)} className="space-y-4">
+              <form noValidate onSubmit={step3Form.handleSubmit(onFinalSubmit, jumpToFirstError)} className="space-y-4">
                 
                 {/* Media Row: Avatar Preview + Upload and Remove Triggers */}
                 <div className="space-y-1.5 text-xs font-semibold flex flex-col text-slate-300">

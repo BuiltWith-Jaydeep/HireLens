@@ -36,7 +36,7 @@ export function jumpToFirstError(_errors?: unknown, event?: { target?: unknown }
     if (!message) return;
     const field = message
       .closest("label, div")
-      ?.querySelector<HTMLElement>("input:not([type=hidden]):not([type=file]), select, textarea");
+      ?.querySelector<HTMLElement>("input:not([type=hidden]):not([type=file]), select, [role=combobox], textarea");
     (field ?? message).scrollIntoView?.({ block: "center", behavior: "smooth" });
     field?.focus({ preventScroll: true });
   });

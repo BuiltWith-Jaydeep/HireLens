@@ -215,7 +215,7 @@ function SearchBox({ asked, onSubmit: submit }: { asked: string; onSubmit: (word
   const tooShort = text.trim().length > 0 && text.trim().length < SMART_Q_MIN;
   return (
     <Card className="flex flex-col gap-3">
-      <form
+      <form noValidate
         role="search"
         className="flex flex-col gap-3 sm:flex-row"
         onSubmit={(e) => {

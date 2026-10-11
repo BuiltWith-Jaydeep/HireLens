@@ -183,6 +183,7 @@ function SummaryTiles({ apps }: { apps: Application[] }) {
         value={active}
         hint={`${apps.length} total submitted`}
         icon={<FileTextIcon size={20} />}
+        to="/app/applications"
       />
       <StatTile
         label="In progress"
@@ -190,6 +191,7 @@ function SummaryTiles({ apps }: { apps: Application[] }) {
         hint="Past Applied, still being reviewed"
         icon={<ClockIcon size={20} />}
         tone="var(--stage-screening)"
+        to="/app/applications?progress=in-progress"
       />
       <StatTile
         label="Selected"
@@ -197,6 +199,7 @@ function SummaryTiles({ apps }: { apps: Application[] }) {
         hint={selected > 0 ? "Congratulations!" : "Keep going"}
         icon={<SparklesIcon size={20} />}
         tone="var(--stage-hired)"
+        to="/app/applications?progress=final"
       />
     </div>
   );

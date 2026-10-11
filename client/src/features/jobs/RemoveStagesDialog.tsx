@@ -2,6 +2,7 @@
 // Nothing is saved until every removed stage has a destination — the app
 // never silently drops or orphans an application (see updateJob).
 
+import { Select } from "../../components/ui/Select";
 import { useMemo, useState } from "react";
 import { Button, Modal } from "../../components/ui";
 import { WarningIcon } from "../../components/ui/icons";
@@ -66,7 +67,7 @@ export function RemoveStagesDialog({
             </p>
             <label className="flex flex-col gap-1.5 text-sm">
               <span className="text-xs font-medium text-[var(--ink-2)]">Move them to</span>
-              <select
+              <Select
                 className="hl-select"
                 value={moves[r.stageId] ?? ""}
                 onChange={(e) => setMoves((m) => ({ ...m, [r.stageId]: e.target.value }))}
@@ -79,7 +80,7 @@ export function RemoveStagesDialog({
                     {t.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
           </div>
         ))}

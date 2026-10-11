@@ -6,8 +6,9 @@
 // progress (Applied / In progress / Selected / Rejected / Withdrawn / Offer declined) and the
 // badge shows that job's real stage.
 
+import { Select } from "../../components/ui/Select";
 import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useMyApplications } from "../../hooks/useApplications";
 import { useSessionStore } from "../../stores/sessionStore";
 import {
@@ -33,7 +34,21 @@ export default function MyApplications() {
   const navigate = useNavigate();
   const apps = useMyApplications(user?.id);
 
-  const [stageFilter, setStageFilter] = useState<ProgressBucket | "all">("all");
+  // The filter lives in the URL, so a KPI tile (and Back) can land on it.
+  const [params, setParams] = useSearchParams();
+  const rawProgress = params.get("progress");
+  const stageFilter: ProgressBucket | "all" =
+    BUCKET_ORDER.find((b) => b === rawProgress) ?? "all";
+  const setStageFilter = (next: ProgressBucket | "all") =>
+    setParams(
+      (p) => {
+        const n = new URLSearchParams(p);
+        if (next === "all") n.delete("progress");
+        else n.set("progress", next);
+        return n;
+      },
+      { replace: true }
+    );
   const [sort, setSort] = useState<SortKey>("recent");
 
   const filtered = useMemo(() => {
@@ -109,7 +124,7 @@ export default function MyApplications() {
           <span className="text-sm font-medium text-[var(--ink)] sm:shrink-0">
             Progress
           </span>
-          <select
+          <Select
             value={stageFilter}
             onChange={(e) => setStageFilter(e.target.value as ProgressBucket | "all")}
             className="hl-select sm:max-w-xs"
@@ -120,14 +135,14 @@ export default function MyApplications() {
                 {BUCKET_LABEL[s]}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
 
         <label className="flex flex-1 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
           <span className="text-sm font-medium text-[var(--ink)] sm:shrink-0">
             Sort by
           </span>
-          <select
+          <Select
             value={sort}
             onChange={(e) => setSort(e.target.value as SortKey)}
             className="hl-select sm:max-w-xs"
@@ -135,7 +150,7 @@ export default function MyApplications() {
             <option value="recent">Newest first</option>
             <option value="oldest">Oldest first</option>
             <option value="stage">Progress</option>
-          </select>
+          </Select>
         </label>
       </Card>
 

@@ -9,6 +9,7 @@
 //                    (email already verified). Approve, or reject with a
 //                    reason; the flags help spot someone posing as a colleague.
 
+import { Select } from "../../components/ui/Select";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useRecruiters } from "../../hooks/useUsers";
@@ -185,7 +186,7 @@ function TeamTab({ onCreate }: { onCreate: () => void }) {
             className="hl-input pl-10"
           />
         </div>
-        <select
+        <Select
           value={status}
           onChange={(e) => setStatus(e.target.value as UserStatus | "all")}
           aria-label="Filter by status"
@@ -195,7 +196,7 @@ function TeamTab({ onCreate }: { onCreate: () => void }) {
           <option value="active">Active</option>
           <option value="invited">Invited</option>
           <option value="disabled">Disabled</option>
-        </select>
+        </Select>
       </Card>
 
       <StateWrapper

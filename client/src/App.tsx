@@ -25,6 +25,7 @@ const EmailViewPage = lazy(() => import("./pages/public/EmailViewPage"));
 // itself still loading shows the quiet full-page fallback below.
 import { QueryProvider } from "./app/QueryProvider";
 import { ErrorBoundary, Toaster } from "./components/ui";
+import { TitleTooltips } from "./components/ui/TitleTooltips";
 import { RoleRoute } from "./routes/RoleRoute";
 const PublicAppLayout = lazy(() => import("./layouts/PublicAppLayout").then((m) => ({ default: m.PublicAppLayout })));
 const MarketingLayout = lazy(() => import("./layouts/MarketingLayout").then((m) => ({ default: m.MarketingLayout })));
@@ -68,6 +69,7 @@ const CompanyProfile = lazy(() => import("./pages/admin/CompanyProfile"));
 
 // Super-admin (HireLens platform)
 const SuperDashboard = lazy(() => import("./pages/super/SuperDashboard"));
+const SuperProfile = lazy(() => import("./pages/super/SuperProfile"));
 const SuperRequests = lazy(() => import("./pages/super/SuperRequests"));
 const SuperCompanies = lazy(() => import("./pages/super/SuperCompanies"));
 const SuperAiUsage = lazy(() => import("./pages/super/SuperAiUsage"));
@@ -203,6 +205,7 @@ export default function App() {
           }
         >
           <Route path="/super" element={<SuperDashboard />} />
+          <Route path="/super/profile" element={<SuperProfile />} />
           <Route path="/super/requests" element={<SuperRequests />} />
           <Route path="/super/companies" element={<SuperCompanies />} />
           <Route path="/super/industries" element={<SuperIndustries />} />
@@ -223,6 +226,7 @@ export default function App() {
 
       {/* Global toast host (rules.md Rule 6). */}
       <Toaster />
+      <TitleTooltips />
     </QueryProvider>
   );
 }

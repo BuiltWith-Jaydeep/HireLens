@@ -59,16 +59,17 @@ export default function SuperDashboard() {
                 </Card>
               )}
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                <StatTile label="Active companies" value={o.companies.active} icon={<BuildingIcon size={20} />} tone="var(--success)" />
-                <StatTile label="Waiting for review" value={o.companies.pending} icon={<InboxIcon size={20} />} tone="var(--info)" />
-                <StatTile label="Disabled companies" value={o.companies.disabled} icon={<BuildingIcon size={20} />} />
-                <StatTile label="Published jobs" value={o.jobs.published} hint={`${o.jobs.total} jobs in total`} icon={<BriefcaseIcon size={20} />} />
+                <StatTile label="Active companies" value={o.companies.active} icon={<BuildingIcon size={20} />} tone="var(--success)" to="/super/companies?status=active" />
+                <StatTile label="Waiting for review" value={o.companies.pending} icon={<InboxIcon size={20} />} tone="var(--info)" to="/super/requests" />
+                <StatTile label="Disabled companies" value={o.companies.disabled} icon={<BuildingIcon size={20} />} to="/super/companies?status=disabled" />
+                <StatTile label="Published jobs" value={o.jobs.published} hint={`${o.jobs.total} jobs in total`} icon={<BriefcaseIcon size={20} />} to="/super/companies" />
               </div>
               <Section title="People on HireLens" description="Active accounts by role (pending and rejected signups aren't counted).">
                 <div className="grid gap-4 sm:grid-cols-3">
+                  {/* Not a link: the super-admin never browses candidates (rules.md), counts only. */}
                   <StatTile label="Candidates" value={o.users.candidates} icon={<UsersIcon size={20} />} tone="var(--role-candidate)" />
-                  <StatTile label="Recruiters" value={o.users.recruiters} icon={<UsersIcon size={20} />} tone="var(--role-recruiter)" />
-                  <StatTile label="Company admins" value={o.users.admins} icon={<UsersIcon size={20} />} tone="var(--role-admin)" />
+                  <StatTile label="Recruiters" value={o.users.recruiters} icon={<UsersIcon size={20} />} tone="var(--role-recruiter)" to="/super/companies" />
+                  <StatTile label="Company admins" value={o.users.admins} icon={<UsersIcon size={20} />} tone="var(--role-admin)" to="/super/companies" />
                 </div>
               </Section>
             </>

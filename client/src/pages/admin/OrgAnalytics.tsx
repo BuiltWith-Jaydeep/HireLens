@@ -112,22 +112,26 @@ export default function OrgAnalytics() {
                 label="Total jobs"
                 value={a.totalJobs}
                 icon={<BriefcaseIcon size={20} />}
+                to="/admin/jobs"
               />
               <StatTile
                 label="Total applications"
                 value={a.totalApplications}
                 icon={<UsersIcon size={20} />}
+                to="/admin/jobs"
               />
               <StatTile
                 label="Hires"
                 value={a.totalHires}
                 icon={<UsersIcon size={20} />}
                 tone="var(--stage-hired)"
+                to="/admin/jobs"
               />
               <StatTile
                 label="Recruiters"
                 value={a.totalRecruiters}
                 icon={<UserPlusIcon size={20} />}
+                to="/admin/recruiters"
               />
             </div>
 

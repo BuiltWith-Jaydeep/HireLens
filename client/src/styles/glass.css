@@ -263,6 +263,19 @@
   padding-right: 2.25rem;
   cursor: pointer;
 }
+.hl-app .hl-select-btn {
+  display: block;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-height: 2.5rem;
+}
+.hl-app .hl-select-btn[aria-expanded="true"] {
+  border-color: var(--role);
+  background-color: rgba(255, 255, 255, 0.7);
+  box-shadow: 0 0 0 3px var(--role-soft);
+}
 .hl-app .hl-textarea {
   min-height: 7rem;
   resize: vertical;
@@ -273,6 +286,10 @@
   outline: 2px solid var(--role);
   outline-offset: 2px;
   border-radius: 0.5rem;
+}
+.hl-app .hl-select-btn:focus-visible {
+  outline: none;
+  border-radius: 0.75rem;
 }
 
 /* ============================================================================
@@ -342,6 +359,50 @@
   animation: hl-pop 180ms ease-out both;
 }
 
+/* A section a KPI tile just scrolled to. */
+@keyframes hl-flash {
+  0% { box-shadow: 0 0 0 0 var(--role-soft); background-color: var(--role-soft); }
+  100% { box-shadow: 0 0 0 14px transparent; background-color: transparent; }
+}
+.hl-app .hl-flash {
+  border-radius: 1rem;
+  animation: hl-flash 1400ms ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hl-app .hl-flash { animation: none; }
+}
+
+/* The notification bell rings once when a new notice arrives, and its badge
+   pops. Under reduced motion both are skipped (the badge still updates). */
+@keyframes hl-bell-ring {
+  0% { transform: rotate(0); }
+  10% { transform: rotate(18deg); }
+  22% { transform: rotate(-16deg); }
+  34% { transform: rotate(13deg); }
+  46% { transform: rotate(-10deg); }
+  58% { transform: rotate(6deg); }
+  70% { transform: rotate(-3deg); }
+  100% { transform: rotate(0); }
+}
+@keyframes hl-badge-pop {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.55); }
+  100% { transform: scale(1); }
+}
+.hl-app .hl-bell-ring {
+  transform-origin: 50% 8%;
+  animation: hl-bell-ring 1000ms ease-in-out both;
+}
+.hl-app .hl-badge-pop {
+  animation: hl-badge-pop 600ms ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hl-app .hl-bell-ring,
+  .hl-app .hl-badge-pop {
+    animation: none;
+  }
+}
+
 /* One-shot celebratory pulse for achievement empty states (rules.md Rule 5). */
 @keyframes hl-celebrate {
   0% {
@@ -388,24 +449,9 @@
   overflow: hidden;
 }
 
-/* Thin, glass-friendly scrollbars for the Kanban's horizontal scroll. */
-.hl-app .hl-scroll {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(30, 34, 51, 0.22) transparent;
-}
-.hl-app .hl-scroll::-webkit-scrollbar {
-  height: 10px;
-  width: 10px;
-}
-.hl-app .hl-scroll::-webkit-scrollbar-thumb {
-  background: rgba(30, 34, 51, 0.2);
-  border-radius: 999px;
-  border: 3px solid transparent;
-  background-clip: content-box;
-}
-.hl-app .hl-scroll::-webkit-scrollbar-track {
-  background: transparent;
-}
+/* `.hl-scroll` marks an inner scroller. Its scrollbar comes from the one site-wide
+   style in index.css; setting scrollbar-width / scrollbar-color on it would turn
+   that off in Chrome and bring the system bar (with arrows) back. */
 
 /* Screen-reader-only helper for accessible labels. */
 .hl-app .sr-only {

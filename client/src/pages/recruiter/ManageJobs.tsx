@@ -6,7 +6,7 @@
 // can withdraw that request. Reaching the vacancies never closes a job.
 
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useCancelJobClose, useRecruiterJobs, useRequestJobClose } from "../../hooks/useJobs";
 import { useRecruiterApplications } from "../../hooks/useApplications";
 import { useSessionStore } from "../../stores/sessionStore";
@@ -30,8 +30,8 @@ import { BriefcaseIcon, PlusIcon } from "../../components/ui/icons";
 import { CloseRequestModal } from "../../features/jobs/CloseRequestModal";
 import { capacity } from "@shared/pipeline";
 import { formatSalaryRange, timeAgo } from "../../lib/utils/format";
-import type { Job } from "@shared/types";
-import { JOB_TYPE_LABEL } from "@shared/types";
+import type { Job, ProgressBucket } from "@shared/types";
+import { BUCKET_LABEL, JOB_TYPE_LABEL, bucketOf } from "@shared/types";
 
 export default function ManageJobs() {
   const user = useSessionStore((s) => s.user);
@@ -42,6 +42,17 @@ export default function ManageJobs() {
   const cancelClose = useCancelJobClose();
 
   const [closing, setClosing] = useState<Job | null>(null);
+
+  // Filters live in the URL so the dashboard's KPI tiles can land here:
+  // ?status=published | open (published or waiting to be closed) and
+  // ?progress=applied | in-progress | final (jobs with someone at that progress).
+  const [params, setParams] = useSearchParams();
+  const rawStatus = params.get("status");
+  const statusFilter = rawStatus === "published" || rawStatus === "open" ? rawStatus : null;
+  const rawProgress = params.get("progress");
+  const progressFilter: ProgressBucket | null =
+    rawProgress === "applied" || rawProgress === "in-progress" || rawProgress === "final" ? rawProgress : null;
+  const clearFilters = () => setParams({}, { replace: true });
 
   // Applicants and capacity come from the applications request. While it is
   // loading or failed they are UNKNOWN, not zero (audit CL-005): the cells show
@@ -212,12 +223,45 @@ export default function ManageJobs() {
           />
         }
       >
-        {(rows) => (
+        {(all) => {
+          // While the applicants are still loading the progress filter can't
+          // be applied yet: the jobs show, and the strip says it is counting.
+          const bucketsOf = (jobId: string) =>
+            new Set((apps.data ?? []).filter((a) => a.jobId === jobId).map((a) => bucketOf(a.stage.kind)));
+          const rows = all
+            .filter((j) => (statusFilter === "published" ? j.status === "published" : statusFilter === "open" ? j.status === "published" || j.status === "closing" : true))
+            .filter((j) => (progressFilter && countsKnown ? bucketsOf(j.id).has(progressFilter) : true));
+          const filterText = [
+            statusFilter === "published" ? "open jobs" : statusFilter === "open" ? "jobs that are open or waiting to be closed" : null,
+            progressFilter ? `jobs with someone at "${BUCKET_LABEL[progressFilter]}"` : null,
+          ]
+            .filter(Boolean)
+            .join(", ");
+          return (
           <div className="flex flex-col gap-4">
+            {filterText && (
+              <div className="glass-subtle flex flex-wrap items-center justify-between gap-2 rounded-xl px-4 py-2.5 text-sm text-[var(--ink)]">
+                <span>
+                  Showing <strong>{filterText}</strong>
+                  {progressFilter && !countsKnown ? " — counting applicants…" : ` — ${rows.length} of ${all.length}`}
+                </span>
+                <Button size="sm" variant="ghost" onClick={clearFilters}>
+                  Show all jobs
+                </Button>
+              </div>
+            )}
             {/* Rule 1: the jobs still show; only the counts say they're missing. */}
             {apps.isError && (
               <ErrorState error={apps.error} onRetry={() => apps.refetch()} compact />
             )}
+            {filterText && rows.length === 0 ? (
+              <EmptyState
+                icon={<BriefcaseIcon size={24} />}
+                title="No jobs match this filter"
+                description="Nothing is at that point right now. Show all jobs to see everything you've posted."
+                action={{ label: "Show all jobs", onClick: clearFilters }}
+              />
+            ) : (
             <DataTable
               columns={columns}
               rows={rows}
@@ -232,8 +276,10 @@ export default function ManageJobs() {
                 </div>
               )}
             />
+            )}
           </div>
-        )}
+          );
+        }}
       </StateWrapper>
 
       {closing && (

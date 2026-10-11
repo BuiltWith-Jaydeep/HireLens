@@ -173,7 +173,7 @@ export default function VerifyEmailPage() {
     >
       <div className="flex flex-col gap-5">
         {!emailConfirmed ? (
-          <form
+          <form noValidate
             className="flex flex-col gap-3"
             onSubmit={(e) => {
               e.preventDefault();

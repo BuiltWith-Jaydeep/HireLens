@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { choose } from "../../test/select";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import ApplicationDetail from "./ApplicationDetail";
@@ -48,7 +49,7 @@ describe("candidate: my applications", () => {
   it("filters by progress across jobs with different pipelines", async () => {
     renderApp(<MyApplications />, { as: "candidate", route: "/app/applications", path: "/app/applications" });
     await screen.findAllByText("Frontend Intern");
-    await userEvent.selectOptions(screen.getAllByRole("combobox")[0], "rejected");
+    await choose(screen.getAllByRole("combobox")[0]!, "rejected");
     await waitFor(() => expect(screen.queryAllByText("Frontend Intern")).toHaveLength(0));
     expect(screen.getAllByText("Data Analyst").length).toBeGreaterThan(0);
   });

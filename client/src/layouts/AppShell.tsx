@@ -18,6 +18,7 @@ import { HOME_FOR_ROLE, useSessionStore } from "../stores/sessionStore";
 import { toast, useUiStore } from "../stores/uiStore";
 import { useNotifications } from "../hooks/useNotifications";
 import { NAV, ROLE_TAGLINE, type NavItem } from "../components/shared/navConfig";
+import { AccountMenu } from "../components/shared/AccountMenu";
 import { NotificationBell } from "../components/shared/NotificationBell";
 import { CommandPalette, PaletteButton } from "../components/shared/CommandPalette";
 import { Avatar, Button, ErrorBoundary, SkeletonRows, SkeletonTiles } from "../components/ui";
@@ -230,18 +231,14 @@ export function AppShell({ role }: AppShellProps) {
           <PaletteButton />
           <NotificationBell />
 
-          <button
-            type="button"
-            // The account page of this role; the super-admin has none (no password).
-            onClick={() => navigate(items.find((i) => i.to.endsWith("/account"))?.to ?? HOME_FOR_ROLE[role])}
-            className="hidden items-center gap-2 rounded-xl px-2 py-1.5 transition-colors hover:bg-white/60 md:flex"
-            aria-label="Your account"
-          >
-            <Avatar name={user?.name ?? "User"} size="sm" />
-            <span className="hidden text-sm font-medium text-[var(--ink)] lg:block">
-              {user?.name}
-            </span>
-          </button>
+          <AccountMenu
+            user={user}
+            role={role}
+            // The account page of this role; the super-admin's is a read-only profile.
+            accountPath={items.find((i) => i.to.endsWith("/account"))?.to ?? (role === "superadmin" ? "/super/profile" : HOME_FOR_ROLE[role])}
+            onSignOut={handleSignOut}
+            signingOut={signingOut}
+          />
         </header>
 
         {/* pb-24 on mobile clears the fixed bottom tab bar. */}

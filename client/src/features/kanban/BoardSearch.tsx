@@ -76,7 +76,7 @@ export function BoardSearch({ jobId, apps, onHighlight }: BoardSearchProps) {
 
   return (
     <Card padded={false} className="flex flex-col gap-2 p-3">
-      <form
+      <form noValidate
         role="search"
         className="flex flex-col gap-2 sm:flex-row sm:items-center"
         onSubmit={(e) => {

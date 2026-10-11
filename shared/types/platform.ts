@@ -52,7 +52,9 @@ export type AuditAction =
   | "email.updates-switched"
   | "superadmin.login"
   | "superadmin.login-failed"
-  | "superadmin.gate-locked";
+  | "superadmin.gate-locked"
+  // The super-admin took the log out as an Excel file.
+  | "audit.exported";
 
 /** One append-only audit row (S16): who did what, to what, when. Company
  *  admins read their company's rows; super-admins read all rows. Rows never
@@ -69,6 +71,18 @@ export interface AuditEntry {
   targetId: string;
   summary: string;
   createdAt: string;
+}
+
+/** One row of the Excel export: the entry plus its company's name. */
+export interface AuditExportRow extends AuditEntry {
+  companyName: string | null;
+}
+
+/** GET /api/super/audit/export — every row that matched, newest first. */
+export interface AuditExport {
+  rows: AuditExportRow[];
+  /** More rows matched than the export holds (AUDIT_EXPORT_MAX). */
+  truncated: boolean;
 }
 
 // ---------------------------------------------------------- email outbox ---

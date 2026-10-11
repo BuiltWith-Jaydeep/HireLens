@@ -3,6 +3,7 @@
 // counts, so a recruiter can focus on the strongest matches without losing
 // sight of how many candidates each band holds.
 
+import { Select } from "../../components/ui/Select";
 import { cn } from "../../lib/utils";
 import { SCORE_BAND_LABEL, scoreBand, type ScoreBand } from "@shared/scoring";
 import type { Application } from "@shared/types";
@@ -75,7 +76,7 @@ export function ScoreFilterBar({ apps, band, onBand, sort, onSort }: ScoreFilter
         <span className="text-xs font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
           Sort cards
         </span>
-        <select
+        <Select
           className="hl-select min-h-9 py-1.5 text-sm sm:w-44"
           value={sort}
           onChange={(e) => onSort(e.target.value as CardSort)}
@@ -85,7 +86,7 @@ export function ScoreFilterBar({ apps, band, onBand, sort, onSort }: ScoreFilter
               {SORT_LABEL[s]}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
     </div>
   );

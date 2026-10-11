@@ -6,8 +6,10 @@
 import type { Role } from "@shared/types";
 import { useEmailUpdates, useSetEmailUpdates } from "../../hooks/useEmailUpdates";
 import { useSessionStore } from "../../stores/sessionStore";
-import { toast } from "../../stores/uiStore";
-import { Card, Skeleton, Switch, humanizeError } from "../ui";
+import { useUndoable } from "../../hooks/useUndoable";
+import { Card, Skeleton, Switch } from "../ui";
+
+const KEY = "email-updates";
 
 const WHAT: Partial<Record<Role, string>> = {
   candidate: "When an application is received and when you are selected.",
@@ -19,22 +21,25 @@ export function EmailUpdatesSwitch() {
   const user = useSessionStore((s) => s.user);
   const query = useEmailUpdates(user?.id);
   const save = useSetEmailUpdates(user?.id ?? "");
+  const undo = useUndoable<boolean>();
   if (!user || !WHAT[user.role]) return null;
 
-  const on = query.data?.enabled ?? true;
+  const on = undo.valueOf(KEY) ?? query.data?.enabled ?? true;
   const paused = query.data?.paused ?? false;
-  const toggle = () =>
-    save.mutate(!on, {
-      onSuccess: (now) =>
-        toast.success(
-          now.enabled ? "Email updates are on" : "Email updates are off",
-          !now.enabled ? "You'll still see every update in the app." : now.paused ? "They start again when HireLens turns update emails back on." : `We'll write to ${user.email}.`
-        ),
-      onError: (err) => {
-        const { message, action } = humanizeError(err);
-        toast.error(message, action);
-      },
+  // Shown at once, saved after a 5 s Undo window.
+  const toggle = () => {
+    if (undo.isWaiting(KEY)) {
+      undo.cancel(KEY);
+      return;
+    }
+    const next = !on;
+    undo.schedule(KEY, {
+      value: next,
+      title: next ? "Email updates are on" : "Email updates are off",
+      description: next ? `We'll write to ${user.email} — saved in 5 seconds.` : "You'll still see every update in the app — saved in 5 seconds.",
+      commit: () => save.mutateAsync(next),
     });
+  };
 
   return (
     <Card className="flex flex-wrap items-center justify-between gap-4">
@@ -59,7 +64,7 @@ export function EmailUpdatesSwitch() {
       {query.isLoading ? (
         <Skeleton className="h-7 w-12 rounded-full" />
       ) : (
-        <Switch checked={on} onChange={toggle} disabled={query.isError || save.isPending} aria-labelledby="email-updates-label" aria-describedby="email-updates-hint" />
+        <Switch checked={on} onChange={toggle} disabled={query.isError} aria-labelledby="email-updates-label" aria-describedby="email-updates-hint" />
       )}
     </Card>
   );

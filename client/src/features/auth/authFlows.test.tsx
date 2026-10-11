@@ -2,6 +2,7 @@
 // login → email code, the verify page, both company-aware signup wizards and
 // the admin's Access requests tab.
 
+import { choose, comboShowing, optionsOf } from "../../test/select";
 import { fakeAccountStatus, setFakeGatePassphrase } from "../../test/fake-server/auth";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, screen, waitFor, within } from "@testing-library/react";
@@ -158,9 +159,7 @@ describe("recruiter signup wizard", () => {
     open();
     await userEvent.type(screen.getAllByRole("textbox")[0], "Joseph D'Souza");
     expect(screen.queryByText(/Use letters, spaces/)).toBeNull();
-    const sizes = within(screen.getAllByRole("combobox", { hidden: true })[0])
-      .getAllByRole("option", { hidden: true })
-      .map((o) => o.textContent);
+    const sizes = (await optionsOf((await screen.findAllByRole("combobox", { hidden: true }))[0]!)).map((o) => o.text);
     expect(sizes).toEqual(COMPANY_SIZES.map((s) => COMPANY_SIZE_LABEL[s]));
   });
 
@@ -168,7 +167,7 @@ describe("recruiter signup wizard", () => {
     open();
     await step1("Pooja Kulkarni", "pooja@nowhere.in");
     await userEvent.type(await screen.findByRole("textbox", { name: "Company Name" }), "Nowhere Ltd");
-    await userEvent.selectOptions(await screen.findByDisplayValue(/Choose an industry/), "retail-fashion");
+    await choose(await comboShowing(/Choose an industry/), "retail-fashion");
     await userEvent.type(screen.getByPlaceholderText("e.g. Pune"), "Pune");
     await userEvent.click(screen.getByRole("button", { name: "Continue" }));
     await userEvent.type(screen.getByPlaceholderText("yourcompany.com"), "nowhere.in");
@@ -191,7 +190,7 @@ describe("company signup wizard", () => {
 
     const companyName = await screen.findByRole("textbox", { name: "Company Name" });
     await userEvent.type(companyName, "Loomcraft Textiles");
-    await userEvent.selectOptions(await screen.findByDisplayValue(/Choose an industry/), "textiles-crafts");
+    await choose(await comboShowing(/Choose an industry/), "textiles-crafts");
     await userEvent.type(screen.getByPlaceholderText("e.g. Pune"), "Surat");
     await userEvent.click(screen.getByRole("button", { name: "Continue" }));
 
@@ -216,7 +215,7 @@ describe("company signup wizard", () => {
     await userEvent.click(screen.getByRole("button", { name: "Continue" }));
     const companyName = await screen.findByRole("textbox", { name: "Company Name" });
     await userEvent.type(companyName, "HireLens");
-    await userEvent.selectOptions(await screen.findByDisplayValue(/Choose an industry/), "it-software");
+    await choose(await comboShowing(/Choose an industry/), "it-software");
     await userEvent.type(screen.getByPlaceholderText("e.g. Pune"), "Bengaluru");
     await userEvent.click(screen.getByRole("button", { name: "Continue" }));
     await userEvent.type(screen.getByPlaceholderText("yourcompany.com"), "www.hirelens.com");

@@ -7,6 +7,7 @@
 // The same rules run in the adapter (planFinalClose), so the UI and the
 // "server" can't disagree.
 
+import { Select } from "../../components/ui/Select";
 import { useMemo, useState } from "react";
 import { useFinalizeJobClose } from "../../hooks/useJobs";
 import { toast } from "../../stores/uiStore";
@@ -174,7 +175,7 @@ export function FinalizeCloseModal({ job, apps, onClose, onDone }: FinalizeClose
                       className="hl-input pl-9"
                     />
                   </div>
-                  <select
+                  <Select
                     className="hl-select sm:w-48"
                     value={sort}
                     onChange={(e) => setSort(e.target.value as KeepSort)}
@@ -183,7 +184,7 @@ export function FinalizeCloseModal({ job, apps, onClose, onDone }: FinalizeClose
                     <option value="match">AI match score</option>
                     <option value="evaluation">Recruiter score</option>
                     <option value="name">Name</option>
-                  </select>
+                  </Select>
                 </div>
 
                 <p className="text-xs font-medium" aria-live="polite">

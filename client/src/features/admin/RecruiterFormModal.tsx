@@ -121,7 +121,8 @@ export function RecruiterFormModal({ recruiter, onClose, onCreated }: RecruiterF
         />
         <TextField
           label="Mobile"
-          inputMode="tel"
+          numeric="phone"
+          maxLength={20}
           placeholder="98765 43210"
           error={errors.phone?.message}
           hint="Optional — dashes, spaces or +91 are all fine."

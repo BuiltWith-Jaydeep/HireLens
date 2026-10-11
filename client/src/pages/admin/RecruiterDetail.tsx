@@ -15,6 +15,7 @@ import {
   useResetRecruiterPassword,
   useSetUserStatus,
 } from "../../hooks/useUsers";
+import { useUndoable } from "../../hooks/useUndoable";
 import { toast } from "../../stores/uiStore";
 import {
   Avatar,
@@ -50,7 +51,7 @@ import { DeleteRecruiterModal } from "../../features/admin/DeleteRecruiterModal"
 import { ReassignJobsField } from "../../features/admin/ReassignJobsField";
 import { formatDate, formatPhone, timeAgo } from "../../lib/utils/format";
 import type { RecruiterSummary } from "../../lib/api";
-import { USER_STATUS_COLOR, USER_STATUS_LABEL } from "@shared/types";
+import { USER_STATUS_COLOR, USER_STATUS_LABEL, type UserStatus } from "@shared/types";
 
 type Dialog = "edit" | "reset" | "status" | "delete" | null;
 
@@ -106,7 +107,10 @@ function Detail({ r }: { r: RecruiterSummary }) {
   const [target, setTarget] = useState("");
   const [password, setPassword] = useState<string | null>(null);
 
-  const disabled = r.status === "disabled";
+  // Disable / enable is shown at once and saved after a 5 s Undo window.
+  const undo = useUndoable<UserStatus>();
+  const shownStatus = undo.valueOf(r.id) ?? r.status;
+  const disabled = shownStatus === "disabled";
   // Disabling needs a new owner for every job that isn't closed — published,
   // closing AND drafts — so nothing is left with someone who can't log in.
   const activeJobs = r.jobCounts.published + r.jobCounts.closing + r.jobCounts.draft;
@@ -123,28 +127,22 @@ function Detail({ r }: { r: RecruiterSummary }) {
     }
   };
 
-  const onToggleStatus = async () => {
-    try {
-      await setStatus.mutateAsync({
-        id: r.id,
-        status: disabled ? "active" : "disabled",
-        reassignToId: needsReassign ? target : undefined,
-      });
-      const receiver = all.data?.find((x) => x.id === target);
-      toast.success(
-        disabled ? "Recruiter enabled" : "Recruiter disabled",
-        disabled
-          ? `${r.name} can log in again.`
-          : needsReassign && receiver
-            ? `${r.name} can't log in. Their ${activeJobs} job${activeJobs === 1 ? " was" : "s were"} moved to ${receiver.name}, who has been notified.`
-            : `${r.name} can't log in.`
-      );
-      setDialog(null);
-      setTarget("");
-    } catch (err) {
-      const { message, action } = humanizeError(err);
-      toast.error(message, action);
-    }
+  const onToggleStatus = () => {
+    const next: UserStatus = disabled ? "active" : "disabled";
+    const reassignToId = needsReassign ? target : undefined;
+    const receiver = all.data?.find((x) => x.id === target);
+    setDialog(null);
+    setTarget("");
+    undo.schedule(r.id, {
+      value: next,
+      title: disabled ? "Recruiter enabled" : "Recruiter disabled",
+      description: disabled
+        ? `${r.name} can log in again — saved in 5 seconds.`
+        : reassignToId && receiver
+          ? `${r.name} can't log in, and their ${activeJobs} job${activeJobs === 1 ? "" : "s"} move to ${receiver.name} — saved in 5 seconds.`
+          : `${r.name} can't log in — saved in 5 seconds.`,
+      commit: () => setStatus.mutateAsync({ id: r.id, status: next, reassignToId }),
+    });
   };
 
   return (
@@ -155,7 +153,7 @@ function Detail({ r }: { r: RecruiterSummary }) {
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-2xl font-bold tracking-tight text-[var(--ink)]">{r.name}</h1>
-              <Badge color={USER_STATUS_COLOR[r.status]}>{USER_STATUS_LABEL[r.status]}</Badge>
+              <Badge color={USER_STATUS_COLOR[shownStatus]}>{USER_STATUS_LABEL[shownStatus]}</Badge>
             </div>
             <p className="mt-1 text-sm text-[var(--ink-2)]">
               {[r.designation, r.company].filter(Boolean).join(" · ") || "Company profile not set yet"}
@@ -268,7 +266,6 @@ function Detail({ r }: { r: RecruiterSummary }) {
         }
         confirmLabel={disabled ? "Enable account" : needsReassign ? "Reassign & disable" : "Disable account"}
         destructive={!disabled}
-        loading={setStatus.isPending}
         confirmDisabled={needsReassign && !target}
       >
         {needsReassign && (

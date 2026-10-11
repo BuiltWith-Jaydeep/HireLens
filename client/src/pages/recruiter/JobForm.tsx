@@ -43,6 +43,7 @@ import {
   SendIcon,
   WarningIcon,
 } from "../../components/ui/icons";
+import { pick } from "../../lib/utils/pick";
 import { ListEditor } from "../../features/jobs/ListEditor";
 import { PipelineBuilder, PipelinePreview } from "../../features/jobs/PipelineBuilder";
 import { RemoveStagesDialog } from "../../features/jobs/RemoveStagesDialog";
@@ -517,7 +518,7 @@ function JobFormBody({
               required
               options={TYPE_OPTIONS}
               error={errors.type?.message}
-              {...register("type")}
+              {...pick({ watch, setValue }, "type")}
             />
           </FormSection>
 
@@ -555,7 +556,7 @@ function JobFormBody({
             <div className="grid gap-4 sm:grid-cols-2">
               <TextField
                 label="Minimum salary"
-                inputMode="numeric"
+                numeric="money"
                 placeholder="e.g. 6L or 600000"
                 value={minText}
                 onChange={(e) => onSalaryChange(e.target.value, "salaryMin", setMinText)}
@@ -568,7 +569,7 @@ function JobFormBody({
               />
               <TextField
                 label="Maximum salary"
-                inputMode="numeric"
+                numeric="money"
                 placeholder="e.g. 12L or 1200000"
                 value={maxText}
                 onChange={(e) => onSalaryChange(e.target.value, "salaryMax", setMaxText)}
@@ -584,9 +585,8 @@ function JobFormBody({
               <TextField
                 label="Vacancies"
                 required
-                type="number"
-                min={1}
-                inputMode="numeric"
+                numeric="int"
+                maxLength={4}
                 error={errors.vacancies?.message}
                 hint="How many people you need to hire for this role."
                 {...register("vacancies", { valueAsNumber: true })}

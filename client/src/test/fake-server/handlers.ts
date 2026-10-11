@@ -3,6 +3,7 @@
 // mock function with requireFakeSession() as the actor and answers through
 // respond().
 
+import type { AuditQuery } from "@shared/validation/platform";
 import { http, HttpResponse, type HttpHandler } from "msw";
 import { API } from "./api";
 import {
@@ -373,7 +374,16 @@ export const templateHandlers: HttpHandler[] = [
 ];
 export const auditHandlers: HttpHandler[] = [
   http.get(`${API}/audit`, ({ request }) =>
-    respond(() => fakeGetAuditLog(me(), new URL(request.url).searchParams.get("q") ?? ""))
+    respond(() => {
+      const p = new URL(request.url).searchParams;
+      return fakeGetAuditLog(me(), {
+        q: p.get("q") ?? undefined,
+        role: (p.get("role") as AuditQuery["role"]) ?? undefined,
+        kind: (p.get("kind") as AuditQuery["kind"]) ?? undefined,
+        period: (p.get("period") as AuditQuery["period"]) ?? undefined,
+        companyId: p.get("companyId") ?? undefined,
+      });
+    })
   ),
 ];
 // Every role; each call works on the fake session user's own notifications.

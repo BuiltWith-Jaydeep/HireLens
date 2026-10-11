@@ -3,6 +3,7 @@
 // (shops, cafes, trades, creative work, IT…). Companies add their own
 // templates from the job form; those stay inside the company.
 
+import { useUndoable } from "../../hooks/useUndoable";
 import { useState } from "react";
 import { Badge, Button, Card, ConfirmModal, EmptyState, Modal, PageHeader, SkeletonGrid, StateWrapper, TextField, humanizeError } from "../../components/ui";
 import { PencilIcon, PlusIcon, TemplateIcon, TrashIcon } from "../../components/ui/icons";
@@ -19,16 +20,18 @@ export default function SuperTemplates() {
   const [editing, setEditing] = useState<PipelineTemplate | "new" | null>(null);
   const [deleting, setDeleting] = useState<PipelineTemplate | null>(null);
 
-  const onDelete = async () => {
-    if (!deleting) return;
-    try {
-      await remove.mutateAsync(deleting.id);
-      toast.success("Template deleted", `Jobs already built from "${deleting.name}" keep their stages.`);
-      setDeleting(null);
-    } catch (err) {
-      const { message, action } = humanizeError(err);
-      toast.error(message, action);
-    }
+  // A delete is shown at once and saved after a 5 s Undo window.
+  const undo = useUndoable();
+  const onDelete = () => {
+    const t = deleting;
+    setDeleting(null);
+    if (!t) return;
+    undo.schedule(t.id, {
+      value: true,
+      title: `Deleted "${t.name}"`,
+      description: "Saved in 5 seconds. Jobs already built from it keep their stages.",
+      commit: () => remove.mutateAsync(t.id),
+    });
   };
 
   return (
@@ -53,7 +56,7 @@ export default function SuperTemplates() {
       >
         {(rows) => (
           <div className="grid gap-4 lg:grid-cols-2">
-            {rows.map((t) => (
+            {rows.filter((t) => !undo.isWaiting(t.id)).map((t) => (
               <Card key={t.id} className="flex flex-col gap-3">
                 <div className="flex items-start justify-between gap-2">
                   <div>
@@ -88,7 +91,6 @@ export default function SuperTemplates() {
         open={Boolean(deleting)}
         onClose={() => setDeleting(null)}
         onConfirm={onDelete}
-        loading={remove.isPending}
         destructive
         title={`Delete "${deleting?.name ?? ""}"?`}
         description="Companies won't be offered it any more. Jobs already built from it keep their own stages."

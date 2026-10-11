@@ -15,6 +15,7 @@
 // summary, the Import action (owner boards only) and each card's latest
 // result for that stage. Importing never moves a card.
 
+import { Select } from "../../components/ui/Select";
 import { useMemo, useState } from "react";
 import {
   DndContext,
@@ -160,7 +161,7 @@ export function PipelineBoard({
           <label htmlFor="mobile-stage" className="sr-only">
             Choose a pipeline stage
           </label>
-          <select
+          <Select
             id="mobile-stage"
             className="hl-select"
             value={mobileCol.id}
@@ -171,7 +172,7 @@ export function PipelineBoard({
                 {c.name} ({totals.get(c.id)?.length ?? 0})
               </option>
             ))}
-          </select>
+          </Select>
         </Card>
         <div className="w-full [&>div]:w-full">{column(mobileCol)}</div>
         <p className="text-center text-xs text-[var(--ink-muted)]">

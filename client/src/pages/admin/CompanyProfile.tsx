@@ -253,7 +253,8 @@ function CompanyBody({ company: c }: { company: CompanyView }) {
           <TextField label="Head-office city" required value={form.hqCity} onChange={(e) => setForm((f) => ({ ...f, hqCity: e.target.value }))} />
           <TextField
             label="Founded"
-            inputMode="numeric"
+            numeric="int"
+            maxLength={4}
             placeholder="e.g. 2019"
             value={founded}
             error={foundedOk ? undefined : "Enter a year like 2019, or leave it empty."}

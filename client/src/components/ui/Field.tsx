@@ -3,12 +3,15 @@
 
 import { forwardRef, useId } from "react";
 import type {
+  ChangeEvent,
   InputHTMLAttributes,
+  KeyboardEvent,
   ReactNode,
-  SelectHTMLAttributes,
   TextareaHTMLAttributes,
 } from "react";
 import { cn } from "../../lib/utils";
+import { cleanNumeric, inputModeOf, refusesKey, type NumericKind } from "../../lib/utils/numeric";
+import { Select, type SelectProps } from "./Select";
 
 interface FieldShellProps {
   label: string;
@@ -84,12 +87,30 @@ interface TextFieldProps extends InputHTMLAttributes<HTMLInputElement> {
   error?: string;
   hint?: string;
   count?: { value: number; max: number };
+  /** A number field: letters, minus and exponent can't be typed or pasted
+   *  (lib/utils/numeric.ts). `onChange` receives the cleaned text. */
+  numeric?: NumericKind;
 }
 
 export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
-  function TextField({ label, error, hint, count, className, id, ...rest }, ref) {
+  function TextField({ label, error, hint, count, numeric, className, id, onChange, onKeyDown, ...rest }, ref) {
     const auto = useId();
     const fieldId = id ?? auto;
+    const numberProps = numeric
+      ? {
+          inputMode: inputModeOf(numeric),
+          autoComplete: "off",
+          onKeyDown: (e: KeyboardEvent<HTMLInputElement>) => {
+            onKeyDown?.(e);
+            if (!e.defaultPrevented && refusesKey(e, numeric, e.currentTarget.value)) e.preventDefault();
+          },
+          onChange: (e: ChangeEvent<HTMLInputElement>) => {
+            const cleaned = cleanNumeric(e.target.value, numeric);
+            if (cleaned !== e.target.value) e.target.value = cleaned;
+            onChange?.(e);
+          },
+        }
+      : { onKeyDown, onChange };
     return (
       <FieldShell
         label={label}
@@ -105,6 +126,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
           aria-invalid={error ? true : undefined}
           className={cn("hl-input", className)}
           {...rest}
+          {...numberProps}
         />
       </FieldShell>
     );
@@ -152,42 +174,28 @@ export const TextAreaField = forwardRef<
 
 // ----------------------------------------------------------------- select ---
 
-interface SelectFieldProps extends SelectHTMLAttributes<HTMLSelectElement> {
+interface SelectFieldProps extends Omit<SelectProps, "children" | "tone"> {
   label: string;
   error?: string;
   hint?: string;
+  required?: boolean;
   options: { value: string; label: string }[];
 }
 
-export const SelectField = forwardRef<HTMLSelectElement, SelectFieldProps>(
-  function SelectField(
-    { label, error, hint, options, className, id, ...rest },
-    ref
-  ) {
-    const auto = useId();
-    const fieldId = id ?? auto;
-    return (
-      <FieldShell
-        label={label}
-        htmlFor={fieldId}
-        error={error}
-        hint={hint}
-        required={rest.required}
-      >
-        <select
-          ref={ref}
-          id={fieldId}
-          aria-invalid={error ? true : undefined}
-          className={cn("hl-select", className)}
-          {...rest}
-        >
-          {options.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </select>
-      </FieldShell>
-    );
-  }
-);
+/** A labelled <Select>. For a react-hook-form field spread `pick(form, name)`
+ *  (components/ui/Select) instead of `register`. */
+export function SelectField({ label, error, hint, required, options, className, id, ...rest }: SelectFieldProps) {
+  const auto = useId();
+  const fieldId = id ?? auto;
+  return (
+    <FieldShell label={label} htmlFor={fieldId} error={error} hint={hint} required={required}>
+      <Select id={fieldId} aria-invalid={error ? true : undefined} className={className} {...rest}>
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </Select>
+    </FieldShell>
+  );
+}
