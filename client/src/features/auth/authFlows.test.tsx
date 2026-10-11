@@ -14,6 +14,7 @@ import Recruiters from "../../pages/admin/Recruiters";
 import { renderApp } from "../../test/render";
 import { latestCode } from "../../test/fixtures";
 import { registerCandidate } from "../../lib/api";
+import { forgetSignupPassword, holdSignupPassword } from "./signupPassword";
 import { useSessionStore } from "../../stores/sessionStore";
 import { COMPANY_SIZE_LABEL, COMPANY_SIZES } from "@shared/types";
 
@@ -91,20 +92,53 @@ describe("login → email code", () => {
 });
 
 describe("verify-email page", () => {
-  it("signs a candidate in after the right code", async () => {
-    await registerCandidate({ firstName: "Neel", surname: "Shah", email: "neel@example.com", mobile: "9876543210", password: "Secret#123", location: "Surat", skills: ["React"] });
+  const neel = { firstName: "Neel", surname: "Shah", email: "neel@example.com", mobile: "9876543210", password: "Secret#123", location: "Surat", skills: ["React"] };
+
+  afterEach(() => forgetSignupPassword());
+
+  it("straight after signup the password is already held: only the code is asked for", async () => {
+    await registerCandidate(neel);
+    holdSignupPassword("neel@example.com", "Secret#123");
     renderApp(<VerifyEmailPage />, { route: "/verify-email?email=neel@example.com", path: "/verify-email", extraPaths: ["/app"] });
-    const code = await latestCode("neel@example.com");
-    await userEvent.type(screen.getByLabelText("Digit 1"), code);
+    expect(screen.queryByLabelText(/Your password/)).toBeNull();
+    await userEvent.type(screen.getByLabelText("Digit 1"), await latestCode("neel@example.com"));
     expect(await screen.findByText("at /app")).toBeInTheDocument();
     expect(useSessionStore.getState().user?.email).toBe("neel@example.com");
   });
 
-  it("explains a wrong code", async () => {
-    await registerCandidate({ firstName: "Neel", surname: "Shah", email: "neel@example.com", mobile: "9876543210", password: "Secret#123", location: "Surat", skills: ["React"] });
+  it("from the link in the email the password is asked for too, and code + password sign the candidate in", async () => {
+    await registerCandidate(neel);
+    renderApp(<VerifyEmailPage />, { route: "/verify-email?email=neel@example.com", path: "/verify-email", extraPaths: ["/app"] });
+    await userEvent.type(screen.getByLabelText(/Your password/), "Secret#123");
+    await userEvent.type(screen.getByLabelText("Digit 1"), await latestCode("neel@example.com"));
+    expect(await screen.findByText("at /app")).toBeInTheDocument();
+  });
+
+  it("NEGATIVE (audit GA-001): the right code without the signup password does not sign anyone in", async () => {
+    await registerCandidate(neel);
+    renderApp(<VerifyEmailPage />, { route: "/verify-email?email=neel@example.com", path: "/verify-email", extraPaths: ["/app"] });
+    // The code is typed first: with no password, nothing is sent.
+    await userEvent.type(screen.getByLabelText("Digit 1"), await latestCode("neel@example.com"));
+    await userEvent.click(screen.getByRole("button", { name: "Verify email" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/password/i);
+    expect(useSessionStore.getState().user).toBeNull();
+    expect(screen.queryByText("at /app")).toBeNull();
+
+    // A wrong password with the right code is refused with the one shared answer.
+    await userEvent.type(screen.getByLabelText(/Your password/), "Not#MyPass1");
+    await userEvent.click(screen.getByRole("button", { name: "Verify email" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/code or password isn't right/);
+    expect(useSessionStore.getState().user).toBeNull();
+  });
+
+  it("explains a wrong code in the same words as a wrong password", async () => {
+    await registerCandidate(neel);
+    holdSignupPassword("neel@example.com", "Secret#123");
     renderApp(<VerifyEmailPage />, { route: "/verify-email?email=neel@example.com", path: "/verify-email" });
     await userEvent.type(screen.getByLabelText("Digit 1"), "000000");
-    expect(await screen.findByRole("alert")).toHaveTextContent(/isn't right.*4 tries left/);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/code or password isn't right/);
+    // The password field comes back so both can be checked.
+    expect(screen.getByLabelText(/Your password/)).toBeInTheDocument();
   });
 });
 

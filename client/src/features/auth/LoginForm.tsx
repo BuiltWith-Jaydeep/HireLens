@@ -11,6 +11,7 @@ import { humanizeError } from "../../components/ui/humanizeError";
 import type { User as UserType } from "@shared/types";
 import { LensGate } from "./LensGate";
 import { humanCheckMessage, useTurnstile } from "./Turnstile";
+import { holdSignupPassword } from "./signupPassword";
 
 // Only what the form itself can know: whether a password is right, long
 // enough or expired is the server's answer.
@@ -101,6 +102,8 @@ export default function LoginForm() {
       // Some refusals are a next step, not an error: prove the email, or
       // finish an invited account's setup.
       if (err instanceof ApiError && err.code === "verify-email" && err.data?.email) {
+        // The password was right (the server only says this after it matched).
+        holdSignupPassword(err.data.email, values.password);
         navigate("/verify-email", { state: { email: err.data.email, reason: "login", from: fromPath } });
         return;
       }
@@ -232,13 +235,13 @@ export default function LoginForm() {
 
         {/* Global form errors */}
         {notice && !submitError ? (
-          <div className="rounded-xl border border-amber-500/20 bg-amber-500/10 px-4 py-3 text-xs text-amber-400 font-mono tracking-wide leading-relaxed text-left">
+          <div role="status" className="rounded-xl border border-amber-500/20 bg-amber-500/10 px-4 py-3 text-xs text-amber-400 font-mono tracking-wide leading-relaxed text-left">
             {notice}
           </div>
         ) : null}
 
         {submitError ? (
-          <div className="rounded-xl border border-rose-500/20 bg-rose-500/10 px-4 py-3 text-xs text-rose-500 font-mono tracking-wide leading-relaxed text-left">
+          <div role="alert" className="rounded-xl border border-rose-500/20 bg-rose-500/10 px-4 py-3 text-xs text-rose-500 font-mono tracking-wide leading-relaxed text-left">
             ⚠ {submitError}
           </div>
         ) : null}

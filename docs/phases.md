@@ -8,17 +8,17 @@
 > (auth, companies, approvals — the most detailed spec) · [architecture.md](architecture.md) (how) ·
 > [rules.md](rules.md) (do/avoid + UX rules) · [env-setup.md](env-setup.md) (every outside service,
 > already created and tested) · [pages-and-dataflow.md](pages-and-dataflow.md) · [design.md](design.md).
-> **Last updated:** 2026-10-08 (the screens of B13c / B13d / B13e built — "Client part — built" under each; a reload bug on public pages fixed in `app/QueryProvider.tsx`) · 2026-10-08 (B17 built — "As built" under Phase B17: forgot password by 6-digit code, change password on a new Account page, the super-admin's matching lists and timers; **S2 and admin transfer dropped by the owner**) · 2026-10-08 (three new phases after B13b — **B13c** AI quality and safety, **B13d** profile suggestions, **B13e** similar resume badge: server parts built, client parts open; Turnstile decisions under B17 / B18; "After the deploy" under B19) · 2026-10-08 (B16 built — "As built" under Phase B16: the in-app mock is test-only, the build checks the bundle) · 2026-10-08 (the super-admin's two "update emails" switches — "Added 2026-10-08" at the end of Phase B15b; §0 brought up to B15b) · 2026-10-04 (B15 and B15b built — "As built" under both phases: event emails, the redesign of every email, the sender pool, retry, `/super/email`, the weekly health check, AI keys from the app) · 2026-10-04 (B14 built — "As built" under Phase B14: exam results on the server, a PDF read from its own text or by OCR, the kept file, the import history with Remove) · 2026-10-04 (B13a + B13b built — "As built" under both phases: the Ctrl+K palette; search by meaning with its own embedding budget, words first, closeness measured from the corpus average) · 2026-10-04 (B13 built — "As built" under Phase B13: Gemini scoring with Groq as backup, no AI for guests, the two-vote "not a resume" rule, the match with summary / strengths / gaps at apply, the daily budget and the super-admin AI usage page) · 2026-10-04 (planned, not built: two new phases after B13 — **B13a** Ctrl+K command palette and **B13b** search by meaning) · 2026-10-03 (B12 built — "As built" under Phase B12: analytics counted in SQL, India days, drafts left out, top 10 jobs, the "Former recruiters" row, a 60-second refresh) · 2026-10-03 (B10 + B11 built together — "As built" under Phases B10 and B11: jobs, pipelines, applications, moves and evaluations on the server; the job board is paged; apply uses the profile's resume or another file; the AI plan under B13) · 2026-10-03 (B9 built — "As built" under Phase B9: the admin's team management on the server; a temporary password works 7 days; emails on disable and reset) · 2026-10-03 (B8 built — "As built" under Phase B8: recruiter approvals, company profile and change requests, the super-admin screens, templates, the audit log and notifications on the server; the bell asks every 60 s) · 2026-10-03 (B7 built — "As built" under Phase B7: real email with HTML templates, the three signups, verify-email, the sweep, Turnstile and email limits pulled forward from B18; the Gemini key pool noted under B13) · 2026-10-03 (B6 built — "As built" under Phase B6: uploads, checks, compression, preview/download) · 2026-10-03 (B5 built — "As built" under Phase B5; the gate and invited setup moved into it; demo logins removed) · 2026-10-02 (B4 built — "As built" notes under Phases B3 and B4) · 2026-09-30 (re-planned: domain-by-domain switch, uploads early, clean production)
+> **Last updated:** 2026-10-11 (audit batch F7, docs behind the code: §0 numbers, B5 / B7 / B17 / B18 "As built" corrected, new "Added by the audit" under B18, B18 marked committed) · 2026-10-08 (the screens of B13c / B13d / B13e built — "Client part — built" under each; a reload bug on public pages fixed in `app/QueryProvider.tsx`) · 2026-10-08 (B17 built — "As built" under Phase B17: forgot password by 6-digit code, change password on a new Account page, the super-admin's matching lists and timers; **S2 and admin transfer dropped by the owner**) · 2026-10-08 (three new phases after B13b — **B13c** AI quality and safety, **B13d** profile suggestions, **B13e** similar resume badge: server parts built, client parts open; Turnstile decisions under B17 / B18; "After the deploy" under B19) · 2026-10-08 (B16 built — "As built" under Phase B16: the in-app mock is test-only, the build checks the bundle) · 2026-10-08 (the super-admin's two "update emails" switches — "Added 2026-10-08" at the end of Phase B15b; §0 brought up to B15b) · 2026-10-04 (B15 and B15b built — "As built" under both phases: event emails, the redesign of every email, the sender pool, retry, `/super/email`, the weekly health check, AI keys from the app) · 2026-10-04 (B14 built — "As built" under Phase B14: exam results on the server, a PDF read from its own text or by OCR, the kept file, the import history with Remove) · 2026-10-04 (B13a + B13b built — "As built" under both phases: the Ctrl+K palette; search by meaning with its own embedding budget, words first, closeness measured from the corpus average) · 2026-10-04 (B13 built — "As built" under Phase B13: Gemini scoring with Groq as backup, no AI for guests, the two-vote "not a resume" rule, the match with summary / strengths / gaps at apply, the daily budget and the super-admin AI usage page) · 2026-10-04 (planned, not built: two new phases after B13 — **B13a** Ctrl+K command palette and **B13b** search by meaning) · 2026-10-03 (B12 built — "As built" under Phase B12: analytics counted in SQL, India days, drafts left out, top 10 jobs, the "Former recruiters" row, a 60-second refresh) · 2026-10-03 (B10 + B11 built together — "As built" under Phases B10 and B11: jobs, pipelines, applications, moves and evaluations on the server; the job board is paged; apply uses the profile's resume or another file; the AI plan under B13) · 2026-10-03 (B9 built — "As built" under Phase B9: the admin's team management on the server; a temporary password works 7 days; emails on disable and reset) · 2026-10-03 (B8 built — "As built" under Phase B8: recruiter approvals, company profile and change requests, the super-admin screens, templates, the audit log and notifications on the server; the bell asks every 60 s) · 2026-10-03 (B7 built — "As built" under Phase B7: real email with HTML templates, the three signups, verify-email, the sweep, Turnstile and email limits pulled forward from B18; the Gemini key pool noted under B13) · 2026-10-03 (B6 built — "As built" under Phase B6: uploads, checks, compression, preview/download) · 2026-10-03 (B5 built — "As built" under Phase B5; the gate and invited setup moved into it; demo logins removed) · 2026-10-02 (B4 built — "As built" notes under Phases B3 and B4) · 2026-09-30 (re-planned: domain-by-domain switch, uploads early, clean production)
 
 ---
 
-## 0. Where the project stands (2026-10-08, after B16)
+## 0. Where the project stands (2026-10-11, after B18 and the audit fixes — B19 and B20 are open)
 
 | Area | State |
 |---|---|
-| Frontend (`client/`) | **Complete, and on the server for every domain. Since B16 (2026-10-08) the app holds no mock code** — `store.ts`, `internal.ts` and the rule tests live in `client/src/test/fake-server/`, the transition bridge is deleted, and `bun run build` fails if demo data reaches `dist/`; 435 client tests. History: it was first built on a mock API that already behaved like the backend must: per-job pipelines, Kanban, exams + import, AI scoring (mock), two-step closing, **multi-company tenancy, company/recruiter/candidate signups with email codes, approvals, super-admin, audit log, pipeline templates in "DB", hidden super-admin gate, Terms/Privacy**. 382 tests (Vitest + RTL; 305 from the frontend phase + 15 for B4 + 9 for B5 + 22 for B6 + 10 for B8 + 5 for B9 + 16 for B10 / B11) green; typecheck, lint (0 errors), build green. HTTP layer + MSW fake server (B4). **Login, session, invited setup and the hidden gate run on the server (B5, 2026-10-03); file uploads, the candidate profile and resume, preview/download (B6, 2026-10-03); the three signups and email verification (B7, 2026-10-03 — the Dev inbox is deleted); recruiter approvals, the company profile and its change requests, every super-admin screen, pipeline templates, the audit log and notifications (B8, 2026-10-03); the company admin's team management (B9, 2026-10-03); jobs, applications and evaluations (B10 + B11, 2026-10-03); analytics (B12, 2026-10-03)**; **exam results and imports (B14, 2026-10-04) — nothing is left on the in-app mock**. 430 client tests since B14. Since B12: 393 client tests. **AI scoring is real since B13 (2026-10-04)**; 395 client tests. **Ctrl+K command palette (B13a) and search by meaning — the Kanban box, Find candidates, the public board, Recommended for you, Similar roles (B13b) — since 2026-10-04**; 425 client tests. **The "email me about updates" switch and the web copy of an email (B15), `/super/email`, `/super/health` and the AI keys form (B15b) since 2026-10-04; the two "update emails" switches on `/super/email` since 2026-10-08**; 439 client tests. |
+| Frontend (`client/`) | **Complete, and on the server for every domain. Since B16 (2026-10-08) the app holds no mock code** — `store.ts`, `internal.ts` and the rule tests live in `client/src/test/fake-server/`, the transition bridge is deleted, and `bun run build` fails if demo data reaches `dist/`; 435 client tests. History: it was first built on a mock API that already behaved like the backend must: per-job pipelines, Kanban, exams + import, AI scoring (mock), two-step closing, **multi-company tenancy, company/recruiter/candidate signups with email codes, approvals, super-admin, audit log, pipeline templates in "DB", hidden super-admin gate, Terms/Privacy**. 382 tests (Vitest + RTL; 305 from the frontend phase + 15 for B4 + 9 for B5 + 22 for B6 + 10 for B8 + 5 for B9 + 16 for B10 / B11) green; typecheck, lint (0 errors), build green. HTTP layer + MSW fake server (B4). **Login, session, invited setup and the hidden gate run on the server (B5, 2026-10-03); file uploads, the candidate profile and resume, preview/download (B6, 2026-10-03); the three signups and email verification (B7, 2026-10-03 — the Dev inbox is deleted); recruiter approvals, the company profile and its change requests, every super-admin screen, pipeline templates, the audit log and notifications (B8, 2026-10-03); the company admin's team management (B9, 2026-10-03); jobs, applications and evaluations (B10 + B11, 2026-10-03); analytics (B12, 2026-10-03)**; **exam results and imports (B14, 2026-10-04) — nothing is left on the in-app mock**. 430 client tests since B14. Since B12: 393 client tests. **AI scoring is real since B13 (2026-10-04)**; 395 client tests. **Ctrl+K command palette (B13a) and search by meaning — the Kanban box, Find candidates, the public board, Recommended for you, Similar roles (B13b) — since 2026-10-04**; 425 client tests. **The "email me about updates" switch and the web copy of an email (B15), `/super/email`, `/super/health` and the AI keys form (B15b) since 2026-10-04; the two "update emails" switches on `/super/email` since 2026-10-08**; 439 client tests. **Since B17 / B18: forgot password and the Account page, the robot check on every public form, pages on demand; the audit's client fixes of 2026-10-11 (error states, sign-out, temporary password, wizard buttons).** **473 client tests in 40 files on 2026-10-11.** |
 | Mock "database" | **Test-only since B16:** `client/src/test/fake-server/store.ts` — every key is a table; seeds in `shared/demo/` (`mockData.ts` + `mockPlatform.ts` + `baseData.ts` + `scoring.ts`, shared with the server seeds since B3). The app never imports it. |
-| Backend (`server/`) | **Skeleton (B1) + database (B3, 2026-10-02):** Express 5 app factory, env check, error shape, `validate`, `/api/health` with a DB ping; Prisma 7 schema (27 tables) migrated on Neon `dev`, base + demo seeds, enum mapper, id helper. **Auth (B5, 2026-10-03):** login, logout, session, RBAC guards + company scope, login rate limit, invited setup, the hidden gate. **Files (B6, 2026-10-03):** presigned uploads to Backblaze B2, the content checks (PDF / image), compression, the candidate profile and resume, access-checked file links. **Signups (B7, 2026-10-03):** real email (Gmail SMTP, HTML templates, sent after the response), the three signups, email verification, the expiry sweep, Turnstile and per-inbox / per-IP email limits. **Hiring (B10 + B11, 2026-10-03):** `/api/jobs/*`, `/api/admin/jobs/*`, `/api/applications/*`, `/api/evaluations` — the paged public board, per-job pipelines with stage moves, the two-step close, applying (profile resume or another file, 10 a day), the Kanban moves with a row lock per job, evaluations. **Platform screens (B8, 2026-10-03):** `/api/admin/{recruiter-requests,company}`, `/api/super/*`, `/api/templates`, `/api/audit`, `/api/notifications` — approvals, company changes, disable / enable, industries, templates, the audit log and each user's own notifications, with their emails, notices and audit rows in one transaction. **Team (B9, 2026-10-03):** `/api/admin/users`, `/api/admin/recruiters/*` — create (temporary password shown once, valid 7 days), edit, reset, disable / enable and delete with reassignment of every non-closed job. 547 tests (incl. normal + edge scenarios for every table, the auth routes, the files, 25 for signups, 47 for the B8 screens, 22 for the team, 27 for jobs, 25 for applications and evaluations). **Analytics (B12, 2026-10-03):** `/api/analytics/{recruiter,jobs/:id,org}` — counts only, in SQL, scoped to the session's recruiter or company. 562 tests since B12 (13 for analytics). **AI scoring (B13, 2026-10-04):** `lib/ai.ts` (Gemini key pool, Groq backup, daily budget), `services/scoring.ts` (general score, "is it a resume?", match with summary / strengths / gaps, nightly retry), `/api/super/ai` (usage + limits). 589 tests since B13 (27 for AI). **Search (B13a + B13b, 2026-10-04):** `/api/search/{jobs,candidates}`, `/api/jobs/:id/applications/search`, `/api/jobs/:id/similar`, `/api/jobs?smart=1`, `/api/me/recommended-jobs`, `/api/super/ai/search-settings`; `lib/ai.ts → embedText`, `services/{embeddings,search}.ts`; a 28th table (`Embedding`, pgvector). 629 tests since B13b (37 for search, 3 for the table). **Exams (B14, 2026-10-04):** `/api/jobs/:id/exam-{results,imports}`, `/api/jobs/:id/stages/:stageId/exam-imports`, `/api/exam-text`, `/api/files/exams/…`; `services/exams.ts`, `lib/files/examFile.ts`. 645 tests since B14 (16 for exams). **Event emails (B15, 2026-10-04):** `services/eventEmails.ts`, `lib/email/layout.ts`, `/api/me/email-updates`, `/api/email-view/:token`. **Email reliability, health check, AI keys (B15b, 2026-10-04):** `/api/super/{email,health}`, `/api/super/ai/keys`; a 29th table (`AiKey`). **Update-email switches (2026-10-08):** `PATCH /api/super/email/updates`. 604 server tests in 30 files (bun's own count on 2026-10-08; the per-phase numbers above were added up by hand and run higher). |
+| Backend (`server/`) | **Skeleton (B1) + database (B3, 2026-10-02):** Express 5 app factory, env check, error shape, `validate`, `/api/health` with a DB ping; Prisma 7 schema (27 tables) migrated on Neon `dev`, base + demo seeds, enum mapper, id helper. **Auth (B5, 2026-10-03):** login, logout, session, RBAC guards + company scope, login rate limit, invited setup, the hidden gate. **Files (B6, 2026-10-03):** presigned uploads to Backblaze B2, the content checks (PDF / image), compression, the candidate profile and resume, access-checked file links. **Signups (B7, 2026-10-03):** real email (Gmail SMTP, HTML templates, sent after the response), the three signups, email verification, the expiry sweep, Turnstile and per-inbox / per-IP email limits. **Hiring (B10 + B11, 2026-10-03):** `/api/jobs/*`, `/api/admin/jobs/*`, `/api/applications/*`, `/api/evaluations` — the paged public board, per-job pipelines with stage moves, the two-step close, applying (profile resume or another file, 10 a day), the Kanban moves with a row lock per job, evaluations. **Platform screens (B8, 2026-10-03):** `/api/admin/{recruiter-requests,company}`, `/api/super/*`, `/api/templates`, `/api/audit`, `/api/notifications` — approvals, company changes, disable / enable, industries, templates, the audit log and each user's own notifications, with their emails, notices and audit rows in one transaction. **Team (B9, 2026-10-03):** `/api/admin/users`, `/api/admin/recruiters/*` — create (temporary password shown once, valid 7 days), edit, reset, disable / enable and delete with reassignment of every non-closed job. 547 tests (incl. normal + edge scenarios for every table, the auth routes, the files, 25 for signups, 47 for the B8 screens, 22 for the team, 27 for jobs, 25 for applications and evaluations). **Analytics (B12, 2026-10-03):** `/api/analytics/{recruiter,jobs/:id,org}` — counts only, in SQL, scoped to the session's recruiter or company. 562 tests since B12 (13 for analytics). **AI scoring (B13, 2026-10-04):** `lib/ai.ts` (Gemini key pool, Groq backup, daily budget), `services/scoring.ts` (general score, "is it a resume?", match with summary / strengths / gaps, nightly retry), `/api/super/ai` (usage + limits). 589 tests since B13 (27 for AI). **Search (B13a + B13b, 2026-10-04):** `/api/search/{jobs,candidates}`, `/api/jobs/:id/applications/search`, `/api/jobs/:id/similar`, `/api/jobs?smart=1`, `/api/me/recommended-jobs`, `/api/super/ai/search-settings`; `lib/ai.ts → embedText`, `services/{embeddings,search}.ts`; a 28th table (`Embedding`, pgvector). 629 tests since B13b (37 for search, 3 for the table). **Exams (B14, 2026-10-04):** `/api/jobs/:id/exam-{results,imports}`, `/api/jobs/:id/stages/:stageId/exam-imports`, `/api/exam-text`, `/api/files/exams/…`; `services/exams.ts`, `lib/files/examFile.ts`. 645 tests since B14 (16 for exams). **Event emails (B15, 2026-10-04):** `services/eventEmails.ts`, `lib/email/layout.ts`, `/api/me/email-updates`, `/api/email-view/:token`. **Email reliability, health check, AI keys (B15b, 2026-10-04):** `/api/super/{email,health}`, `/api/super/ai/keys`; a 29th table (`AiKey`). **Update-email switches (2026-10-08):** `PATCH /api/super/email/updates`. 604 server tests in 30 files (bun's own count on 2026-10-08; the per-phase numbers above were added up by hand and run higher). **Password reset, Account page, matching lists and timers (B17, 2026-10-08); hardening (B18, 2026-10-09; commit `f408fc3`): counted-before-checked limits, the robot check, 30 s `statement_timeout`.** **The audit fixes F1–F6 (2026-10-11, uncommitted): atomic limits, no stranger-lock, signup identity, cleanup and a guarded sweep, the email budget — "Added by the audit" under B18.** 29 tables, 22 enums, 71 CHECKs. **804 server tests in 38 files, all passing in one full run on 2026-10-11.** |
 | Outside services | All created and tested (Neon `production` + `dev` + `test`, Backblaze B2, Gmail SMTP, Resend key, Gemini `gemini-3.5-flash-lite`, Turnstile, Vercel project `hire-lens`) — [env-setup.md](env-setup.md). |
 | Hosting decision | **Vercel for frontend AND backend** (Express as Vercel Functions, `sin1`), Neon Postgres (Singapore), Backblaze B2 (files), Gmail SMTP (email) — architecture.md §1. |
 | Who builds | **Claude, one phase per chat**; the owner reviews and commits after each phase. |
@@ -507,8 +507,10 @@ Owner decisions of 2026-10-03 are marked ★.
   (the rules, ported from the mock) → `lib/{session,password,rateLimit,codes,email,audit,accounts,settings}.ts`.
   `middleware/requireAuth.ts` exports `requireAuth`, `requireRole(...)`, `requireCompanyMember`,
   `requireCompanyAdmin`, `requireSuperAdmin`, `actorOf(res)` and `assertSameCompany(actor, row.companyId)`.
-  **Every later route:** guard → load the row → `assertSameCompany` (another company = the same 404
-  as a missing id) → Zod. The actor is `actorOf(res)` — never an id from the request.
+  **Every later route:** guard → load the row → compare its company with the actor's (another
+  company = the same 404 as a missing id) → Zod. The actor is `actorOf(res)` — never an id from the
+  request. *(As built later: the routes and services compare `companyId` themselves; `assertSameCompany`
+  is exported but no route calls it — audit GB-010, checked on 2026-10-11; `idor.test.ts` proves the 404.)*
 - **Session:** cookie `hl_session`, httpOnly, `SameSite=Lax`, `Path=/`, `Secure` in production and on
   every Vercel deployment (`VERCEL` is set there; `NODE_ENV` is not), lifetime = `JWT_EXPIRES_IN`.
   JWT HS256 (pinned), `iss`/`aud` checked, payload `{ sub, role, companyId, tv }`. **Only `sub` and
@@ -516,7 +518,8 @@ Owner decisions of 2026-10-03 are marked ★.
 - ★ **Logout bumps `tokenVersion`** — a copied cookie dies at once, and the user is signed out on
   every device. Setup completion bumps it too.
 - ★ **Login rate limit:** 5 wrong tries per email in 15 min → that email locked 15 min (unknown
-  emails are counted too); 20 wrong tries per IP in 15 min → that IP locked 15 min. A successful
+  emails are counted too); 20 wrong tries per IP in 15 min → that IP locked 15 min (**60 since B18**,
+  and from B18 each try is counted before the password is compared). A successful
   login clears the email counter. `429` + `Retry-After`. Constants in `lib/rateLimit.ts`. The IP is
   `req.ip`; `trust proxy` is on only behind Vercel, so a hand-written `X-Forwarded-For` is ignored.
 - ★ **Same-origin check** (`middleware/sameOrigin.ts`) on every non-GET `/api` request: a browser's
@@ -534,7 +537,9 @@ Owner decisions of 2026-10-03 are marked ★.
 - **Setup ticket:** a random token; only its SHA-256 is stored (`SetupTicket.id`), 30 minutes.
 - **Gate:** `SUPERADMIN_PASSPHRASE_HASH` holds the bcrypt hash **base64-encoded** (a bcrypt hash is
   full of `$`, which `.env` loaders expand) — `bun run gate:hash` prints the line. Empty = the gate
-  never opens. 3 wrong tries → 5 min (settings), plus 10 wrong tries per IP in 15 min. ★ Audited:
+  never opens. 3 wrong tries → 5 min (settings; since the audit fix of 2026-10-11 the timers can only
+  be set to 3–10 tries and 1–60 minutes, and tries are counted before the passphrase is compared),
+  plus 10 wrong tries per IP in 15 min. ★ Audited:
   `superadmin.login`, `superadmin.login-failed`, `superadmin.gate-locked` (never what was typed).
   `VITE_SUPERADMIN_PASSPHRASE_SHA256`, `lib/crypto/sha256.ts` and its config getter are deleted.
 - ★ **Demo logins and the role switcher are removed** (was B18). Log in by typing a demo email and
@@ -544,7 +549,8 @@ Owner decisions of 2026-10-03 are marked ★.
   and `signOutSession()`; `getAccountStatus()` takes no id. The moved mock bodies are in
   `test/fake-server/auth.ts`; a test sets the fake gate with `setFakeGatePassphrase(…)`.
 - **Not done here (deliberately):** the expiry sweep at login (B7), Turnstile (B18), demo aliases on
-  the server (they exist only in the fake server), "Remember me" (★ stays cosmetic: always 1 day).
+  the server (they exist only in the fake server), "Remember me" (★ stayed cosmetic here: always 1 day —
+  **made real in B18 for `/login`**; the gate, setup and verify-email still give the 1-day cookie).
 - **A request URL containing a NUL (`%00`) answers 400** for every `/api` route (`routes/index.ts`)
   — found by the hostile-id test: it reached Postgres and came back as a 500.
 - ★ **The live Vercel site is frozen** on a branch from before B5 (it has no API until B19), so
@@ -712,7 +718,8 @@ Owner decisions of 2026-10-03 are marked ★.
 - **Routes:** `POST /api/auth/signup` · `/company-signup` · `/recruiter-requests` (each `201
   { email, resendIn }`) · `POST /api/auth/verify-email/send` · `POST /api/auth/verify-email` ·
   `GET /api/lookups/signup` · `GET|POST /api/internal/sweep`. Layout: `routes/{auth,lookups,internal}.ts`
-  → `services/{signup,verifyEmail,sweep}.ts` → `lib/{email,emailTemplate,turnstile,codes,rateLimit}.ts`;
+  → `services/{signup,verifyEmail,sweep}.ts` → `lib/{email,email/layout,turnstile,codes,rateLimit}.ts`
+  (`emailTemplate.ts` was replaced by `email/layout.ts` in B15);
   body shapes in `shared/validation/signup.ts`.
 - **Email (`lib/email.ts`):** `sendEmail(tx, mail)` writes the `EmailLog` row inside the caller's
   transaction; the `emailOutbox` middleware delivers a request's emails **after the response**
@@ -720,14 +727,16 @@ Owner decisions of 2026-10-03 are marked ★.
   marks the row `failed` and never fails the request. `EMAIL_MODE=log` (tests, always) records only.
   In send mode the stored subject and text show `••••••` instead of the code. Later phases just call
   `sendEmail` with `{ to, kind, subject, text, code?, quote?, cta? }`.
-- ★ **Every email is HTML + plain text** (`lib/emailTemplate.ts`): one layout, one look per
+- ★ **Every email is HTML + plain text** (`lib/emailTemplate.ts`, since B15 `lib/email/layout.ts`): one layout, one look per
   `EmailKind`; animated where the mail app allows it (Apple Mail, iOS Mail), a still elsewhere (Gmail,
   Outlook). Everything a person typed is escaped; no scripts, remote images or tracking; links only
   to `CLIENT_URL/#/…`, never carrying a code. A new `EmailKind` needs one entry in `LOOKS`.
 - ★ **Email abuse limits** (`lib/rateLimit.ts`, `lib/codes.ts`): the 60-second resend wait is per
   account, and a restarted signup is a new account — so codes are also counted **per inbox**: 5 an
   hour and 10 a day, across every signup, login and resend (`429`). Per IP: 10 signups an hour, 20
-  "send code" requests an hour. A signup checks the inbox **before** it creates anything.
+  "send code" requests an hour (**50 and 100 since B18**). A signup checks the inbox **before** it
+  creates anything (and, since the audit fix of 2026-10-11, after the form's own checks pass, so a typo
+  does not spend the network's quota).
   ★ **Daily budget** (Gmail ≈ 500/day): after 400 emails sent in 24 h notices are stored as `failed`
   ("Skipped: the daily email budget is used up.") and only codes go out; at 480 codes stop too
   (`503` "We can't send emails right now.").
@@ -738,7 +747,8 @@ Owner decisions of 2026-10-03 are marked ★.
 - **"Send code" never tells:** it answers `{ resendIn }` for an unknown, a verified and a waiting
   email alike, and inside the resend wait (the mock threw "A code was just sent" — only for real
   accounts). The fake server now behaves the same.
-- **Verify:** a candidate (or a re-verification) gets `{ outcome: "signed-in", user, company }` and
+- **Verify:** *(since 2026-10-11 the body also carries the password chosen at signup, and every failure
+  answers one 400 — see "Added by the audit" under B18)* a candidate (or a re-verification) gets `{ outcome: "signed-in", user, company }` and
   the session cookie; a company or recruiter signup gets `{ outcome: "awaiting-approval", … }`, its
   request moves to `pending` (5 days) and its reviewers get a `Notification` row and an email — in
   one transaction with the used code.
@@ -748,7 +758,8 @@ Owner decisions of 2026-10-03 are marked ★.
   `CandidateSignupInput.resume` → `resumeKey`, `CompanyDetailsInput.logoUrl` → `logoKey`, plus
   `turnstileToken` on the three inputs and on `sendVerificationCode(email, token?)`.
 - **Sweep (`services/sweep.ts`):** runs before every login (after the lock check), signup and code
-  check, and from `/api/internal/sweep` — which also deletes expired unclaimed uploads (row + file).
+  check, and from `/api/internal/sweep` — which also deletes expired uploads (row + file) and, since
+  2026-10-11, the other daily clean-ups (§9.1d of architecture.md).
   Each request is expired in its own transaction with a conditional update, so two sweeps expire it
   once. **Mine:** a website whose registration merely *expired* (or was restarted unverified) is
   free at once; the 24 h cooldown applies only after a real rejection (the mock's intent — its
@@ -2197,16 +2208,21 @@ Owner decisions of 2026-10-08 are marked ★. The plan above is kept as it was w
     never the super-admin. A waiting, rejected, disabled, invited or unverified account gets nothing.
     The first route answers `{ resendIn }` for every address.
   - **The second route gives one answer too:** an unknown email, no code, an expired code and a wrong
-    code are all "That code isn't right, or it has expired."; wrong tries are counted **per email
-    whether or not it has an account** (5 in 15 minutes → locked 15 minutes), so neither the message
-    nor the lock tells an account from thin air.
+    code are all "That code isn't right, or it has expired."
+    **Changed 2026-10-11 (audit GE-002 / GE-003 c, owner decision D2):** as first built, wrong tries were
+    counted per typed email (5 in 15 minutes → locked 15 minutes, the right code refused too) — which let
+    anyone lock a stranger's reset. Now the only limit is the account's own code (`otpMaxAttempts`, counted
+    **before** the compare), the route is behind Turnstile, and nothing is locked by a typed email.
+    Every *ask* for a code is counted per email, real or invented (5 an hour, 10 a day), and answers a
+    visible 429 the same for everyone (audit GA-002).
   - ★ **Nobody is signed in by a reset:** the page goes to `/login` with a notice. `tokenVersion` is
     bumped (every session ends), and the login lock of that email is lifted — the person who forgot
     their password has usually locked it.
 - **Change password** (Build 2): `POST /api/me/password` (candidate, recruiter, admin; the super-admin
   has no password → 403). Current password + new one; the new one must pass the usual rule and differ.
   `tokenVersion` is bumped and **this** browser gets a new cookie, so only the other sessions end. Five
-  wrong "current password" tries lock the form for 15 minutes. A reset code asked for earlier is retired.
+  wrong "current password" tries lock the form for 15 minutes (counted before the compare since the
+  2026-10-11 fix; a right password gives its count back). A reset code asked for earlier is retired.
   - ★ **A new Account page** per role — `/app/account`, `/recruiter/account`, `/admin/account`
     (`pages/shared/AccountPage.tsx`): who you are signed in as, and the form. In the side menu as
     "Account & password"; the avatar in the top bar opens it.
@@ -2226,6 +2242,8 @@ Owner decisions of 2026-10-08 are marked ★. The plan above is kept as it was w
   ★ **The eight timers only**; the four AI limits stay on `/super/ai`, so each number is edited in one
   place. Limits in one table for the form and the route (`TIMER_LIMITS` in `shared/validation/platform.ts`);
   nothing may be 0. Audit `settings.updated` with old → new; saving the same values logs nothing.
+  *(2026-10-11, audit GE-007: the gate's two timers can no longer lock the only door for a day — tries 3–10,
+  lock 1–60 minutes.)*
 - **Database:** one migration, `20261008200000_b17_password_reset` (a third value of the `CodePurpose`
   enum), applied to dev and test. One new email kind, `password-reset-code` (a code: never retried,
   counted in the codes tier).
@@ -2233,8 +2251,8 @@ Owner decisions of 2026-10-08 are marked ★. The plan above is kept as it was w
   keeps its place so it survives the step change), `pages/shared/AccountPage.tsx`,
   `pages/super/{SuperLookups,SuperSettings}.tsx`; adapters in `lib/api/{auth,superadmin}.ts`; hooks in
   `hooks/usePlatform.ts`; fake-server routes.
-- **Tests:** server `test/passwords.test.ts` (19) and `test/platformLists.test.ts` (11); client
-  `pages/account.test.tsx` (6). Totals: see memory.md.
+- **Tests:** server `test/passwords.test.ts` (19 at B17, 22 since the audit fix) and
+  `test/platformLists.test.ts` (11); client `pages/account.test.tsx` (6). Totals: see memory.md.
 - **Left for B18:** only to check that forgot password still has its Turnstile; the shared widget frame
   of B18 will be used by this page too.
 
@@ -2259,8 +2277,10 @@ demo role switcher in `layouts/AppShell.tsx`, env-setup.md §5 (Turnstile).
    - **Design it properly.** Today the widget is Cloudflare's dark box dropped above the button.
      Give it one shared frame (`features/auth/Turnstile.tsx`) used by all six forms: a fixed-height
      slot so the form doesn't jump when it loads, a "Checking you're not a robot…" line while it
-     runs, a clear message and a Retry when it fails or the script is blocked, the light / dark theme
-     following the page, and the submit button's disabled reason shown (rules.md Rule 15). The gate
+     runs, a clear message and a Retry when it fails or the script is blocked, the theme (planned as
+     "following the page"; **as built it is always `dark`** — `Turnstile.tsx` hard-codes it and the auth
+     pages are forced dark in `AuthLayout.tsx`, so nothing looks wrong), and the submit button's
+     disabled reason shown (rules.md Rule 15). The gate
      is hidden on purpose: its widget must not give it away before the gate is opened.
      **❓ ask first:** show the frame to the owner before building all six.
 3. Rate limits on every public write (signups, code send, gate, login, forgot, guest presign).
@@ -2299,13 +2319,93 @@ HowMuchDone (demo logins gone), rules.md, architecture.md (the logo exception to
 
 ### As built (2026-10-09)
 
-Built and verified, uncommitted on `jaydeep`, waiting for the owner's review. Full record: `docs/security-checklist.md`.
-- **Robot check:** one frame for all six forms; login asks after 3 wrong tries (`human-check`); the gate checks it first and silently; counted-before-checked tries (`countTry`, `uncount`); real Remember Me; limits raised (signups 50 / h, codes 100 / h, wrong logins 60 / 15 min, other public writes 300 / 15 min).
-- **Hardening:** outbound timeouts; 30 s `statement_timeout` (migration `20261008230000`); path-only request log; links must start with `http(s)://`; the route table is one exported list; IDOR matrix kept as a permanent test (`idor.test.ts`); 12 + 26 tests in `hardening.test.ts`.
+Built and verified; committed on `jaydeep` as `f408fc3` (2026-10-10, after the owner's review). Full record: `docs/security-checklist.md`.
+- **Robot check:** one frame for all six forms (theme always dark); login asks after 3 wrong tries (`human-check`); the gate checks it first and silently; counted-before-checked tries (`countTry`, `uncount`) — for logins and one-time codes in B18, for every other limit by the audit fix of 2026-10-11 (below); real Remember Me for `/login` only (the gate, setup and verify-email give the 1-day cookie; unticked = a cookie with no lifetime of its own — the form's "signed out when you close the browser" is stronger than a browser with session restore keeps, audit GE-016, wording kept); limits raised (signups 50 / h, codes 100 / h, wrong logins 60 / 15 min, other public writes 300 / 15 min).
+- **Hardening:** outbound timeouts; 30 s `statement_timeout` (migration `20261008230000`); path-only request log; links must start with `http(s)://`; the route table is one exported list; IDOR matrix kept as a permanent test (`idor.test.ts`); 26 tests in `hardening.test.ts` (the earlier "12 + 26" counted the 12 burst and login tests twice — the file has 26 in all).
 - **Speed:** pages on demand (1,729 KB → 480 KB first file), one font request, 1-hour logo cache, safe page headers in `client/vercel.json`.
-- **Dependencies:** `bun update` in server and client; `proxy-addr` and `react-router` advisories gone. Left: Prisma tooling, `qs` inside Express, build tools.
+- **Dependencies:** `bun update` in server and client; `proxy-addr` and `react-router` advisories gone. Left: Prisma tooling, `qs` inside Express, build tools (re-run 2026-10-11: server 5, client 9 advisories — `docs/security-checklist.md` #103).
 - **Owner decisions:** `b18-hardening-decisions` memory (13). No second factor for the super-admin is an accepted risk.
 - **Passes:** server tests green on the Neon test branch; client 449 tests; browser passes in visible Edge (login, gate, IDOR round, Slow 4G on all 59 pages, error states, the frame on a signup form).
+
+### Added by the audit (2026-10-10 → 2026-10-11) — what the fix batches changed
+
+An audit of B5–B18 (2026-10-10: 117 findings — no High, 14 server Mediums, 9 client Mediums, 80 Lows, 14 doc
+drifts) was followed by fix batches F1–F6 and F8 and a docs pass (F7). This is what exists in the code now; the
+docs above were corrected to match. Finding ids (GA-…, GB-…, GC-…, GD-…, GE-…, CL-…) come from the audit report,
+which was deleted once everything was fixed or recorded; each id is explained in the bullet that names it.
+
+- **F1 — limits counted before they are allowed** (GB-001, GC-005, GE-003 a/b). `spend()` counts every key with
+  `countTry` (one atomic statement) and gives back the uses already counted when another key refuses; the
+  daily resume analysis, the hourly search, upload presigns, the change-password counter and the gate use
+  the same count-then-check order and give the try back on success. `test/limits.atomic.test.ts` (12 tests;
+  the six burst tests fail on the old code). Documented in architecture.md §9.1d.
+- **F2 — a stranger cannot lock or use up someone else's allowance** (GE-002, GE-003 c, GA-002, GA-010, GE-007,
+  GA-003, GA-021; owner decision D2). The reset code step is behind Turnstile and limited only by the
+  account's own code; every ask for a code is counted per email and refused alike (5 an hour, 10 a day);
+  the gate timers are held to 3–10 tries and 1–60 minutes; a company's own unverified signup no longer
+  blocks its restart; a signup spends the network's quota only after the form's checks pass.
+- **F3 — database CHECKs mirrored in Zod** (GB-002, GB-003, GB-004): a draft with `salaryMax` below
+  `salaryMin`, a blank evaluation note and a stage id of `rejected` / `withdrawn` / `declined` are `400`, not `500`.
+- **F4 — cleanup and a sturdier sweep** (GE-001, GB-012, GC-010, GE-011, GD-007, GD-008, GD-005, GD-006,
+  GC-009, GD-016, GA-005 in part, GA-013). The daily run now also deletes idle `RateLimit` rows, codes and
+  tickets a day after they stopped working, expired `Upload` rows (claimed or not), and `EmailLog` rows older
+  than 30 days; each step has its own `try/catch`, and an overall budget (`SWEEP_BUDGET_MS`, 4 min) stops
+  slow steps from starting late. The sweep still has **no scheduler until B19** (A-008). `test/sweep.cleanup.test.ts` (13).
+- **F5 — signup identity** (GA-001, GA-006, GA-014, GA-017, GA-018, GA-024; owner decisions D1, D3).
+  `POST /api/auth/verify-email` now takes `{ email, code, password }`: the code proves the inbox, the
+  password proves the person who typed it at signup, and every failure is one `400`. A closed or expired
+  **unverified** signup deletes its resume or logo file, `Resume` / `CandidateProfile` / `Upload` rows in the
+  same pass (`services/signupFiles.ts`); a guest upload can be claimed once; a bare IP is not a company
+  website. `test/signup.identity.test.ts` (12). **Not built: D4** (store the six dropped wizard fields, GA-004
+  — a feature with a migration; GA-004 stays open).
+- **F6 — email budget** (GD-001, GD-002, GD-003, GD-004, GD-012). Paused accounts are left out of both sides of
+  the daily budget; an email held back by the budget waits without spending its tries and the super-admin
+  is told once per 20 waiting emails; a retried update email is dropped when its reader switched updates off
+  or the account is no longer active; the sender pool has one entry per address.
+- **F8 — client error states** (CL-001 … CL-009, CL-012 … CL-017, CL-022, CL-023, GD-014, GE-010). Sign out
+  waits for the server and offers a retry; the shown-once temporary password asks before it is closed
+  unless it was copied; the bell, ManageJobs, the recruiter dashboard, the exam history, the application
+  stage list, the command palette and "view in browser" show an error with a retry instead of "all caught
+  up", zeros or nothing; an error boundary clears on navigation and sits above the top-level `Suspense`;
+  wizard buttons are never greyed out and take the person to the first missing field; the verify page asks
+  for the signup password (kept in the tab's memory straight after signup, so it is hidden then).
+  `client/src/test/auditF8.test.tsx` (18).
+- **Still open after these batches** (checked in the code on 2026-10-11; none has a fix):
+  - **GA-004 / D4:** the candidate wizard asks for father's name, experience level, preferred location,
+    expected salary, work preference and a photo, then throws them away. Owner decision: store them (schema +
+    API + profile screen — needs a migration).
+  - **GA-005 / GB-011:** the daily sweep has no scheduler until B19, so its cleanups and the 90-day notice delete only run when it is called.
+  - **AI (GC-001 … GC-008):** a Gemini key answering 400 is never rested and skips the other keys (suspected);
+    a temporary storage error stores "no-file" for a resume for good; a daily analysis is not given back when
+    the AI answered nothing; unscored applications are retried only 7 days; the 429 reset is fixed at 08:00 UTC;
+    a page past the end counts a search twice; the fence strip matches only exact tag forms.
+  - **Hiring (GB-005 … GB-009, GB-013, GB-016):** an evaluation can land just after a close (no row lock); the
+    20-templates cap is raceable; crossed disables can deadlock into a 500; the public job answer carries
+    internal fields (`postedByRecruiterId`, `capacityNotifiedAt`, `closeRequestedAt`); "company enabled again"
+    is logged as `company-disabled`; claiming one upload twice is check-then-write; the public board's
+    `ILIKE` search has no index.
+  - **Accounts and files (GA-007, GA-009, GA-015, GA-016, GA-019, GA-020, GA-022):** `NODE_ENV` defaults to
+    "development" if unset on Vercel; the super-admin cookie is always persistent; profile phone is cleaned
+    differently from signup; the candidate's own application page has no Preview / Download; `EmailLog.sentAt`
+    is not indexed; one secret signs sessions, codes and web views; a hostile PDF parse is CPU-bound.
+  - **Mail and exams (GD-009, GD-013, GD-015):** an unreadable AI key shows as plain "Off"; an exam import
+    trusts the client's `source`; two quick super-admin mail-switch clicks can lose one.
+  - **Auth hardening (GE-004, GE-005, GE-006, GE-008, GE-009, GE-013, GE-014):** per-address limits use the raw
+    IPv6 address; forgot-password timing differs for real accounts; the IDOR matrix path lists are hand-written
+    and a 400 counts as a refusal; the gate, setup and verify-email give the 1-day cookie; lookup re-keying can
+    race or time out at scale; Turnstile's `siteverify` is called before any counter on the gate; a 500 logs the
+    whole error object.
+  - **Client (CL-010, CL-011, CL-018 … CL-021):** inactive wizard cards stay in tab order; missing labels on the
+    candidate form; no max lengths on some client fields; the profile phone / URL check differs from the
+    server's; a network blip on the first session check signs a user out; a profile save does not refresh
+    recommended jobs.
+  - **Dead client code (CL-024)**, left in place on the owner's decision (2026-10-11): `features/auth/authStore.ts`,
+    `ProtectedRoute` in `routes/RoleRoute.tsx`, `useUnreadCount`, `useAuthTheme`, `ACCEPTED_EXAM_EXT`,
+    `MAX_EXAM_FILE_BYTES`, and `uploadResume` (used by tests only) — delete in B20. `["email-view", token]`
+    in `hooks/useEmailUpdates.ts` is an inline query key outside `qk`.
+- **Counts on 2026-10-11:** server **804 tests in 38 files** (one full run on the Neon test branch: 804 pass, 0 fail, 46 min; the run
+  before the fixes was 751 in 35 files on 2026-10-10),
+  client **473 tests in 40 files** (`bun run test`, all passing).
 
 ---
 
@@ -2382,6 +2482,40 @@ Built and verified, uncommitted on `jaydeep`, waiting for the owner's review. Fu
 **Done when:** the full scenario passes live. **Docs to update:** env-setup.md §6, README (live URL
 section), architecture.md (routing row: BrowserRouter), FRONTEND-GUIDE, memory.md.
 
+### Before B19 starts — risks and decisions (found 2026-10-10; "verify" = check Vercel / Neon's current docs)
+
+**Starting facts.** The Neon `production` branch is empty (no tables) and **not protected**; its restore window is
+6 hours (`history_retention_seconds` 21600). There is no root or server `vercel.json`, no cron entry for
+`/api/internal/sweep`, and no `/api` routing rule; `client/vercel.json` rewrites everything to `/index.html`, which
+would swallow `/api`, `/robots.txt` and `/sitemap.xml`. Functions are found in an `api/` folder at the project
+root, and ours is `server/api/` — one root `vercel.json` (client build, function entry, `/api/*` → function, then
+the SPA fallback, in that order) is expected; budget a Preview deploy or two for this (verify).
+`client/public/photoes/logo.png` is 3.8 MB. No `.github` folder: no CI or branch-protection rules in the repo.
+
+**Decisions the owner still has to make:** (1) one Vercel project for site + API (recommended — the same-origin
+security work and the `SameSite=Lax` cookie assume it) or two; (2) `*.vercel.app` or a bought domain (email
+deliverability, trust, Search Console); (3) production email: Gmail SMTP pool or Resend with a verified domain;
+(4) error monitoring — which service, who gets alerts; (5) who is the production super-admin (email, name, new
+passphrase); (6) merge path and who deploys (deploy from `main` only); (7) replace the old demo URL or keep it
+for the viva.
+
+**Hard problems:** function limits (duration, memory, 250 MB bundle — `sharp`, `pdf-lib`, `unpdf`, `@aws-sdk`
+are the heavy ones; the 30 s database limit must be below the function's) and the sweep's 4-minute budget
+(verify); cron frequency on the free tier may be once a day (verify); **`KEYS_SECRET` is forever** — back it up
+before the first AI key is saved on production; make a manual snapshot before seeding because the restore window
+is 6 hours; turn on Neon branch protection for `production`.
+
+**Things that quietly break:** emails already sent contain `/#/…` links (plan the redirect after the router
+switch); production needs the real Turnstile keys and the live hostname (the always-pass test keys stay off
+production); Preview deployments are public and use the `dev` database with demo accounts — turn on Deployment
+Protection and never give Preview production secrets; set `VITE_SUPPORT_EMAIL` to a mailbox that exists; seed
+production with `db:seed:base` only, never `db:seed`; `NODE_ENV` defaults to "development" if unset (GA-007) — set
+it; Backblaze file links may redirect through another region (slow, not wrong).
+
+**Cheap extras:** an uptime monitor on `/api/health`; a written rollback plan (Vercel "promote previous
+deployment"; migrations are one-way); GitHub branch protection and a minimal CI workflow (frozen install,
+typecheck, tests); a 10-minute go-live smoke list that doubles as the viva demo script.
+
 ---
 
 ## Phase B20 — Docs, UML deviations, viva prep · S
@@ -2429,7 +2563,7 @@ codes, approvals + flags, hidden gate and why the passphrase is only a server-si
 **Finish (B16–B20)**
 - [x] B16 in-app mock retired (test-only fake server; `bun run build` checks the bundle) — 2026-10-08
 - [x] B17 password reset (6-digit code) and change (Account page), lookups/settings UI — **S2 and admin transfer dropped** (owner, 2026-10-08)
-- [x] B18 (built 2026-10-09, awaiting review) Turnstile on login (after 3 failed tries) / the gate / forgot password (built with its route in B17) in one designed frame, rate limits on every public write, security review, speed (pages on demand, fonts, cached logos) (demo logins removed: done in B5; Turnstile + limits on signups and "send code": done in B7)
+- [x] B18 (built 2026-10-09, committed `f408fc3` 2026-10-10; audit fixes F1–F6 and F8 uncommitted, see "Added by the audit") Turnstile on login (after 3 failed tries) / the gate / forgot password (built with its route in B17) in one designed frame, rate limits on every public write, security review, speed (pages on demand, fonts, cached logos) (demo logins removed: done in B5; Turnstile + limits on signups and "send code": done in B7)
 - [ ] B19 deployed on Vercel, clean production, smoke-tested live (+ normal URLs, robots.txt, sitemap.xml, page titles / descriptions / canonical tags, Search Console; after the deploy: error monitoring, the Neon restore window, `ai:eval` on production's keys)
 - [ ] B20 docs + viva notes
 

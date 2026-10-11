@@ -10,7 +10,7 @@
 // The role is set here, never by the client. Nothing is created for an inbox
 // that has had its share of codes, or for an address that signs up too often.
 import { matchCompany, companyRequestFlags, recruiterRequestFlags } from "@shared/company/matching.js";
-import { companyNameKey, linkedInKey, normalizeLink, normalizeWebsite, parseWebUrl, websiteKey } from "@shared/company/normalize.js";
+import { companyNameKey, linkedInKey, normalizeLink, normalizeWebsite, parseCompanyWebsite, websiteKey } from "@shared/company/normalize.js";
 import {
   ADMIN_DESIGNATIONS,
   OTHER_INDUSTRY_ID,
@@ -32,6 +32,7 @@ import { limitKey, SIGNUP_IP_RULE, spend } from "../lib/rateLimit.js";
 import { getSettings } from "../lib/settings.js";
 import { storage } from "../lib/storage.js";
 import { formatDateTime, latestSignupRequest } from "./login.js";
+import { dropSignupFiles, removeFiles } from "./signupFiles.js";
 import { sweepExpired } from "./sweep.js";
 import { confirmedUpload, randomKeyPart } from "./uploads.js";
 
@@ -48,7 +49,9 @@ function assertPassword(password: string): void {
   if (problem) throw bad(`That password is too weak. ${problem}`, "Choose a stronger password.");
 }
 
-/** What every signup does before it looks at anything else. */
+/** Counts the signup against the network and the inbox. Called AFTER the form's
+ *  own checks (audit GA-021): a typo in a weak password or a bad website must
+ *  not spend the shared per-address quota that classmates on one network share. */
 async function openSignup(email: string, ip: string): Promise<void> {
   await spend(
     [[limitKey.signupIp(ip), SIGNUP_IP_RULE]],
@@ -79,12 +82,16 @@ const cooldownEnd = (from: Date, hours: number) => from.getTime() + hours * 3_60
 
 /**
  * A signup whose owner never proved the address: close it, so the email is
- * free again. False when `existing` is anything else (nothing is changed).
+ * free again, and delete its resume / logo rows (D3). The storage keys of
+ * those files are added to `doomed`: the caller deletes them with
+ * removeFiles() once its transaction has committed.
+ * False when `existing` is anything else (nothing is changed).
  */
 export async function closeUnverifiedSignup(
   tx: Db,
   existing: Pick<User, "id" | "role" | "status" | "emailVerifiedAt">,
-  req: Awaited<ReturnType<typeof latestSignupRequest>>
+  req: Awaited<ReturnType<typeof latestSignupRequest>>,
+  doomed: string[]
 ): Promise<boolean> {
   const unverified =
     (existing.status === "pending" && req?.status === "unverified") ||
@@ -97,6 +104,7 @@ export async function closeUnverifiedSignup(
     }
   }
   await tx.user.update({ where: { id: existing.id }, data: { deletedAt: new Date() } });
+  await dropSignupFiles(tx, existing.id, doomed);
   return true;
 }
 
@@ -105,7 +113,7 @@ export async function closeUnverifiedSignup(
  * email after the cooldown; an UNVERIFIED signup can simply be started again
  * (its owner never proved the address, so nothing is lost).
  */
-async function claimEmail(tx: Db, email: string, rejectCooldownHours: number): Promise<void> {
+async function claimEmail(tx: Db, email: string, rejectCooldownHours: number, doomed: string[]): Promise<void> {
   const existing = await tx.user.findFirst({ where: { email, deletedAt: null } });
   if (!existing) return;
   const now = new Date();
@@ -124,7 +132,7 @@ async function claimEmail(tx: Db, email: string, rejectCooldownHours: number): P
     await tx.user.update({ where: { id: existing.id }, data: { deletedAt: now } });
     return;
   }
-  if (await closeUnverifiedSignup(tx, existing, req)) return;
+  if (await closeUnverifiedSignup(tx, existing, req, doomed)) return;
   throw new HttpError(
     409,
     existing.role === "candidate"
@@ -136,6 +144,19 @@ async function claimEmail(tx: Db, email: string, rejectCooldownHours: number): P
       ? "You'll get an email when it's decided. Use a different email for a different account."
       : "Log in instead, or sign up with a different email — one email can hold only one account."
   );
+}
+
+/**
+ * Claim a guest's upload for this signup — only if nobody claimed it first
+ * (audit GA-014): two signups sent together with one key both pass the earlier
+ * check, and the second must then fail instead of taking the file over.
+ */
+async function claimUpload(tx: Db, key: string, ownerId: string): Promise<void> {
+  const claimed = await tx.upload.updateMany({
+    where: { key, claimedAt: null, ownerId: null },
+    data: { claimedAt: new Date(), ownerId },
+  });
+  if (claimed.count !== 1) throw new HttpError(404, "We couldn't find that upload.", "Choose the file again.");
 }
 
 /** Two signups with one email at the same moment: the database lets one through. */
@@ -159,8 +180,8 @@ async function finish(user: Pick<User, "id" | "email" | "name" | "role">): Promi
 
 /** POST /api/auth/signup */
 export async function registerCandidate(input: CandidateSignupBody, ip: string): Promise<SignupResult> {
-  await openSignup(input.email, ip);
   assertPassword(input.password);
+  await openSignup(input.email, ip);
   const { rejectCooldownHours } = await getSettings();
 
   // A guest's upload from the signup page: checked, unclaimed, nobody's yet.
@@ -171,9 +192,11 @@ export async function registerCandidate(input: CandidateSignupBody, ip: string):
 
   const passwordHash = await hashPassword(input.password);
   let user: User;
+  // Files of the unverified signup this one replaces; deleted after the commit.
+  const doomed: string[] = [];
   try {
     user = await prisma.$transaction(async (tx) => {
-      await claimEmail(tx, input.email, rejectCooldownHours);
+      await claimEmail(tx, input.email, rejectCooldownHours, doomed);
       const created = await tx.user.create({
         data: {
           id: userId,
@@ -202,7 +225,7 @@ export async function registerCandidate(input: CandidateSignupBody, ip: string):
             addressesAi: upload.addressesAi,
           },
         });
-        await tx.upload.update({ where: { key: upload.key }, data: { claimedAt: new Date(), ownerId: userId } });
+        await claimUpload(tx, upload.key, userId);
       }
       await tx.candidateProfile.create({
         data: {
@@ -223,6 +246,7 @@ export async function registerCandidate(input: CandidateSignupBody, ip: string):
     emailTaken(err);
   }
   if (upload) await storage().delete(upload.key).catch(() => undefined);
+  await removeFiles(doomed);
   return finish(user);
 }
 
@@ -230,8 +254,8 @@ export async function registerCandidate(input: CandidateSignupBody, ip: string):
 
 async function assertCompanyDetails(c: CompanyDetailsBody, { strictAbout }: { strictAbout: boolean }): Promise<void> {
   if (c.name.length < 2) throw bad("Enter the company's name.", "Fix it and try again.");
-  if (!parseWebUrl(c.website)) {
-    throw bad("The company website doesn't look like a web address.", "Use the full address, e.g. https://yourcompany.com.");
+  if (!parseCompanyWebsite(c.website)) {
+    throw bad("The company website doesn't look like a web address.", "Use the full address, e.g. https://yourcompany.com — a bare IP address isn't accepted.");
   }
   if (!linkedInKey(c.linkedInUrl)) {
     throw bad(
@@ -252,6 +276,14 @@ async function assertCompanyDetails(c: CompanyDetailsBody, { strictAbout }: { st
   }
 }
 
+/** Is `company` just this email's own signup that nobody has verified yet? */
+async function isOwnUnverifiedSignup(company: { adminUserId: string | null; status: string }, email: string): Promise<boolean> {
+  if (company.status !== "pending" || !company.adminUserId) return false;
+  const admin = await prisma.user.findFirst({ where: { id: company.adminUserId, email, deletedAt: null }, select: { id: true } });
+  if (!admin) return false;
+  return (await latestSignupRequest(admin.id))?.status === "unverified";
+}
+
 const matchable = { id: true, name: true, website: true, domainKey: true, nameKey: true, linkedInKey: true } as const;
 
 // -------------------------------------------------------- company signup ---
@@ -262,19 +294,23 @@ const matchable = { id: true, name: true, website: true, domainKey: true, nameKe
  * super-admin approves it (after the email code is entered).
  */
 export async function registerCompany(input: CompanySignupBody, ip: string): Promise<SignupResult> {
-  await openSignup(input.email, ip);
   const details = input.company;
   await assertCompanyDetails(details, { strictAbout: true });
   if (!(ADMIN_DESIGNATIONS as readonly string[]).includes(input.designation)) {
     throw bad("Pick your designation.", "Choose one from the list.");
   }
+  assertPassword(input.password);
+  await openSignup(input.email, ip);
   const [lookups, settings] = await Promise.all([loadLookups(), getSettings()]);
   const site = websiteKey(details.website, lookups)!;
 
   // One admin per website: a pending, active or disabled company holds it; a
   // rejected one frees it after the cooldown.
+  // A website held by this same person's own UNVERIFIED signup is no holder
+  // (audit GA-003): claimEmail closes that signup in the transaction below, so
+  // restarting it works at once, as the docs promise.
   const holder = await prisma.company.findFirst({ where: { domainKey: site.key, status: { not: "rejected" } } });
-  if (holder) {
+  if (holder && !(await isOwnUnverifiedSignup(holder, input.email))) {
     throw new HttpError(
       409,
       holder.status === "pending"
@@ -303,7 +339,6 @@ export async function registerCompany(input: CompanySignupBody, ip: string): Pro
       );
     }
   }
-  assertPassword(input.password);
 
   const logo = details.logoKey ? await confirmedUpload(details.logoKey, "logo", null) : null;
   const userId = newId("user");
@@ -320,9 +355,10 @@ export async function registerCompany(input: CompanySignupBody, ip: string): Pro
   const other = details.industryId === OTHER_INDUSTRY_ID;
 
   let user: User;
+  const doomed: string[] = [];
   try {
     user = await prisma.$transaction(async (tx) => {
-      await claimEmail(tx, input.email, settings.rejectCooldownHours);
+      await claimEmail(tx, input.email, settings.rejectCooldownHours, doomed);
       // user → company → link: the two rows point at each other.
       const created = await tx.user.create({
         data: {
@@ -371,7 +407,7 @@ export async function registerCompany(input: CompanySignupBody, ip: string): Pro
           expiresAt: new Date(Date.now() + settings.unverifiedTtlHours * 3_600_000),
         },
       });
-      if (logo) await tx.upload.update({ where: { key: logo.key }, data: { claimedAt: new Date(), ownerId: userId } });
+      if (logo) await claimUpload(tx, logo.key, userId);
       await audit(tx, created, {
         companyId,
         action: "company.registered",
@@ -397,6 +433,7 @@ export async function registerCompany(input: CompanySignupBody, ip: string): Pro
     emailTaken(err);
   }
   if (logo) await storage().delete(logo.key).catch(() => undefined);
+  await removeFiles(doomed);
   return finish(user);
 }
 
@@ -410,13 +447,13 @@ export async function registerCompany(input: CompanySignupBody, ip: string): Pro
  * only to FIND it, and is shown to the admin; it never changes the company.
  */
 export async function requestRecruiterAccess(input: RecruiterSignupBody, ip: string): Promise<SignupResult> {
-  await openSignup(input.email, ip);
   const details = input.company;
   await assertCompanyDetails(details, { strictAbout: false });
   if (!(RECRUITER_DESIGNATIONS as readonly string[]).includes(input.designation)) {
     throw bad("Pick your designation.", "Choose one from the list.");
   }
   assertPassword(input.password);
+  await openSignup(input.email, ip);
   const [lookups, settings] = await Promise.all([loadLookups(), getSettings()]);
 
   const typed = {
@@ -468,9 +505,10 @@ export async function requestRecruiterAccess(input: RecruiterSignupBody, ip: str
   const requestId = newId("accessRequest");
 
   let user: User;
+  const doomed: string[] = [];
   try {
     user = await prisma.$transaction(async (tx) => {
-      await claimEmail(tx, input.email, settings.rejectCooldownHours);
+      await claimEmail(tx, input.email, settings.rejectCooldownHours, doomed);
       const created = await tx.user.create({
         data: {
           id: userId,
@@ -517,5 +555,6 @@ export async function requestRecruiterAccess(input: RecruiterSignupBody, ip: str
   } catch (err) {
     emailTaken(err);
   }
+  await removeFiles(doomed);
   return finish(user);
 }

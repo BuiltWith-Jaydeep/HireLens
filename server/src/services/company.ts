@@ -6,7 +6,7 @@
 //     live until then.
 // The company is always the actor's own: no id ever comes from the request.
 import { companyRequestFlags } from "@shared/company/matching.js";
-import { linkedInKey, normalizeLink, normalizeWebsite, parseWebUrl, websiteKey } from "@shared/company/normalize.js";
+import { linkedInKey, normalizeLink, normalizeWebsite, websiteKey } from "@shared/company/normalize.js";
 import { OTHER_INDUSTRY_ID, type CompanyChange, type CompanyView } from "@shared/types/index.js";
 import { ABOUT_MAX, ABOUT_MIN, type CompanyChangeBody, type CompanyProfileBody } from "@shared/validation/platform.js";
 import type { Prisma } from "../generated/prisma/client.js";
@@ -120,7 +120,7 @@ export async function requestCompanyChange(actor: Actor, input: CompanyChangeBod
     changes.name = { from: company.name, to: input.name };
   }
   if (input.website !== undefined && normalizeWebsite(input.website) !== company.website) {
-    const site = parseWebUrl(input.website) ? websiteKey(input.website, lookups) : null;
+    const site = websiteKey(input.website, lookups);
     if (!site) {
       throw bad("The new website doesn't look like a web address.", "Use the full address, e.g. https://yourcompany.com.");
     }

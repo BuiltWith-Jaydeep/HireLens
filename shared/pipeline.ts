@@ -158,6 +158,12 @@ export function validatePipeline(stages: PipelineStage[]): PipelineIssue[] {
 
   const seen = new Map<string, string>();
   for (const s of list) {
+    // The system columns' ids are never a pipeline stage's id (the database
+    // refuses them too: PipelineStage_id_check). The app makes its own ids, so
+    // only a hand-made request can meet this.
+    if (s.id === REJECTED_STAGE_ID || s.id === WITHDRAWN_STAGE_ID || s.id === DECLINED_STAGE_ID) {
+      issues.push({ stageId: s.id, message: "That stage id is reserved — give the stage a different id." });
+    }
     const name = s.name.trim();
     if (!name) {
       issues.push({ stageId: s.id, message: "Give this stage a name." });

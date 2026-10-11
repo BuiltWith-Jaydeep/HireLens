@@ -9,7 +9,22 @@ import type { AiUsage, EmailUsage, HealthStatus } from "@shared/types/index.js";
 import { createApp } from "../src/app.js";
 import { askAi, setAiTransport } from "../src/lib/ai.js";
 import { fingerprint, forgetAiPool } from "../src/lib/aiKeys.js";
-import { EMAIL_MAX_TRIES, emailsSettled, retryEmails, sendEmail, setEmailTransport, withEmailOutbox, type OutgoingEmail } from "../src/lib/email.js";
+import { uniqueSenders } from "../src/config.js";
+import {
+  assertCodeBudget,
+  DAILY_CODE_BUDGET,
+  DAILY_EVENT_BUDGET,
+  EMAIL_MAX_TRIES,
+  emailsSettled,
+  NO_LONGER_WANTED,
+  retryEmails,
+  sendEmail,
+  setEmailTransport,
+  withEmailOutbox,
+  type OutgoingEmail,
+} from "../src/lib/email.js";
+import { newId } from "../src/lib/ids.js";
+import { mkLoginUser } from "./helpers/auth.js";
 import { seal } from "../src/lib/secretBox.js";
 import { runHealthCheck, setHealthProbes, sweepHealth, type Probe } from "../src/services/health.js";
 import { answer, useFakeAi } from "./helpers/ai.js";
@@ -132,6 +147,122 @@ describe("a failed email is tried again", () => {
   }, T);
 });
 
+describe("the day's budget (audit GD-001..GD-004, GD-012)", () => {
+  const A = "sender-1@test.example";
+  const B = "sender-2@test.example";
+  const fill = (sender: string, count: number) =>
+    prisma.emailLog.createMany({
+      data: Array.from({ length: count }, () => ({
+        id: newId("emailLog"),
+        to: "filler@example.com",
+        kind: "request-received",
+        subject: "x",
+        text: "x",
+        status: "sent" as const,
+        sentAt: new Date(),
+        sender,
+      })),
+    });
+  const pause = async (...addresses: string[]) => {
+    await prisma.platformSetting.upsert({
+      where: { key: "mailPaused" },
+      create: { key: "mailPaused", value: addresses },
+      update: { value: addresses },
+    });
+  };
+  /** The error a promise ends with, or null (bun's `.rejects` stalls on a database promise here). */
+  const refusal = (work: Promise<unknown>) => work.then(() => null, (err: unknown) => err);
+  const eventMail = (to: string): OutgoingEmail => notice({ to, kind: "application-received", audience: "candidate", subject: "We received your application" });
+
+  test("a paused account's old sends don't use up the open ones' day (GD-001)", async () => {
+    const used: number[] = [];
+    setEmailTransport(async (_m, _h, sender) => void used.push(sender), 2);
+    await fill(B, DAILY_EVENT_BUDGET);
+    await pause(B);
+    const user = await mkLoginUser();
+    await send(eventMail(user.email));
+    expect(used).toEqual([0]);
+    expect((await prisma.emailLog.findFirstOrThrow({ where: { to: user.email } })).status).toBe("sent");
+  }, T);
+
+  test("the code guard counts only open accounts (GD-002)", async () => {
+    setEmailTransport(async () => undefined, 2);
+    await fill(A, DAILY_CODE_BUDGET);
+    // B is paused: the day's room is ONE account's 480, and A has used it. (Old: 480 < 480 x 2 let a code be issued.)
+    await pause(B);
+    expect(await refusal(assertCodeBudget())).toMatchObject({ status: 503 });
+    // B open and unused: there is room for codes.
+    await pause();
+    await assertCodeBudget();
+  }, T);
+
+  test("the code guard refuses when every account is paused (GD-002)", async () => {
+    setEmailTransport(async () => undefined, 2);
+    await assertCodeBudget();
+    await pause(A, B);
+    expect(await refusal(assertCodeBudget())).toMatchObject({ status: 503 });
+  }, T);
+
+  test("a budget skip waits: no try is spent, one notice per 20 emails, and it goes out when room is back (GD-003)", async () => {
+    const delivered: string[] = [];
+    setEmailTransport(async (mail) => void delivered.push(mail.to));
+    await fill(A, DAILY_EVENT_BUDGET);
+    const user = await mkLoginUser();
+    for (let i = 0; i < 19; i++) await send(eventMail(user.email));
+    expect(await notices()).toHaveLength(0);
+    const waiting = await prisma.emailLog.findMany({ where: { to: user.email } });
+    expect(waiting).toHaveLength(19);
+    expect(waiting.every((r) => r.status === "failed" && r.tries === 0 && r.payload !== null)).toBe(true);
+
+    await send(eventMail(user.email));
+    const told = await notices();
+    expect(told).toHaveLength(1);
+    expect(told[0]!.message).toContain("20 emails are waiting");
+
+    // Retried while the budget is still used up: still waiting, still no try spent, no second notice.
+    await retryEmails(30, true);
+    expect((await prisma.emailLog.findMany({ where: { to: user.email, tries: { gt: 0 } } })).length).toBe(0);
+    expect(await notices()).toHaveLength(1);
+
+    await prisma.emailLog.deleteMany({ where: { to: "filler@example.com" } });
+    expect((await retryEmails(30, true)).sent).toBe(20);
+    expect(delivered).toHaveLength(20);
+  }, T);
+
+  test("an update email waiting for a retry is dropped if the reader switched updates off or was disabled (GD-004)", async () => {
+    let up = false;
+    const delivered: string[] = [];
+    setEmailTransport(async (mail) => {
+      if (!up) throw new Error("SMTP is down");
+      delivered.push(mail.to);
+    });
+    const off = await mkLoginUser();
+    const disabled = await mkLoginUser();
+    const kept = await mkLoginUser();
+    for (const u of [off, disabled, kept]) await send(eventMail(u.email));
+    await prisma.user.update({ where: { id: off.id }, data: { eventEmails: false } });
+    await prisma.user.update({ where: { id: disabled.id }, data: { status: "disabled" } });
+
+    up = true;
+    expect((await retryEmails(10, true)).sent).toBe(1);
+    expect(delivered).toEqual([kept.email]);
+    for (const u of [off, disabled]) {
+      expect(await prisma.emailLog.findFirstOrThrow({ where: { to: u.email } })).toMatchObject({ status: "logged", error: NO_LONGER_WANTED, payload: null });
+    }
+  }, T);
+
+  test("one sending account per address: a repeated one is not a second account (GD-012)", () => {
+    const list = [
+      { user: "a@gmail.com", pass: "1" },
+      { user: "B@gmail.com", pass: "2" },
+      { user: "A@Gmail.com ", pass: "3" },
+      { user: "b@gmail.com", pass: "4" },
+      { user: "", pass: "5" },
+    ];
+    expect(uniqueSenders(list).map((s) => s.pass)).toEqual(["1", "2"]);
+  });
+});
+
 describe("update emails switched off for everyone", () => {
   const candidateMail = (over: Partial<OutgoingEmail> = {}) => notice({ kind: "application-received", audience: "candidate", subject: "We received your application", ...over });
   const companyMail = () => notice({ kind: "job-closed", audience: "admin", subject: "Closing report" });
@@ -183,6 +314,8 @@ describe("update emails switched off for everyone", () => {
       if (!up) throw new Error("SMTP is down");
       delivered.push(mail.kind);
     });
+    // A retried update email goes only to a real, active reader (audit GD-004).
+    await mkLoginUser({ email: READER });
     await send(candidateMail());
     await send(companyMail());
     expect((await rows()).map((r) => r.status)).toEqual(["failed", "failed"]);

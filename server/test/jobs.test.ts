@@ -474,3 +474,65 @@ describe("/api/admin/jobs", () => {
     expect((await get("/api/admin/jobs")).status).toBe(401);
   }, T);
 });
+
+// ====================================== database CHECKs answered as 400s ===
+// Job_salary_check and PipelineStage_id_check: a request the database would
+// refuse must be a 400 with a message, never the bare 500 (audit GB-002, GB-004).
+describe("what the database would refuse is a 400 with a message", () => {
+  const RANGE = "The maximum must be at least the minimum.";
+  const count = () => prisma.job.count({ where: { postedByRecruiterId: "u-rec-1" } });
+
+  test("a draft whose maximum salary is below its minimum is refused, nothing is saved", async () => {
+    const before = await count();
+    const res = await post("/api/jobs", amit, jobBody("Bad range draft", undefined, { status: "draft", salaryMin: 900000, salaryMax: 100000 }));
+    expect(res.status).toBe(400);
+    expect(message(res)).toBe(RANGE);
+    expect(await count()).toBe(before);
+  }, T);
+
+  test("publishing with the same range gives the same answer", async () => {
+    const res = await post("/api/jobs", amit, jobBody("Bad range published", undefined, { salaryMin: 900000, salaryMax: 100000 }));
+    expect(res.status).toBe(400);
+    expect(message(res)).toBe(RANGE);
+  }, T);
+
+  test("equal, one-sided and empty ranges are fine", async () => {
+    for (const range of [{ salaryMin: 500000, salaryMax: 500000 }, { salaryMin: 500000, salaryMax: null }, { salaryMin: null, salaryMax: 500000 }, { salaryMin: null, salaryMax: null }]) {
+      const res = await post("/api/jobs", amit, jobBody("Ranges fine", undefined, { status: "draft", ...range }));
+      expect(res.status, JSON.stringify(range)).toBe(201);
+    }
+  }, T);
+
+  test("editing a draft: a new maximum below the minimum, or a new minimum above the saved maximum, is refused and the job is unchanged", async () => {
+    const draft = await create("Edit range draft", undefined, { status: "draft", salaryMin: 400000, salaryMax: 800000 });
+    const lowMax = await edit(draft.id, { salaryMax: 100000 });
+    expect(lowMax.status).toBe(400);
+    expect(message(lowMax)).toBe(RANGE);
+    const highMin = await edit(draft.id, { salaryMin: 900000 });
+    expect(highMin.status).toBe(400);
+    expect(message(highMin)).toBe(RANGE);
+    const both = await edit(draft.id, { salaryMin: 100000, salaryMax: 200000 });
+    expect(both.status).toBe(200);
+    const row = await prisma.job.findUniqueOrThrow({ where: { id: draft.id } });
+    expect([row.salaryMin, row.salaryMax]).toEqual([100000, 200000]);
+    const refused = await edit(draft.id, { salaryMin: 300000 });
+    expect(refused.status).toBe(400);
+    const after = await prisma.job.findUniqueOrThrow({ where: { id: draft.id } });
+    expect([after.salaryMin, after.salaryMax]).toEqual([100000, 200000]);
+  }, T);
+
+  test("a stage whose id is rejected, withdrawn or declined is refused on create and on edit", async () => {
+    for (const reserved of ["rejected", "withdrawn", "declined"]) {
+      const pipeline = buildPipeline(["Applied", "Interview", "Selected"]).map((s) => (s.name === "Interview" ? { ...s, id: reserved } : s));
+      const res = await post("/api/jobs", amit, jobBody(`Reserved ${reserved}`, undefined, { status: "draft", pipeline }));
+      expect(res.status, reserved).toBe(400);
+      expect(message(res)).toMatch(/pipeline isn't valid/);
+    }
+    const job = await create("Reserved on edit", undefined, { status: "draft" });
+    const pipeline = job.pipeline.map((s, i) => (i === 1 ? { ...s, id: "rejected" } : s));
+    const res = await edit(job.id, { pipeline });
+    expect(res.status).toBe(400);
+    const unchanged = await prisma.pipelineStage.count({ where: { jobId: job.id, id: "rejected" } });
+    expect(unchanged).toBe(0);
+  }, T);
+});

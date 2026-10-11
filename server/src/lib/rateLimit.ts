@@ -51,8 +51,11 @@ export const RECRUITER_CREATE_RULE: LimitRule = { limit: RECRUITER_CREATES_PER_H
 
 /** Forgot password (B17): reset codes asked by one address. */
 export const RESET_IP_RULE: LimitRule = { limit: 10, windowMs: HOUR, lockMs: HOUR };
-/** Wrong reset codes typed for one email — whether or not it has an account. */
-export const RESET_TRY_RULE: LimitRule = { limit: 5, windowMs: 15 * MINUTE, lockMs: 15 * MINUTE };
+/** "Send me a reset code" asked for one email — counted for every email, with an
+ *  account or without, so the visible refusal says nothing about the email
+ *  (audit GA-002). Same numbers as an inbox's own code limits. */
+export const RESET_ASK_HOUR_RULE: LimitRule = MAIL_HOUR_RULE;
+export const RESET_ASK_DAY_RULE: LimitRule = MAIL_DAY_RULE;
 /** Wrong "current password" tries by one signed-in user. */
 export const PASSWORD_CHANGE_RULE: LimitRule = { limit: 5, windowMs: 15 * MINUTE, lockMs: 15 * MINUTE };
 
@@ -65,7 +68,8 @@ export const PUBLIC_WRITE_RULE: LimitRule = { limit: 300, windowMs: 15 * MINUTE,
 export const limitKey = {
   publicWrite: (ip: string) => `public:ip:${ip}`,
   resetIp: (ip: string) => `reset:ip:${ip}`,
-  resetTry: (email: string) => `reset:try:${email}`,
+  resetAskHour: (email: string) => `reset:ask-hour:${email}`,
+  resetAskDay: (email: string) => `reset:ask-day:${email}`,
   passwordChange: (userId: string) => `password:user:${userId}`,
   recruiterCreate: (adminId: string) => `recruiter-create:user:${adminId}`,
   loginEmail: (email: string) => `login:email:${email}`,
@@ -174,16 +178,19 @@ export async function uncount(key: string): Promise<void> {
 
 /**
  * Count one use against each key, or refuse with `tooMany` (429 + Retry-After)
- * when any of them is already used up.
+ * when any of them is already used up. Each key is counted by `countTry` — one
+ * atomic statement — so a burst sent at the same instant can't all pass a check
+ * before the first use locks the key (B18 follow-up, audit GB-001). When one
+ * key refuses, the uses already counted on the others are given back.
  */
 export async function spend(uses: [key: string, rule: LimitRule][], tooMany: () => HttpError): Promise<void> {
+  const tries = await Promise.all(uses.map(([key, rule]) => countTry(key, rule)));
+  if (tries.every((t) => t.counted)) return;
+  await Promise.all(uses.map(([key, rule], i) => (tries[i]!.counted ? refund(key, rule) : null)));
   const until = await lockedUntil(uses.map(([key]) => key));
-  if (until) {
-    const error = tooMany();
-    error.retryAfter = Math.max(1, Math.ceil((until.getTime() - Date.now()) / 1000));
-    throw error;
-  }
-  await Promise.all(uses.map(([key, rule]) => recordFailure(key, rule)));
+  const error = tooMany();
+  error.retryAfter = Math.max(1, Math.ceil(((until?.getTime() ?? Date.now() + 1000) - Date.now()) / 1000));
+  throw error;
 }
 
 /**

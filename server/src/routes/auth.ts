@@ -105,11 +105,12 @@ authRouter.post("/verify-email/send", validate({ body: sendCodeSchema }), requir
   res.json(await sendVerificationCode((req.body as { email: string }).email, clientIp(req)));
 });
 
-// A candidate (or anyone re-verifying) is signed in by the code; a company or
-// recruiter signup is told who reviews it next.
+// A candidate (or anyone re-verifying) is signed in by the code AND their
+// password (audit GA-001); a company or recruiter signup is told who reviews
+// it next.
 authRouter.post("/verify-email", publicWriteLimit, validate({ body: verifyEmailSchema }), async (req, res) => {
-  const { email, code } = req.body as { email: string; code: string };
-  const result = await verifyEmail(email, code);
+  const { email, code, password } = req.body as { email: string; code: string; password: string };
+  const result = await verifyEmail(email, code, password);
   if (result.outcome !== "signed-in") {
     res.json(result);
     return;
@@ -127,7 +128,8 @@ authRouter.post("/forgot-password", validate({ body: forgotPasswordSchema }), re
 });
 
 // Nobody is signed in by a reset: the person logs in with the new password.
-authRouter.post("/reset-password", publicWriteLimit, validate({ body: resetPasswordSchema }), async (req, res) => {
+// Behind Turnstile (audit GE-002): every code guess costs a token.
+authRouter.post("/reset-password", publicWriteLimit, validate({ body: resetPasswordSchema }), requireHuman, async (req, res) => {
   await resetPassword(req.body as ResetPasswordInput);
   res.json({ reset: true });
 });

@@ -4,7 +4,7 @@ Welcome to **HireLens**, a recruitment SaaS application designed to replace mess
 
 This document is the developer manual for the whole project: what is built, where it lives, how each page and rule works, and what is still planned — so that both **humans** and **AIs** can grasp the codebase quickly. For a code-level map see [FRONTEND-GUIDE.md](FRONTEND-GUIDE.md); for requirements and design see [docs/](docs/).
 
-> **Last updated:** 2026-10-08 (status rows brought up to B15b: exams, event emails, email reliability, the update-email switches; test and table counts) · 2026-10-04 (after B13a + B13b: the backend rows, the table / constraint / test counts and the search features — the full re-check of this file is phase B20) · 2026-10-02 (backend status after B3 — server skeleton + database built; file paths after the move to `shared/`; routes, seed counts and notices re-checked against the code) · 2026-09-28
+> **Last updated:** 2026-10-11 (audit batch F7: status rows brought up to B18 and the audit fixes — password reset, hardening, the sweep, signup identity; test, table and CHECK counts; the full re-check of this file is still phase B20) · 2026-10-08 (status rows brought up to B15b: exams, event emails, email reliability, the update-email switches; test and table counts) · 2026-10-04 (after B13a + B13b: the backend rows, the table / constraint / test counts and the search features — the full re-check of this file is phase B20) · 2026-10-02 (backend status after B3 — server skeleton + database built; file paths after the move to `shared/`; routes, seed counts and notices re-checked against the code) · 2026-09-28
 
 ---
 
@@ -24,7 +24,7 @@ This document is the developer manual for the whole project: what is built, wher
 | Per-job pipelines, vacancies + capacity notice, two-step manual close | ✅ Built (rules in `shared/pipeline.ts`) |
 | AI resume scoring | ✅ Real since B13 — Gemini, Groq as backup (the old heuristic lives on in `shared/demo/scoring.ts`, for the demo seed and the client tests' fake server) |
 | Exam stages + exam result import (Excel/CSV, preview, matching, categories, attempts) | ✅ On the server since B14 — results are stored, a PDF is really read (its own text, OCR for a scan of up to 3 pages), every imported file is kept until the job closes, import history with Remove |
-| Tests | ✅ Client: Vitest + React Testing Library — 435 tests (rule tests, a whole-system test and page tests, all answered by the test-only fake server through MSW). ✅ Server: `bun test` — 604 tests in 30 files (normal + edge scenarios for every database table; the auth routes: every login state, RBAC matrix, company scope; uploads: every generated test file through the checks, compression, access to files, one real Backblaze round trip) |
+| Tests | ✅ Client: Vitest + React Testing Library — 473 tests in 40 files (rule tests, a whole-system test and page tests, all answered by the test-only fake server through MSW; run 2026-10-11). ✅ Server: `bun test` — 804 tests in 38 files (one full run on 2026-10-11: all pass) (normal + edge scenarios for every database table; the auth routes: every login state, RBAC matrix, company scope; uploads: every generated test file through the checks, compression, access to files, one real Backblaze round trip) |
 | Shared code (`shared/`) | ✅ Types, Zod schemas, pipeline / company-matching / exam / scoring rules and the seed data — one copy used by client and server |
 | Backend — server skeleton (Express 5, env check, error shape, `/api/health` with a database ping) | ✅ Built (phase B1) |
 | Backend — database (Prisma 7, 29 tables on Neon PostgreSQL, enums, constraints, base + demo seeds) | ✅ Built (phase B3) — [docs/architecture.md](docs/architecture.md) §6.1 |
@@ -34,9 +34,11 @@ This document is the developer manual for the whole project: what is built, wher
 | Backend — exam results + real PDF text / OCR (B14), event emails with the redesigned emails (B15), email retry + sending accounts that take turns + the weekly health check + AI keys from the app (B15b) | ✅ Built (2026-10-04) — [docs/phases.md](docs/phases.md) |
 | Super-admin: switch candidate or company update emails off for everyone (`/super/email`) | ✅ Built (2026-10-08) — codes and account emails always go |
 | The in-app mock retired (B16): the app bundle holds no mock code or demo data, and `bun run build` fails if it does | ✅ Built (2026-10-08) |
-| Password reset + admin transfer + S2 (B17), hardening (B18 — built 2026-10-09, awaiting review), deployment (B19), final docs (B20) | ⏳ Planned — [docs/phases.md](docs/phases.md) |
+| Password reset (a 6-digit code) and change password on an Account page, the super-admin's matching lists and timers (B17) | ✅ Built (2026-10-08) — **admin transfer and S2 were dropped by the owner** |
+| Hardening (B18): the robot check on every public form, every limit counted before it is allowed, a real Remember Me, pages on demand, a 30 s statement timeout, the 110-line security checklist | ✅ Built (2026-10-09, commit `f408fc3`) — [docs/security-checklist.md](docs/security-checklist.md) |
+| Audit fixes (2026-10-11): no stranger can lock a password reset or the gate, the emailed code alone signs nobody in, a closed signup's files are deleted, a guarded daily sweep, the email budget, client error states | ✅ Built, **uncommitted** — [docs/phases.md](docs/phases.md) B18 "Added by the audit"; the six dropped candidate-wizard fields (D4) are not built |
+| Deployment (B19), final docs (B20) | ⏳ Planned — [docs/phases.md](docs/phases.md). The daily sweep has no scheduler until B19 |
 | Demo-login removal | ✅ Done in B5 (buttons and role switcher) |
-| Password reset, admin transfer | ⏳ B17 |
 
 All app data is in **PostgreSQL** (Neon) since B14 — nothing resets on reload. The in-memory mock is left only as the client tests' fake server (`client/src/test/fake-server/`); since B16 none of it is in the app bundle.
 
@@ -57,11 +59,11 @@ All app data is in **PostgreSQL** (Neon) since B14 — nothing resets on reload.
 *   **Routing:** React Router with **HashRouter** (`/#/jobs`).
 *   **Tests:** Vitest + React Testing Library (jsdom).
 
-### 2. Backend (`server/`) — skeleton + database built, routes planned
+### 2. Backend (`server/`) — built through B18 (deployment is B19)
 *   **Framework:** Express 5 (TypeScript, ESM). **bun** runs it locally (`bun run dev`, `bun test`); production runs on Node as Vercel Functions (Singapore).
 *   **Built:** env check (`src/config.ts`, Zod), one error shape (`src/lib/errors.ts`), `helmet`, `cookie-parser`, request log, `validate` middleware, `GET /api/health` (pings the database).
-*   **Database (built):** PostgreSQL 18 on Neon + Prisma 7 with `@prisma/adapter-pg` — 28 tables, 21 enums, partial unique indexes, 69 CHECK constraints, pgvector, six migrations; base seed (every environment) + demo seed (dev and tests).
-*   **Installed for later phases:** `bcryptjs` + `jsonwebtoken` (auth, B5).
+*   **Database (built):** PostgreSQL 18 on Neon + Prisma 7 with `@prisma/adapter-pg` — 29 tables, 22 enums, 7 partial unique indexes, 71 CHECK constraints, pgvector, twelve migrations; base seed (every environment) + demo seed (dev and tests).
+*   **Auth and limits (B5, B17, B18):** `bcryptjs` + `jsonwebtoken`; every limit is a counter in Postgres, counted before the action is allowed (architecture.md §9.1d).
 *   **Built (B6):** Backblaze B2 uploads for resumes and logos — presigned PUT, server-side checks (real PDF / image, not encrypted, no scripts, ≤ 5 pages; "upload anyway?" for a scan or a non-resume), compression, preview + download through `/api/files`.
 *   **Built since:** Cloudflare Turnstile (every public form, login after 3 wrong tries, the gate — B18). **Planned:** Resend once a domain is verified. No `cors` package: the site and `/api` share one origin.
 
@@ -347,7 +349,7 @@ Two panes: a glass form card on the left and a dark brand banner on the right.
 
 #### E. Login ([LoginForm.tsx](client/src/features/auth/LoginForm.tsx))
 *   Live validation indicators, show/hide password.
-*   **Real login since B5:** the server checks the password (bcrypt) and sets an httpOnly session cookie (1 day); a refresh keeps you signed in; Sign out ends the session on every device; 5 wrong tries lock the email for 15 minutes. **No demo logins** — the 1-click buttons and the role switcher were removed. No super-admin button (hidden gate only).
+*   **Real login since B5:** the server checks the password (bcrypt) and sets an httpOnly session cookie (1 day); a refresh keeps you signed in; Sign out ends the session on every device (and waits for the server — a failed call keeps you signed in and offers a retry); 5 wrong tries lock the email for 15 minutes, 60 per network (since B18; from the 3rd the robot check is asked); "Remember me" unticked ends the session with the browser. **No demo logins** — the 1-click buttons and the role switcher were removed. No super-admin button (hidden gate only).
 *   Pending, rejected, unverified, invited and company-disabled accounts get a message or are routed to the code / setup screen.
 *   The dev database's demo accounts (e.g. `amit@hirelens.com`, `neha@hirelens.com`, `priya@example.com`) log in with the one `DEMO_PASSWORD` from `server/.env`, typed by hand.
 *   A **disabled or deleted** account is refused with a clear message (checked after the credentials match).
@@ -375,11 +377,11 @@ Two panes: a glass form card on the left and a dark brand banner on the right.
 ## 💻 Backend (`server/`) — what exists today
 
 *   **Server skeleton (B1):** [src/app.ts](server/src/app.ts) builds the Express 5 app (helmet → request log → JSON 1 MB → cookies → `/api` → 404 → error handler); [src/config.ts](server/src/config.ts) is the only reader of `process.env` and stops at start-up with a readable message when a variable is missing; [src/lib/errors.ts](server/src/lib/errors.ts) gives every error the shape `{ error: { message, action?, code?, data? } }`; `GET /api/health` answers `{ ok, db, time }` after pinging the database.
-*   **Database (B3):** [prisma/schema.prisma](server/prisma/schema.prisma) — 28 tables (people and tenants, signup and security, platform data, hiring, logs). Fixed value sets are real PostgreSQL enums; [src/lib/enums.ts](server/src/lib/enums.ts) converts between the shared spelling (`full-time`) and Prisma's (`full_time`). New rows get prefixed ids from [src/lib/ids.ts](server/src/lib/ids.ts). The database enforces the core rules itself: one live account per email, one live company per website, one application per job and candidate, a card sits in a stage of its own job **or** in an outcome, exam results can't leave their job, status and date columns must agree — 67 CHECK constraints in all.
+*   **Database (B3):** [prisma/schema.prisma](server/prisma/schema.prisma) — 29 tables (people and tenants, signup and security, platform data, hiring, logs, AI). Fixed value sets are real PostgreSQL enums; [src/lib/enums.ts](server/src/lib/enums.ts) converts between the shared spelling (`full-time`) and Prisma's (`full_time`). New rows get prefixed ids from [src/lib/ids.ts](server/src/lib/ids.ts). The database enforces the core rules itself: one live account per email, one live company per website, one application per job and candidate, a card sits in a stage of its own job **or** in an outcome, exam results can't leave their job, status and date columns must agree — 71 CHECK constraints in all.
 *   **Seeds:** [prisma/seed/](server/prisma/seed/) — the base seed (super-admin, industries, global templates, settings, lookups) runs in every environment; the demo seed writes the demo world (`shared/demo/`) into the dev database only. Both refuse to touch a production database.
 *   **Commands** (inside `server/`, after `bun install`): `bun run dev` · `bun test` · `bun run typecheck` · `bun run db:migrate` · `bun run db:deploy` · `bun run db:seed` · `bun run db:seed:base` · `bun run db:reset:dev` · `bun run db:studio`.
 *   **Environment:** [server/.env.example](server/.env.example) lists every variable; [docs/env-setup.md](docs/env-setup.md) explains each one and where its value comes from. Secrets are server-only — never a `VITE_*` variable.
-*   **Not built yet:** every API route except health (auth, uploads, signups, approvals, jobs, applications, analytics, AI, exams, emails). The plan with tests and manual scenarios per phase is [docs/phases.md](docs/phases.md); the data model and what the routes must map is [docs/architecture.md](docs/architecture.md) §6.1 and §9.
+*   **API routes:** all built (auth, uploads, signups, approvals, team, jobs, applications, analytics, AI, search, exams, emails, passwords, lookups and timers); what is left is **deployment (B19)** and the final docs (B20). The plan with tests and manual scenarios per phase is [docs/phases.md](docs/phases.md); the data model is [docs/architecture.md](docs/architecture.md) §6.1, the routes §9, the limits and the daily sweep §9.1d.
 
 ---
 
@@ -391,7 +393,7 @@ cd shared && bun install     # once — both client and server import shared/
 cd ../client
 bun install
 bun run dev         # http://localhost:5173  (HashRouter: /#/jobs)
-bun run test        # Vitest + React Testing Library (425 tests)
+bun run test        # Vitest + React Testing Library (473 tests in 40 files)
 bun run typecheck   # tsc -b
 bun run build       # tsc -b && vite build
 bun run lint        # also lints shared/
@@ -399,7 +401,7 @@ bun run lint        # also lints shared/
 cd ../server        # needs server/.env — docs/env-setup.md
 bun install         # also generates the Prisma client
 bun run dev         # http://localhost:5000/api/health
-bun test            # 604 tests, ~28 min — they WIPE and re-seed the Neon TEST branch (never dev)
+bun test            # 804 tests in 38 files, ~45 min from Singapore — they WIPE and re-seed the Neon TEST branch (never dev)
 bun run typecheck
 ```
 
@@ -451,7 +453,7 @@ The UML set in `Resources/UML` (use case, activity, sequence and class diagrams,
 | 7 | Resume scoring not modelled | **AI scoring**: a general score (candidate-visible) and a per-application match score (recruiter/admin only) with a score filter | New requirement |
 | 8 | Guest diagram: no public recruiter signup; admin creates recruiters | **Company-aware recruiter signup** *and* admin creation: a signup is matched to an active or pending company (website → name → LinkedIn page; no match = refused), verified by an email code and approved by **that company's admin**, with impersonation flags; an admin-created recruiter verifies their email and sets their own password at first login | Companies bring their own team; the admin stays in control |
 | 9 | Email verification before login; no demo accounts | **Email verification built** (6-digit code, 10 min, 5 tries, resend after 60 s) for every account; the code arrives by real email since B7 (Gmail SMTP; at most 5 codes an hour to one inbox). **No demo logins:** the 1-click buttons and the role switcher were removed when login moved to the server (B5) — the dev database's demo accounts log in by typing their password; never one for the super-admin | S1 — stops email squatting |
-| 10 | Save Job, Schedule Interview, Email Candidate, Export, Change Password, Delete Account | Not built yet (Change Password planned in B17) | Out of this phase's scope |
+| 10 | Save Job, Schedule Interview, Email Candidate, Export, Change Password, Delete Account | Change Password built in B17 (the others are not built) | Out of this phase's scope |
 | 11 | Notifications in-app only | In-app everywhere; signup emails are real since B7 (Gmail SMTP, branded HTML); approval, rejection and company-disabled emails since B8; hiring-event emails since B15 (a candidate's receipt and selection, close requested, capacity reached, the closing report) | Approvals need email: the applicant can't log in yet |
 | 12 | No exams and no result import | **Exam stage type** with per-stage config; Excel/CSV import with mapping, matching (ID → email → name), preview and confirm; attempts kept; nothing auto-moves. Since B14 results are stored on the server and a PDF is really read (its own text, OCR for a scan) | Campus/exam hiring |
 | 13 | Delete recruiter reassigns active jobs; disable not modelled | Disabling **or** deleting a recruiter is blocked until every non-closed job (published, closing **and draft**) is reassigned to another **active recruiter of the same company** | Nothing is left with someone who can't log in |

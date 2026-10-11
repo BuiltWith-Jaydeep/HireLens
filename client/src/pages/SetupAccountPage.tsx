@@ -3,7 +3,7 @@
 // and sent a code. Here they prove the email and choose their own password,
 // and the account becomes active.
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Eye, EyeOff, Lock } from "lucide-react";
 import AuthLayout from "../features/auth/AuthLayout";
@@ -31,6 +31,8 @@ export default function SetupAccountPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [wait, setWait] = useState(60);
+  const [resending, setResending] = useState(false);
+  const codeRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (wait <= 0) return;
@@ -39,7 +41,23 @@ export default function SetupAccountPage() {
   }, [wait]);
 
   const rules = useMemo(() => RULES.map((r) => ({ ...r, ok: r.test(password) })), [password]);
-  const canSubmit = code.length === OTP_LENGTH && !passwordProblem(password) && password === confirm && !busy;
+
+  /** What is still missing, and where to take the person (Rules 7.1 / 15: the
+   *  button stays clickable and says so instead of greying out). */
+  const missing = (): { message: string; focus: () => void } | null => {
+    if (code.length !== OTP_LENGTH) {
+      return {
+        message: `Enter the ${OTP_LENGTH}-digit code we emailed you.`,
+        focus: () => codeRef.current?.querySelector("input")?.focus(),
+      };
+    }
+    const problem = passwordProblem(password);
+    if (problem) return { message: problem, focus: () => document.getElementById("setup-password")?.focus() };
+    if (password !== confirm) {
+      return { message: "The two passwords don't match.", focus: () => document.getElementById("setup-confirm")?.focus() };
+    }
+    return null;
+  };
 
   if (!ticket) {
     return (
@@ -56,7 +74,13 @@ export default function SetupAccountPage() {
   }
 
   const submit = async () => {
-    if (!canSubmit) return;
+    if (busy) return;
+    const gap = missing();
+    if (gap) {
+      setError(gap.message);
+      gap.focus();
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -72,6 +96,9 @@ export default function SetupAccountPage() {
   };
 
   const resend = async () => {
+    // A double click would send two code emails (audit CL-012).
+    if (resending) return;
+    setResending(true);
     setError(null);
     try {
       const { resendIn } = await resendSetupCode(ticket);
@@ -79,6 +106,8 @@ export default function SetupAccountPage() {
     } catch (err) {
       const { message, action } = humanizeError(err);
       setError(action ? `${message} ${action}` : message);
+    } finally {
+      setResending(false);
     }
   };
 
@@ -95,12 +124,14 @@ export default function SetupAccountPage() {
           void submit();
         }}
       >
-        <OtpInput value={code} onChange={setCode} disabled={busy} />
+        <div ref={codeRef}>
+          <OtpInput value={code} onChange={setCode} disabled={busy} />
+        </div>
         <div className="flex justify-end text-xs">
           <button
             type="button"
             onClick={() => void resend()}
-            disabled={wait > 0}
+            disabled={wait > 0 || resending}
             className="font-semibold text-cyan-400 hover:underline disabled:cursor-not-allowed disabled:text-neutral-500 disabled:no-underline"
           >
             {wait > 0 ? `Send a new code in ${wait}s` : "Send a new code"}
@@ -156,7 +187,7 @@ export default function SetupAccountPage() {
         )}
         <button
           type="submit"
-          disabled={!canSubmit}
+          disabled={busy}
           className="rounded-xl bg-blue-600 py-3 text-xs font-bold uppercase tracking-widest text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-40"
         >
           {busy ? "Saving…" : "Finish setup"}

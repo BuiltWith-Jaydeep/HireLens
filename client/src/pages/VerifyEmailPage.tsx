@@ -8,12 +8,19 @@
 // The email comes from the page that sent the person here (router state) or
 // from ?email= in the link. Codes last a few minutes; "Send a new code" is
 // allowed again after the cooldown shown on the button.
+//
+// The code alone never finishes a signup: the password chosen at signup is the
+// second proof (audit GA-001), so a stranger who signed up with someone's email
+// can't use that person's code. Straight after signup (or a login) the password
+// is still in this tab's memory and the field stays hidden; from the email link
+// or after a reload the field is shown.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { CheckCircle2, Hourglass, Mail } from "lucide-react";
+import { CheckCircle2, Hourglass, Lock, Mail } from "lucide-react";
 import AuthLayout from "../features/auth/AuthLayout";
 import { OTP_LENGTH, OtpInput } from "../features/auth/OtpInput";
+import { forgetSignupPassword, heldSignupPassword } from "../features/auth/signupPassword";
 import { humanCheckMessage, useTurnstile } from "../features/auth/Turnstile";
 import { humanizeError } from "../components/ui/humanizeError";
 import { sendVerificationCode, verifyEmail, type VerifyOutcome } from "../lib/api";
@@ -36,7 +43,12 @@ export default function VerifyEmailPage() {
   const [email, setEmail] = useState(state.email ?? params.get("email") ?? "");
   const [emailConfirmed, setEmailConfirmed] = useState(Boolean(state.email ?? params.get("email")));
   const [code, setCode] = useState("");
+  const [password, setPassword] = useState(() => heldSignupPassword(state.email ?? params.get("email") ?? ""));
+  // Hidden only while the password is the one just typed; shown again after any failure.
+  const [showPassword, setShowPassword] = useState(password === "");
   const [busy, setBusy] = useState(false);
+  const [sending, setSending] = useState(false);
+  const codeRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [wait, setWait] = useState(state.resendIn ?? (state.reason === "login" ? 60 : 0));
@@ -51,11 +63,24 @@ export default function VerifyEmailPage() {
   }, [wait]);
 
   const verify = async (value = code) => {
-    if (value.length !== OTP_LENGTH || busy) return;
+    if (busy) return;
+    // Rules 7.1 / 15: the button stays clickable; say what is missing and go there.
+    if (value.length !== OTP_LENGTH) {
+      setNotice(null);
+      setError(`Enter the ${OTP_LENGTH}-digit code we emailed you.`);
+      codeRef.current?.querySelector("input")?.focus();
+      return;
+    }
+    if (!password) {
+      setShowPassword(true);
+      setError("Enter the password you chose when you signed up — the code alone isn't enough.");
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
-      const result = await verifyEmail(email, value);
+      const result = await verifyEmail(email, value, password);
+      forgetSignupPassword();
       if (result.outcome === "signed-in") {
         signIn(result.user);
         navigate(state.from ?? HOME_FOR_ROLE[result.user.role], { replace: true });
@@ -66,18 +91,28 @@ export default function VerifyEmailPage() {
       const { message, action } = humanizeError(err);
       setError(action ? `${message} ${action}` : message);
       setCode("");
+      // The answer never says which one was wrong: let them check both.
+      setShowPassword(true);
     } finally {
       setBusy(false);
     }
   };
 
   const resend = async () => {
+    // A double click would send two code emails (audit CL-012).
+    if (sending) return;
     setError(null);
     setNotice(null);
+    if (!/^\S+@\S+\.\S+$/.test(email)) {
+      setError("Enter the email address you signed up with.");
+      document.getElementById("verify-email")?.focus();
+      return;
+    }
     if (!human.ready) {
       setError(humanCheckMessage(human.status));
       return;
     }
+    setSending(true);
     try {
       const { resendIn } = await sendVerificationCode(email, human.token);
       setWait(resendIn);
@@ -87,6 +122,7 @@ export default function VerifyEmailPage() {
       const { message, action } = humanizeError(err);
       setError(action ? `${message} ${action}` : message);
     } finally {
+      setSending(false);
       human.reset();
     }
   };
@@ -159,19 +195,44 @@ export default function VerifyEmailPage() {
             </label>
             <button
               type="submit"
-              disabled={!/^\S+@\S+\.\S+$/.test(email)}
+              disabled={sending}
               className="rounded-xl bg-blue-600 py-3 text-xs font-bold uppercase tracking-widest text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-40"
             >
-              Send code
+              {sending ? "Sending…" : "Send code"}
             </button>
           </form>
         ) : (
           <>
-            <OtpInput value={code} onChange={setCode} onComplete={(c) => void verify(c)} disabled={busy} />
+            <div ref={codeRef}>
+              <OtpInput value={code} onChange={setCode} onComplete={(c) => password && void verify(c)} disabled={busy} />
+            </div>
+            {showPassword && (
+              <label className="flex flex-col gap-1.5 text-left text-xs font-semibold text-neutral-300" htmlFor="verify-password">
+                Your password
+                <span className="relative">
+                  <Lock className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-500" />
+                  <input
+                    id="verify-password"
+                    type="password"
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") void verify();
+                    }}
+                    placeholder="The password you chose at signup"
+                    className="w-full rounded-xl border border-white/10 bg-slate-950/40 py-2.5 pl-11 pr-4 text-sm text-neutral-100 outline-none focus:border-blue-500"
+                  />
+                </span>
+                <span className="text-[11px] font-normal text-neutral-400">
+                  The code proves the inbox; your password proves it's you. If you didn't sign up, ignore the email.
+                </span>
+              </label>
+            )}
             <button
               type="button"
               onClick={() => void verify()}
-              disabled={code.length !== OTP_LENGTH || busy}
+              disabled={busy}
               className="rounded-xl bg-blue-600 py-3 text-xs font-bold uppercase tracking-widest text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-40"
             >
               {busy ? "Checking…" : "Verify email"}
@@ -183,7 +244,7 @@ export default function VerifyEmailPage() {
               <button
                 type="button"
                 onClick={() => void resend()}
-                disabled={wait > 0}
+                disabled={wait > 0 || sending}
                 className="font-semibold text-cyan-400 hover:underline disabled:cursor-not-allowed disabled:text-neutral-500 disabled:no-underline"
               >
                 {wait > 0 ? `Send a new code in ${wait}s` : "Send a new code"}

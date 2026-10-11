@@ -73,7 +73,9 @@ async function dropIfUnused(resumeId: string): Promise<void> {
   if (!resume || resume.profile || resume._count.applications > 0) return;
   await prisma.resume.delete({ where: { id: resume.id } });
   await forgetResume(resume.id);
-  await storage().delete(resume.key);
+  // Callers have already saved what the person asked for: a failed delete here
+  // must not turn that into a 500.
+  await storage().delete(resume.key).catch(() => undefined);
 }
 
 const notAResume = () =>
@@ -138,7 +140,9 @@ export async function setResume(actor: Actor, uploadKey: string): Promise<Resume
     throw err;
   }
 
-  await storage().delete(upload.key);
+  // The resume is saved: a storage hiccup now must not turn it into a 500
+  // (the leftover tmp/ file is deleted by the daily sweep with its row).
+  await storage().delete(upload.key).catch(() => undefined);
   if (before?.resumeId && before.resumeId !== resume.id) await dropIfUnused(before.resumeId);
   // The copy that already existed may never have been scored (the AI was busy
   // then, or it is older than B13): a stored SCORE is reused, not its absence.

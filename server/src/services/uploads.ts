@@ -4,8 +4,9 @@
 //   presign  → an Upload row + a URL the bucket accepts ONE exact file on
 //   (browser PUTs the bytes to storage)
 //   confirm  → first bytes, content, compression; a refused file is deleted
-//   claim    → whoever owns the result (a profile now; signups and company
-//              profiles from B7/B8) copies it to its final key
+//   claim    → whoever owns the result (the profile's resume, a signup's resume
+//              or logo, a company's logo, an exam import) copies it to its
+//              final key
 //
 // Every upload lands under tmp/ first. Nothing under tmp/ is ever served.
 import { createHash, randomBytes } from "node:crypto";
@@ -32,13 +33,12 @@ import {
   UPLOAD_GUEST_RULE,
   UPLOAD_USER_RULE,
   limitKey,
-  lockedUntil,
-  recordFailure,
+  spend,
 } from "../lib/rateLimit.js";
 import { storage } from "../lib/storage.js";
 import type { Actor } from "../middleware/requireAuth.js";
 
-/** An upload nobody claimed is swept after this (the daily sweep arrives in B7). */
+/** An upload is swept after this, claimed or not (services/sweep.ts, the daily run). */
 const UPLOAD_TTL_MS = 24 * 60 * 60 * 1000;
 
 const MAX_BYTES: Record<UploadKind, number> = { resume: MAX_RESUME_BYTES, logo: MAX_LOGO_BYTES, exam: MAX_EXAM_BYTES };
@@ -67,13 +67,10 @@ const notFound = () => new HttpError(404, "We couldn't find that upload.", "Choo
 
 async function countUpload(actor: Actor | null, ip: string): Promise<void> {
   const key = actor ? limitKey.uploadUser(actor.id) : limitKey.uploadIp(ip);
-  const until = await lockedUntil([key]);
-  if (until) {
-    const error = new HttpError(429, "Too many uploads in a short time.", "Wait a few minutes and try again.");
-    error.retryAfter = Math.max(1, Math.ceil((until.getTime() - Date.now()) / 1000));
-    throw error;
-  }
-  await recordFailure(key, actor ? UPLOAD_USER_RULE : UPLOAD_GUEST_RULE);
+  await spend(
+    [[key, actor ? UPLOAD_USER_RULE : UPLOAD_GUEST_RULE]],
+    () => new HttpError(429, "Too many uploads in a short time.", "Wait a few minutes and try again.")
+  );
 }
 
 /** POST /api/uploads/presign — the input was already checked by presignSchema. */

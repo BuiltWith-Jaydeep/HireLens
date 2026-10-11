@@ -149,6 +149,10 @@ const RETRY_WAITS_MS = [5 * 60_000, 60 * 60_000] as const;
 const STUCK_MS = 10 * 60_000;
 const SKIPPED = "Skipped: the daily email budget is used up.";
 const ALL_PAUSED = "Skipped: every sending account is paused.";
+/** What the log says about an update email dropped because its reader no longer wants it. */
+export const NO_LONGER_WANTED = "Not sent: the reader switched updates off or the account is no longer active.";
+/** A notice is written for every this many emails that wait for the day's budget. */
+const WAITING_NOTICE_EVERY = 20;
 
 /** Accounts the super-admin paused (a PlatformSetting row holding their addresses). */
 export const MAIL_PAUSED_KEY = "mailPaused";
@@ -172,12 +176,31 @@ async function isSwitchedOff(db: Db, kind: string): Promise<boolean> {
   return group !== null && (await updatesOff(db)).has(group);
 }
 
-const sentSince = (since: Date) => prisma.emailLog.count({ where: { status: "sent", sentAt: { gte: since } } });
+/**
+ * Today's sending accounts that may still send, each with what it sent in the
+ * last 24 hours. A PAUSED account is left out of both sides of the budget
+ * (audit GD-001/GD-002): what it sent earlier must not use up the open ones'
+ * capacity, or pausing an account could stop every email for a day.
+ */
+async function openAccounts(): Promise<{ open: { index: number; sent: number }[]; sent: number }> {
+  const since = new Date(Date.now() - DAY_MS);
+  const [rows, paused] = await Promise.all([
+    prisma.emailLog.groupBy({ by: ["sender"], where: { status: "sent", sentAt: { gte: since } }, _count: { _all: true } }),
+    pausedSenders(),
+  ]);
+  const sentBy = new Map(rows.map((r) => [r.sender, r._count._all]));
+  const open = senders
+    .map((name, index) => ({ index, name, sent: sentBy.get(name) ?? 0 }))
+    .filter((a) => !paused.has(a.name))
+    .map(({ index, sent }) => ({ index, sent }));
+  return { open, sent: open.reduce((sum, a) => sum + a.sent, 0) };
+}
 
 /** Refuses to issue a code that could not be delivered anyway. */
 export async function assertCodeBudget(): Promise<void> {
   if (!sending) return;
-  if ((await sentSince(new Date(Date.now() - DAY_MS))) >= DAILY_CODE_BUDGET * Math.max(1, senders.length)) {
+  const { open, sent } = await openAccounts();
+  if (open.length === 0 || sent >= DAILY_CODE_BUDGET * open.length) {
     throw new HttpError(503, "We can't send emails right now.", "Please try again in a few hours.");
   }
 }
@@ -189,16 +212,9 @@ export async function assertCodeBudget(): Promise<void> {
  * for this kind of email is used up, or every account is paused.
  */
 async function sendOrder(kind: EmailKind): Promise<{ order: number[]; why: string }> {
-  const since = new Date(Date.now() - DAY_MS);
-  const [rows, paused] = await Promise.all([
-    prisma.emailLog.groupBy({ by: ["sender"], where: { status: "sent", sentAt: { gte: since } }, _count: { _all: true } }),
-    pausedSenders(),
-  ]);
-  const sentBy = new Map(rows.map((r) => [r.sender, r._count._all]));
-  const total = rows.reduce((sum, r) => sum + r._count._all, 0);
-  const open = senders.map((name, index) => ({ index, sent: sentBy.get(name) ?? 0 })).filter((a) => !paused.has(senders[a.index]!));
+  const { open, sent } = await openAccounts();
   if (open.length === 0) return { order: [], why: ALL_PAUSED };
-  if (total >= budgetOf(kind) * open.length) return { order: [], why: SKIPPED };
+  if (sent >= budgetOf(kind) * open.length) return { order: [], why: SKIPPED };
   const order = open.filter((a) => a.sent < DAILY_CODE_BUDGET).sort((a, b) => a.sent - b.sent || a.index - b.index);
   return { order: order.map((a) => a.index), why: SKIPPED };
 }
@@ -223,18 +239,54 @@ async function tellSuperAdmins(kind: string, tries: number, again: boolean, reas
   await notifyMany(prisma, admins.map((a) => ({ userId: a.id, kind: "platform" as const, message: message.slice(0, 400), href: "/super/email" })));
 }
 
-/** Send one claimed email. True = it was delivered. */
-async function deliver({ id, mail }: Queued): Promise<boolean> {
+/** An update email still wanted by its reader: an active account that has not switched updates off. */
+async function readerStillWants(to: string): Promise<boolean> {
+  const user = await prisma.user.findFirst({ where: { email: to, deletedAt: null }, select: { status: true, eventEmails: true } });
+  return user !== null && user.status === "active" && user.eventEmails;
+}
+
+/**
+ * An email held back by the day's budget (or by every account being paused) is
+ * waiting, not failed (audit GD-003): its tries are kept for real send
+ * failures, and the super-admin hears of it once per WAITING_NOTICE_EVERY
+ * emails, not once per email. False for an email that can't wait (a code).
+ */
+async function recordWaiting(id: string, reason: string): Promise<boolean> {
+  const row = await prisma.emailLog.findUnique({ where: { id }, select: { error: true, payload: true } });
+  if (!row || row.payload === null) return false;
+  await prisma.emailLog.update({ where: { id }, data: { status: "failed", error: reason, triedAt: new Date() } });
+  if (row.error === reason) return true; // already counted as waiting
+  const waiting = await prisma.emailLog.count({
+    where: { status: "failed", error: reason, tries: { lt: EMAIL_MAX_TRIES }, payload: { not: Prisma.DbNull } },
+  });
+  if (waiting % WAITING_NOTICE_EVERY !== 0) return true;
+  const admins = await prisma.user.findMany({ where: { role: "superadmin", status: "active", deletedAt: null }, select: { id: true } });
+  if (admins.length === 0) return true;
+  const message = `${waiting} emails are waiting to be sent: ${reason.replace(/^Skipped: /, "")} They go out as soon as they can.`;
+  await notifyMany(prisma, admins.map((a) => ({ userId: a.id, kind: "platform" as const, message: message.slice(0, 400), href: "/super/email" })));
+  return true;
+}
+
+/** Send one claimed email. True = it was delivered. `retry` = it was queued before and is being tried again. */
+async function deliver({ id, mail }: Queued, retry = false): Promise<boolean> {
   let sender: string | null = null;
   let reason = SKIPPED;
+  let held = false;
   try {
     // Switched off after it was queued (or while it waited for another try): dropped for good.
     if (await isSwitchedOff(prisma, mail.kind)) {
       await prisma.emailLog.updateMany({ where: { id }, data: { status: "logged", error: SWITCHED_OFF, payload: Prisma.DbNull } });
       return false;
     }
+    // The person's own switch and their account were checked when the event
+    // happened; an email that waited for a retry is checked again (audit GD-004).
+    if (retry && isEvent(mail.kind) && !(await readerStillWants(mail.to))) {
+      await prisma.emailLog.updateMany({ where: { id }, data: { status: "logged", error: NO_LONGER_WANTED, payload: Prisma.DbNull } });
+      return false;
+    }
     const { order, why } = await sendOrder(mail.kind);
     reason = why;
+    held = order.length === 0;
     const html = order.length > 0 ? renderEmailHtml(mail) : "";
     for (const index of order) {
       sender = senders[index] ?? null;
@@ -253,9 +305,11 @@ async function deliver({ id, mail }: Queued): Promise<boolean> {
     }
   } catch (err) {
     reason = reasonOf(err);
+    held = false;
   }
   console.error(`[email] ${mail.kind} ${id} was not delivered: ${reason}`);
   try {
+    if (held && (await recordWaiting(id, reason))) return false;
     const row = await prisma.emailLog.update({
       where: { id },
       data: { status: "failed", error: reason, sender, tries: { increment: 1 }, triedAt: new Date() },
@@ -304,7 +358,7 @@ async function retryBatch(limit: number, force: boolean): Promise<{ tried: numbe
     });
     if (claimed.count !== 1) continue;
     result.tried += 1;
-    if (await deliver({ id: row.id, mail: row.payload as unknown as OutgoingEmail })) result.sent += 1;
+    if (await deliver({ id: row.id, mail: row.payload as unknown as OutgoingEmail }, true)) result.sent += 1;
   }
   return result;
 }

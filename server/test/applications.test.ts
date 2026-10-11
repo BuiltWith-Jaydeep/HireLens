@@ -579,6 +579,12 @@ describe("evaluations", () => {
       expect(message(bad)).toBe("A score must be between 1 and 10.");
     }
     expect((await post("/api/evaluations", amit, { ...body, note: "x".repeat(501) })).status).toBe(400);
+    // A blank note is a 400 with a message, not the database's 500 (audit GB-003).
+    for (const note of ["", "   ", "\n\t "]) {
+      const blank = await post("/api/evaluations", amit, { ...body, note });
+      expect(blank.status).toBe(400);
+      expect(message(blank)).toBe("Add a short note about this candidate.");
+    }
 
     await patch(`/api/admin/jobs/${a.id}/close`, neha);
     const closed = await post("/api/evaluations", amit, body);

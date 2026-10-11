@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, useLocation } from "react-router-dom";
 import LandingPage from "./pages/LandingPage";
 const LoginForm = lazy(() => import("./features/auth/LoginForm"));
 const RoleSelector = lazy(() => import("./features/auth/RoleSelector"));
@@ -24,7 +24,7 @@ const EmailViewPage = lazy(() => import("./pages/public/EmailViewPage"));
 // skeleton (the <Suspense> around each layout's <Outlet />); a layout that is
 // itself still loading shows the quiet full-page fallback below.
 import { QueryProvider } from "./app/QueryProvider";
-import { Toaster } from "./components/ui";
+import { ErrorBoundary, Toaster } from "./components/ui";
 import { RoleRoute } from "./routes/RoleRoute";
 const PublicAppLayout = lazy(() => import("./layouts/PublicAppLayout").then((m) => ({ default: m.PublicAppLayout })));
 const MarketingLayout = lazy(() => import("./layouts/MarketingLayout").then((m) => ({ default: m.MarketingLayout })));
@@ -89,8 +89,13 @@ function RouteLoading() {
 }
 
 export default function App() {
+  const { pathname } = useLocation();
   return (
     <QueryProvider>
+      {/* Above the top-level Suspense: a page or layout whose code can't be
+          fetched (a deploy replaced the files) shows a message and a reload,
+          never a blank screen; moving to another route tries again (CL-003). */}
+      <ErrorBoundary fullPage area="this page" resetKey={pathname}>
       <Suspense fallback={<RouteLoading />}>
       <Routes>
         {/* ---------- Existing landing + auth (unchanged) ---------- */}
@@ -214,6 +219,7 @@ export default function App() {
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
       </Suspense>
+      </ErrorBoundary>
 
       {/* Global toast host (rules.md Rule 6). */}
       <Toaster />

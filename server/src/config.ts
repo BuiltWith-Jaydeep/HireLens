@@ -178,6 +178,19 @@ export interface Config {
 type Env = Record<string, string | undefined>;
 
 /** Validates the environment; throws one readable error naming every bad variable. */
+/** One sending account per address, case ignored, the first listing wins (audit
+ *  GD-012): the same address twice would double the day's budget for one real
+ *  Gmail account — exactly what Gmail suspends. */
+export function uniqueSenders<T extends { user: string }>(list: T[]): T[] {
+  const seen = new Set<string>();
+  return list.filter((s) => {
+    const key = s.user.trim().toLowerCase();
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 export function loadConfig(env: Env): Config {
   const parsed = schema.safeParse(env);
   if (!parsed.success) {
@@ -236,14 +249,14 @@ export function loadConfig(env: Env): Config {
       from: e.EMAIL_FROM || "HireLens <no-reply@hirelens.app>",
       smtpUser: e.SMTP_USER ?? "",
       smtpPass: e.SMTP_PASS ?? "",
-      senders: [
+      senders: uniqueSenders([
         ...(e.SMTP_USER && e.SMTP_PASS ? [{ user: e.SMTP_USER, pass: e.SMTP_PASS }] : []),
         ...(e.SMTP_BACKUPS ?? "")
           .split(",")
           .map((pair) => pair.trim())
           .filter(Boolean)
           .map((pair) => ({ user: pair.slice(0, pair.indexOf(":")), pass: pair.slice(pair.indexOf(":") + 1) })),
-      ],
+      ]),
       resendApiKey: e.RESEND_API_KEY ?? "",
       linkBase: (
         e.CLIENT_URL ??

@@ -12,7 +12,7 @@ export const SAMPLES: { title: string; mail: EmailContent }[] = [
       subject: "Your HireLens code: 482913",
       name: "Priya",
       code: "482913",
-      text: "Enter this code on the verification page to finish creating your account.\n\nThe code works for 10 minutes and can be used once. If you didn't sign up, ignore this email — no account is created without the code.",
+      text: "Enter this code on the verification page, together with your HireLens password, to confirm this email.\n\nThe code works for 10 minutes and can be used once. If you didn't sign up or ask for it, ignore this email — the code does nothing without the password, nobody can sign in until it is entered, and a signup nobody finishes is deleted within 24 hours.",
       cta: { label: "Enter the code", path: "/verify-email" },
     },
   },

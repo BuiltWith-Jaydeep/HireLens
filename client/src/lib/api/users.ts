@@ -17,8 +17,8 @@
 //
 // Team management is on the server since phases.md B9: the actor is the
 // session cookie's user and the company is always their own
-// (server/src/services/team.ts). The mock bodies live on as the test fake
-// server (test/fake-server/team.ts).
+// (server/src/services/team.ts). Only the client tests' fake server keeps
+// the old bodies (test/fake-server/team.ts).
 
 import type {
   CandidateProfile,
@@ -121,7 +121,7 @@ export async function getAccountStatus(): Promise<AccountStatus> {
 }
 
 // ------------------------------------------------------ candidate profile ---
-// On the server since B6 (the mock bodies live on as the test fake server:
+// On the server since B6 (the client tests' fake server keeps the old bodies:
 // test/fake-server/uploads.ts). The server acts for the cookie's own user:
 // getProfile and rescoreResume lost their id (like getAccountStatus in B5);
 // the others keep it as an unused first parameter.

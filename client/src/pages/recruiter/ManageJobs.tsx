@@ -17,8 +17,10 @@ import {
   ConfirmModal,
   DataTable,
   EmptyState,
+  ErrorState,
   JobStatusBadge,
   PageHeader,
+  Skeleton,
   SkeletonRows,
   StateWrapper,
   humanizeError,
@@ -41,9 +43,20 @@ export default function ManageJobs() {
 
   const [closing, setClosing] = useState<Job | null>(null);
 
+  // Applicants and capacity come from the applications request. While it is
+  // loading or failed they are UNKNOWN, not zero (audit CL-005): the cells show
+  // a placeholder / a dash and the close dialog leaves the meter out.
   const stageIdsFor = (jobId: string) =>
     apps.data?.filter((a) => a.jobId === jobId).map((a) => a.stageId) ?? [];
   const capFor = (job: Job) => capacity(job, stageIdsFor(job.id));
+  const countsKnown = apps.data !== undefined;
+  const unknownCell = apps.isError ? (
+    <span className="text-[var(--ink-muted)]" title="Couldn't load the applicant counts">
+      —
+    </span>
+  ) : (
+    <Skeleton className="ml-auto h-4 w-10" />
+  );
 
   const confirmClose = async () => {
     if (!closing) return;
@@ -103,16 +116,20 @@ export default function ManageJobs() {
       key: "applicants",
       header: "Applicants",
       align: "right",
-      cell: (j) => (
-        <span className="font-medium tabular-nums text-[var(--ink)]">
-          {stageIdsFor(j.id).length}
-        </span>
-      ),
+      cell: (j) =>
+        countsKnown ? (
+          <span className="font-medium tabular-nums text-[var(--ink)]">
+            {stageIdsFor(j.id).length}
+          </span>
+        ) : (
+          unknownCell
+        ),
     },
     {
       key: "capacity",
       header: "Capacity",
       cell: (j) => {
+        if (!countsKnown) return unknownCell;
         const c = capFor(j);
         return <CapacityMeter confirmed={c.confirmed} vacancies={c.vacancies} compact className="w-40" />;
       },
@@ -196,20 +213,26 @@ export default function ManageJobs() {
         }
       >
         {(rows) => (
-          <DataTable
-            columns={columns}
-            rows={rows}
-            rowKey={(j) => j.id}
-            caption="Your job postings"
-            cardTitle={(j) => (
-              <div>
-                <p className="truncate">{j.title}</p>
-                <p className="truncate text-xs font-normal text-[var(--ink-muted)]">
-                  {j.location} · {JOB_TYPE_LABEL[j.type]} · {j.pipeline.length} stages
-                </p>
-              </div>
+          <div className="flex flex-col gap-4">
+            {/* Rule 1: the jobs still show; only the counts say they're missing. */}
+            {apps.isError && (
+              <ErrorState error={apps.error} onRetry={() => apps.refetch()} compact />
             )}
-          />
+            <DataTable
+              columns={columns}
+              rows={rows}
+              rowKey={(j) => j.id}
+              caption="Your job postings"
+              cardTitle={(j) => (
+                <div>
+                  <p className="truncate">{j.title}</p>
+                  <p className="truncate text-xs font-normal text-[var(--ink-muted)]">
+                    {j.location} · {JOB_TYPE_LABEL[j.type]} · {j.pipeline.length} stages
+                  </p>
+                </div>
+              )}
+            />
+          </div>
         )}
       </StateWrapper>
 
@@ -217,7 +240,7 @@ export default function ManageJobs() {
         <CloseRequestModal
           open
           jobTitle={closing.title}
-          capacity={capFor(closing)}
+          capacity={countsKnown ? capFor(closing) : null}
           loading={requestClose.isPending}
           onCancel={() => setClosing(null)}
           onConfirm={confirmClose}

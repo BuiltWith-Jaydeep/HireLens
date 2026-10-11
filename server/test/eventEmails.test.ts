@@ -287,7 +287,7 @@ describe("sending (a fake mail server)", () => {
     const delivered: string[] = [];
     const filler = (count: number) =>
       prisma.emailLog.createMany({
-        data: Array.from({ length: count }, () => ({ id: newId("emailLog"), to: "budget@filler.example", kind: "request-received", subject: "x", text: "x", status: "sent" as const, sentAt: new Date() })),
+        data: Array.from({ length: count }, () => ({ id: newId("emailLog"), to: "budget@filler.example", kind: "request-received", subject: "x", text: "x", status: "sent" as const, sentAt: new Date(), sender: "sender-1@test.example" })),
       });
     await prisma.emailLog.deleteMany({ where: { status: "sent" } });
     await filler(DAILY_EVENT_BUDGET);

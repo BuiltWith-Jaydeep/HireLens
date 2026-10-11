@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { mockLookups as L } from "../demo/mockPlatform.js";
 import { companyRequestFlags, matchCompany, recruiterRequestFlags, type MatchableCompany } from "./matching.js";
-import { companyNameKey, linkedInKey, normalizeWebsite, parseWebUrl, personNameKey, phoneKey, websiteKey } from "./normalize.js";
+import { companyNameKey, linkedInKey, normalizeWebsite, parseCompanyWebsite, parseWebUrl, personNameKey, phoneKey, websiteKey } from "./normalize.js";
 import { isPersonName } from "../validation/names.js";
 
 const key = (w: string) => websiteKey(w, L)?.key;
@@ -33,6 +33,17 @@ describe("website → matching key (decided: same domain = same company)", () =>
     expect(parseWebUrl("ftp://acme.com")).toBeNull();
     expect(parseWebUrl("acme dot com")).toBeNull();
     expect(normalizeWebsite("WWW.Acme.com/careers/")).toBe("https://acme.com/careers");
+  });
+
+  it("a bare IP address is not a company website, so it never gets a key (audit GA-017)", () => {
+    for (const ip of ["https://192.168.1.5", "10.0.0.7/careers", "http://8.8.8.8"]) {
+      expect(parseCompanyWebsite(ip)).toBeNull();
+      expect(websiteKey(ip, L)).toBeNull();
+    }
+    // Other links still accept it (a portfolio is not a company website); names are fine.
+    expect(parseWebUrl("https://192.168.1.5")).not.toBeNull();
+    expect(parseCompanyWebsite("https://acme.com")).not.toBeNull();
+    expect(parseCompanyWebsite("https://192.example.com")).not.toBeNull();
   });
 });
 

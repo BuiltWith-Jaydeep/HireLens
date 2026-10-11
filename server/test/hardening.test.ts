@@ -233,7 +233,7 @@ describe("per-address limits", () => {
   });
 
   const calls: [name: string, send: () => request.Test][] = [
-    ["verify-email", () => request(app).post("/api/auth/verify-email").send({ email: "nobody@hirelens.com", code: "123456" })],
+    ["verify-email", () => request(app).post("/api/auth/verify-email").send({ email: "nobody@hirelens.com", code: "123456", password: "Some#Pass1" })],
     ["reset-password", () => request(app).post("/api/auth/reset-password").send({ email: "nobody@hirelens.com", code: "123456", password: "Some#Pass1" })],
     ["setup", () => request(app).post("/api/auth/setup").send({ ticket: "nope", code: "123456", password: "Some#Pass1" })],
     ["setup/resend", () => request(app).post("/api/auth/setup/resend").send({ ticket: "nope" })],

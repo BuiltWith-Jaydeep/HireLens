@@ -10,6 +10,9 @@ import { useSessionStore } from "../../stores/sessionStore";
 export const NETWORK_ERROR_MESSAGE = "Can't reach the server — check your connection and try again.";
 export const SESSION_ENDED_NOTICE = "Your session has ended — please sign in again.";
 const GENERIC_ERROR_MESSAGE = "Something went wrong on our side — please try again.";
+// A 502 / 503 / 504 without our JSON body: the server is restarting or busy.
+const UNAVAILABLE_MESSAGE = "HireLens is temporarily unavailable.";
+const UNAVAILABLE_ACTION = "The server is restarting or busy — wait a minute, then try again.";
 
 type Query = Record<string, string | number | boolean | null | undefined>;
 
@@ -84,10 +87,14 @@ async function request<T>(method: string, path: string, body: unknown, options: 
   if (!res.ok) {
     if (res.status === 401 && options.auth !== false) endSession();
     const error = (json as ErrorBody | undefined)?.error;
-    throw new ApiError(error?.message || GENERIC_ERROR_MESSAGE, res.status, error?.action, {
-      code: error?.code,
-      data: error?.data,
-    });
+    // No JSON body = the answer came from a proxy / the host, not our server (audit CL-023).
+    const unreachable = !error?.message && [502, 503, 504].includes(res.status);
+    throw new ApiError(
+      error?.message || (unreachable ? UNAVAILABLE_MESSAGE : GENERIC_ERROR_MESSAGE),
+      res.status,
+      error?.action ?? (unreachable ? UNAVAILABLE_ACTION : undefined),
+      { code: error?.code, data: error?.data }
+    );
   }
   return json as T;
 }

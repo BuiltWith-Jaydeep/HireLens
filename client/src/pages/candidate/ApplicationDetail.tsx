@@ -20,6 +20,7 @@ import {
   Card,
   ConfirmModal,
   EmptyState,
+  ErrorState,
   Section,
   Skeleton,
   SkeletonText,
@@ -315,7 +316,10 @@ export default function ApplicationDetail() {
 function PipelineProgress({ app }: { app: Application }) {
   const job = useJob(app.jobId);
   if (job.isLoading) return <Skeleton className="h-10 w-full" />;
-  if (job.isError || !job.data) return null;
+  // Never nothing (Rule 3 / 9.3, audit CL-015): say it failed and let them retry.
+  if (job.isError || !job.data) {
+    return <ErrorState error={job.error} onRetry={() => void job.refetch()} compact />;
+  }
   return <Stepper job={job.data} app={app} />;
 }
 

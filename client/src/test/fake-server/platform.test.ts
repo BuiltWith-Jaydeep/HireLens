@@ -85,7 +85,7 @@ const recruiter = (email: string, over: Partial<RecruiterSignupInput["company"]>
 
 async function registerAndVerifyCompany(input = company()) {
   await registerCompany(input);
-  return verifyEmail(input.email, await latestCode(input.email));
+  return verifyEmail(input.email, await latestCode(input.email), input.password);
 }
 
 async function companyRequestFor(email: string) {
@@ -103,7 +103,7 @@ describe("company signup → email code → HireLens super-admin", () => {
     // Not reviewable before the email is verified.
     expect((await getCompanyRequests(SUPER)).some((r) => r.applicant.email === "kiran@loomcraft.in")).toBe(false);
 
-    const outcome = await verifyEmail("kiran@loomcraft.in", await latestCode("kiran@loomcraft.in"));
+    const outcome = await verifyEmail("kiran@loomcraft.in", await latestCode("kiran@loomcraft.in"), "Loom#2026");
     expect(outcome).toEqual({ outcome: "awaiting-approval", reviewer: "hirelens", companyName: "Loomcraft Textiles" });
     expect((await notificationsOf(SUPER))[0]).toMatchObject({ kind: "access-requested" });
     expect((outbox()).some((m) => m.to === "rhea@hirelens.app" && /New company to review/.test(m.subject))).toBe(true);
@@ -170,7 +170,7 @@ describe("recruiter signup → matched company → email code → THAT company's
 
   it("can join a company that is still PENDING review (B10): the request waits for HireLens, then the admin", async () => {
     await requestRecruiterAccess(recruiter("asha@greenleaf.co.in", { name: "GreenLeaf Organics", website: "greenleaf.co.in" }));
-    const outcome = await verifyEmail("asha@greenleaf.co.in", await latestCode("asha@greenleaf.co.in"));
+    const outcome = await verifyEmail("asha@greenleaf.co.in", await latestCode("asha@greenleaf.co.in"), "Pooja#2026");
     expect(outcome).toMatchObject({ reviewer: "company-admin", companyName: "GreenLeaf Organics", companyPending: true });
     expect((await refusal(signInWithPassword("asha@greenleaf.co.in", "Pooja#2026"))).code).toBe("pending-approval");
 
@@ -183,7 +183,7 @@ describe("recruiter signup → matched company → email code → THAT company's
 
   it("if the pending company is rejected, the colleagues waiting to join it are told and closed", async () => {
     await requestRecruiterAccess(recruiter("asha@greenleaf.co.in", { name: "GreenLeaf Organics", website: "greenleaf.co.in" }));
-    await verifyEmail("asha@greenleaf.co.in", await latestCode("asha@greenleaf.co.in"));
+    await verifyEmail("asha@greenleaf.co.in", await latestCode("asha@greenleaf.co.in"), "Pooja#2026");
     await rejectCompanyRequest(SUPER, (await companyRequestFor("mohan@greenleaf.co.in")).id, "We couldn't reach the company.");
     expect((outbox()).some((m) => m.to === "asha@greenleaf.co.in" && m.kind === "request-expired")).toBe(true);
     await expect(signInWithPassword("asha@greenleaf.co.in", "Pooja#2026")).rejects.toThrow(/Invalid credentials/);
@@ -191,7 +191,7 @@ describe("recruiter signup → matched company → email code → THAT company's
 
   it("is reviewed by the matched company's admin only, who approves it", async () => {
     await requestRecruiterAccess(recruiter("pooja@threadline.in"));
-    const outcome = await verifyEmail("pooja@threadline.in", await latestCode("pooja@threadline.in"));
+    const outcome = await verifyEmail("pooja@threadline.in", await latestCode("pooja@threadline.in"), "Pooja#2026");
     expect(outcome).toMatchObject({ reviewer: "company-admin", companyName: "Threadline Apparel" });
 
     expect((await notificationsOf(RITU))[0]).toMatchObject({ kind: "access-requested" });
@@ -208,7 +208,7 @@ describe("recruiter signup → matched company → email code → THAT company's
 
   it("a rejection is emailed with the reason, and login explains it", async () => {
     await requestRecruiterAccess(recruiter("pooja@threadline.in"));
-    await verifyEmail("pooja@threadline.in", await latestCode("pooja@threadline.in"));
+    await verifyEmail("pooja@threadline.in", await latestCode("pooja@threadline.in"), "Pooja#2026");
     const [req] = await getRecruiterRequests(RITU);
     await rejectRecruiterRequest(RITU, req.id, "You don't work in our HR team.");
     expect((outbox())[0]).toMatchObject({ to: "pooja@threadline.in", kind: "request-rejected" });
@@ -259,9 +259,9 @@ describe("expiry (unverified 24 h, unreviewed 5 days)", () => {
     expect(outbox().filter((m) => m.to === "neel@example.com").length).toBe(1);
     const old = await latestCode("neel@example.com");
     vi.setSystemTime(Date.now() + 11 * 60000);
-    await expect(verifyEmail("neel@example.com", old)).rejects.toThrow(/expired/);
+    await expect(verifyEmail("neel@example.com", old, "Secret#123")).rejects.toThrow(/expired/);
     await sendVerificationCode("neel@example.com");
-    await expect(verifyEmail("neel@example.com", await latestCode("neel@example.com"))).resolves.toMatchObject({ outcome: "signed-in" });
+    await expect(verifyEmail("neel@example.com", await latestCode("neel@example.com"), "Secret#123")).resolves.toMatchObject({ outcome: "signed-in" });
   });
 });
 

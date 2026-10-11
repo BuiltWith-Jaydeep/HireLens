@@ -28,6 +28,18 @@ export function parseWebUrl(input: string): URL | null {
   }
 }
 
+/**
+ * A COMPANY's website: a web address with a name, not a bare IP (audit GA-017).
+ * An IP carries no company (its website key would be its last two numbers, so
+ * unrelated IP-hosted companies would collide). Null for those; other links
+ * (portfolio, LinkedIn) keep using parseWebUrl.
+ */
+export function parseCompanyWebsite(input: string): URL | null {
+  const url = parseWebUrl(input);
+  if (!url || /^\d{1,3}(\.\d{1,3}){3}$/.test(url.hostname)) return null;
+  return url;
+}
+
 /** A typed link as it is stored and shown: always with http(s)://, so it can be
  *  used as a link ("linkedin.com/in/x" alone would open inside our own site).
  *  Null when it isn't a web address — never a `javascript:` or `data:` link. */
@@ -73,7 +85,7 @@ export function websiteKey(
   input: string,
   lookups: Pick<MatchingLookups, "sharedHosts" | "secondLevelSuffixes">
 ): WebsiteKey | null {
-  const url = parseWebUrl(input);
+  const url = parseCompanyWebsite(input);
   if (!url) return null;
   const host = hostOf(url);
   const shared = sharedHostOf(host, lookups.sharedHosts);

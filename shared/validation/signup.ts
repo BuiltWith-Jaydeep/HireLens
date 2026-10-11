@@ -123,4 +123,9 @@ export const sendCodeSchema = z.object({ email: anyEmail, turnstileToken });
 export const verifyEmailSchema = z.object({
   email: anyEmail,
   code: z.string({ error: "Enter the 6-digit code." }).trim().regex(/^\d{6}$/, "Enter the 6-digit code."),
+  /** The password chosen at signup (audit GA-001): the code alone never signs anyone in. */
+  password: z
+    .string({ error: "Enter your password." })
+    .min(1, "Enter your password.")
+    .max(200, "That password is too long."),
 });

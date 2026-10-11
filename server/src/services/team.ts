@@ -30,6 +30,7 @@ import { limitKey, RECRUITER_CREATE_RULE, spend } from "../lib/rateLimit.js";
 import type { Actor } from "../middleware/requireAuth.js";
 import { latestSignupRequest } from "./login.js";
 import { closeUnverifiedSignup } from "./signup.js";
+import { removeFiles } from "./signupFiles.js";
 import { sweepExpired } from "./sweep.js";
 import { companyIdOf, firstName } from "./views.js";
 
@@ -176,14 +177,14 @@ function rethrowTaken(err: unknown): never {
  * decision 2026-10-03). Someone already waiting to join THIS company is
  * approved, not created twice.
  */
-async function claimEmail(tx: Db, email: string, companyId: string, exceptId?: string): Promise<void> {
+async function claimEmail(tx: Db, email: string, companyId: string, doomed: string[], exceptId?: string): Promise<void> {
   const existing = await tx.user.findFirst({ where: { email, deletedAt: null, ...(exceptId ? { id: { not: exceptId } } : {}) } });
   if (!existing) return;
   if (existing.status === "rejected") {
     await tx.user.update({ where: { id: existing.id }, data: { deletedAt: new Date() } });
     return;
   }
-  if (await closeUnverifiedSignup(tx, existing, await latestSignupRequest(existing.id))) return;
+  if (await closeUnverifiedSignup(tx, existing, await latestSignupRequest(existing.id), doomed)) return;
   if (existing.status === "pending" && existing.role === "recruiter" && existing.companyId === companyId) {
     throw new HttpError(
       409,
@@ -208,9 +209,10 @@ export async function createRecruiter(actor: Actor, input: RecruiterInputBody): 
   const password = temporaryPassword();
   const passwordHash = await hashPassword(password);
   const id = newId("user");
+  const doomed: string[] = [];
   try {
     await prisma.$transaction(async (tx) => {
-      await claimEmail(tx, input.email, companyId);
+      await claimEmail(tx, input.email, companyId, doomed);
       await tx.user.create({
         data: {
           id,
@@ -246,6 +248,7 @@ export async function createRecruiter(actor: Actor, input: RecruiterInputBody): 
   } catch (err) {
     rethrowTaken(err);
   }
+  await removeFiles(doomed);
   const user = await prisma.user.findUniqueOrThrow({ where: { id }, include: { company: true } });
   return { user: toApiUser(user), temporaryPassword: password };
 }
@@ -257,10 +260,11 @@ export async function updateRecruiter(actor: Actor, id: string, input: Recruiter
   const user = await findRecruiter(actor, id);
   const emailChanged = input.email !== user.email;
   if (emailChanged) await sweepExpired();
+  const doomed: string[] = [];
   try {
     await prisma.$transaction(async (tx) => {
       if (emailChanged) {
-        await claimEmail(tx, input.email, companyId, id);
+        await claimEmail(tx, input.email, companyId, doomed, id);
         // A code or setup ticket sent to the old address is no proof of the new one.
         await endPendingSetup(tx, id);
       }
@@ -286,6 +290,7 @@ export async function updateRecruiter(actor: Actor, id: string, input: Recruiter
   } catch (err) {
     rethrowTaken(err);
   }
+  await removeFiles(doomed);
   return toApiUser(await prisma.user.findUniqueOrThrow({ where: { id }, include: { company: true } }));
 }
 

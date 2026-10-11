@@ -77,10 +77,18 @@ describe("http", () => {
     });
   });
 
-  it("gives a human message when the error answer is not JSON", async () => {
+  it("a proxy's 502 / 503 / 504 says the server is unavailable, with what to do (CL-023)", async () => {
     server.use(route.get(`${API}/broken`, () => new HttpResponse("<html>Bad gateway</html>", { status: 502 })));
     const err = await refusal(http.get("/broken"));
     expect(err.status).toBe(502);
+    expect(err.message).toBe("HireLens is temporarily unavailable.");
+    expect(err.action).toMatch(/wait a minute/i);
+  });
+
+  it("any other error answer that is not JSON keeps the general message", async () => {
+    server.use(route.get(`${API}/broken`, () => new HttpResponse("oops", { status: 500 })));
+    const err = await refusal(http.get("/broken"));
+    expect(err.status).toBe(500);
     expect(err.message).toBe("Something went wrong on our side — please try again.");
   });
 

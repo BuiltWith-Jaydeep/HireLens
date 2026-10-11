@@ -41,8 +41,9 @@ export default function AdminJobs() {
   const allJobs = useAllJobs();
   const recruiters = useRecruiters();
 
-  const count = (s: JobStatus | "all") =>
-    s === "all" ? (allJobs.data?.length ?? 0) : (allJobs.data?.filter((j) => j.status === s).length ?? 0);
+  // No number while the list is loading or failed: a "0" there would be a lie (audit CL-017).
+  const count = (s: JobStatus | "all"): number | null =>
+    !allJobs.data ? null : s === "all" ? allJobs.data.length : allJobs.data.filter((j) => j.status === s).length;
 
   const setStatus = (s: JobStatus | "all") => {
     const next = new URLSearchParams(params);
@@ -140,9 +141,11 @@ export default function AdminJobs() {
                 style={active ? { background: "var(--role)" } : undefined}
               >
                 {s === "all" ? "All" : s === "closing" ? "Awaiting close" : JOB_STATUS_LABEL[s]}
-                <span className={"rounded-full px-1.5 text-[10px] tabular-nums " + (active ? "bg-white/25" : "bg-black/5")}>
-                  {count(s)}
-                </span>
+                {count(s) !== null && (
+                  <span className={"rounded-full px-1.5 text-[10px] tabular-nums " + (active ? "bg-white/25" : "bg-black/5")}>
+                    {count(s)}
+                  </span>
+                )}
               </button>
             );
           })}

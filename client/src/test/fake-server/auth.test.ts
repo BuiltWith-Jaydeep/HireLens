@@ -48,7 +48,7 @@ describe("login reads the live accounts", () => {
     await expect(signInWithPassword("sara@hirelens.com", "Password1!")).rejects.toThrow(/Invalid credentials/);
     const err = await refusal(signInWithPassword("sara.new@hirelens.com", "Password1!"));
     expect(err.code).toBe("verify-email");
-    const result = await verifyEmail("sara.new@hirelens.com", await latestCode("sara.new@hirelens.com"));
+    const result = await verifyEmail("sara.new@hirelens.com", await latestCode("sara.new@hirelens.com"), "Password1!");
     expect(result).toMatchObject({ outcome: "signed-in", user: { id: "u-rec-2" } });
     expect((await signInWithPassword("sara.new@hirelens.com", "Password1!")).id).toBe("u-rec-2");
   });
@@ -100,7 +100,7 @@ describe("candidate signup: account → email code → signed in", () => {
     expect(result.email).toBe("neel.shah@example.com");
     expect((await refusal(signInWithPassword("neel.shah@example.com", "Secret#123"))).code).toBe("verify-email");
 
-    const outcome = await verifyEmail("neel.shah@example.com", await latestCode("neel.shah@example.com"));
+    const outcome = await verifyEmail("neel.shah@example.com", await latestCode("neel.shah@example.com"), "Secret#123");
     if (outcome.outcome !== "signed-in") throw new Error("expected sign-in");
     expect(outcome.user).toMatchObject({ role: "candidate", status: "active", name: "Neel Shah" });
 
@@ -116,7 +116,7 @@ describe("candidate signup: account → email code → signed in", () => {
   it("refuses an email that already has an account, whatever its role", async () => {
     await expect(registerCandidate({ ...signup, email: "AMIT@hirelens.com" })).rejects.toThrow(/already exists/);
     await registerCandidate(signup);
-    await verifyEmail(signup.email, await latestCode(signup.email));
+    await verifyEmail(signup.email, await latestCode(signup.email), signup.password);
     await expect(registerCandidate(signup)).rejects.toThrow(/already has a candidate account/);
   });
 
@@ -129,14 +129,17 @@ describe("candidate signup: account → email code → signed in", () => {
     await expect(registerCandidate({ ...signup, password: "password" })).rejects.toThrow(/too weak/);
   });
 
-  it("wrong codes count down, and the code is single-use", async () => {
+  it("a wrong code, a wrong password and a used code all get the same answer; the code is single-use", async () => {
     await registerCandidate(signup);
-    const wrong = await refusal(verifyEmail(signup.email, "000000"));
-    expect(wrong.message).toMatch(/isn't right/);
-    expect(wrong.action).toMatch(/4 tries left/);
     const code = await latestCode(signup.email);
-    await verifyEmail(signup.email, code);
-    await expect(verifyEmail(signup.email, code)).rejects.toThrow(/nothing to verify/);
+    const wrongCode = await refusal(verifyEmail(signup.email, "000000", signup.password));
+    expect(wrongCode.message).toMatch(/isn't right/);
+    // The code alone is not enough: someone with the inbox but not the password gets nowhere.
+    const wrongPassword = await refusal(verifyEmail(signup.email, code, "Not#TheirPass1"));
+    expect([wrongPassword.status, wrongPassword.message, wrongPassword.action]).toEqual([wrongCode.status, wrongCode.message, wrongCode.action]);
+    await verifyEmail(signup.email, code, signup.password);
+    const used = await refusal(verifyEmail(signup.email, code, signup.password));
+    expect([used.status, used.message]).toEqual([wrongCode.status, wrongCode.message]);
   });
 
   it("an account that no longer exists (reset after a reload) is reported as missing", async () => {

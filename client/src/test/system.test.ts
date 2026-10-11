@@ -46,7 +46,7 @@ describe("HireLens end to end (frontend phase)", () => {
         about: "Loomcraft weaves and prints cotton fabric for boutique labels across India, from our Surat mill.",
       },
     });
-    const verified = await verifyEmail("kiran@loomcraft.in", await latestCode("kiran@loomcraft.in"));
+    const verified = await verifyEmail("kiran@loomcraft.in", await latestCode("kiran@loomcraft.in"), "Loom#2026");
     expect(verified).toMatchObject({ outcome: "awaiting-approval", reviewer: "hirelens" });
     const [coReq] = (await getCompanyRequests("u-super-1")).filter((r) => r.applicant.email === "kiran@loomcraft.in");
     await approveCompanyRequest("u-super-1", coReq.id);
@@ -71,7 +71,7 @@ describe("HireLens end to end (frontend phase)", () => {
         about: "",
       },
     });
-    expect(await verifyEmail("raj@loomcraft.in", await latestCode("raj@loomcraft.in"))).toMatchObject({
+    expect(await verifyEmail("raj@loomcraft.in", await latestCode("raj@loomcraft.in"), "Raj#2026x")).toMatchObject({
       outcome: "awaiting-approval",
       reviewer: "company-admin",
       companyName: "Loomcraft Textiles Pvt Ltd",

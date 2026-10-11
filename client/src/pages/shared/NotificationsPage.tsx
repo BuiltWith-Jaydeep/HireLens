@@ -22,6 +22,7 @@ import {
   PageHeader,
   SkeletonRows,
   StateWrapper,
+  humanizeError,
 } from "../../components/ui";
 import { BellIcon, CheckIcon } from "../../components/ui/icons";
 import { timeAgo } from "../../lib/utils/format";
@@ -37,6 +38,13 @@ export default function NotificationsPage() {
   const markRead = useMarkNotificationRead(user?.id ?? "");
   const markAll = useMarkAllRead(user?.id ?? "");
   const markUnread = useMarkUnread(user?.id ?? "");
+  // The optimistic change is rolled back on a failure; say why (Rule 9.3, audit CL-017).
+  const failed = (what: string) => (err: unknown) => {
+    const { message, action } = humanizeError(err);
+    toast.error(what, `${message} ${action}`);
+  };
+  const markOneRead = (id: string) =>
+    markRead.mutate(id, { onError: failed("Couldn't mark it as read") });
   const markAllWithUndo = () => {
     const ids = query.data?.filter((n) => !n.read).map((n) => n.id) ?? [];
     markAll.mutate(undefined, {
@@ -44,8 +52,9 @@ export default function NotificationsPage() {
         toast.undo(
           `Marked ${ids.length} notification${ids.length === 1 ? "" : "s"} as read`,
           undefined,
-          () => markUnread.mutate(ids)
+          () => markUnread.mutate(ids, { onError: failed("Couldn't undo that") })
         ),
+      onError: failed("Couldn't mark them all as read"),
     });
   };
 
@@ -101,10 +110,10 @@ export default function NotificationsPage() {
                 <NotificationRow
                   notification={n}
                   onOpen={() => {
-                    if (!n.read) markRead.mutate(n.id);
+                    if (!n.read) markOneRead(n.id);
                     if (n.href) navigate(n.href);
                   }}
-                  onMarkRead={() => markRead.mutate(n.id)}
+                  onMarkRead={() => markOneRead(n.id)}
                 />
               </li>
             ))}
