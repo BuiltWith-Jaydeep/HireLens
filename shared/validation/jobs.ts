@@ -140,6 +140,12 @@ export const declineBodySchema = z.object({ reason: z.string().max(2000).optiona
 export const evaluationBodySchema = z.object({
   applicationId: id,
   score: z.number({ error: "A score must be between 1 and 10." }).int("A score must be between 1 and 10."),
-  note: z.string().trim().max(NOTE_MAX_LENGTH, `Keep the note under ${NOTE_MAX_LENGTH} characters.`),
+  // Not empty: the database refuses a blank note (Evaluation_note_check), which
+  // would otherwise surface as a 500. The form asks for 10 characters.
+  note: z
+    .string()
+    .trim()
+    .min(1, "Add a short note about this candidate.")
+    .max(NOTE_MAX_LENGTH, `Keep the note under ${NOTE_MAX_LENGTH} characters.`),
 });
 export type EvaluationBody = z.infer<typeof evaluationBodySchema>;

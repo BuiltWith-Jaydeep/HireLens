@@ -182,6 +182,15 @@ function cleanTitle(title: string): string {
   return parsed.data;
 }
 
+/** A salary range whose maximum is below its minimum is refused for a draft too:
+ *  the database would (Job_salary_check) and answer a bare 500. */
+function assertSalaryRange(fields: JobFields): void {
+  const { salaryMin, salaryMax } = fields;
+  if (salaryMin != null && salaryMax != null && salaryMax < salaryMin) {
+    throw new HttpError(400, "The maximum must be at least the minimum.", "Fix the salary range and save again.");
+  }
+}
+
 /** A job candidates can see must pass the whole form (a draft needs only its title). */
 function assertPublishable(fields: JobFields, companyName: string): void {
   const parsed = jobSchema.safeParse({ ...fields, company: companyName });
@@ -232,6 +241,7 @@ export async function createJob(actor: Actor, input: JobCreateBody): Promise<Api
     salaryMax: input.salaryMax,
     vacancies: input.vacancies,
   };
+  assertSalaryRange(fields);
   const pipeline = cleanPipeline(input.pipeline);
   if (input.status === "published") assertPublishable(fields, actor.user.company!.name);
 
@@ -332,6 +342,7 @@ export async function updateJob(actor: Actor, id: string, body: JobUpdateBody): 
       salaryMax: input.salaryMax !== undefined ? input.salaryMax : job.salaryMax,
       vacancies: input.vacancies ?? job.vacancies,
     };
+    assertSalaryRange(fields);
     // Only a draft can change status here (the Publish button). Closing is its
     // own two-step flow below.
     const publishing = job.status === "draft" && input.status === "published";

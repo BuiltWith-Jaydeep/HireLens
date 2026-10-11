@@ -106,7 +106,7 @@ describe("company profile — rules that came with the server switch", () => {
       designation: "HR",
       company: { name: "Threadline", website: "https://threadline.in/careers", linkedInUrl: "https://www.linkedin.com/in/pooja-k", industryId: "retail-fashion", size: "11-50", hqCity: "Pune", about: "" },
     });
-    await api.verifyEmail("pooja@threadline.in", await latestCode("pooja@threadline.in"));
+    await api.verifyEmail("pooja@threadline.in", await latestCode("pooja@threadline.in"), "Pooja#2026");
 
     await setCompanyStatus(SUPER, "co-2", "disabled", "Candidates reported fee requests.");
     const mail = outbox().find((m) => m.to === "pooja@threadline.in" && m.kind === "request-expired");
@@ -125,7 +125,7 @@ describe("company profile — rules that came with the server switch", () => {
       location: "Surat",
       skills: ["React"],
     });
-    await api.verifyEmail("neel@example.org", await latestCode("neel@example.org"));
+    await api.verifyEmail("neel@example.org", await latestCode("neel@example.org"), "Neel#2026");
     const rows = await getAuditLog(SUPER);
     expect(rows.some((r) => r.summary.includes("neel@example.org"))).toBe(false);
   });

@@ -197,9 +197,9 @@ export const authHandlers: HttpHandler[] = [
     return respond(() => fakeSendVerificationCode(email));
   }),
   http.post(`${API}/auth/verify-email`, async ({ request }) => {
-    const { email, code } = await bodyOf(request);
+    const { email, code, password } = await bodyOf(request);
     return respond(async () => {
-      const result = await fakeVerifyEmail(email, code);
+      const result = await fakeVerifyEmail(email, code, password);
       return result.outcome === "signed-in" ? { outcome: "signed-in", ...startSession(result.user) } : result;
     });
   }),

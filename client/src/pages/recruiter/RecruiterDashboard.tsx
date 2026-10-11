@@ -57,8 +57,10 @@ export default function RecruiterDashboard() {
       {/* ---- Summary tiles ---- */}
       <StateWrapper
         isLoading={apps.isLoading || jobs.isLoading}
-        isError={apps.isError}
-        error={apps.error}
+        // Either request failing is an error: with only apps.isError a failed
+        // jobs request left the tiles on their skeleton for ever (audit CL-006).
+        isError={apps.isError || jobs.isError}
+        error={apps.error ?? jobs.error}
         data={apps.data && jobs.data ? { apps: apps.data, jobs: jobs.data } : undefined}
         isEmpty={() => false}
         onRetry={() => {
@@ -117,7 +119,8 @@ export default function RecruiterDashboard() {
                   key={job.id}
                   job={job}
                   stageIds={
-                    apps.data?.filter((a) => a.jobId === job.id).map((a) => a.stageId) ?? []
+                    // null = the applications request is loading or failed: unknown, not zero.
+                    apps.data?.filter((a) => a.jobId === job.id).map((a) => a.stageId) ?? null
                   }
                 />
               ))}
@@ -168,9 +171,9 @@ function SummaryTiles({ apps, jobs }: { apps: Application[]; jobs: Job[] }) {
   );
 }
 
-function JobRow({ job, stageIds }: { job: Job; stageIds: string[] }) {
-  const applicants = stageIds.length;
-  const cap = capacity(job, stageIds);
+function JobRow({ job, stageIds }: { job: Job; stageIds: string[] | null }) {
+  const applicants = stageIds?.length ?? 0;
+  const cap = stageIds ? capacity(job, stageIds) : null;
   return (
     <Link
       to={`/recruiter/jobs/${job.id}/board`}
@@ -194,11 +197,15 @@ function JobRow({ job, stageIds }: { job: Job; stageIds: string[] }) {
       </div>
 
       <div className="flex shrink-0 flex-wrap items-center gap-3">
-        <CapacityMeter confirmed={cap.confirmed} vacancies={cap.vacancies} compact className="w-36" />
-        <span className="text-sm text-[var(--ink-2)]">
-          <strong className="text-[var(--ink)]">{applicants}</strong>{" "}
-          {applicants === 1 ? "applicant" : "applicants"}
-        </span>
+        {cap && stageIds && (
+          <>
+            <CapacityMeter confirmed={cap.confirmed} vacancies={cap.vacancies} compact className="w-36" />
+            <span className="text-sm text-[var(--ink-2)]">
+              <strong className="text-[var(--ink)]">{applicants}</strong>{" "}
+              {applicants === 1 ? "applicant" : "applicants"}
+            </span>
+          </>
+        )}
         <JobStatusBadge status={job.status} size="sm" />
       </div>
     </Link>

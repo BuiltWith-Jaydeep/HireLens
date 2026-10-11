@@ -8,7 +8,7 @@
 import type { AccessRequest, Company, User } from "@shared/types";
 import { ADMIN_DESIGNATIONS, COMPANY_SIZES, OTHER_INDUSTRY_ID, RECRUITER_DESIGNATIONS } from "@shared/types";
 import { companyRequestFlags, matchCompany, recruiterRequestFlags } from "@shared/company/matching";
-import { companyNameKey, linkedInKey, normalizeWebsite, parseWebUrl, websiteKey } from "@shared/company/normalize";
+import { companyNameKey, linkedInKey, normalizeWebsite, parseCompanyWebsite, websiteKey } from "@shared/company/normalize";
 import { scoreResumeGeneral } from "@shared/demo/scoring";
 import { passwordProblem } from "@shared/validation/auth";
 import type {
@@ -173,7 +173,7 @@ export async function fakeRegisterCandidate(input: CandidateSignupInput): Promis
 function assertCompanyDetails(c: CompanyDetailsInput, { strictAbout }: { strictAbout: boolean }) {
   const bad = (message: string, action: string) => new ApiError(message, 400, action);
   if (c.name.trim().length < 2) throw bad("Enter the company's name.", "Fix it and try again.");
-  if (!parseWebUrl(c.website)) throw bad("The company website doesn't look like a web address.", "Use the full address, e.g. https://yourcompany.com.");
+  if (!parseCompanyWebsite(c.website)) throw bad("The company website doesn't look like a web address.", "Use the full address, e.g. https://yourcompany.com — a bare IP address isn't accepted.");
   if (!linkedInKey(c.linkedInUrl)) {
     throw bad("The LinkedIn link isn't a LinkedIn company page or profile.", "Paste a link like https://www.linkedin.com/company/your-company.");
   }
@@ -458,21 +458,30 @@ export async function fakeSendVerificationCode(email: string): Promise<{ resendI
 
 
 /**
- * POST /api/auth/verify-email — check the code. A candidate (or an existing
- * user who had to re-verify) is signed in. A company or recruiter signup
- * becomes a PENDING request and its reviewers are told (in-app + email).
+ * POST /api/auth/verify-email — check the code AND the password (audit GA-001:
+ * the code alone never signs anyone in). A candidate (or an existing user who
+ * had to re-verify) is signed in. A company or recruiter signup becomes a
+ * PENDING request and its reviewers are told (in-app + email). Like the
+ * server, every failure gets the same answer.
  */
-export async function fakeVerifyEmail(email: string, code: string): Promise<VerifyOutcome> {
+export async function fakeVerifyEmail(email: string, code: string, password: string): Promise<VerifyOutcome> {
   sweepExpired();
   const user = needsVerification(email);
-  if (!user) {
-    throw new ApiError(
-      "There's nothing to verify for this email.",
-      404,
-      "It may already be verified or the signup expired — try logging in, or sign up again."
+  const notRight = () =>
+    new ApiError(
+      "That code or password isn't right, or the code has expired.",
+      400,
+      "Check the latest email and the password you chose at signup, or ask for a new code."
     );
+  if (!user) throw notRight();
+  // Password first, so a wrong one never uses the code up.
+  const stored = db.passwords[user.id];
+  if (stored != null ? password !== stored : String(password).length < 6) throw notRight();
+  try {
+    consumeCode(user, "verify-email", code);
+  } catch {
+    throw notRight();
   }
-  consumeCode(user, "verify-email", code);
   const now = new Date().toISOString();
   user.emailVerifiedAt = now;
   // The audit log never holds candidate data (the super-admin reads every row).

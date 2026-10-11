@@ -8,7 +8,8 @@ import type { CapacityState } from "@shared/pipeline";
 
 interface CloseRequestModalProps {
   jobTitle: string;
-  capacity: CapacityState;
+  /** null while the applicant counts are loading or failed: nothing is guessed. */
+  capacity: CapacityState | null;
   open: boolean;
   loading?: boolean;
   onCancel: () => void;
@@ -42,7 +43,14 @@ export function CloseRequestModal({
       }
     >
       <div className="flex flex-col gap-4 text-sm text-[var(--ink-2)]">
-        <CapacityMeter confirmed={capacity.confirmed} vacancies={capacity.vacancies} />
+        {capacity ? (
+          <CapacityMeter confirmed={capacity.confirmed} vacancies={capacity.vacancies} />
+        ) : (
+          <p role="status" className="rounded-xl bg-white/50 px-3 py-2 text-xs">
+            The current number of confirmed hires isn't available right now, so it isn't shown. You can
+            still close the job.
+          </p>
+        )}
         <ul className="flex list-disc flex-col gap-1.5 pl-5">
           <li>
             The job leaves the job board right away and stops accepting new
@@ -55,7 +63,7 @@ export function CloseRequestModal({
           <li>
             When the admin finalizes it, candidates still in open stages are
             rejected with a “position closed” message
-            {capacity.exceeded
+            {capacity?.exceeded
               ? `, and because ${capacity.confirmed} are confirmed for ${capacity.vacancies} vacancies, the admin decides who stays`
               : ""}
             .

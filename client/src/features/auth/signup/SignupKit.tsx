@@ -14,7 +14,32 @@ export const labelCls = "space-y-1.5 text-xs font-semibold flex flex-col text-sl
 
 export function FieldError({ message }: { message?: string }) {
   if (!message) return null;
-  return <span className="text-[10px] text-rose-500 font-mono mt-0.5">{message}</span>;
+  return (
+    <span data-field-error className="text-[10px] text-rose-500 font-mono mt-0.5">
+      {message}
+    </span>
+  );
+}
+
+/**
+ * Rules 7.1 / 15: Continue and Register are never greyed out. When one is
+ * pressed with something missing, the errors appear next to their fields and
+ * this takes the person to the first one (scroll + focus), so nobody has to
+ * hunt for it. Pass it as the second argument of react-hook-form's
+ * handleSubmit — it reads the form from the submit event.
+ */
+export function jumpToFirstError(_errors?: unknown, event?: { target?: unknown }) {
+  const form = event?.target instanceof HTMLElement ? event.target : null;
+  // The errors are drawn after this failed validation: look one frame later.
+  window.requestAnimationFrame(() => {
+    const message = form?.querySelector<HTMLElement>("[data-field-error]");
+    if (!message) return;
+    const field = message
+      .closest("label, div")
+      ?.querySelector<HTMLElement>("input:not([type=hidden]):not([type=file]), select, textarea");
+    (field ?? message).scrollIntoView?.({ block: "center", behavior: "smooth" });
+    field?.focus({ preventScroll: true });
+  });
 }
 
 export function FieldHint({ children }: { children: ReactNode }) {

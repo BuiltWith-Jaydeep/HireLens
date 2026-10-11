@@ -10,6 +10,8 @@ import { useFileUpload } from "../upload/useFileUpload";
 import { humanizeError } from "../../components/ui/humanizeError";
 import { PERSON_NAME_MESSAGE, isPersonName } from "@shared/validation/names";
 import { humanCheckMessage, useTurnstile } from "./Turnstile";
+import { holdSignupPassword } from "./signupPassword";
+import { jumpToFirstError } from "./signup/SignupKit";
 
 // Form schemas
 const step1Schema = z.object({
@@ -130,7 +132,6 @@ export default function CandidateSignupForm() {
     }));
   }, [passwordValue]);
 
-  const isStep1Valid = step1Form.formState.isValid;
 
   // Step 2 Form Hook
   const step2Form = useForm<Step2Values>({
@@ -143,8 +144,6 @@ export default function CandidateSignupForm() {
       skills: [],
     },
   });
-
-  const isStep2Valid = step2Form.formState.isValid;
 
   // Step 3 Form Hook
   const step3Form = useForm<Step3Values>({
@@ -161,8 +160,6 @@ export default function CandidateSignupForm() {
       acceptTerms: false,
     },
   });
-
-  const isStep3Valid = step3Form.formState.isValid;
 
   // Handle local photo upload
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -253,6 +250,7 @@ export default function CandidateSignupForm() {
         resumeKey: uploadedResume?.key ?? null,
         turnstileToken: human.token,
       });
+      holdSignupPassword(result.email, step1.password);
       navigate("/verify-email", {
         state: { email: result.email, reason: "signup-candidate", resendIn: result.resendIn },
       });
@@ -334,7 +332,7 @@ export default function CandidateSignupForm() {
                 Step 1: Personal & Login
               </h2>
               
-              <form onSubmit={step1Form.handleSubmit(() => setStep(2))} className="space-y-4">
+              <form onSubmit={step1Form.handleSubmit(() => setStep(2), jumpToFirstError)} className="space-y-4">
                 <div className="grid gap-3 sm:grid-cols-2">
                   <label className="space-y-1.5 text-xs font-semibold flex flex-col text-slate-300">
                     <span>First Name</span>
@@ -343,7 +341,7 @@ export default function CandidateSignupForm() {
                       className="w-full rounded-2xl border bg-slate-950/50 border-white/10 px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:border-cyan-500 focus:ring-4 focus:ring-cyan-500/10 transition outline-none"
                     />
                     {step1Form.formState.errors.firstName && (
-                      <span className="text-[10px] text-rose-500 font-mono mt-0.5">{step1Form.formState.errors.firstName.message}</span>
+                      <span data-field-error className="text-[10px] text-rose-500 font-mono mt-0.5">{step1Form.formState.errors.firstName.message}</span>
                     )}
                   </label>
                   
@@ -354,7 +352,7 @@ export default function CandidateSignupForm() {
                       className="w-full rounded-2xl border bg-slate-950/50 border-white/10 px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:border-cyan-500 focus:ring-4 focus:ring-cyan-500/10 transition outline-none"
                     />
                     {step1Form.formState.errors.fatherName && (
-                      <span className="text-[10px] text-rose-500 font-mono mt-0.5">{step1Form.formState.errors.fatherName.message}</span>
+                      <span data-field-error className="text-[10px] text-rose-500 font-mono mt-0.5">{step1Form.formState.errors.fatherName.message}</span>
                     )}
                   </label>
                 </div>
@@ -366,7 +364,7 @@ export default function CandidateSignupForm() {
                     className="w-full rounded-2xl border bg-slate-950/50 border-white/10 px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:border-cyan-500 focus:ring-4 focus:ring-cyan-500/10 transition outline-none"
                   />
                   {step1Form.formState.errors.surname && (
-                    <span className="text-[10px] text-rose-500 font-mono mt-0.5">{step1Form.formState.errors.surname.message}</span>
+                    <span data-field-error className="text-[10px] text-rose-500 font-mono mt-0.5">{step1Form.formState.errors.surname.message}</span>
                   )}
                 </label>
 
@@ -383,7 +381,7 @@ export default function CandidateSignupForm() {
                     />
                   </div>
                   {step1Form.formState.errors.email && (
-                    <span className="text-[10px] text-rose-500 font-mono mt-0.5">{step1Form.formState.errors.email.message}</span>
+                    <span data-field-error className="text-[10px] text-rose-500 font-mono mt-0.5">{step1Form.formState.errors.email.message}</span>
                   )}
                 </label>
 
@@ -401,7 +399,7 @@ export default function CandidateSignupForm() {
                     />
                   </div>
                   {step1Form.formState.errors.mobile && (
-                    <span className="text-[10px] text-rose-500 font-mono mt-0.5">{step1Form.formState.errors.mobile.message}</span>
+                    <span data-field-error className="text-[10px] text-rose-500 font-mono mt-0.5">{step1Form.formState.errors.mobile.message}</span>
                   )}
                 </label>
 
@@ -442,17 +440,15 @@ export default function CandidateSignupForm() {
                       ))}
                     </div>
                   </div>
+                  {step1Form.formState.errors.password && (
+                    <span data-field-error className="text-[10px] text-rose-500 font-mono mt-0.5">{step1Form.formState.errors.password.message}</span>
+                  )}
                 </div>
 
                 {/* Submit Action */}
                 <button
                   type="submit"
-                  disabled={!isStep1Valid}
-                  className={`w-full mt-6 rounded-2xl py-3 px-6 text-xs font-bold uppercase tracking-widest text-white transition-all duration-300 cursor-pointer ${
-                    isStep1Valid
-                      ? "bg-blue-700 hover:bg-blue-600 shadow-[0_4px_18px_rgba(29,78,216,0.35)] active:scale-[0.98]"
-                      : "bg-slate-800 text-slate-500 border border-white/5 opacity-50 cursor-not-allowed"
-                  }`}
+                  className="w-full mt-6 rounded-2xl py-3 px-6 text-xs font-bold uppercase tracking-widest text-white transition-all duration-300 cursor-pointer bg-blue-700 hover:bg-blue-600 shadow-[0_4px_18px_rgba(29,78,216,0.35)] active:scale-[0.98]"
                 >
                   Continue
                 </button>
@@ -483,7 +479,7 @@ export default function CandidateSignupForm() {
                 Step 2: Experience & Skills
               </h2>
 
-              <form onSubmit={step2Form.handleSubmit(() => setStep(3))} className="space-y-5">
+              <form onSubmit={step2Form.handleSubmit(() => setStep(3), jumpToFirstError)} className="space-y-5">
                 <label className="space-y-1.5 text-xs font-semibold flex flex-col text-slate-300">
                   <span>Current Location</span>
                   <input
@@ -491,7 +487,7 @@ export default function CandidateSignupForm() {
                     className="w-full rounded-2xl border bg-slate-950/50 border-white/10 px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:border-cyan-500 focus:ring-4 focus:ring-cyan-500/10 transition outline-none"
                   />
                   {step2Form.formState.errors.location && (
-                    <span className="text-[10px] text-rose-500 font-mono mt-0.5">{step2Form.formState.errors.location.message}</span>
+                    <span data-field-error className="text-[10px] text-rose-500 font-mono mt-0.5">{step2Form.formState.errors.location.message}</span>
                   )}
                 </label>
 
@@ -547,7 +543,7 @@ export default function CandidateSignupForm() {
                     }}
                   />
                   {step2Form.formState.errors.skills && (
-                    <span className="text-[10px] text-rose-500 font-mono mt-0.5">{step2Form.formState.errors.skills.message}</span>
+                    <span data-field-error className="text-[10px] text-rose-500 font-mono mt-0.5">{step2Form.formState.errors.skills.message}</span>
                   )}
 
                   {/* Skills Pills Box */}
@@ -585,12 +581,7 @@ export default function CandidateSignupForm() {
                   
                   <button
                     type="submit"
-                    disabled={!isStep2Valid}
-                    className={`rounded-2xl px-6 py-2.5 text-xs font-bold uppercase tracking-widest text-white transition-all duration-300 cursor-pointer ${
-                      isStep2Valid
-                        ? "bg-blue-700 hover:bg-blue-600 shadow-[0_4px_18px_rgba(29,78,216,0.35)] active:scale-[0.98]"
-                        : "bg-slate-800 text-slate-500 border border-white/5 opacity-50 cursor-not-allowed"
-                    }`}
+                    className="rounded-2xl px-6 py-2.5 text-xs font-bold uppercase tracking-widest text-white transition-all duration-300 cursor-pointer bg-blue-700 hover:bg-blue-600 shadow-[0_4px_18px_rgba(29,78,216,0.35)] active:scale-[0.98]"
                   >
                     Continue
                   </button>
@@ -612,7 +603,7 @@ export default function CandidateSignupForm() {
                 Step 3: Profile & Preferences
               </h2>
 
-              <form onSubmit={step3Form.handleSubmit(onFinalSubmit)} className="space-y-4">
+              <form onSubmit={step3Form.handleSubmit(onFinalSubmit, jumpToFirstError)} className="space-y-4">
                 
                 {/* Media Row: Avatar Preview + Upload and Remove Triggers */}
                 <div className="space-y-1.5 text-xs font-semibold flex flex-col text-slate-300">
@@ -698,7 +689,7 @@ export default function CandidateSignupForm() {
                     )}
                   </div>
                   {step3Form.formState.errors.resume && (
-                    <span className="text-[10px] text-rose-500 font-mono mt-0.5 block">{step3Form.formState.errors.resume.message}</span>
+                    <span data-field-error className="text-[10px] text-rose-500 font-mono mt-0.5 block">{step3Form.formState.errors.resume.message}</span>
                   )}
                   {!step3Form.formState.errors.resume && (
                     <SignupResumeScore file={step3Form.watch("resume")} />
@@ -748,7 +739,7 @@ export default function CandidateSignupForm() {
                       />
                     </div>
                     {step3Form.formState.errors.linkedIn && (
-                      <span className="text-[10px] text-rose-500 font-mono mt-0.5">{step3Form.formState.errors.linkedIn.message}</span>
+                      <span data-field-error className="text-[10px] text-rose-500 font-mono mt-0.5">{step3Form.formState.errors.linkedIn.message}</span>
                     )}
                   </label>
 
@@ -767,7 +758,7 @@ export default function CandidateSignupForm() {
                       />
                     </div>
                     {step3Form.formState.errors.portfolio && (
-                      <span className="text-[10px] text-rose-500 font-mono mt-0.5">{step3Form.formState.errors.portfolio.message}</span>
+                      <span data-field-error className="text-[10px] text-rose-500 font-mono mt-0.5">{step3Form.formState.errors.portfolio.message}</span>
                     )}
                   </label>
                 </div>
@@ -833,7 +824,7 @@ export default function CandidateSignupForm() {
                     </span>
                   </label>
                   {step3Form.formState.errors.acceptTerms && (
-                    <p className="text-[10px] text-rose-500 font-mono mt-0.5">{step3Form.formState.errors.acceptTerms.message}</p>
+                    <p data-field-error className="text-[10px] text-rose-500 font-mono mt-0.5">{step3Form.formState.errors.acceptTerms.message}</p>
                   )}
                 </div>
 
@@ -858,12 +849,7 @@ export default function CandidateSignupForm() {
                   
                   <button
                     type="submit"
-                    disabled={!isStep3Valid}
-                    className={`rounded-2xl px-6 py-2.5 text-xs font-bold uppercase tracking-widest text-white transition-all duration-300 cursor-pointer ${
-                      isStep3Valid
-                        ? "bg-blue-700 hover:bg-blue-600 shadow-[0_4px_18px_rgba(29,78,216,0.35)] active:scale-[0.98]"
-                        : "bg-slate-800 text-slate-500 border border-white/5 opacity-50 cursor-not-allowed"
-                    }`}
+                    className="rounded-2xl px-6 py-2.5 text-xs font-bold uppercase tracking-widest text-white transition-all duration-300 cursor-pointer bg-blue-700 hover:bg-blue-600 shadow-[0_4px_18px_rgba(29,78,216,0.35)] active:scale-[0.98]"
                   >
                     Finish
                   </button>

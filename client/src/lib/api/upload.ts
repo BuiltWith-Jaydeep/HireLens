@@ -169,11 +169,18 @@ export async function openStoredFile(key: string, options: { download?: boolean 
   const tab = options.download ? null : window.open("", "_blank");
   try {
     const url = await getFileUrl(key, options);
-    if (tab) tab.location.replace(url);
-    else {
+    if (tab) {
+      // The tab we opened must not be able to reach back to this page.
+      tab.opener = null;
+      tab.location.replace(url);
+    } else {
       const link = document.createElement("a");
       link.href = url;
       link.rel = "noopener";
+      // A blocked preview tab (window.open returned null) must never navigate
+      // THIS page away (audit CL-013): open the file in a new tab instead.
+      // A download answers with Content-Disposition, so it stays on the page.
+      if (!options.download) link.target = "_blank";
       document.body.appendChild(link);
       link.click();
       link.remove();

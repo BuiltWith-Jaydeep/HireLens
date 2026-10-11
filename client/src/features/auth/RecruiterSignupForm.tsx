@@ -20,7 +20,8 @@ import { ApiError, requestRecruiterAccess } from "../../lib/api";
 import { humanCheckMessage, useTurnstile } from "./Turnstile";
 import { humanizeError } from "../../components/ui/humanizeError";
 import { useSignupOptions } from "../../hooks/usePlatform";
-import { linkedInKey, parseWebUrl } from "@shared/company/normalize";
+import { linkedInKey, parseCompanyWebsite } from "@shared/company/normalize";
+import { holdSignupPassword } from "./signupPassword";
 import { PERSON_NAME_MESSAGE, isPersonName } from "@shared/validation/names";
 import {
   COMPANY_SIZES,
@@ -39,6 +40,7 @@ import {
   SubmittingOverlay,
   TermsLabel,
   inputCls,
+  jumpToFirstError,
   labelCls,
   selectCls,
 } from "./signup/SignupKit";
@@ -79,7 +81,7 @@ const step3Schema = z.object({
     .string()
     .trim()
     .min(1, "The company website is required.")
-    .refine((v) => Boolean(parseWebUrl(v)), "Enter the company's website, e.g. yourcompany.com."),
+    .refine((v) => Boolean(parseCompanyWebsite(v)), "Enter the company's website, e.g. yourcompany.com (not an IP address)."),
   aboutCompany: z.string().max(1000, "Keep it under 1,000 characters.").optional(),
   acceptTerms: z.boolean().refine((val) => val === true, { message: "You must agree to the terms before continuing." }),
 });
@@ -151,6 +153,7 @@ export default function RecruiterSignupForm() {
         },
         turnstileToken: human.token,
       });
+      holdSignupPassword(result.email, s1.password);
       navigate("/verify-email", { state: { email: result.email, reason: "signup-recruiter", resendIn: result.resendIn } });
     } catch (err) {
       const { message, action } = humanizeError(err);
@@ -178,7 +181,7 @@ export default function RecruiterSignupForm() {
           </div>
         }
       >
-        <form onSubmit={step1Form.handleSubmit(() => setStep(2))} className="space-y-4">
+        <form onSubmit={step1Form.handleSubmit(() => setStep(2), jumpToFirstError)} className="space-y-4">
           <label className={labelCls}>
             <span>Full Name</span>
             <input {...step1Form.register("fullName")} autoComplete="name" className={inputCls} />
@@ -226,16 +229,17 @@ export default function RecruiterSignupForm() {
               </div>
               <PasswordChecks value={passwordValue} />
             </div>
+            <FieldError message={e1.password?.message} />
           </div>
           <div className="pt-4">
-            <PrimaryButton disabled={!step1Form.formState.isValid}>Continue</PrimaryButton>
+            <PrimaryButton>Continue</PrimaryButton>
           </div>
         </form>
       </SignupCard>
 
       {/* Card 2: Company */}
       <SignupCard active={step === 2} title="Step 2: Your Company & Role">
-        <form onSubmit={step2Form.handleSubmit(() => setStep(3))} className="space-y-4">
+        <form onSubmit={step2Form.handleSubmit(() => setStep(3), jumpToFirstError)} className="space-y-4">
           <p className="text-[11px] leading-relaxed text-slate-400">
             Tell us which company you recruit for. We use this to find your company on HireLens — its profile is managed by
             your company's admin.
@@ -295,14 +299,14 @@ export default function RecruiterSignupForm() {
           </label>
           <div className="flex items-center justify-between gap-4 pt-5 border-t border-white/5">
             <BackButton onClick={() => setStep(1)} />
-            <PrimaryButton disabled={!step2Form.formState.isValid}>Continue</PrimaryButton>
+            <PrimaryButton>Continue</PrimaryButton>
           </div>
         </form>
       </SignupCard>
 
       {/* Card 3: Web presence */}
       <SignupCard active={step === 3} title="Step 3: Web Presence">
-        <form onSubmit={step3Form.handleSubmit(onFinalSubmit)} className="space-y-4">
+        <form onSubmit={step3Form.handleSubmit(onFinalSubmit, jumpToFirstError)} className="space-y-4">
           <label className={labelCls}>
             <span>Company Website</span>
             <div className="relative">
@@ -349,7 +353,7 @@ export default function RecruiterSignupForm() {
 
           <div className="flex items-center justify-between gap-4 pt-5 border-t border-white/5">
             <BackButton onClick={() => setStep(2)} />
-            <PrimaryButton disabled={!step3Form.formState.isValid || submitting}>Send request</PrimaryButton>
+            <PrimaryButton disabled={submitting}>Send request</PrimaryButton>
           </div>
         </form>
       </SignupCard>

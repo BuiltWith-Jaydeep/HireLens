@@ -248,7 +248,10 @@ function Panel({ role, onSignOut, onClose }: CommandPaletteProps & { onClose: ()
         run: () => go(r.to, r),
       }));
 
-  const nothing = shownRecent.length + shownPages.length + shownActions.length + jobHits.length === 0 && !jobsLoading;
+  // A failed job search is not "nothing matches" (audit CL-016): its own line, below.
+  const jobsFailed = wantsJobs && asked === typed && jobs.isError;
+  const nothing =
+    shownRecent.length + shownPages.length + shownActions.length + jobHits.length === 0 && !jobsLoading && !jobsFailed;
 
   const row = (e: Entry) => (
     <Command.Item key={e.id} value={e.id} onSelect={e.run} className="hl-palette-item">
@@ -344,6 +347,12 @@ function Panel({ role, onSignOut, onClose }: CommandPaletteProps & { onClose: ()
                   })
                 )}
               </Command.Group>
+            )}
+
+            {jobsFailed && (
+              <p className="px-4 py-3 text-center text-sm text-[var(--ink-2)]" role="alert">
+                Couldn't search jobs — check your connection and keep typing to try again.
+              </p>
             )}
 
             {nothing && (

@@ -25,7 +25,7 @@ import { runInBackground } from "../lib/background.js";
 import { prisma } from "../lib/db.js";
 import { pdfText } from "../lib/files/resumePdf.js";
 import { MIN_TEXT_CHARS } from "../lib/files/resumeText.js";
-import { lockedUntil, recordFailure, refund, type LimitRule } from "../lib/rateLimit.js";
+import { countTry, refund, type LimitRule } from "../lib/rateLimit.js";
 import { getSettings } from "../lib/settings.js";
 import { storage } from "../lib/storage.js";
 import type { SmartSearchState } from "@shared/types/index.js";
@@ -215,8 +215,8 @@ export async function queryVector(q: string, userId: string): Promise<QueryVecto
 
   const { aiSearchesPerHour } = await getSettings();
   const rule: LimitRule = { limit: aiSearchesPerHour, windowMs: HOUR, lockMs: HOUR };
-  if (await lockedUntil([searchKey(userId)])) return { state: "limit", vector: null };
-  await recordFailure(searchKey(userId), rule);
+  // One atomic count: searches sent at the same instant can't pass a lock check together.
+  if (!(await countTry(searchKey(userId), rule)).counted) return { state: "limit", vector: null };
   const vector = await embedText(words, "query", "search");
   if (!vector) {
     // Nothing was asked: it doesn't use up one of the hour's searches.

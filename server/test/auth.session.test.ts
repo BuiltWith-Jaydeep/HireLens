@@ -2,9 +2,9 @@
 // POST /api/auth/logout, GET /api/me/account-status, the guards and the
 // same-origin check.
 //
-// B5 has no company-owned data route yet, so the guards are proven on probe
-// routes mounted for this file only. Each later phase repeats the same
-// "wrong role / wrong company / no session" tests on its own real routes.
+// The guards are proven here on probe routes mounted for this file only; every
+// real company-owned route repeats the "wrong role / wrong company / no
+// session" tests in its own file, and idor.test.ts covers every id route.
 import { beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import jwt from "jsonwebtoken";
 import type { Request, Response } from "express";

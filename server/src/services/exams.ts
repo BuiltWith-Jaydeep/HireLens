@@ -1,4 +1,5 @@
-// Exam results (phases.md B14), ported from the mock's exams.ts.
+// Exam results (phases.md B14). The rules the browser shares are in
+// shared/exam/*; this file is the server's side of the import.
 //
 // The preview is built in the browser (shared/exam/*); nothing is stored until
 // the recruiter confirms. commitExamImport then re-checks EVERY row — the job,
@@ -344,9 +345,15 @@ async function deleteFiles(batches: { id: string; fileKey: string | null }[]): P
   let gone = 0;
   for (const batch of batches) {
     if (!batch.fileKey) continue;
-    await storage().delete(batch.fileKey);
-    await prisma.examImport.updateMany({ where: { id: batch.id }, data: { fileKey: null } });
-    gone += 1;
+    // One file that can't be deleted is tried again by the next run; it must
+    // not stop the others (audit GD-005).
+    try {
+      await storage().delete(batch.fileKey);
+      await prisma.examImport.updateMany({ where: { id: batch.id }, data: { fileKey: null } });
+      gone += 1;
+    } catch (err) {
+      console.error(`[exams] an exam file was not deleted: ${err instanceof Error ? err.name : "unknown error"}`);
+    }
   }
   return gone;
 }

@@ -6,8 +6,8 @@
 //   2. the code + a new password → every session ends; the person logs in
 //                   with the new password.
 //
-// Step 1 makes HireLens email an address nobody has proved, so it is behind
-// the "not a robot" check every time.
+// Both steps are behind the "not a robot" check every time: step 1 makes
+// HireLens email an address nobody has proved, step 2 is where a code is guessed.
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -108,13 +108,19 @@ export default function ForgotPasswordPage() {
       confirmRef.current?.focus();
       return;
     }
+    if (!human.ready) {
+      setError(humanCheckMessage(human.status));
+      return;
+    }
     setBusy(true);
     try {
-      await resetPassword({ email: address, code, password });
+      await resetPassword({ email: address, code, password, turnstileToken: human.token });
       navigate("/login", { replace: true, state: { notice: "Your password was changed. Log in with the new one." } });
     } catch (err) {
       setError(said(err));
       setBusy(false);
+      // A token works once: the next try needs a new one.
+      human.reset();
     }
   };
 

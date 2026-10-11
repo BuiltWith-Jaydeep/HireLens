@@ -42,7 +42,7 @@ export function PublicAppLayout() {
       <SiteNav tag={TAGS[pathname] ?? "Job board"} account={account || undefined} />
       <div className={cn("hl-app site-app-page", user && `role-${user.role}`)}>
         <main className="hl-rise mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
-          <ErrorBoundary area="this page">
+          <ErrorBoundary area="this page" resetKey={pathname}>
             <Suspense
               fallback={
                 <div role="status" aria-label="Loading">

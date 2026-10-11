@@ -5,9 +5,9 @@
 
 import { motion, useReducedMotion } from "framer-motion";
 import { Link, useParams } from "react-router-dom";
-import { Card, PageHeader, Skeleton } from "../../components/ui";
+import { Card, ErrorState, PageHeader, Skeleton } from "../../components/ui";
 import { useEmailView } from "../../hooks/useEmailUpdates";
-import type { EmailView } from "../../lib/api";
+import { ApiError, type EmailView } from "../../lib/api";
 
 const HEADLINE: Record<EmailView["kind"], { eyebrow: string; title: string; text: string }> = {
   "capacity-reached": {
@@ -36,6 +36,16 @@ export default function EmailViewPage() {
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
         <Skeleton className="h-10 w-2/3" />
         <Skeleton className="h-40 w-full" />
+      </div>
+    );
+  }
+  // Only the server's 404 means "old or changed link"; a network or server
+  // failure is not an expired link, and it can be tried again (audit CL-014).
+  const expired = view.error instanceof ApiError && view.error.status === 404;
+  if (view.isError && !expired) {
+    return (
+      <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
+        <ErrorState error={view.error} onRetry={() => void view.refetch()} />
       </div>
     );
   }

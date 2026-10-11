@@ -99,6 +99,8 @@ export const resetPasswordSchema = z.object({
     .trim()
     .regex(/^\d{6}$/, "Enter the 6-digit code."),
   password: newPassword,
+  /** The "not a robot" token (checked by the route; the service never sees it). */
+  turnstileToken: z.string().max(4000).optional(),
 });
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 

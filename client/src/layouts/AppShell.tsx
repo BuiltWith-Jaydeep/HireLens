@@ -10,11 +10,12 @@
 // The shell also owns the role accent class, which re-points --role for every
 // descendant (design.md §2).
 
-import { Suspense, useEffect } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { signOutSession } from "../lib/api";
+import { ApiError } from "../lib/api/client";
 import { HOME_FOR_ROLE, useSessionStore } from "../stores/sessionStore";
-import { useUiStore } from "../stores/uiStore";
+import { toast, useUiStore } from "../stores/uiStore";
 import { useNotifications } from "../hooks/useNotifications";
 import { NAV, ROLE_TAGLINE, type NavItem } from "../components/shared/navConfig";
 import { NotificationBell } from "../components/shared/NotificationBell";
@@ -55,9 +56,27 @@ export function AppShell({ role }: AppShellProps) {
     };
   }, [drawerOpen]);
 
-  const handleSignOut = () => {
-    // End the session on the server too (it clears the cookie); the UI doesn't wait.
-    void signOutSession().catch(() => {});
+  // The server clears the cookie, so the UI waits for it: signing out here
+  // while the cookie stays valid would let a reload sign the next person on a
+  // shared PC straight back in (audit CL-008). On a failure the user stays
+  // signed in and can try again.
+  const [signingOut, setSigningOut] = useState(false);
+  const handleSignOut = async () => {
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      await signOutSession();
+    } catch (err) {
+      // A 401 means the cookie is already gone — that is a finished sign-out.
+      if (!(err instanceof ApiError && err.status === 401)) {
+        setSigningOut(false);
+        toast.error(
+          "Couldn't sign you out",
+          "The server didn't confirm it, so you're still signed in. Check your connection and try again."
+        );
+        return;
+      }
+    }
     signOut();
     navigate("/");
   };
@@ -110,9 +129,11 @@ export function AppShell({ role }: AppShellProps) {
             <button
               type="button"
               onClick={handleSignOut}
+              disabled={signingOut}
+              aria-busy={signingOut}
               aria-label="Sign out"
               title="Sign out"
-              className="hidden h-8 w-8 shrink-0 place-items-center rounded-lg text-[var(--ink-muted)] transition-colors hover:bg-white/70 hover:text-[var(--danger)] lg:grid"
+              className="hidden h-8 w-8 shrink-0 place-items-center rounded-lg text-[var(--ink-muted)] transition-colors hover:bg-white/70 hover:text-[var(--danger)] disabled:opacity-55 lg:grid"
             >
               <LogOutIcon size={16} />
             </button>
@@ -177,6 +198,7 @@ export function AppShell({ role }: AppShellProps) {
                 variant="secondary"
                 fullWidth
                 onClick={handleSignOut}
+                loading={signingOut}
                 leftIcon={<LogOutIcon size={16} />}
               >
                 Sign out
@@ -224,7 +246,7 @@ export function AppShell({ role }: AppShellProps) {
 
         {/* pb-24 on mobile clears the fixed bottom tab bar. */}
         <main className="hl-rise mx-auto w-full max-w-[1400px] flex-1 px-4 pb-24 pt-6 sm:px-6 md:pb-10 lg:px-8">
-          <ErrorBoundary area="this page">
+          <ErrorBoundary area="this page" resetKey={location.pathname}>
             {/* The page's code is fetched on demand (B18): its skeleton meanwhile. */}
             <Suspense
               fallback={

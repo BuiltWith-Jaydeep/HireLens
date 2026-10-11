@@ -19,7 +19,8 @@ import { ABOUT_MAX, ABOUT_MIN, LOGO_ACCEPT, registerCompany, uploadLogo, validat
 import { humanCheckMessage, useTurnstile } from "./Turnstile";
 import { humanizeError } from "../../components/ui/humanizeError";
 import { useSignupOptions } from "../../hooks/usePlatform";
-import { linkedInKey, parseWebUrl } from "@shared/company/normalize";
+import { linkedInKey, parseCompanyWebsite } from "@shared/company/normalize";
+import { holdSignupPassword } from "./signupPassword";
 import { PERSON_NAME_MESSAGE, isPersonName } from "@shared/validation/names";
 import {
   ADMIN_DESIGNATIONS,
@@ -38,6 +39,7 @@ import {
   SubmittingOverlay,
   TermsLabel,
   inputCls,
+  jumpToFirstError,
   labelCls,
   selectCls,
 } from "./signup/SignupKit";
@@ -79,7 +81,7 @@ const step3Schema = z.object({
     .string()
     .trim()
     .min(1, "The company website is required.")
-    .refine((v) => Boolean(parseWebUrl(v)), "Enter the company's website, e.g. yourcompany.com."),
+    .refine((v) => Boolean(parseCompanyWebsite(v)), "Enter the company's website, e.g. yourcompany.com (not an IP address)."),
   linkedIn: z
     .string()
     .trim()
@@ -192,6 +194,7 @@ export default function CompanySignupForm() {
         },
         turnstileToken: human.token,
       });
+      holdSignupPassword(result.email, s1.password);
       navigate("/verify-email", { state: { email: result.email, reason: "signup-company", resendIn: result.resendIn } });
     } catch (err) {
       setSubmitError(humanizeError(err));
@@ -218,7 +221,7 @@ export default function CompanySignupForm() {
           </div>
         }
       >
-        <form onSubmit={step1Form.handleSubmit(() => setStep(2))} className="space-y-4">
+        <form onSubmit={step1Form.handleSubmit(() => setStep(2), jumpToFirstError)} className="space-y-4">
           <p className="text-[11px] leading-relaxed text-slate-400">
             For the company's CEO, owner or founder. You'll be its one admin on HireLens.
           </p>
@@ -287,16 +290,17 @@ export default function CompanySignupForm() {
               </div>
               <PasswordChecks value={step1Form.watch("password") || ""} />
             </div>
+            <FieldError message={e1.password?.message} />
           </div>
           <div className="pt-2">
-            <PrimaryButton disabled={!step1Form.formState.isValid}>Continue</PrimaryButton>
+            <PrimaryButton>Continue</PrimaryButton>
           </div>
         </form>
       </SignupCard>
 
       {/* Card 2: Company */}
       <SignupCard active={step === 2} title="Step 2: Your Company">
-        <form onSubmit={step2Form.handleSubmit(() => setStep(3))} className="space-y-4">
+        <form onSubmit={step2Form.handleSubmit(() => setStep(3), jumpToFirstError)} className="space-y-4">
           <div className={labelCls}>
             <span>Company Logo (optional)</span>
             <div className="flex items-center gap-4 bg-slate-950/40 p-2.5 rounded-2xl border border-white/5 w-full">
@@ -369,14 +373,14 @@ export default function CompanySignupForm() {
           </label>
           <div className="flex items-center justify-between gap-4 pt-4 border-t border-white/5">
             <BackButton onClick={() => setStep(1)} />
-            <PrimaryButton disabled={!step2Form.formState.isValid}>Continue</PrimaryButton>
+            <PrimaryButton>Continue</PrimaryButton>
           </div>
         </form>
       </SignupCard>
 
       {/* Card 3: Web presence */}
       <SignupCard active={step === 3} title="Step 3: Web Presence">
-        <form onSubmit={step3Form.handleSubmit(onFinalSubmit)} className="space-y-4">
+        <form onSubmit={step3Form.handleSubmit(onFinalSubmit, jumpToFirstError)} className="space-y-4">
           <label className={labelCls}>
             <span>Company Website</span>
             <div className="relative">
@@ -426,7 +430,7 @@ export default function CompanySignupForm() {
 
           <div className="flex items-center justify-between gap-4 pt-4 border-t border-white/5">
             <BackButton onClick={() => setStep(2)} />
-            <PrimaryButton disabled={!step3Form.formState.isValid || submitting}>Register</PrimaryButton>
+            <PrimaryButton disabled={submitting}>Register</PrimaryButton>
           </div>
         </form>
       </SignupCard>

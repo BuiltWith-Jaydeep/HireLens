@@ -215,8 +215,10 @@ export const TIMER_LIMITS = {
   unverifiedTtlHours: { min: 1, max: 168, label: "A signup without a verified email is removed after", unit: "hours" },
   pendingTtlDays: { min: 1, max: 30, label: "A request nobody reviewed expires after", unit: "days" },
   rejectCooldownHours: { min: 1, max: 168, label: "After a rejection, the same email or website may apply again after", unit: "hours" },
-  superadminMaxAttempts: { min: 1, max: 10, label: "Wrong passphrase tries before the gate goes quiet", unit: "tries" },
-  superadminLockMinutes: { min: 1, max: 1440, label: "The gate stays quiet for", unit: "minutes" },
+  // Never below 3 tries or above an hour (audit GE-007): one typo must not be able
+  // to shut the only super-admin door for a day, and a single try can't lock it.
+  superadminMaxAttempts: { min: 3, max: 10, label: "Wrong passphrase tries before the gate goes quiet", unit: "tries" },
+  superadminLockMinutes: { min: 1, max: 60, label: "The gate stays quiet for", unit: "minutes" },
 } as const satisfies Record<string, { min: number; max: number; label: string; unit: string }>;
 
 /** The one message for a value outside a timer's range. */

@@ -88,7 +88,7 @@ const recruiterBody = (email: string, company: object, over: object = {}) => ({
   ...over,
 });
 
-const verify = (email: string, code: string) => post("verify-email", { email, code });
+const verify = (email: string, code: string, password = PASSWORD) => post("verify-email", { email, code, password });
 const userOf = (email: string) => prisma.user.findFirst({ where: { email }, orderBy: { createdAt: "desc" } });
 const mailsTo = (to: string) => prisma.emailLog.findMany({ where: { to }, orderBy: { createdAt: "asc" } });
 
@@ -132,8 +132,8 @@ describe("candidate signup", () => {
     // A candidate leaves no audit row: the audit log never holds candidate data (B8).
     expect(await prisma.auditLog.count({ where: { targetId: user!.id } })).toBe(0);
 
-    // Nothing left to verify.
-    expect((await verify(email, "123456")).status).toBe(404);
+    // Nothing left to verify: the same answer as for any other failure (GA-018).
+    expect((await verify(email, "123456")).status).toBe(400);
   }, T);
 
   test("claims the resume uploaded on the signup page: tmp → resumes/<user>/…, not scored yet (B13), tmp gone", async () => {
@@ -312,6 +312,30 @@ describe("company signup", () => {
     expect(await prisma.company.findFirst({ where: { domainKey: `${s}.example` } })).toMatchObject({ industryId: null, industryOther: "Pottery" });
   }, T);
 
+  test("restarting your own UNVERIFIED registration with the same website works at once (audit GA-003)", async () => {
+    const site = uid();
+    const email = `ceo@${site}.example`;
+    expect((await post("company-signup", companyBody(email, site))).status).toBe(201);
+    const first = await userOf(email);
+
+    const again = await post("company-signup", companyBody(email, site, { fullName: "Kiran S. Shah" }));
+    expect(again.status).toBe(201);
+    const live = await prisma.company.findMany({ where: { domainKey: `${site}.example`, status: { not: "rejected" } } });
+    expect(live).toHaveLength(1);
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: first!.id } })).deletedAt).not.toBeNull();
+    const second = await userOf(email);
+    expect(second!.id).not.toBe(first!.id);
+    expect(live[0]!.adminUserId).toBe(second!.id);
+    expect((await prisma.accessRequest.findFirstOrThrow({ where: { userId: first!.id } })).status).toBe("expired");
+
+    // Someone ELSE's unverified signup still holds the website: not this person's to close.
+    const other = await post("company-signup", companyBody(`boss@${site}.example`, site));
+    expect(other.status).toBe(409);
+    // …and a VERIFIED one is never closed by a restart.
+    await verify(email, await latestCode(email));
+    expect((await post("company-signup", companyBody(email, site))).status).toBe(409);
+  }, T);
+
   test("two registrations of one website at once → one company; nothing half-made is left", async () => {
     const site = uid();
     const [a, b] = await Promise.all([
@@ -411,25 +435,28 @@ describe("recruiter signup", () => {
 });
 
 describe("email codes", () => {
-  test("wrong tries count down, then a new code is needed; an expired code says so", async () => {
+  test("after 5 wrong tries a new code is needed — and every failure gets the SAME answer (audit GA-018)", async () => {
     const email = `${uid()}@example.com`;
     await post("signup", candidateBody(email));
     const code = await latestCode(email);
     const wrong = code === "000000" ? "000001" : "000000";
-    for (const left of [4, 3, 2, 1]) {
-      const res = await verify(email, wrong);
-      expect(res.status).toBe(400);
-      expect(res.body.error.action).toContain(`${left} ${left === 1 ? "try" : "tries"} left`);
-    }
-    expect((await verify(email, wrong)).body.error.action).toBe("Ask for a new code.");
-    // Even the right code is refused now.
-    const locked = await verify(email, code);
-    expect(locked.status).toBe(429);
-    expect(locked.body.error.message).toBe("Too many wrong tries for this code.");
+    const answer = (res: { status: number; body: { error: { message: string; action?: string } } }) =>
+      JSON.stringify([res.status, res.body.error.message, res.body.error.action]);
 
+    const first = await verify(email, wrong);
+    expect(first.status).toBe(400);
+    expect(first.body.error.message).toMatch(/code or password isn't right/);
+    for (let i = 0; i < 4; i++) expect(answer(await verify(email, wrong))).toBe(answer(first));
+    // Even the right code is refused now (the tries are used up) — same words.
+    expect(answer(await verify(email, code))).toBe(answer(first));
+
+    // An expired code, an unknown email, a verified account: the same answer.
     const user = await userOf(email);
     await prisma.verificationCode.updateMany({ where: { userId: user!.id, usedAt: null }, data: { attempts: 0, expiresAt: past(1000) } });
-    expect((await verify(email, code)).body.error.message).toBe("This code has expired.");
+    expect(answer(await verify(email, code))).toBe(answer(first));
+    expect(answer(await verify("nobody-here@example.com", code))).toBe(answer(first));
+    expect(answer(await verify("priya@example.com", code))).toBe(answer(first));
+    // A malformed code is still the form's own message.
     expect((await verify(email, "12345")).body.error.message).toBe("Enter the 6-digit code.");
   }, T);
 
@@ -460,6 +487,19 @@ describe("email codes", () => {
 });
 
 describe("email abuse limits", () => {
+  test("a form with a typo spends none of the network's signup allowance (audit GA-021)", async () => {
+    const signupKeys = () => prisma.rateLimit.count({ where: { key: { startsWith: "signup:ip:" } } });
+    expect((await post("signup", candidateBody(`${uid()}@example.com`, { password: "weak" }))).status).toBe(400);
+    const s = uid();
+    expect((await post("company-signup", companyBody(`${s}@x.example`, s, {}, { website: "not a website" }))).status).toBe(400);
+    expect((await post("company-signup", companyBody(`${s}@x.example`, s, { password: "short1!" }))).status).toBe(400);
+    expect((await post("recruiter-requests", recruiterBody(`${uid()}@hirelens.com`, { website: "not a website" }))).status).toBe(400);
+    expect(await signupKeys()).toBe(0);
+    // A valid form still counts.
+    expect((await post("signup", candidateBody(`${uid()}@example.com`))).status).toBe(201);
+    expect(await signupKeys()).toBe(1);
+  }, T);
+
   test("one inbox gets at most 5 codes an hour, however many signups are restarted — and the 6th creates nothing", async () => {
     const email = `${uid()}@victim.example`;
     for (let i = 0; i < 5; i++) expect((await post("signup", candidateBody(email))).status).toBe(201);
@@ -486,9 +526,9 @@ describe("email abuse limits", () => {
     // real requests would take minutes): the next is the last one let through.
     const nearly = (prefix: string, count: number) =>
       prisma.rateLimit.updateMany({ where: { key: { startsWith: prefix } }, data: { count } });
-    expect((await post("signup", candidateBody(`${uid()}@example.com`, { password: "weak" }))).status).toBe(400);
+    expect((await post("signup", candidateBody(`${uid()}@example.com`))).status).toBe(201);
     await nearly("signup:ip:", 49);
-    expect((await post("signup", candidateBody(`${uid()}@example.com`, { password: "weak" }))).status).toBe(400);
+    expect((await post("signup", candidateBody(`${uid()}@example.com`))).status).toBe(201);
     const blocked = await post("signup", candidateBody(`${uid()}@example.com`));
     expect(blocked.status).toBe(429);
     expect(blocked.body.error.message).toBe("Too many signups from this network.");
@@ -543,7 +583,7 @@ describe("sending for real (a fake mail server)", () => {
     });
     const filler = (count: number) =>
       prisma.emailLog.createMany({
-        data: Array.from({ length: count }, () => ({ id: newId("emailLog"), to: "budget@filler.example", kind: "request-received", subject: "x", text: "x", status: "sent" as const, sentAt: new Date() })),
+        data: Array.from({ length: count }, () => ({ id: newId("emailLog"), to: "budget@filler.example", kind: "request-received", subject: "x", text: "x", status: "sent" as const, sentAt: new Date(), sender: "sender-1@test.example" })),
       });
     await prisma.emailLog.deleteMany({ where: { status: "sent" } });
     await filler(DAILY_NOTICE_BUDGET);

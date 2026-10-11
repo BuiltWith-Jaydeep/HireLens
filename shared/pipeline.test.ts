@@ -78,6 +78,14 @@ describe("validatePipeline", () => {
     expect(messages.some((m) => m.includes("added to every job automatically"))).toBe(true);
   });
 
+  it("refuses a stage whose ID is one of the system columns (the database would too)", () => {
+    for (const reserved of ["rejected", "withdrawn", "declined"]) {
+      const p = buildPipeline(["Applied", "Interview", "Selected"]).map((s, i) => (i === 1 ? { ...s, id: reserved } : s));
+      expect(validatePipeline(p).some((i) => i.stageId === reserved && i.message.includes("reserved"))).toBe(true);
+    }
+    expect(validatePipeline(buildPipeline(["Applied", "Interview", "Selected"]))).toEqual([]);
+  });
+
   it("needs at least Applied + final and at most 10 stages", () => {
     expect(validatePipeline(buildPipeline(["Applied"])).length).toBeGreaterThan(0);
     const eleven = buildPipeline(Array.from({ length: 11 }, (_, i) => `S${i}`));

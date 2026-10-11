@@ -7,10 +7,11 @@ import {
   useNotifications,
 } from "../../hooks/useNotifications";
 import { useSessionStore } from "../../stores/sessionStore";
+import { toast } from "../../stores/uiStore";
 import { timeAgo } from "../../lib/utils/format";
 import { cn } from "../../lib/utils";
 import { BellIcon } from "../ui/icons";
-import { Skeleton } from "../ui";
+import { Skeleton, humanizeError } from "../ui";
 
 /** Where each role's full notification page lives. */
 const LIST_PATH: Record<string, string> = {
@@ -26,7 +27,7 @@ export function NotificationBell() {
   const wrapRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
 
-  const { data, isLoading } = useNotifications(user?.id);
+  const { data, isLoading, isError, refetch } = useNotifications(user?.id);
   const markRead = useMarkNotificationRead(user?.id ?? "");
   const unread = data?.filter((n) => !n.read).length ?? 0;
 
@@ -93,6 +94,24 @@ export function NotificationBell() {
                   </div>
                 ))}
               </div>
+            ) : isError && data === undefined ? (
+              // A failed request is not an empty inbox (audit CL-001): what / why / action.
+              <div role="alert" className="px-4 py-8 text-center">
+                <p className="text-sm font-medium text-[var(--ink)]">
+                  Couldn't load your notifications
+                </p>
+                <p className="mt-1 text-xs text-[var(--ink-2)]">
+                  The server didn't answer. Check your connection, then try again.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void refetch()}
+                  className="mt-3 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors hover:bg-white/60"
+                  style={{ color: "var(--role)" }}
+                >
+                  Retry
+                </button>
+              </div>
             ) : recent.length === 0 ? (
               // Rule 5: an empty inbox is an achievement, not an absence.
               <div className="px-4 py-8 text-center">
@@ -110,7 +129,15 @@ export function NotificationBell() {
                     <button
                       type="button"
                       onClick={() => {
-                        if (!n.read) markRead.mutate(n.id);
+                        if (!n.read) {
+                          markRead.mutate(n.id, {
+                            // The badge was rolled back already; say why (Rule 9.3).
+                            onError: (err) => {
+                              const { message, action } = humanizeError(err);
+                              toast.error("Couldn't mark it as read", `${message} ${action}`);
+                            },
+                          });
+                        }
                         setOpen(false);
                         if (n.href) navigate(n.href);
                       }}

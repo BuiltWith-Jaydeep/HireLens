@@ -9,7 +9,7 @@ import { useExamImports, useRemoveExamImport } from "../../hooks/useExams";
 import { openStoredFile } from "../../lib/api/upload";
 import { formatDateTime } from "../../lib/utils/format";
 import { toast } from "../../stores/uiStore";
-import { Badge, Button, ConfirmModal, humanizeError } from "../../components/ui";
+import { Badge, Button, ConfirmModal, ErrorState, humanizeError } from "../../components/ui";
 import { DownloadIcon, ExamIcon, TrashIcon } from "../../components/ui/icons";
 import type { ExamImport, Job } from "@shared/types";
 import { EXAM_SOURCE_LABEL } from "@shared/types";
@@ -27,6 +27,12 @@ export function ExamImportHistory({ job, canRemove = false }: ExamImportHistoryP
   const remove = useRemoveExamImport(job.id);
   const [removing, setRemoving] = useState<ExamImport | null>(null);
 
+  // A failed request is not "nothing imported" (audit GD-014): say so, with a retry.
+  if (imports.isError && !imports.data) {
+    return (
+      <ErrorState error={imports.error} onRetry={() => void imports.refetch()} compact />
+    );
+  }
   // Nothing imported yet (or still loading): the board's own Import action is the way in.
   if (!imports.data?.length) return null;
 

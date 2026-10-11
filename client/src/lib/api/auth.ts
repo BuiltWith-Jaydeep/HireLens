@@ -14,8 +14,8 @@
 // Everything here runs ON THE SERVER: login, logout, the session, an invited
 // recruiter's setup and the hidden gate since phases.md B5; the three signups
 // and email verification since B7 (real emails, real codes). The session is an
-// httpOnly cookie the server sets — this file never sees it. The old mock
-// bodies live on as the client tests' fake server (src/test/fake-server/).
+// httpOnly cookie the server sets — this file never sees it. The former
+// in-app bodies are only the client tests' fake server (src/test/fake-server/).
 
 import type { Company, CompanySize, Industry, User } from "@shared/types";
 import { ADMIN_DESIGNATIONS, RECRUITER_DESIGNATIONS } from "@shared/types";
@@ -174,13 +174,15 @@ export type VerifyOutcome =
     };
 
 /**
- * POST /api/auth/verify-email — check the code. A candidate (or an existing
- * user who had to re-verify) is signed in. A company or recruiter signup
- * becomes a PENDING request and its reviewers are told (in-app + email).
+ * POST /api/auth/verify-email — check the code AND the account's password (the
+ * code alone never signs anyone in). A candidate (or an existing user who had
+ * to re-verify) is signed in. A company or recruiter signup becomes a PENDING
+ * request and its reviewers are told (in-app + email). Every failure gets the
+ * same answer.
  */
-export async function verifyEmail(email: string, code: string): Promise<VerifyOutcome> {
+export async function verifyEmail(email: string, code: string, password: string): Promise<VerifyOutcome> {
   type Answer = ({ outcome: "signed-in" } & SessionBody) | Exclude<VerifyOutcome, { outcome: "signed-in" }>;
-  const answer = await http.post<Answer>("/auth/verify-email", { email, code }, { auth: false });
+  const answer = await http.post<Answer>("/auth/verify-email", { email, code, password }, { auth: false });
   if (answer.outcome !== "signed-in") return answer;
   return { outcome: "signed-in", user: answer.user };
 }
@@ -232,9 +234,10 @@ export async function requestPasswordReset(email: string, turnstileToken?: strin
   return http.post<{ resendIn: number }>("/auth/forgot-password", { email, turnstileToken }, { auth: false });
 }
 
-/** POST /api/auth/reset-password — the code plus a new password. Nobody is
- *  signed in by it: the person logs in with the new password. */
-export async function resetPassword(input: { email: string; code: string; password: string }): Promise<void> {
+/** POST /api/auth/reset-password — the code plus a new password (and the "not a
+ *  robot" token: every code guess costs one). Nobody is signed in by it: the
+ *  person logs in with the new password. */
+export async function resetPassword(input: { email: string; code: string; password: string; turnstileToken?: string }): Promise<void> {
   await http.post("/auth/reset-password", input, { auth: false });
 }
 

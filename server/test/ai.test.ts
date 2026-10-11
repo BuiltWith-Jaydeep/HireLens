@@ -392,7 +392,7 @@ describe("a signup's resume", () => {
     const user = await prisma.user.findFirstOrThrow({ where: { email } });
     return { email, user };
   };
-  const verify = async (email: string) => request(app).post("/api/auth/verify-email").send({ email, code: await latestCode(email) });
+  const verify = async (email: string) => request(app).post("/api/auth/verify-email").send({ email, code: await latestCode(email), password: "Mine#2026" });
 
   test("costs no call at signup; it is scored once the email is verified", async () => {
     const { email, user } = await signup(RESUME);

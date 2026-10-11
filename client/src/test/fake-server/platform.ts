@@ -31,7 +31,7 @@ import { COMPANY_SIZES, LOOKUP_LISTS, OTHER_INDUSTRY_ID, TIMER_SETTING_KEYS } fr
 import type { EditableLookups, LookupList, TimerSettings } from "@shared/types";
 import { trendDays } from "@shared/analytics";
 import { companyRequestFlags } from "@shared/company/matching";
-import { companyNameKey, linkedInKey, normalizeWebsite, parseWebUrl, websiteKey } from "@shared/company/normalize";
+import { companyNameKey, linkedInKey, normalizeWebsite, parseCompanyWebsite, parseWebUrl, websiteKey } from "@shared/company/normalize";
 import { ABOUT_MAX, ABOUT_MIN, REASON_MAX, REASON_MIN, aiKeyAddSchema, aiSettingsSchema, timerSettingsSchema } from "@shared/validation/platform";
 import { aiSearchSettingsSchema } from "@shared/validation/search";
 import { ApiError } from "../../lib/api/client";
@@ -262,7 +262,7 @@ export function fakeRequestCompanyChange(adminId: string, input: CompanyKeyField
     changes.name = { from: company.name, to: name };
   }
   if (input.website !== undefined && normalizeWebsite(input.website) !== company.website) {
-    if (!parseWebUrl(input.website)) {
+    if (!parseCompanyWebsite(input.website)) {
       throw new ApiError("The new website doesn't look like a web address.", 400, "Use the full address, e.g. https://yourcompany.com.");
     }
     const key = websiteKey(input.website, db.lookups)!.key;

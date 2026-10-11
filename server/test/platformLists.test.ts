@@ -226,11 +226,19 @@ describe("the timers", () => {
         { ...TIMERS, otpMaxAttempts: 2 },
         { ...TIMERS, pendingTtlDays: "5" },
         { ...TIMERS, superadminLockMinutes: -1 },
+        // The only super-admin door can't be shut by one typo (audit GE-007).
+        { ...TIMERS, superadminMaxAttempts: 1 },
+        { ...TIMERS, superadminMaxAttempts: 2 },
+        { ...TIMERS, superadminLockMinutes: 61 },
+        { ...TIMERS, superadminLockMinutes: 1440 },
         { otpTtlMinutes: 10 },
       ]) {
         expect((await patch(body)).status).toBe(400);
       }
       expect((await get("/api/super/settings")).body).toEqual(TIMERS);
+      // The edges themselves are allowed.
+      expect((await patch({ ...TIMERS, superadminMaxAttempts: 3, superadminLockMinutes: 60 })).status).toBe(200);
+      await patch(TIMERS);
     },
     T
   );

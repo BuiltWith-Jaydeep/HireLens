@@ -1,9 +1,11 @@
 // A person's own password (phases.md B17): POST /api/auth/forgot-password,
 // POST /api/auth/reset-password and POST /api/me/password.
-import { beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import bcrypt from "bcryptjs";
 import request from "supertest";
 import { createApp } from "../src/app.js";
+import { getSettings } from "../src/lib/settings.js";
+import { setHumanChecker } from "../src/lib/turnstile.js";
 import {
   clearRateLimits,
   cookieOf,
@@ -23,6 +25,7 @@ const NEW_PASSWORD = "Fresh#2026";
 
 beforeAll(resetAndSeed, DB_TIMEOUT);
 beforeEach(clearRateLimits);
+afterEach(() => setHumanChecker(undefined));
 
 const forgot = (email: unknown) => request(app).post("/api/auth/forgot-password").send({ email });
 const reset = (body: object) => request(app).post("/api/auth/reset-password").send(body);
@@ -216,7 +219,7 @@ describe("nothing tells an account from thin air", () => {
   );
 
   test(
-    "wrong codes: the same answer for a real and an unknown email, then both lock after 5",
+    "wrong codes: one answer for a real and an unknown email, however many — never a lock keyed to the email",
     async () => {
       const user = await mkLoginUser();
       await forgot(user.email);
@@ -224,18 +227,76 @@ describe("nothing tells an account from thin air", () => {
       const wrong = real === "000000" ? "000001" : "000000";
 
       for (const email of [user.email, "ghost@test.example"]) {
-        for (let i = 0; i < 5; i++) {
+        for (let i = 0; i < 8; i++) {
           const res = await reset({ email, code: wrong, password: NEW_PASSWORD });
+          // Same status and words for a real account (code spent after 5) and an invented one.
           expect(res.status).toBe(400);
           expect(res.body.error.message).toBe("That code isn't right, or it has expired.");
         }
-        const locked = await reset({ email, code: wrong, password: NEW_PASSWORD });
-        expect(locked.status).toBe(429);
-        expect(locked.body.error.message).toBe("Too many wrong tries.");
       }
-      // Locked means locked: the right code is refused too.
-      expect((await reset({ email: user.email, code: real, password: NEW_PASSWORD })).status).toBe(429);
-      expect((await postLogin(app, user.email, TEST_PASSWORD)).status).toBe(200);
+      // Audit GE-002: nothing was written under the typed email, so a stranger can't lock it.
+      expect(await prisma.rateLimit.count({ where: { key: { startsWith: "reset:try:" } } })).toBe(0);
+      // The wrong guesses spent THIS code, so the owner asks for a new one (after the resend wait) and it works.
+      expect((await reset({ email: user.email, code: real, password: NEW_PASSWORD })).status).toBe(400);
+      await ageCode(user.id, 120_000);
+      await forgot(user.email);
+      const fresh = await latestCode(user.email);
+      expect((await reset({ email: user.email, code: fresh, password: NEW_PASSWORD })).status).toBe(200);
+      expect((await postLogin(app, user.email, NEW_PASSWORD)).status).toBe(200);
+    },
+    T
+  );
+
+  test(
+    "guesses sent at the same instant: only the code's own tries are ever compared (audit GE-003 c)",
+    async () => {
+      const user = await mkLoginUser();
+      await forgot(user.email);
+      const real = await latestCode(user.email);
+      const wrong = real === "000000" ? "000001" : "000000";
+      const results = await Promise.all(Array.from({ length: 12 }, () => reset({ email: user.email, code: wrong, password: NEW_PASSWORD })));
+      expect(results.every((r) => r.status === 400)).toBe(true);
+      const code = await prisma.verificationCode.findFirstOrThrow({ where: { userId: user.id, purpose: "password_reset", usedAt: null } });
+      // Exactly the code's own allowance was compared — 12 simultaneous guesses did not get 12 looks.
+      expect(code.attempts).toBe((await getSettings()).otpMaxAttempts);
+    },
+    T
+  );
+
+  test(
+    "the code step needs the robot check: a refused token changes nothing and spends no try",
+    async () => {
+      const user = await mkLoginUser();
+      await forgot(user.email);
+      const real = await latestCode(user.email);
+      setHumanChecker(async (token) => token === "good");
+
+      const refused = await reset({ email: user.email, code: real, password: NEW_PASSWORD });
+      expect(refused.status).toBe(400);
+      expect(refused.body.error.message).toBe("We couldn't confirm you're not a robot.");
+      const stillThere = await prisma.verificationCode.findFirstOrThrow({ where: { userId: user.id, purpose: "password_reset", usedAt: null } });
+      expect(stillThere.attempts).toBe(0);
+
+      const done = await reset({ email: user.email, code: real, password: NEW_PASSWORD, turnstileToken: "good" });
+      expect(done.status).toBe(200);
+    },
+    T
+  );
+
+  test(
+    "asking again and again: after 5 asks every email — real or invented — is told the same, with Retry-After",
+    async () => {
+      const user = await mkLoginUser();
+      for (const email of [user.email, "ghost2@test.example"]) {
+        await clearRateLimits(); // the address's own 10 an hour is another rule
+        for (let i = 0; i < 5; i++) expect((await forgot(email)).status).toBe(200);
+        const sixth = await forgot(email);
+        expect(sixth.status).toBe(429);
+        expect(sixth.body.error.message).toBe("Too many codes were asked for this email address.");
+        expect(Number(sixth.headers["retry-after"])).toBeGreaterThan(0);
+      }
+      // Someone else's inbox is not touched by it.
+      expect((await forgot("another@test.example")).status).toBe(200);
     },
     T
   );

@@ -1,6 +1,8 @@
 // Email verification (signup-and-approval-flow.md §7) — ported from the mock's
 // sendVerificationCode / verifyEmail.
 //
+// The code AND the account's password are both required (audit GA-001).
+//
 //   candidate, or an existing user who had to re-verify → signed in
 //   company or recruiter signup → the request becomes PENDING and its
 //   reviewers are told (in-app + email)
@@ -13,6 +15,7 @@ import { prisma } from "../lib/db.js";
 import { sendEmail } from "../lib/email.js";
 import { HttpError } from "../lib/errors.js";
 import { notify } from "../lib/notify.js";
+import { verifyPassword } from "../lib/password.js";
 import { CODE_IP_RULE, limitKey, spend } from "../lib/rateLimit.js";
 import { getSettings } from "../lib/settings.js";
 import { formatDateTime, latestSignupRequest } from "./login.js";
@@ -52,18 +55,39 @@ export type VerifyResult =
   | { outcome: "awaiting-approval"; reviewer: "hirelens" | "company-admin"; companyName: string; companyPending?: boolean };
 
 
-/** POST /api/auth/verify-email */
-export async function verifyEmail(email: string, entered: string): Promise<VerifyResult> {
+/** The one answer for every way this step can fail (audit GA-018): an unknown
+ *  email, an account with nothing to verify, no live code, an expired, wrong or
+ *  used-up code, a wrong password — nobody learns which. */
+const notRight = () =>
+  new HttpError(
+    400,
+    "That code or password isn't right, or the code has expired.",
+    "Check the latest email and the password you chose at signup, or ask for a new code."
+  );
+
+/**
+ * POST /api/auth/verify-email — needs the emailed code AND the account's
+ * password (audit GA-001). The code proves the inbox; the password proves the
+ * person who typed it at signup. Neither alone is enough, so a stranger who
+ * signs up with someone else's email can never become a session for them (the
+ * owner of the inbox has the code, not the password) or for themselves (they
+ * have the password, not the code).
+ */
+export async function verifyEmail(email: string, entered: string, password: string): Promise<VerifyResult> {
   await sweepExpired();
   const user = await needsVerification(email);
-  if (!user) {
-    throw new HttpError(
-      404,
-      "There's nothing to verify for this email.",
-      "It may already be verified or the signup expired — try logging in, or sign up again."
-    );
+  // The code is checked (and counted) first; a wrong password costs a try too.
+  let codeId: string | null = null;
+  if (user) {
+    try {
+      codeId = await checkCode(user, "verify-email", entered);
+    } catch (err) {
+      if (!(err instanceof HttpError && (err.status === 400 || err.status === 429))) throw err;
+    }
   }
-  const codeId = await checkCode(user, "verify-email", entered);
+  // Always one bcrypt comparison, so "no such signup" takes as long as "wrong password".
+  const passwordMatches = await verifyPassword(password, user?.passwordHash);
+  if (!user || !codeId || !passwordMatches) throw notRight();
   const req = await latestSignupRequest(user.id);
   const awaiting = user.status === "pending" && req?.status === "unverified" ? req : null;
   const company = awaiting ? await prisma.company.findUnique({ where: { id: awaiting.companyId } }) : null;
@@ -75,9 +99,7 @@ export async function verifyEmail(email: string, entered: string): Promise<Verif
   // All or nothing: the code is used up, the email is verified, the request
   // moves on and its reviewers are told — or none of it.
   await prisma.$transaction(async (tx) => {
-    if (!(await useCode(tx, codeId))) {
-      throw new HttpError(400, "There's no active code for this email.", "Ask for a new code.");
-    }
+    if (!(await useCode(tx, codeId))) throw notRight();
     await tx.user.update({ where: { id: user.id }, data: { emailVerifiedAt: now } });
     // The audit log never holds candidate data — and the super-admin reads
     // every row — so a candidate's verification leaves none (owner decision).
@@ -201,7 +223,7 @@ export async function verifyEmail(email: string, entered: string): Promise<Verif
 
   if (!awaiting || !company) {
     const signedIn = await findUserById(user.id);
-    if (!signedIn) throw new HttpError(404, "There's nothing to verify for this email.", "Sign up again.");
+    if (!signedIn) throw notRight();
     // The resume that came with the signup is analysed now that the email is
     // proved — after the answer, so verifying never waits for the AI (B13).
     if (signedIn.role === "candidate") {

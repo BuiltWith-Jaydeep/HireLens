@@ -251,16 +251,17 @@ function Board({ job, apps: storedApps, examResults }: { job: Job; apps: Applica
     const move = delayed.current.get(app.id);
     if (!move) return;
     move.timer = null;
-    updateStage.mutate(
-      { applicationId: app.id, stageId: move.stageId, reason: move.reason, fromStageId: move.fromStageId },
-      {
-        onError: (err) => {
-          const { message, action } = humanizeError(err);
-          toast.error(message, action);
-        },
-        onSettled: () => forget(app.id),
-      }
-    );
+    // mutateAsync, not mutate(vars, {onError, onSettled}): TanStack Query runs
+    // those per-call callbacks only for the LAST call on a shared mutation, so
+    // two moves committed within one request's latency lost the first move's
+    // cleanup and error toast (audit CL-004). Each promise settles on its own.
+    updateStage
+      .mutateAsync({ applicationId: app.id, stageId: move.stageId, reason: move.reason, fromStageId: move.fromStageId })
+      .catch((err) => {
+        const { message, action } = humanizeError(err);
+        toast.error(message, action);
+      })
+      .finally(() => forget(app.id));
   };
 
   // Leaving the board ends every open undo window: save those moves now, so
@@ -295,23 +296,23 @@ function Board({ job, apps: storedApps, examResults }: { job: Job; apps: Applica
 
   const save = (app: Application, stageId: string) => {
     const target = stageInfo(job.pipeline, stageId);
-    updateStage.mutate(
-      { applicationId: app.id, stageId, fromStageId: app.stageId },
-      {
-        onSuccess: () =>
-          toast.success(
-            target.kind === "rejected"
-              ? `${app.candidateName} was rejected`
-              : `${app.candidateName} moved to ${target.name}`,
-            "They've been notified."
-          ),
-        onError: (err) => {
-          const { message, action } = humanizeError(err);
-          // Rule 6: the rollback already happened; the toast explains why.
-          toast.error(message, action);
-        },
-      }
-    );
+    // mutateAsync for the same reason as commit(): per-call callbacks are lost
+    // when a second move starts before this one answers.
+    updateStage
+      .mutateAsync({ applicationId: app.id, stageId, fromStageId: app.stageId })
+      .then(() =>
+        toast.success(
+          target.kind === "rejected"
+            ? `${app.candidateName} was rejected`
+            : `${app.candidateName} moved to ${target.name}`,
+          "They've been notified."
+        )
+      )
+      .catch((err) => {
+        const { message, action } = humanizeError(err);
+        // Rule 6: the rollback already happened; the toast explains why.
+        toast.error(message, action);
+      });
   };
 
   /** Every move — drag or button — goes through the same rules. */

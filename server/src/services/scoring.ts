@@ -21,7 +21,7 @@ import { prisma } from "../lib/db.js";
 import { pdfText } from "../lib/files/resumePdf.js";
 import { MIN_TEXT_CHARS } from "../lib/files/resumeText.js";
 import { notify } from "../lib/notify.js";
-import { lockedUntil, recordFailure, type LimitRule } from "../lib/rateLimit.js";
+import { countTry, type LimitRule } from "../lib/rateLimit.js";
 import { getSettings } from "../lib/settings.js";
 import { storage } from "../lib/storage.js";
 import { forgetResume } from "./embeddings.js";
@@ -225,10 +225,9 @@ const analysisKey = (userId: string) => `ai:files:user:${userId}`;
 /** One of today's analyses for this candidate, or false when the day's are used up. */
 async function spendAnalysis(userId: string): Promise<boolean> {
   const { aiResumeFilesPerDay } = await getSettings();
-  if (await lockedUntil([analysisKey(userId)])) return false;
   const rule: LimitRule = { limit: aiResumeFilesPerDay, windowMs: DAY, lockMs: DAY };
-  await recordFailure(analysisKey(userId), rule);
-  return true;
+  // One atomic count: analyses asked at the same instant can't pass a lock check together.
+  return (await countTry(analysisKey(userId), rule)).counted;
 }
 
 export type ResumeVerdict =

@@ -38,13 +38,15 @@ function activeCode(userId: string, purpose: CodePurpose) {
 }
 
 /** What the email of each purpose says. */
-function codeEmail(purpose: CodePurpose, code: string, minutes: number) {
+function codeEmail(purpose: CodePurpose, code: string, minutes: number, signupHours: number) {
   const once = `The code works for ${minutes} minutes and can be used once.`;
   if (purpose === "verify-email") {
     return {
       kind: "verification-code" as const,
       subject: `Your HireLens code: ${code}`,
-      text: `Enter this code on the verification page to finish creating your account.\n\n${once} If you didn't sign up, ignore this email — no account is created without the code.`,
+      // True for every case that sends this mail: nothing is usable until the
+      // code AND the password are entered (audit GA-001 / GA-024).
+      text: `Enter this code on the verification page, together with your HireLens password, to confirm this email.\n\n${once} If you didn't sign up or ask for it, ignore this email — the code does nothing without the password, nobody can sign in until it is entered, and a signup nobody finishes is deleted within ${signupHours} hours.`,
       cta: { label: "Enter the code", path: "/verify-email" },
     };
   }
@@ -150,7 +152,7 @@ export async function issueCode(user: CodeUser, purpose: CodePurpose): Promise<v
         audience: user.role === "candidate" ? "candidate" : user.role === "recruiter" ? "recruiter" : "admin",
         name: user.name.split(" ")[0] ?? user.name,
         code,
-        ...codeEmail(purpose, code, settings.otpTtlMinutes),
+        ...codeEmail(purpose, code, settings.otpTtlMinutes, settings.unverifiedTtlHours),
       });
     });
   } catch (err) {
