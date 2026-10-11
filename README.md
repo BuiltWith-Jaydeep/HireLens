@@ -37,9 +37,9 @@ Small teams track hiring in spreadsheets and email threads. Sheets drift out of 
 
 HireLens replaces that with one visual pipeline. Candidates browse and apply, recruiters move people through **their own per-job stages** on a drag-and-drop Kanban board, and each company's admin oversees that company's jobs and finalizes every close.
 
-> Want to look around? Open the **[live demo](https://hire-lens-wheat.vercel.app)** and use the role switcher in the top bar to explore the Candidate, Recruiter and Admin views. Data is mock data held in memory, so it resets on reload.
+> Want to look around? The **[live demo](https://hire-lens-wheat.vercel.app)** is a **frozen snapshot of the frontend from before the backend existed**: it has a role switcher in the top bar to explore the Candidate, Recruiter and Admin views, with mock data held in memory that resets on reload. The code in this repository no longer works like that — see the note below.
 >
-> **Note:** the live site is a **frozen, mock-only snapshot** from before the backend's login was built — its demo buttons and role switcher work there. The code on `main` has moved on: login is real (server sessions, no demo buttons), so it needs the API server and the dev database to run. The live site catches up when the API is deployed ([plan](docs/phases.md), B19).
+> **Note:** the live site is a **frozen, mock-only snapshot** from before the backend's login was built — its demo buttons and role switcher work there. The code on `main` has moved on: every screen reads from and saves to the API server, login is real (server sessions, no demo buttons, no role switcher, no mock code in the app), so it needs the API server and a database to run. The live site catches up when the API is deployed ([plan](docs/phases.md), B19).
 
 ## 📍 Project status
 
@@ -47,12 +47,12 @@ HireLens replaces that with one visual pipeline. Candidates browse and apply, re
 | :--- | :--- |
 | Frontend (`client/`) | ✅ Built for all four roles on a **multi-company** platform (candidate · recruiter · company admin · HireLens super-admin). Every screen gets its data from the API server — no mock code is left in the app (B16) |
 | Signup & approvals | ✅ Company, recruiter and candidate signups with 6-digit email codes (real emails since B7 — Gmail SMTP), company approval by HireLens, recruiter approval by their company's admin, audit log — [spec](docs/signup-and-approval-flow.md) |
-| Backend (`server/`) | 🚧 Built through phase B15b — every domain runs on the server: auth and sessions, file uploads to Backblaze B2, the three signups with real email, approvals, team management, jobs and pipelines, applications and evaluations, analytics, AI resume scoring, search, exam results with real PDF text / OCR, event emails with retry, the weekly health check. 29 tables on Neon PostgreSQL with Prisma 7 (pgvector for search). Still to come (B17–B20): password reset, hardening, deployment ([plan](docs/phases.md)) |
+| Backend (`server/`) | 🚧 Built through phase B18 — every domain runs on the server: auth and sessions, file uploads to Backblaze B2, the three signups with real email, approvals, team management, jobs and pipelines, applications and evaluations, analytics, AI resume scoring, search, exam results with real PDF text / OCR, event emails with retry, the weekly health check. 29 tables on Neon PostgreSQL with Prisma 7 (pgvector for search). Password reset and the Account page (B17) and hardening (B18: the robot check on every public form, limits counted before they are allowed, 30 s database statement timeout) are built. Still to come (B19–B20): deployment and the final docs ([plan](docs/phases.md)) |
 | Shared rules (`shared/`) | ✅ Types, Zod schemas, pipeline / matching / exam / scoring rules and the seed data, imported by both client and server |
 | AI resume scoring | ✅ Real since B13 (2026-10-04): Google Gemini (`gemini-3.5-flash-lite`) with Groq as backup, a daily budget and a super-admin usage page |
 | Search | ✅ Ctrl+K command palette (B13a) and search by meaning — exact words in a resume, then meaning — on the Kanban board, Find candidates, the job board, the candidate dashboard and a job's page (B13b) — 2026-10-04 |
 | Exam result import | ✅ Excel/CSV parsed in the browser (SheetJS). ✅ A PDF is really read on the server since B14 — its own text, or OCR for a scan |
-| Deployment | ✅ Frontend live on Vercel |
+| Deployment | 🚧 The frontend snapshot from before the backend is live on Vercel; the API, the clean production database and the daily sweep's schedule arrive in B19 |
 
 The frontend talks to the data layer only through an adapter boundary (`client/src/lib/api/*`), so the Express backend slots in domain by domain without rewriting pages or hooks.
 
@@ -238,17 +238,17 @@ Pages call hooks, hooks call the adapters, and the pure hiring rules in `shared/
 
 | Area | Technology | State |
 | :--- | :--- | :--- |
-| Server | Express 5 + TypeScript. bun locally, Node on Vercel Functions (Singapore) | ✅ Built through phase B15b; B16–B20 to go ([docs/phases.md](docs/phases.md)) |
+| Server | Express 5 + TypeScript. bun locally, Node on Vercel Functions (Singapore) | ✅ Built through phase B18; B19 (deployment) and B20 (final docs) to go ([docs/phases.md](docs/phases.md)) |
 | Database | PostgreSQL 18 on Neon (Singapore) with Prisma 7 + `@prisma/adapter-pg`: 29 tables, real enums, partial unique indexes, 71 CHECK constraints, pgvector | ✅ Built, seeded, tested |
 | Shared code | `shared/`: types, Zod schemas and rules used by client and server | ✅ Built |
 | Auth | JWT in an httpOnly cookie (1 day) + bcrypt, rate limits and lockout in Postgres, Cloudflare Turnstile | ✅ Built (B5; Turnstile on signups since B7; on login after 3 wrong tries, the gate and forgot password, with raised per-network limits and a real Remember Me, since B18) |
-| Hardening | Helmet (in place), same-origin cookies, body limits | 🚧 Partly |
+| Hardening | Helmet, same-origin cookies, body limits, every limit counted before it is allowed, the robot check on every public form, a 30 s statement timeout, the 110-line security checklist | ✅ Built (B18; the live-site checks and a content security policy are B19 — [docs/security-checklist.md](docs/security-checklist.md)) |
 | Files | Backblaze B2 (S3-compatible) with presigned uploads; server-side PDF / image checks, compression, preview + download | ✅ Built (B6) |
 | Email | Gmail SMTP now, Resend once a domain is verified | ✅ Built (B7) |
 | AI scoring | Google Gemini (`gemini-3.5-flash-lite`), Groq as backup, server-side only | ✅ Built (B13) |
 | Search | Gemini embeddings (`gemini-embedding-2`, its own daily budget) stored in Postgres with pgvector; exact words first, then meaning | ✅ Built (B13b) |
-| Tests | `bun test` + Supertest against the Neon `test` branch | ✅ 604 tests in 30 files |
-| Hosting | Vercel for frontend and backend, Neon, Backblaze B2 | ✅ Frontend live |
+| Tests | `bun test` + Supertest against the Neon `test` branch | ✅ 804 tests in 38 files (one full run 2026-10-11: all pass) · client: 473 tests in 40 files |
+| Hosting | Vercel for frontend and backend, Neon, Backblaze B2 | 🚧 Frontend snapshot live; the API deploys in B19 |
 
 <img src="docs/assets/divider.svg" alt="" width="100%" />
 
@@ -275,7 +275,7 @@ bun install            # also generates the Prisma client
 bun run db:deploy      # apply the migrations
 bun run db:seed        # base + demo data (dev only)
 bun run dev            # http://localhost:5000/api/health
-bun test               # 604 tests — they wipe and re-seed the Neon TEST branch (TEST_DATABASE_URL), never dev
+bun test               # 804 tests, ~45 min from Singapore — they wipe and re-seed the Neon TEST branch (TEST_DATABASE_URL), never dev
 ```
 
 ### Client scripts (run inside `client/`)
