@@ -37,9 +37,7 @@ Small teams track hiring in spreadsheets and email threads. Sheets drift out of 
 
 HireLens replaces that with one visual pipeline. Candidates browse and apply, recruiters move people through **their own per-job stages** on a drag-and-drop Kanban board, and each company's admin oversees that company's jobs and finalizes every close.
 
-> Want to look around? The **[live demo](https://hire-lens-wheat.vercel.app)** is a **frozen snapshot of the frontend from before the backend existed**: it has a role switcher in the top bar to explore the Candidate, Recruiter and Admin views, with mock data held in memory that resets on reload. The code in this repository no longer works like that — see the note below.
->
-> **Note:** the live site is a **frozen, mock-only snapshot** from before the backend's login was built — its demo buttons and role switcher work there. The code on `main` has moved on: every screen reads from and saves to the API server, login is real (server sessions, no demo buttons, no role switcher, no mock code in the app), so it needs the API server and a database to run. The live site catches up when the API is deployed ([plan](docs/phases.md), B19).
+> **Live:** **[hire-lens-wheat.vercel.app](https://hire-lens-wheat.vercel.app)** runs the real app since 2026-10-17 (B19): the React client and the Express API on Vercel, a clean production database on Neon, files on Backblaze B2, real emails. It starts empty — register a company, a recruiter or a candidate to try it. (Until B19 the address showed a frozen, mock-only snapshot of the frontend.)
 
 ## 📍 Project status
 
@@ -47,12 +45,12 @@ HireLens replaces that with one visual pipeline. Candidates browse and apply, re
 | :--- | :--- |
 | Frontend (`client/`) | ✅ Built for all four roles on a **multi-company** platform (candidate · recruiter · company admin · HireLens super-admin). Every screen gets its data from the API server — no mock code is left in the app (B16) |
 | Signup & approvals | ✅ Company, recruiter and candidate signups with 6-digit email codes (real emails since B7 — Gmail SMTP), company approval by HireLens, recruiter approval by their company's admin, audit log — [spec](docs/signup-and-approval-flow.md) |
-| Backend (`server/`) | 🚧 Built through phase B18 — every domain runs on the server: auth and sessions, file uploads to Backblaze B2, the three signups with real email, approvals, team management, jobs and pipelines, applications and evaluations, analytics, AI resume scoring, search, exam results with real PDF text / OCR, event emails with retry, the weekly health check. 29 tables on Neon PostgreSQL with Prisma 7 (pgvector for search). Password reset and the Account page (B17) and hardening (B18: the robot check on every public form, limits counted before they are allowed, 30 s database statement timeout) are built. Still to come (B19–B20): deployment and the final docs ([plan](docs/phases.md)) |
+| Backend (`server/`) | 🚧 Built through phase B18 — every domain runs on the server: auth and sessions, file uploads to Backblaze B2, the three signups with real email, approvals, team management, jobs and pipelines, applications and evaluations, analytics, AI resume scoring, search, exam results with real PDF text / OCR, event emails with retry, the weekly health check. 29 tables on Neon PostgreSQL with Prisma 7 (pgvector for search). Password reset and the Account page (B17) and hardening (B18: the robot check on every public form, limits counted before they are allowed, 30 s database statement timeout) are built. Deployed in B19; still to come: B20, the final docs ([plan](docs/phases.md)) |
 | Shared rules (`shared/`) | ✅ Types, Zod schemas, pipeline / matching / exam / scoring rules and the seed data, imported by both client and server |
 | AI resume scoring | ✅ Real since B13 (2026-10-04): Google Gemini (`gemini-3.5-flash-lite`) with Groq as backup, a daily budget and a super-admin usage page |
 | Search | ✅ Ctrl+K command palette (B13a) and search by meaning — exact words in a resume, then meaning — on the Kanban board, Find candidates, the job board, the candidate dashboard and a job's page (B13b) — 2026-10-04 |
 | Exam result import | ✅ Excel/CSV parsed in the browser (SheetJS). ✅ A PDF is really read on the server since B14 — its own text, or OCR for a scan |
-| Deployment | 🚧 The frontend snapshot from before the backend is live on Vercel; the API, the clean production database and the daily sweep's schedule arrive in B19 |
+| Deployment | ✅ Live since 2026-10-17 (B19): one Vercel project — the client as static files and the whole API bundled into one Node 22 function (`scripts/vercel-build.mjs`), a clean production database (base seed only), the daily sweep cron, Sentry error reports, CI on every pull request |
 
 The frontend talks to the data layer only through an adapter boundary (`client/src/lib/api/*`), so the Express backend slots in domain by domain without rewriting pages or hooks.
 
@@ -226,7 +224,7 @@ Pages call hooks, hooks call the adapters, and the pure hiring rules in `shared/
 | Server state | TanStack Query 5 |
 | Client state | Zustand 5 |
 | Forms | React Hook Form + Zod 4 |
-| Routing | React Router 7 (HashRouter) |
+| Routing | React Router 7 (BrowserRouter — normal URLs since B19; old `/#/` links are rewritten on load) |
 | Drag and drop | @dnd-kit |
 | Charts | Recharts 3 |
 | Icons | Lucide React |

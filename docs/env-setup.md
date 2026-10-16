@@ -105,7 +105,14 @@ The files already hold Cloudflare's **always-pass test keys**, so this step is o
 
 The variables are **already set** in Vercel → Project → Settings → Environment Variables (2026-09-29, see memory.md): Production uses the Neon **`production`** branch strings, its own `JWT_SECRET`, `STORAGE_PREFIX=prod`, `EMAIL_MODE=send`, `CLIENT_URL` and the real Turnstile keys; Preview uses the Neon `dev` strings, `STORAGE_PREFIX=dev`, `EMAIL_MODE=log` and the Turnstile test keys. **`NODE_ENV` is deliberately NOT set in Vercel** (it would skip devDependencies and break the Vite build).
 
-Still to do at deployment (phases.md B19): add `SUPERADMIN_EMAIL`, `SUPERADMIN_NAME`, `SUPERADMIN_PASSPHRASE_HASH`, `CRON_SECRET`, `KEYS_SECRET`, `GEMINI_API_KEYS`; add the daily cron for `/api/internal/sweep` to the deployed `vercel.json`; **never** add `DEMO_PASSWORD`; change the project's Root Directory so `server/api/` is included; run `bun run db:deploy` and then `bun run db:seed:base` **with `NODE_ENV=production`** against the production branch (that run writes the production marker — §8); add the B2 CORS rule for the Vercel domain.
+**Done at deployment (B19, 2026-10-16/17):**
+- Root Directory = the repository root, framework "Other". The root `vercel.json` runs `scripts/vercel-build.mjs`, which writes `.vercel/output` (client static files, the API bundled into one Node 22 function in `sin1`, the safe headers and the report-only CSP, the daily cron `0 20 * * *` = 01:30 India for `/api/internal/sweep`).
+- Production also has `SUPERADMIN_EMAIL`, `SUPERADMIN_NAME`, `SUPERADMIN_PASSPHRASE_HASH` (temporary phrase — rotate it, b19-human-checklist §I), `CRON_SECRET`, `KEYS_SECRET`, `GEMINI_API_KEYS`, `SUPPORT_EMAIL`, `VITE_SUPPORT_EMAIL`, `EMAIL_ASSETS_URL=https://hire-lens-wheat.vercel.app/email` (the build copies the email pictures to `/email`), `SENTRY_DSN` and `VITE_SENTRY_DSN` (also on Preview). `DEMO_PASSWORD` is never set.
+- Production `VERCEL_ENV` makes the server treat itself as production (`config.ts`) — `NODE_ENV` stays unset.
+- The production database was migrated (`db:deploy`, 13 migrations) and seeded with `NODE_ENV=production bun run db:seed:base` after a rehearsal on a throw-away branch; it carries the production marker (§8).
+- B2 CORS allows `https://hire-lens-wheat.vercel.app` and localhost — not the random Preview addresses, so uploads are tested on the live site.
+- Previews are behind Vercel's login (Deployment Protection). A tool that must check one needs a "Protection Bypass for Automation" key (Project → Settings → Deployment Protection); revoke it afterwards.
+- From the repository root, the Vercel CLI needs `--project hire-lens` (the folder is not linked). In Git Bash, prefix `vercel api /v…` calls with `MSYS_NO_PATHCONV=1`.
 
 ---
 
@@ -266,7 +273,7 @@ with the new `fid` target ✅ — **no billing needed**. All values are in `clie
 | server | `RESEND_API_KEY` | Resend §3 | **yes** |
 | server | `EMAIL_FROM`, `EMAIL_MODE`, `EMAIL_PROVIDER` | B7: `EMAIL_MODE=send` really delivers (to any address — demo accounts included), `log` only records in `EmailLog` and prints codes in the server terminal; tests always use `log`. `EMAIL_PROVIDER=gmail` needs `SMTP_USER` + `SMTP_PASS`, `resend` needs `RESEND_API_KEY` — the server refuses to start in send mode without them | no |
 | server | `SMTP_BACKUPS` | B15: more Gmail senders, `address:app-password` separated by commas (each account needs 2-Step Verification and its own app password, as §3b). Tried after `SMTP_USER` when a send fails or its share of the day is used | yes |
-| server | `EMAIL_ASSETS_URL` | B15: an `https://` folder that publicly serves the 15 files of `server/src/lib/email/heroes/`. Empty (today) = the pictures travel inside each email and Gmail lists them as attachments. Set it at B19 | no |
+| server | `EMAIL_ASSETS_URL` | B15: an `https://` folder that publicly serves the 15 files of `server/src/lib/email/heroes/`. Empty (today) = the pictures travel inside each email and Gmail lists them as attachments. Set on Vercel Production since B19: `https://hire-lens-wheat.vercel.app/email` | no |
 | server | `SUPPORT_EMAIL` | B15: the address in every email's footer (default `support@hirelens.app`) | no |
 | server | (links in emails) | B15: `CLIENT_URL` if set, else Vercel's own `VERCEL_PROJECT_PRODUCTION_URL` (the live site, never a one-off deployment address), else localhost. Nothing to add by hand | — |
 | server | `GEMINI_API_KEY` | Gemini §4 | **yes** |
@@ -280,6 +287,8 @@ with the new `fid` target ✅ — **no billing needed**. All values are in `clie
 | client | `VITE_API_BASE_URL` | preset `/api` | no (public) |
 | client | `VITE_TURNSTILE_SITE_KEY` | Turnstile §5 (test key preset) | no (public) |
 | client | `VITE_SUPPORT_EMAIL` | the contact shown on /terms and /privacy (placeholder `support@hirelens.app`) | no (public) |
+| server | `SENTRY_DSN` | B19: Sentry project → Settings → Client Keys (DSN). Unexpected server errors (500s, failed background tasks and sweep steps, crashes) are reported, scrubbed (`server/src/lib/monitoring.ts`). Empty = not reported | no (an address, not a secret) |
+| client | `VITE_SENTRY_DSN` | B19: the same DSN; only a production build reports (`client/src/lib/monitoring.ts`). Its host is added to the CSP `connect-src` at build time | no (public) |
 | server | `SUPERADMIN_PASSPHRASE_HASH` | from B5: the hidden gate's bcrypt hash, base64-encoded — printed by `bun run gate:hash` (§7). Empty = the gate never opens | **yes** |
 | server | `CRON_SECRET` | B7: protects `/api/internal/sweep` (the daily sweep: expiry of signups and requests; since B8 read notifications older than 90 days; since 2026-10-11 also idle rate-limit rows, codes and tickets, expired uploads and email-log rows older than 30 days — architecture.md §9.1d; **nothing calls it until B19 adds the daily cron**, and the function's time limit must be above the sweep's 4-minute budget). 64 random hex characters; empty = the route answers 404 to everyone. Vercel Cron sends it as `Authorization: Bearer …` | **yes** |
 | server | `SUPERADMIN_EMAIL`, `SUPERADMIN_NAME` | from B3: the seeded super-admin (your own inbox — receives "new company waiting" emails). Dev falls back to `rhea@hirelens.app` / Rhea Menon; the production seed refuses to run without them (§8) | no (but personal — keep out of git) |

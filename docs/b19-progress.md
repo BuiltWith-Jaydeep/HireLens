@@ -109,16 +109,21 @@
   - Local `node scripts/vercel-build.mjs` passes (API bundle 14.25 MB); the bundle run under Node with a dummy DSN: health 200, jobs 200, unknown 404.
 - The earlier full server run (task bfdo27alk) **hung for ~13 h** with no output (5 min CPU) and was killed. A new full run writes to scratchpad `server-suite.log`.
 
+**Commit, CI, Preview (2026-10-16 evening):**
+- Full server suite: 827/837 — 5 stale expectations fixed (D4 profile shape ×3 in `uploads.test.ts`, enums + CHECK 75 in `db.tables.platform.test.ts`, GE-004 key in `hardening.test.ts`), 5 load flakes (approvals ×3, PipelineTemplate P2028, signup.identity GA-006) — all green on re-run. Client 490/491 (JobForm flake, passes alone).
+- Commit `1b72662` on `b19-deploy`, pushed; draft PR **#24** (https://github.com/BuiltWith-Jaydeep/HireLens/pull/24). `docs/b19-human-checklist.md` is **gitignored** (holds the temporary passphrase). CI run 38944653343 **green** (CI runs only on PRs / main).
+- **Branch protection refused:** GitHub free plan + private repo → HTTP 403 ("Upgrade to GitHub Pro or make this repository public"). Not done; ask the owner later (public repo or Pro).
+- **Vercel Root Directory switched** (owner-approved): `rootDirectory: null`, `framework: null` via `MSYS_NO_PATHCONV=1 vercel api /v9/projects/hire-lens -X PATCH`. From now on a push to main builds from the root — nothing may go to main before PR #24 merges.
+- **Automation bypass key** created on the project (owner-approved) for checking the protected Previews; kept only in scratchpad `vercel-bypass.txt` (header `x-vercel-protection-bypass`). Revoke after go-live checks.
+- **Preview** `https://hire-lens-9r3copjan-cppraja5722-gmailcoms-projects.vercel.app` (redeploy of the branch, Ready in 56 s): health 200 (db up), robots/sitemap 200, `/about` + `/jobs` 200, `/api/nope` 404 JSON, `/assets/nope.js` 404, email picture 200 `image/gif`, safe headers + report-only CSP present, login (amit) 200 with cookie, `/#/about` → `/about` on a fresh load (title, canonical OK), sweep without the secret → 404. **B2 CORS** allows `https://hire-lens-wheat.vercel.app` and localhost (200) but not Preview origins (403) — upload test happens on the live site.
+- CSP report-only console: only Vercel's Preview toolbar (`vercel.live`) and **Zod v4's eval probe** (`humanizeError` chunk) — before enforcing, set `z.config({ jitless: true })` in the client.
+
 ## Where it stopped — the exact next action
 
-Read the full server suite result (scratchpad `server-suite.log`), fix real failures, then run the full client suite once. Then: commit to `b19-deploy` (owner approved the push; the commit is for their review on GitHub), push, watch CI, then **ask** and switch the Vercel Root Directory to the repo root (framework Other) for the Preview checks.
+**B19 is live (2026-10-17).** PR #24 merged (`3e6e91d`) → production Ready; live checks passed; Sentry test error received (tagged `production`); bypass key revoked. Follow-up branch `b19-finish`: Zod jitless (`client/src/zodSetup.ts` + a `zod` chunk in `vite.config.ts`) and the docs (README, FRONTEND-GUIDE, architecture, env-setup §6 + Sentry vars, phases.md "B19 — as built", memory.md) — PR to be merged by the owner (the merge to main is refused to Claude by the safety check).
 
-## Still to do (in order)
+## Still to do
 
-1. Full server suite → fixes; full client suite.
-2. Commit + push `b19-deploy`; CI green; branch protection on `main` via `gh` (approved after the first green CI).
-3. **Step 5 — Preview.** Ask, then Root Directory → repo root + framework Other. Check on the Preview: `/api/health`, a login, an upload (B2 CORS — the Preview origin may need adding), the sweep with the secret, `/robots.txt`, `/sitemap.xml`, reload `/about`, an old `/#/about` link, CSP report-only console lines, a test error reaching Sentry tagged `preview`. Fallback if the Build Output route misbehaves: a root `api/index.ts` stub.
-4. **Step 6 — production variables + database** (ask before each): `SUPERADMIN_EMAIL`, `SUPERADMIN_NAME`, `SUPERADMIN_PASSPHRASE_HASH`, `EMAIL_ASSETS_URL=https://hire-lens-wheat.vercel.app/email`, `SUPPORT_EMAIL`, `VITE_SUPPORT_EMAIL` (support@hirelens.app), optional `SMTP_BACKUPS`/`GROQ_*`; Neon snapshot → rehearsal branch (`db:deploy` + base seed, then delete) → `db:deploy` on production, `gate:hash` (temporary phrase in the human checklist), `NODE_ENV=production bun run db:seed:base`, count check.
-5. **Step 7 — merge → production deploy → live checks** (human checklist §E, §F; `ai:check`, `ai:eval` once).
-6. **Step 8 rest:** enforce the CSP once the Preview is quiet; docs: env-setup §6 (Sentry vars), README live URL, architecture routing row (BrowserRouter), FRONTEND-GUIDE, memory.md, phases.md (tick what's done; note the Neon protection refusal, the email-pictures copy, `nodejs22.x`, D4, the audit fixes, Sentry).
-7. Owner only: Search Console, uptime monitor, restore test, §G beta readiness, then §I (rotate the passphrase).
+- **Owner (hand checks, b19-human-checklist §E/§F):** gate → `/super`; cookie flags; a real resume upload on the live site; each email kind to Gmail/Outlook/Yahoo; phones; Turnstile on a phone; WhatsApp/Slack preview; Lighthouse mobile on `/` and `/jobs`; the 10-minute smoke list. Trigger the sweep once from Vercel → Settings → Cron Jobs → Run (or wait for 01:30 India) and check its log.
+- **Owner:** Search Console + sitemap; uptime monitor on `/api/health`; Neon restore test (6 h window) to a throw-away branch; §G beta readiness; **§I rotate the super-admin passphrase** before inviting anyone; decide on `support@hirelens.app` (no mailbox); GitHub branch protection (needs a public repo or Pro); delete the `b19-deploy` branch if wanted.
+- **Claude, after the owner's signed-in pass shows no CSP violations:** switch `Content-Security-Policy-Report-Only` to `Content-Security-Policy` in `scripts/vercel-build.mjs` (keep the B2, Turnstile, Sentry and Google Fonts sources).

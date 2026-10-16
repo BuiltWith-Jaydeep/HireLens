@@ -21,7 +21,7 @@
 | Forms | **React Hook Form + Zod** | Perf + one schema validates form AND (later) backend |
 | Drag & drop | **@dnd-kit/core** | Kanban board; actively maintained (NOT react-beautiful-dnd, deprecated) |
 | Charts | **Recharts** | Analytics; no D3 knowledge needed |
-| Routing | **React Router** (HashRouter) | Standard, Vite-compatible; role-based protected routes |
+| Routing | **React Router** (BrowserRouter since B19; HashRouter before) | Normal URLs for search engines and email links; old `/#/x` links are turned into `/x` in `main.tsx`; Vercel serves `index.html` for every page path |
 | Spreadsheets | **SheetJS (`xlsx`)** — from the official CDN tarball, lazy-loaded | Reads exam exports (.xlsx, .xls, .csv) in the browser; only downloaded when a recruiter imports results |
 | Tests | **Vitest + React Testing Library** (jsdom) | Module-by-module unit/integration tests + one whole-system test |
 | Package manager | **bun** | Installs and scripts — no npm, no `package-lock.json` |
@@ -223,7 +223,7 @@ PROJECT/
 │   │   │                           one file per domain (auth, uploads, signup, platform, templates, audit, notifications, team, jobs,
 │   │   │                           applications, analytics, exams, search), session.ts, respond.ts, api.ts + the rule tests (*.test.ts) — §3.1
 │   │   ├── App.tsx
-│   │   └── main.tsx                (HashRouter)
+│   │   └── main.tsx                (BrowserRouter, the /#/ shim, Sentry start — zodSetup.ts first)
 │   ├── vite.config.ts, vitest.config.ts
 │   ├── scripts/checkBundle.mjs     ← the end of `bun run build`: fails when demo or test code is in dist/ (B16)
 │   └── package.json                (bun: dev / build / lint / test / typecheck)

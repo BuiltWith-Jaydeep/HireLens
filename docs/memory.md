@@ -82,6 +82,13 @@ The UML set in `Resources/UML` (use case, activity, sequence and class diagrams,
 
 ## Log (newest first)
 
+## 2026-10-17 — B19 deployed: the real app is live
+- **Phase:** B19 (steps 1–8; owner-only items remain)
+- **Done:** packaging (`scripts/vercel-build.mjs` → Build Output API), BrowserRouter + SEO, the production audit fixes, D4 profile fields + photo, Sentry (client + server, scrubbed), CI; production database migrated + base-seeded; PR #24 merged → https://hire-lens-wheat.vercel.app serves the real app. Details: phases.md "B19 — as built", b19-progress.md.
+- **Decisions made:** one Vercel project from the repo root; `VERCEL_ENV` = production; official Sentry SDKs; Sentry DSN on Production + Preview; the human checklist with the temporary passphrase is gitignored.
+- **Next:** owner's hand checks (b19-human-checklist §E/§F), Search Console, uptime monitor, restore test, then rotate the super-admin passphrase (§I) before inviting testers; enforce the CSP after a quiet signed-in pass.
+- **Gotchas / notes:** (1) Google sign-in is refused inside a tool-driven Chrome — dashboard steps on Google-login sites are done by the owner. (2) Previews are behind Vercel login; checks need a temporary automation bypass key (revoked after use). (3) B2 CORS doesn't allow Preview origins. (4) Git Bash rewrites `/v9/...` arguments — use `MSYS_NO_PATHCONV=1` with `vercel api`. (5) A full server `bun test` once hung 13 h silently — log to a file and watch it. (6) Zod 4's eval probe runs at schema creation: the jitless setup must be in the same chunk as Zod.
+
 ## 2026-10-11 — UI polish pass: own dropdown/tooltip/scrollbar, numeric fields, KPI links, 5 s Undo, account menu, audit export
 - **Phase:** after B18 and the audit fixes (phases.md B18 "UI polish pass"). Branch `jaydeep`, level with `main` e128ae9 at the start.
 - **Done:** `<Select>` for all 26 dropdowns, one glass tooltip for every `title=`, `noValidate` on every form, one custom scrollbar; number fields refuse letters / minus / `e`; every KPI tile is a link with its filter in the URL (or scrolls to its section); `useUndoable` (5 s, saved after the window) for switches, list edits and disable/enable; the bell rings on a rising unread count; one account menu for all roles + read-only `/super/profile`; audit filters and `GET /api/super/audit/export` with an Excel file.
