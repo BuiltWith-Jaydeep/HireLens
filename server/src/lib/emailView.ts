@@ -36,7 +36,7 @@ const sign = (body: string) => createHmac("sha256", config.jwtSecret).update(`em
 /** The address of the web copy, for the email's footer. */
 export function webViewUrl(view: EmailView, now = Date.now()): string {
   const body = Buffer.from(JSON.stringify({ v: view, exp: now + EMAIL_VIEW_HOURS * 3_600_000 })).toString("base64url");
-  return `${config.email.linkBase}/#/email/${body}.${sign(body)}`;
+  return `${config.email.linkBase}/email/${body}.${sign(body)}`;
 }
 
 const gone = () => new HttpError(404, "This link has expired.", "Open HireLens to see the latest numbers.");

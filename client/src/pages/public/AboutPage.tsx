@@ -1,8 +1,8 @@
 // /about — what HireLens is and the rules it keeps (🌐 public).
 
-import { useEffect } from "react";
 import { SectionLink, SiteLink } from "../../components/site/SiteLink";
 
+import { usePageMeta } from "../../hooks/usePageMeta";
 const RULES = [
   ["Jobs never close by themselves", "Closing is a human decision. The recruiter requests it and the company's admin finalises it."],
   ["Candidates never see scores", "Scorecards, private notes and the AI match score are removed from everything a candidate can open."],
@@ -12,9 +12,7 @@ const RULES = [
 ];
 
 export default function AboutPage() {
-  useEffect(() => {
-    document.title = "About — HireLens";
-  }, []);
+  usePageMeta("About — HireLens", "What HireLens is and who it is for: candidates, recruiters and company admins, each with their own part of one hiring pipeline.");
 
   return (
     <>

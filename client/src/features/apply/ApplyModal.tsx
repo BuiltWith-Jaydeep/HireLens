@@ -26,11 +26,11 @@ import { formatFileSize } from "../../lib/utils/format";
 import { RESUME_ACCEPT, validateResume } from "../../lib/api";
 import { useFileUpload } from "../upload/useFileUpload";
 import { COVER_NOTE_MAX } from "@shared/validation/formSchemas";
-import type { Job } from "@shared/types";
+import type { PublicJob } from "@shared/types";
 import { cn } from "../../lib/utils";
 
 interface ApplyModalProps {
-  job: Job;
+  job: PublicJob;
   open: boolean;
   onClose: () => void;
 }

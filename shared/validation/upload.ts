@@ -8,11 +8,13 @@
 
 import { z } from "zod";
 
-export type UploadKind = "resume" | "logo" | "exam";
+export type UploadKind = "resume" | "logo" | "exam" | "photo";
 
 export const MAX_RESUME_BYTES = 5 * 1024 * 1024;
 export const MAX_RESUME_PAGES = 5;
 export const MAX_LOGO_BYTES = 1024 * 1024;
+/** A candidate's profile photo (B19, D4): the logo's formats and size. */
+export const MAX_PHOTO_BYTES = MAX_LOGO_BYTES;
 /** An exam results file (Excel, CSV or PDF) a recruiter imports (B14). */
 export const MAX_EXAM_BYTES = 10 * 1024 * 1024;
 /** A display name longer than this is cut, not refused. */
@@ -71,6 +73,15 @@ export function logoProblem(file: FileMeta): string | null {
   return null;
 }
 
+/** Why this file can't be uploaded as a profile photo, or null when it can. */
+export function photoProblem(file: FileMeta): string | null {
+  const typeOk = (LOGO_TYPES as readonly string[]).includes(file.type) || LOGO_EXT.includes(extOf(file.name));
+  if (!typeOk) return "Use a PNG, JPG or WebP image.";
+  if (file.size > MAX_PHOTO_BYTES) return "Keep the photo under 1 MB.";
+  if (file.size <= 0) return "That file appears to be empty. Please choose another image.";
+  return null;
+}
+
 /** Why this file can't be imported as exam results, or null when it can.
  *  Checked before anything is read, so the recruiter learns immediately. */
 export function examFileProblem(file: Pick<FileMeta, "name" | "size">): string | null {
@@ -83,7 +94,13 @@ export function examFileProblem(file: Pick<FileMeta, "name" | "size">): string |
 }
 
 export const uploadProblem = (kind: UploadKind, file: FileMeta) =>
-  kind === "resume" ? resumeProblem(file) : kind === "logo" ? logoProblem(file) : examFileProblem(file);
+  kind === "resume"
+    ? resumeProblem(file)
+    : kind === "logo"
+      ? logoProblem(file)
+      : kind === "photo"
+        ? photoProblem(file)
+        : examFileProblem(file);
 
 /** The type to declare for an upload: what the browser reported, else the extension's. */
 export function declaredType(kind: UploadKind, file: Pick<FileMeta, "name" | "type">): string {
@@ -107,7 +124,7 @@ export function displayFileName(name: string): string {
 /** POST /api/uploads/presign */
 export const presignSchema = z
   .object({
-    kind: z.enum(["resume", "logo", "exam"], { error: "Choose what you are uploading." }),
+    kind: z.enum(["resume", "logo", "exam", "photo"], { error: "Choose what you are uploading." }),
     fileName: z.string({ error: "The file needs a name." }).max(1000, "That file name is too long."),
     contentType: z.string({ error: "The file's type is missing." }).max(100),
     size: z.number({ error: "The file's size is missing." }).int("The file's size isn't valid."),

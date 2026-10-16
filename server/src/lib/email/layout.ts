@@ -77,6 +77,7 @@ export const LOOKS: Record<EmailKind, Look> = {
   "account-disabled": { eyebrow: "Account notice", headline: "Your account was disabled", hero: "alert", heroAlt: "A bell", why: TEAM_WHY },
   "password-reset": { eyebrow: "Password reset", headline: "Your password was reset", hero: "verify", heroAlt: "A shield with a tick", why: TEAM_WHY },
   "company-disabled": { eyebrow: "Account notice", headline: "A change to your company's account", hero: "alert", heroAlt: "A bell", why: "You got this because you are your company's admin on HireLens." },
+  "company-enabled": { eyebrow: "Account notice", headline: "Your company is active again", hero: "approved", heroAlt: "A tick in a circle", why: "You got this because you are your company's admin on HireLens." },
   "company-change-decided": { eyebrow: "Company details", headline: "Your change request was decided", hero: "alert", heroAlt: "A bell", why: "You got this because you asked to change your company's details." },
   "application-received": { eyebrow: "Application received", headline: "Your application is in", hero: "stage-start", heroAlt: "A hiring pipeline with its first step lit", why: "You got this because you applied to a job on HireLens." },
   "application-selected": { eyebrow: "Good news", headline: "You've been selected", hero: "celebrate", heroAlt: "A star with confetti", why: "You got this because you applied to a job on HireLens." },
@@ -130,10 +131,10 @@ export function oneLine(value: string): string {
   return value.replace(/[\u0000-\u001f\u007f]+/g, " ").trim();
 }
 
-/** A link into the app (hash router). Only paths — never an outside address. */
+/** A link into the app. Only paths — never an outside address. */
 export function appLink(path: string): string {
   const safe = path.startsWith("/") && !path.startsWith("//") ? path : "/";
-  return `${config.email.linkBase}/#${safe}`;
+  return `${config.email.linkBase}${safe}`;
 }
 
 function mix(hex: string, withHex: string, amount: number): string {

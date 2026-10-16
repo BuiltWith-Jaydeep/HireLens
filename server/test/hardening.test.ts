@@ -259,9 +259,8 @@ describe("per-address limits", () => {
   }, T);
 
   test("signing out is never refused", async () => {
-    await prisma.rateLimit.create({
-      data: { key: limitKey.publicWrite("::ffff:127.0.0.1"), count: 0, windowStart: new Date(), lockedUntil: new Date(Date.now() + 60_000) },
-    });
+    // One row: "::ffff:127.0.0.1" and "127.0.0.1" are the same network key (GE-004).
+    expect(limitKey.publicWrite("::ffff:127.0.0.1")).toBe(limitKey.publicWrite("127.0.0.1"));
     await prisma.rateLimit.create({
       data: { key: limitKey.publicWrite("127.0.0.1"), count: 0, windowStart: new Date(), lockedUntil: new Date(Date.now() + 60_000) },
     });

@@ -1,13 +1,13 @@
 // Job card used on the public listings grid and the candidate's browse view.
 
 import { Link } from "react-router-dom";
-import type { Job } from "@shared/types";
+import type { PublicJob } from "@shared/types";
 import { JOB_TYPE_LABEL } from "@shared/types";
 import { formatSalaryRange, timeAgo } from "../../lib/utils/format";
 import { Badge } from "../ui";
 import { BuildingIcon, MapPinIcon } from "../ui/icons";
 
-export function JobCard({ job }: { job: Job }) {
+export function JobCard({ job }: { job: PublicJob }) {
   return (
     <Link
       to={`/jobs/${job.id}`}

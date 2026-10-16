@@ -39,6 +39,7 @@ import { audit } from "../lib/audit.js";
 import { prisma } from "../lib/db.js";
 import { EMAIL_RETRY_HOURS, retryEmails, sendEmail } from "../lib/email.js";
 import { Prisma } from "../generated/prisma/client.js";
+import { reportError } from "../lib/monitoring.js";
 import { getSettings } from "../lib/settings.js";
 import { storage } from "../lib/storage.js";
 import { sweepExamFiles } from "./exams.js";
@@ -295,6 +296,7 @@ export async function sweepExpired(options: { uploads?: boolean; budgetMs?: numb
     } catch (err) {
       failed.push(name);
       console.error(`[sweep] the "${name}" step failed: ${err instanceof Error ? err.name : "unknown error"}`);
+      reportError(err, { sweep: name });
       return fallback;
     }
   }
@@ -322,6 +324,7 @@ export async function sweepExpired(options: { uploads?: boolean; budgetMs?: numb
     } catch (err) {
       failed.push("requests");
       console.error(`[sweep] the "requests" step failed: ${err instanceof Error ? err.name : "unknown error"}`);
+      reportError(err, { sweep: "requests" });
     }
   } else {
     core = await expire();

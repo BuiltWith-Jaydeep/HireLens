@@ -49,9 +49,13 @@ export function fakePresign(
   ownerId: string | null,
   body: { kind?: string; fileName?: string; contentType?: string; size?: number }
 ): PresignResult {
-  const kind: UploadKind = body.kind === "logo" ? "logo" : body.kind === "exam" ? "exam" : "resume";
+  const kind: UploadKind =
+    body.kind === "logo" ? "logo" : body.kind === "exam" ? "exam" : body.kind === "photo" ? "photo" : "resume";
   if (kind === "exam" && db.users.find((u) => u.id === ownerId)?.role !== "recruiter") {
     throw new ApiError("Only a recruiter can upload exam results.", 403, "Sign in as the job's owner.");
+  }
+  if (kind === "photo" && ownerId && db.users.find((u) => u.id === ownerId)?.role !== "candidate") {
+    throw new ApiError("Only a candidate can upload a profile photo.", 403, "Sign in with your candidate account.");
   }
   const problem = uploadProblem(kind, { name: body.fileName ?? "", type: body.contentType ?? "", size: Number(body.size) });
   if (problem) throw new ApiError(problem, 400);
@@ -165,6 +169,26 @@ function scored(resume: ResumeFile): ResumeFile {
   const s = scoreResumeGeneral(resume, true);
   // The real server also reads a headline and skills from the file (B13d); the fake finds none.
   return { ...resume, generalScore: s.score, generalFeedback: s.feedback, scoredAt: new Date().toISOString(), found: { headline: null, skills: [] } };
+}
+
+/** PUT /api/me/photo { key } (key null = DELETE /api/me/photo) — B19, D4. */
+export function fakeSetPhoto(userId: string, key: string | null): CandidateProfile {
+  let photoKey: string | null = null;
+  if (key) {
+    const upload = findUpload(key, userId);
+    if (upload.ownerId !== userId || upload.kind !== "photo" || !upload.confirmed || upload.claimed) {
+      throw new ApiError("We couldn't find that upload.", 404, "Choose the file again.");
+    }
+    upload.claimed = true;
+    photoKey = `photos/${userId}/${key.slice(4, 28)}.webp`;
+  }
+  let profile = db.profiles.find((p) => p.userId === userId);
+  if (!profile) {
+    profile = { ...emptyProfile(userId) };
+    db.profiles.push(profile);
+  }
+  profile.photoKey = photoKey;
+  return structuredClone(profile);
 }
 
 /** PUT /api/me/resume { key } */

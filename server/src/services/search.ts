@@ -50,7 +50,7 @@ import { spend, type LimitRule } from "../lib/rateLimit.js";
 import type { Actor } from "../middleware/requireAuth.js";
 import { readableBoard } from "./applications.js";
 import { embedResumeLater, queryVector } from "./embeddings.js";
-import { jobInclude, stageIdOf, toApiJob, toPipeline } from "./hiring.js";
+import { jobInclude, stageIdOf, toPipeline, toPublicJob, type PublicJob } from "./hiring.js";
 import { getJob, listPublicJobs, type JobPage } from "./jobs.js";
 import { companyIdOf } from "./views.js";
 
@@ -364,8 +364,8 @@ export async function listPublicJobsSmart(actor: Actor | null, query: JobListQue
   const from = Math.max(0, (query.page - 1) * JOBS_PAGE_SIZE - words.total);
   const ids = room > 0 ? close.slice(from, from + room).map((r) => r.id) : [];
   const found = ids.length ? await prisma.job.findMany({ where: { id: { in: ids } }, include: jobInclude }) : [];
-  const byId = new Map(found.map((j) => [j.id, toApiJob(j)]));
-  const added = ids.map((id) => byId.get(id)).filter((j): j is ApiJob => Boolean(j));
+  const byId = new Map(found.map((j) => [j.id, toPublicJob(j)]));
+  const added = ids.map((id) => byId.get(id)).filter((j): j is PublicJob => Boolean(j));
   return {
     ...words,
     items: [...words.items, ...added],
@@ -377,7 +377,7 @@ export async function listPublicJobsSmart(actor: Actor | null, query: JobListQue
 }
 
 /** Published jobs of active companies closest to the numbers of row (kind, refId). */
-async function jobsNear(kind: "job" | "resume", refId: string, take: number, except: Prisma.Sql): Promise<ApiJob[]> {
+async function jobsNear(kind: "job" | "resume", refId: string, take: number, except: Prisma.Sql): Promise<PublicJob[]> {
   const near = fit(Prisma.sql`e."embedding"`, Prisma.sql`src."embedding"`, SIMILAR_FLOOR);
   const rows = await prisma.$queryRaw<{ id: string }[]>`
     WITH ${centre("job")}
@@ -394,8 +394,8 @@ async function jobsNear(kind: "job" | "resume", refId: string, take: number, exc
     LIMIT ${take}`;
   if (rows.length === 0) return [];
   const found = await prisma.job.findMany({ where: { id: { in: rows.map((r) => r.id) } }, include: jobInclude });
-  const byId = new Map(found.map((j) => [j.id, toApiJob(j)]));
-  return rows.map((r) => byId.get(r.id)).filter((j): j is ApiJob => Boolean(j));
+  const byId = new Map(found.map((j) => [j.id, toPublicJob(j)]));
+  return rows.map((r) => byId.get(r.id)).filter((j): j is PublicJob => Boolean(j));
 }
 
 /**
@@ -424,7 +424,7 @@ export async function recommendedJobs(actor: Actor): Promise<RecommendedJobs> {
 
 /** GET /api/jobs/:id/similar — up to SIMILAR_JOBS open jobs close to this one.
  *  Public like the job's own page (and hidden the same way); no AI call. */
-export async function similarJobs(actor: Actor | null, jobId: string): Promise<ApiJob[]> {
+export async function similarJobs(actor: Actor | null, jobId: string): Promise<PublicJob[]> {
   await getJob(actor, jobId);
   return jobsNear("job", jobId, SIMILAR_JOBS, Prisma.sql`AND j."id" <> ${jobId}`);
 }

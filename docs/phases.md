@@ -2496,6 +2496,42 @@ An app-wide pass on how the controls look and behave. No new table, no migration
 **Done when:** the full scenario passes live. **Docs to update:** env-setup.md §6, README (live URL
 section), architecture.md (routing row: BrowserRouter), FRONTEND-GUIDE, memory.md.
 
+### B19 — owner decisions and the execution plan (2026-10-11; read this before the build list above)
+
+Companion files: [b19-readiness-report.md](b19-readiness-report.md) (what the checklist found), [b19-human-checklist.md](b19-human-checklist.md) (what only the owner can do). Where this block and the "Build" list above disagree, this block wins.
+
+**Decisions (owner, 2026-10-11)**
+
+| # | Question | Decision |
+|---|---|---|
+| 1 | One project or two | One Vercel project `hire-lens`. The real app **replaces** the frozen pre-B5 snapshot at `hire-lens-wheat.vercel.app`. |
+| 2 | Address | Free `*.vercel.app`; a bought domain is a later find-and-replace of the live origin. |
+| 3 | API packaging | **Bundle at build time** and emit the **Build Output API** (`.vercel/output`), proven on a Preview first. |
+| 4 | Email for the beta | Gmail SMTP pool; Resend later with a domain. The 15 email pictures are served from the site (`client/public/email/`, `EMAIL_ASSETS_URL`). |
+| 5 | Production detection (GA-007) | `config.ts` treats `VERCEL_ENV=production` as production; `NODE_ENV` stays unset on Vercel (it would skip devDependencies in the build). One test. Preview stays development-like (its logs print codes because `EMAIL_MODE=log`). |
+| 6 | Error monitoring | Sentry free tier, alerts to the owner's Gmail; client + server; resume text, emails, cookies, AI keys scrubbed before sending. |
+| 7 | Super-admin | Same inbox/name as the dev `.env`; **temporary** passphrase until the owner rotates it as the last step (human checklist §I). |
+| 8 | Safety net | A minimal GitHub Actions workflow (frozen installs, typecheck, lint, client tests, build + bundle check, API bundle compile) + branch protection on `main`. Server DB tests stay manual (they wipe the test branch). |
+
+**Verified facts (Vercel docs, 2026-10-11)** — Hobby cron: once a day, fires anywhere inside the hour; Fluid compute on Hobby: 300 s default and maximum, 4.5 MB body, 250 MB function; a function entry in `api/` at the project root is the zero-config rule — `server/api/` is not seen; `.vercel/output` written by the build is a supported way to publish (crons, headers, routes, functions). Neon: `production` branch exists, **0 tables**, not protected, window 6 h, region Singapore; local `.env` points only at dev and test. The API bundles (`bun build`, 854 modules, 8 MB, `@shared` resolved); `sharp` and the Prisma runtime must be copied beside it (trace with `@vercel/nft`).
+
+**Execution order** (A = Claude builds, H = owner does; each step ends in a stop for review — nothing committed without a say-so)
+
+| Step | Who | What |
+|---|---|---|
+| 0 | H | Human checklist §B: protect `production`, 3 secrets, Turnstile hostname, B2 CORS + `prod/tmp/` rule, Sentry project, log in for Claude |
+| 1 | A | Fix the 2 client lint errors (`ErrorBoundary.tsx`, `SignupKit.tsx`); `config.ts` production detection + test; decide GE-014 (the 500 log prints the error object — scrub for Vercel logs) |
+| 2 | A | Router switch: `BrowserRouter`, email links (`layout.ts appLink`, `emailView.ts`), `jobLink.ts`, `navigation.ts` comment, tests in `eventEmails.test.ts` / `signup.test.ts`; a small shim so old `/#/x` email links land on `/x` |
+| 3 | A | `robots.txt`, `sitemap.xml`, `usePageMeta`, Open Graph tags, one share image (owner approves), orphan-link check, image clean-up |
+| 4 | A | Packaging: root `vercel.json` + one build script that installs, builds the client, bundles the API, traces `sharp` / Prisma runtime, writes `.vercel/output` (routes: `/api/*` → function, files, then the SPA fallback; headers from `client/vercel.json`; `crons` entry for `/api/internal/sweep` daily; function `maxDuration` 300, region `sin1`). `client/vercel.json` is removed. Email pictures → `client/public/email/` |
+| 5 | A + H | **Preview deploy** (dev database, Deployment Protection on): `/api/health`, a login, an upload, the sweep with the secret, no CSP errors. Iterate here until it passes; fallback if the Build Output route misbehaves: a root `api/index.ts` stub + `functions.includeFiles` |
+| 6 | H | Production variables (human checklist §C) and database (§D: snapshot, rehearsal branch, `db:deploy`, `gate:hash`, `db:seed:base`) |
+| 7 | A + H | Merge to `main` → production deploy → human checklist §E and §F (live scenarios, `ai:check`, `ai:eval` once on production's keys) |
+| 8 | A | Sentry with scrubbing; strict CSP report-only first, then enforced; CI workflow; docs (env-setup §6, README live URL, architecture routing row, FRONTEND-GUIDE, memory.md) |
+| 9 | H | Search Console, uptime monitor, restore test, §G beta readiness, then §I (rotate the passphrase) |
+
+**Still open for the owner:** who approves companies in the beta; the exact number of Gmail senders / Gemini keys; whether to fix GE-014 and the `qs` advisory now; whether a real support mailbox exists for `support@hirelens.app`; the 1200×630 share image.
+
 ### Before B19 starts — risks and decisions (found 2026-10-10; "verify" = check Vercel / Neon's current docs)
 
 **Starting facts.** The Neon `production` branch is empty (no tables) and **not protected**; its restore window is
@@ -2544,6 +2580,154 @@ codes, approvals + flags, hidden gate and why the passphrase is only a server-si
 
 ---
 
+## After launch — Google extras (B21–B23), planned 2026-10-16
+
+**Where they came from:** the owner's Google API study (`Resources/Gemini APIs Idea.pdf`, 2026-10-08). The
+owner picked FCM (#241), Model Armor (#395), Places (#428), Geocoding (#266), Picker (#318), Drive (#301) and
+Sign in with Google, then decided (2026-10-16, multiple choice):
+
+| Topic | Decision |
+|---|---|
+| Money | **100% free only — no billing account, no card, no budget.** |
+| When | After B19 is live (and B20). Nothing of this inside B19. Setup (project, keys, tests) may be done earlier. |
+| Dropped | **Sign in with Google**, **Model Armor** (owner removed them) · **Places, Geocoding** (Google: without billing, Maps APIs allow 1 request a day) |
+| Instead of Places / Geocoding | Our own free Indian city list (B22) |
+| Google project | One new project `HireLens` under `cppraja5722@gmail.com` for Drive and Firebase — setup in [env-setup.md](env-setup.md) §9, §10 |
+| Order | B21 Drive → B22 city list → B23 push |
+
+Both features need the strict CSP (B19 step 8) widened and the Privacy page to name the Google service used.
+
+### Phase B21 — Google Drive: pick a file, save to Drive · S
+
+**Decisions:** candidates can pick their **resume** from Drive (signup, profile, apply); recruiters can pick
+the **exam results file** from Drive (exam import); the super-admin gets **"Save to Google Drive"** beside the
+audit log's Excel download. No new exports for recruiters/admins.
+
+**Facts (checked 2026-10-16):**
+- Scope `drive.file` only — non-sensitive; the app sees just the picked file and the files it creates
+  ([scopes](https://developers.google.com/workspace/drive/api/guides/api-specific-auth)). Verification optional
+  with non-sensitive scopes ([support 13463073](https://support.google.com/cloud/answer/13463073)); the
+  unverified-app screen and the 100-user cap apply only to sensitive/restricted scopes
+  ([7454865](https://support.google.com/cloud/answer/7454865), [15549945](https://support.google.com/cloud/answer/15549945)).
+  Without brand verification the consent screen shows the address, not "HireLens".
+- Standard Drive API use is free ([limits](https://developers.google.com/workspace/drive/api/guides/limits)).
+  Projects made after 2026-05-01 have the new quotas; charges for going *over* quota are planned "later in
+  2026" — our volume is tiny.
+- Flow ([web picker](https://developers.google.com/workspace/drive/picker/guides/web-picker)): load
+  `https://apis.google.com/js/api.js` + `https://accounts.google.com/gsi/client` on the first click →
+  `google.accounts.oauth2.initTokenClient` → `requestAccessToken()` from the click → `PickerBuilder` with
+  `setOAuthToken`, `setDeveloperKey`, `setAppId(<project NUMBER>)` (required for `drive.file`) → download with
+  `GET https://www.googleapis.com/drive/v3/files/{id}?alt=media` + Bearer token
+  ([downloads](https://developers.google.com/workspace/drive/api/guides/manage-downloads)); save with
+  `POST https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart` (≤ 5 MB; larger = resumable)
+  ([uploads](https://developers.google.com/workspace/drive/api/guides/manage-uploads)). CORS for our origin
+  was tested OK on both endpoints.
+- Google Docs-native files (`application/vnd.google-apps.*`) can't be downloaded as they are.
+
+**Build:**
+- `client/src/lib/google/drive.ts` — load the two scripts on demand, get a token, open the picker (filtered by
+  type), refuse a file over the limit **before** downloading (the picker returns the size), download → `File`.
+  `saveToDrive(blob, name, mime)`.
+- `features/upload/DrivePickButton.tsx` — "Pick from Google Drive" next to the existing picker; the `File` goes
+  into the **same** `useFileUpload` (same server checks: PDF, 5 MB, 5 pages, "not a resume"…). **No server
+  change, no table.** Used in `CandidateSignupForm`, `CandidateProfile`, `ApplyModal` (PDF only) and
+  `ExamImportModal` (.xlsx / .xls / .csv / .pdf).
+- `pages/shared/AuditLogPage.tsx` + `lib/export/auditXlsx.ts` — build the same workbook as bytes →
+  "Save to Google Drive" (super-admin only, as the export is).
+- Hidden when the three `VITE_GOOGLE_*` values are empty; a closed popup / blocked third-party cookies just
+  leave the normal upload — never a dead end.
+- CSP (`scripts/vercel-build.mjs`): `script-src https://apis.google.com https://accounts.google.com/gsi/client`;
+  `frame-src https://docs.google.com https://accounts.google.com/gsi/`; `connect-src https://www.googleapis.com
+  https://accounts.google.com/gsi/`; `style-src https://accounts.google.com/gsi/style`. Add what the report-only
+  log shows (`gstatic`, `content.googleapis.com`). Never send COOP `same-origin` (it breaks the token popup).
+- Privacy page: "If you choose Google Drive, Google shows you a picker; we receive only the file you pick."
+
+**Ask at build:** a Google Sheet picked for an exam — export it as .xlsx, or refuse with "download it as Excel
+first"?
+**Tests:** `drive.ts` with mocked `google`/`gapi`; one manual pass (Chrome, Chrome with third-party cookies
+blocked, Edge) on localhost and live.
+**Done when:** a resume and an exam file picked from Drive pass the same checks as a normal upload; the audit
+file appears in the super-admin's Drive; with empty variables nothing changes.
+
+### Phase B22 — Our own city list + "jobs near me" · M
+
+**Data (checked 2026-10-16):** GeoNames `cities1000` filtered to India — **7,131 places**, states from
+`admin1CodesASCII.txt` (36, current names: Telangana, Ladakh…), old names in the alternate names (Bangalore →
+Bengaluru, Gurgaon → Gurugram, Bombay → Mumbai). Licence **CC BY 4.0, commercial use allowed, credit
+required** ([readme](https://download.geonames.org/export/dump/readme.txt), [terms](https://www.geonames.org/export/)).
+Rejected: simplemaps free (354 cities), data.gov.in pincodes (post offices, licence unclear).
+
+**Build:**
+- `server/scripts/buildCities.ts` — downloads the two files, keeps `geonameId, name, state, lat, lng,
+  population, Latin alternate names`, writes a checked-in data file; a few tech-park localities added by hand
+  (Whitefield, Electronics City, Hinjawadi — from `IN.zip`).
+- Table `City` + base seed (every environment). `GET /api/lookups/cities?q=` — type-ahead, ranked by
+  population, old names match, same name in two states shows the state. Rate-limited like other lookups.
+- One `CityInput` type-ahead for: `JobForm` (job location), candidate signup + profile (location, preferred
+  location), company signup / recruiter signup / `CompanyProfile` (HQ city); the board's location filter.
+- "Jobs near me" on the board: from the candidate's city (or the browser's location — needs
+  `Permissions-Policy` `geolocation=(self)` in `scripts/vercel-build.mjs`, today `geolocation=()`) → distance in
+  SQL (no PostGIS), radius choices.
+- Credit line on About + Privacy: "Place data © GeoNames (geonames.org), CC BY 4.0".
+
+**Ask at build:** may a person still type a place that isn't in the list (villages)? Store a city id next to
+the text? What happens to existing free-text locations (match them once, or leave them)? Browser location or
+city only? Radius choices.
+**Done when:** every location box suggests places, typos no longer split the board filter, "near me" lists
+jobs by distance — all with no outside service.
+
+### Phase B23 — Push notifications (Firebase Cloud Messaging) · L
+
+**Decisions:** **all four roles**; **every notice that already goes to the bell** can also pop up on a device;
+off until the person presses "Turn on notifications" on that device. A **push-only service worker** (no
+caching, no fetch handler) is allowed — the one exception to B18's "no service worker".
+
+**Facts (checked 2026-10-16):**
+- FCM is no-cost on every plan; Spark needs no payment details
+  ([pricing plans](https://firebase.google.com/docs/projects/billing/firebase-pricing-plans),
+  [pricing](https://firebase.google.com/pricing)). Only Cloud Functions need the paid plan — we send from our
+  own server with HTTP v1 + a service account ([auth-server](https://firebase.google.com/docs/cloud-messaging/auth-server)).
+- **New API:** Firebase JS SDK ≥ 12.14 (13.0.0 on 2026-10-07): `register(messaging, { vapidKey,
+  serviceWorkerRegistration })` + `onRegistered(fid => …)`; `getToken()` / `deleteToken()` are obsolete, the
+  send API's `token` field is deprecated for `fid` ([client](https://firebase.google.com/docs/cloud-messaging/js/client),
+  [messages](https://firebase.google.com/docs/reference/fcm/rest/v1/projects.messages)).
+- Our own service worker at any path is allowed when its registration is passed in.
+- iPhone/iPad (16.4+): only when the site is **added to the Home Screen** with a manifest `display: standalone`;
+  permission only from a tap ([WebKit](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/)).
+- **Tested 2026-10-16** (env-setup §10): Spark project, our own server, `fid` target → delivered. Replacing the
+  Web Push key pair made the old device answer 404 until it unregistered and registered again — re-register when
+  the key changes.
+- Dead device: `404 UNREGISTERED` (delete), `400 INVALID_ARGUMENT` (delete if our payload is valid); never
+  retry 400/401/403/404; 429 → wait `retry-after` (default 60 s); timeout ≥ 10 s; payload ≤ 4 KB; 600k
+  messages/minute per project ([manage](https://firebase.google.com/docs/cloud-messaging/manage-tokens),
+  [errors](https://firebase.google.com/docs/reference/fcm/rest/v1/ErrorCode),
+  [quotas](https://firebase.google.com/docs/cloud-messaging/throttling-and-quotas)).
+
+**Build:**
+- Table `PushDevice { id, userId, fid (unique), label, createdAt, lastSeenAt }` + migration.
+  `PUT /api/me/push-devices` (save / refresh the FID), `DELETE …/:id`. Removed on sign-out (this device) and
+  for every device of an account that is disabled, deleted or has its `tokenVersion` bumped.
+- `server/src/lib/push.ts` — token from the service account (`google-auth-library`, scope
+  `https://www.googleapis.com/auth/firebase.messaging`) → `POST https://fcm.googleapis.com/v1/projects/{id}/messages:send`
+  `{ message: { fid, webpush: { notification: { title, body }, fcm_options: { link } } } }`. Sent **after** the
+  transaction commits, in the background like emails (`waitUntil`); a push failure never fails the action.
+  Hooked where `notify()` / `notifyMany()` are called. Empty `FCM_*` = no push.
+- Client: `public/push-sw.js` (bundled; shows the notification, opens the link on click — nothing else),
+  `lib/push.ts` (`isSupported()`, permission from a click, `register`, `onRegistered` → server), a web app
+  manifest (`display: standalone`, icons) for iPhone, a "Notifications on this device" switch on each role's
+  Account page.
+- CSP: `connect-src https://firebaseinstallations.googleapis.com https://fcmregistrations.googleapis.com` (+
+  `fcm.googleapis.com` if reported); `worker-src 'self'` already there.
+- Privacy page: push through Google Firebase; what the notification shows.
+
+**Ask at build:** what a lock-screen notification may show (a bell message names jobs and candidates — full
+text, or "You have a new HireLens update"?); one switch, or per kind; a limit for the super-admin's platform
+notices.
+**Done when:** with the switch on, a stage change pops up on a closed tab in Chrome/Edge/Firefox and on an
+iPhone Home Screen app; switching off or signing out stops it; a dead device is removed by itself.
+
+---
+
 ## Master checklist
 
 **Baseline**
@@ -2580,6 +2764,12 @@ codes, approvals + flags, hidden gate and why the passphrase is only a server-si
 - [x] B18 (built 2026-10-09, committed `f408fc3` 2026-10-10; audit fixes F1–F6 and F8 uncommitted, see "Added by the audit") Turnstile on login (after 3 failed tries) / the gate / forgot password (built with its route in B17) in one designed frame, rate limits on every public write, security review, speed (pages on demand, fonts, cached logos) (demo logins removed: done in B5; Turnstile + limits on signups and "send code": done in B7)
 - [ ] B19 deployed on Vercel, clean production, smoke-tested live (+ normal URLs, robots.txt, sitemap.xml, page titles / descriptions / canonical tags, Search Console; after the deploy: error monitoring, the Neon restore window, `ai:eval` on production's keys)
 - [ ] B20 docs + viva notes
+
+**After launch — Google extras (100% free, no card)**
+- [x] Setup: Google Cloud project `HireLens` + Firebase (Spark), keys tested and in `.env` (env-setup §9, §10) — 2026-10-16 (Drive pick + save and a real push tested; no billing)
+- [ ] B21 Google Drive — pick a resume / exam file, save the audit log to Drive
+- [ ] B22 own city list (GeoNames, CC BY) — type-ahead + jobs near me
+- [ ] B23 push notifications (FCM) — all roles, opt-in per device
 
 ---
 

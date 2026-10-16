@@ -131,11 +131,22 @@ export async function getProfile(): Promise<CandidateProfile> {
   return http.get<CandidateProfile>("/me/profile");
 }
 
-export type ProfileInput = Omit<CandidateProfile, "userId" | "resume">;
+export type ProfileInput = Omit<CandidateProfile, "userId" | "resume" | "photoKey">;
 
 /** PATCH /api/me/profile */
 export async function updateProfile(_userId: string, input: ProfileInput): Promise<CandidateProfile> {
   return http.patch<CandidateProfile>("/me/profile", input);
+}
+
+/** PUT /api/me/photo { key } — a checked photo upload becomes the profile
+ *  photo; the old one is deleted (B19, D4). */
+export async function setProfilePhoto(key: string): Promise<CandidateProfile> {
+  return http.put<CandidateProfile>("/me/photo", { key });
+}
+
+/** DELETE /api/me/photo — removes the profile photo. */
+export async function removeProfilePhoto(): Promise<CandidateProfile> {
+  return http.delete<CandidateProfile>("/me/photo");
 }
 
 // ----------------------------------------------------- AI resume scoring ---

@@ -9,7 +9,9 @@
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useAddEvaluation, useEvaluations, useSimilarResumes } from "../../hooks/useEvaluations";
+import { useAddEvaluation, useCandidateDetails, useEvaluations, useSimilarResumes } from "../../hooks/useEvaluations";
+import { EXPERIENCE_LEVELS, WORK_PREFERENCES, type CandidateDetails } from "@shared/types";
+import { photoSrc } from "../../lib/api";
 import { toast } from "../../stores/uiStore";
 import {
   Avatar,
@@ -76,6 +78,7 @@ export function EvaluationPanel({
   const history = useEvaluations(app?.id);
   // Its own request: if it fails the panel simply shows no notice (Rule 1).
   const similar = useSimilarResumes(open && app?.resume ? app.id : undefined);
+  const details = useCandidateDetails(open && app ? app.id : undefined);
   const addEvaluation = useAddEvaluation(jobId);
 
   const {
@@ -139,7 +142,11 @@ export function EvaluationPanel({
       <div className="flex flex-col gap-6">
         {/* ---- Candidate summary ---- */}
         <div className="flex flex-wrap items-center gap-4">
-          <Avatar name={app.candidateName} size="lg" />
+          <Avatar
+            name={app.candidateName}
+            src={details.data?.photoKey ? photoSrc(details.data.photoKey) : undefined}
+            size="lg"
+          />
           <div className="min-w-0 flex-1">
             <p className="flex flex-wrap items-center gap-2 text-sm text-[var(--ink-2)]">
               <MailIcon size={14} aria-hidden />
@@ -153,6 +160,9 @@ export function EvaluationPanel({
             </div>
           </div>
         </div>
+
+        {/* ---- What the candidate told us at signup (B19, D4) — not seen by the AI ---- */}
+        {details.data && <CandidateFacts details={details.data} />}
 
         {/* ---- Allowed stage moves (keyboard-friendly alternative to drag) ---- */}
         {!readOnly && onStageChange && (
@@ -440,6 +450,28 @@ export function EvaluationPanel({
 }
 
 /** One short list of the AI's points for the recruiter (never shown to a candidate). */
+/** The candidate's signup details that were given; nothing when none was. */
+function CandidateFacts({ details }: { details: CandidateDetails }) {
+  const facts = [
+    ["Father's name", details.fatherName],
+    ["Experience", EXPERIENCE_LEVELS.find((l) => l.value === details.experienceLevel)?.label],
+    ["Preferred location", details.preferredLocation],
+    ["Expected salary", details.expectedSalary != null ? `₹${details.expectedSalary.toLocaleString("en-IN")} a year` : null],
+    ["Work preference", WORK_PREFERENCES.find((w) => w.value === details.workPreference)?.label],
+  ].filter((fact): fact is [string, string] => Boolean(fact[1]));
+  if (facts.length === 0) return null;
+  return (
+    <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+      {facts.map(([label, value]) => (
+        <div key={label} className="flex flex-col">
+          <dt className="text-xs text-[var(--ink-muted)]">{label}</dt>
+          <dd className="font-medium text-[var(--ink)]">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 function AiPoints({ title, points, tone }: { title: string; points: string[]; tone: string }) {
   if (points.length === 0) return null;
   return (

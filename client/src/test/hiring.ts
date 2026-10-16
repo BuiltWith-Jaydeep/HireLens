@@ -16,7 +16,7 @@ import { fakeGetJob } from "./fake-server/jobs";
 import { fakeSession, setFakeSession } from "./fake-server/session";
 import { fakeCheckedUpload } from "./fake-server/uploads";
 import type { CloseChoice } from "@shared/pipeline";
-import type { ExamImportInput, Job, JobInput, StageMoves } from "@shared/types";
+import type { ExamImportInput, JobInput, PublicJob, StageMoves } from "@shared/types";
 
 /** Run one call as this user (null = a guest), then restore the session. */
 async function as<T>(actorId: string | null, run: () => Promise<T>): Promise<T> {
@@ -37,7 +37,7 @@ const ownerOfApp = (applicationId: string) => ownerOfJob(db.applications.find((a
 // ------------------------------------------------------------------- jobs ---
 
 /** The public board's first page, as the old list. */
-export const getJobs = async (filters: JobFilters = {}): Promise<Job[]> => (await api.getJobs(filters)).items;
+export const getJobs = async (filters: JobFilters = {}): Promise<PublicJob[]> => (await api.getJobs(filters)).items;
 
 /** A job as `viewer` sees it. Left out: read straight from the fake server
  *  as a guest, without touching the session a rendered page runs on. */

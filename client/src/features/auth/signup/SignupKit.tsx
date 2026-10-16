@@ -2,10 +2,11 @@
 // admin), so both look exactly like the original recruiter wizard: dark
 // gradient, logo, dot stepper, and three glass cards sliding sideways.
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { passwordRequirements } from "./signupHelpers";
 
+import { usePageMeta } from "../../../hooks/usePageMeta";
 export const inputCls =
   "w-full rounded-2xl border bg-slate-950/50 border-white/10 px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:border-cyan-500 focus:ring-4 focus:ring-cyan-500/10 transition outline-none";
 export const selectCls =
@@ -21,27 +22,6 @@ export function FieldError({ message }: { message?: string }) {
   );
 }
 
-/**
- * Rules 7.1 / 15: Continue and Register are never greyed out. When one is
- * pressed with something missing, the errors appear next to their fields and
- * this takes the person to the first one (scroll + focus), so nobody has to
- * hunt for it. Pass it as the second argument of react-hook-form's
- * handleSubmit — it reads the form from the submit event.
- */
-export function jumpToFirstError(_errors?: unknown, event?: { target?: unknown }) {
-  const form = event?.target instanceof HTMLElement ? event.target : null;
-  // The errors are drawn after this failed validation: look one frame later.
-  window.requestAnimationFrame(() => {
-    const message = form?.querySelector<HTMLElement>("[data-field-error]");
-    if (!message) return;
-    const field = message
-      .closest("label, div")
-      ?.querySelector<HTMLElement>("input:not([type=hidden]):not([type=file]), select, [role=combobox], textarea");
-    (field ?? message).scrollIntoView?.({ block: "center", behavior: "smooth" });
-    field?.focus({ preventScroll: true });
-  });
-}
-
 export function FieldHint({ children }: { children: ReactNode }) {
   return <span className="text-[10px] font-normal text-slate-500">{children}</span>;
 }
@@ -50,9 +30,7 @@ export function FieldHint({ children }: { children: ReactNode }) {
  *  sideways-sliding row of cards. */
 export function SignupShell({ step, documentTitle, children }: { step: number; documentTitle: string; children: ReactNode }) {
   const [logoError, setLogoError] = useState(false);
-  useEffect(() => {
-    document.title = documentTitle;
-  }, [documentTitle]);
+  usePageMeta(documentTitle);
 
   return (
     <div className="min-h-screen w-full bg-gradient-to-br from-[#022c22] via-[#0b1329] to-[#042f2e] flex flex-col items-center justify-between py-10 px-4 overflow-hidden relative font-sans">
@@ -62,7 +40,9 @@ export function SignupShell({ step, documentTitle, children }: { step: number; d
       <div className="flex flex-col items-center justify-center pt-2 pb-6 z-10">
         <Link to="/" className="flex items-center gap-3 transition hover:opacity-90">
           <img
-            src="/photoes/noBgColor.png"
+            src="/photoes/logo.webp"
+            width={1200}
+            height={310}
             alt="HireLens Logo"
             className="h-9 w-auto object-contain"
             onError={(e) => {

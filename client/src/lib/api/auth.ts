@@ -17,7 +17,7 @@
 // httpOnly cookie the server sets — this file never sees it. The former
 // in-app bodies are only the client tests' fake server (src/test/fake-server/).
 
-import type { Company, CompanySize, Industry, User } from "@shared/types";
+import type { Company, CompanySize, ExperienceLevel, Industry, User, WorkPreference } from "@shared/types";
 import { ADMIN_DESIGNATIONS, RECRUITER_DESIGNATIONS } from "@shared/types";
 import { passwordProblem } from "@shared/validation/auth";
 import { ApiError } from "./client";
@@ -92,6 +92,15 @@ export interface CandidateSignupInput extends HumanCheck {
   portfolio?: string;
   /** The key of the resume uploaded (and checked) on the signup page. */
   resumeKey?: string | null;
+  /** The wizard's other details (B19, D4): kept on the profile, never sent to the AI. */
+  fatherName?: string | null;
+  experienceLevel?: ExperienceLevel | null;
+  preferredLocation?: string | null;
+  /** Whole rupees a year. */
+  expectedSalary?: number | null;
+  workPreference?: WorkPreference | null;
+  /** The key of the photo uploaded (and checked) on the signup page. */
+  photoKey?: string | null;
 }
 
 /** POST /api/auth/signup — candidates only; the role is set by the server,

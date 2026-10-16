@@ -8,6 +8,8 @@ node_modules/
 /build/
 /out/
 /.output/
+# Vercel: the Build Output folder written by scripts/vercel-build.mjs, and `vercel link`
+.vercel/
 *.tsbuildinfo
 
 # Environment variables
@@ -61,3 +63,6 @@ server/src/generated/
 
 # Playwright MCP logs and downloads
 .playwright-mcp/
+
+# B19: holds the temporary super-admin passphrase — never commit (owner, 2026-10-16)
+docs/b19-human-checklist.md

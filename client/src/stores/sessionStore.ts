@@ -22,6 +22,11 @@ interface SessionState {
   /** Why the last session was ended for the user (disabled, expired…), so the
    *  login page can say it. Null after a login or an ordinary sign-out. */
   endedNotice: string | null;
+  /** The start-up check could not reach the server, even after its retries
+   *  (audit CL-020). Nobody is signed out for it: the app shows a full-page
+   *  "Can't reach HireLens" with Retry instead. */
+  unreachable: boolean;
+  setUnreachable: (unreachable: boolean) => void;
   signIn: (user: User) => void;
   /** Pass a notice when the session was ended FOR the user, not by them. */
   signOut: (notice?: string) => void;
@@ -33,7 +38,9 @@ export const useSessionStore = create<SessionState>()((set) => ({
   user: null,
   hydrated: false,
   endedNotice: null,
-  signIn: (user) => set({ user, hydrated: true, endedNotice: null }),
+  unreachable: false,
+  setUnreachable: (unreachable) => set({ unreachable }),
+  signIn: (user) => set({ user, hydrated: true, endedNotice: null, unreachable: false }),
   signOut: (notice) => {
     // The palette's Recent list never outlives the session (B13a).
     clearRecent();
@@ -42,7 +49,7 @@ export const useSessionStore = create<SessionState>()((set) => ({
   restore: (user) => {
     // Nobody is signed in any more (the cookie ran out while the tab was closed).
     if (!user) clearRecent();
-    set((s) => (s.hydrated ? s : { user, hydrated: true }));
+    set((s) => (s.hydrated ? { unreachable: false } : { user, hydrated: true, unreachable: false }));
   },
 }));
 

@@ -11,9 +11,10 @@ import { HttpError } from "../lib/errors.js";
 import { newId } from "../lib/ids.js";
 import { storage } from "../lib/storage.js";
 import type { Actor } from "../middleware/requireAuth.js";
+import { detailsData, toDetails } from "./candidateDetails.js";
 import { embedResumeLater, forgetResume } from "./embeddings.js";
 import { judgeResume, refusedAsNotResume, resumeScoreData, scoreStoredResume, type ResumeVerdict } from "./scoring.js";
-import { confirmedUpload, randomKeyPart, removeUpload } from "./uploads.js";
+import { confirmedUpload, copyUpload, randomKeyPart, removeUpload } from "./uploads.js";
 
 export function toResumeFile(r: Resume): ResumeFile {
   return {
@@ -41,6 +42,10 @@ export async function getProfile(actor: Actor): Promise<CandidateProfile> {
     phone: actor.user.phone ?? "",
     skills: row?.skills ?? [],
     resume: row?.resume ? toResumeFile(row.resume) : null,
+    // The signup's other details (B19, D4).
+    ...(row
+      ? toDetails(row)
+      : { fatherName: null, experienceLevel: null, preferredLocation: null, expectedSalary: null, workPreference: null, photoKey: null }),
   };
   if (row?.linkedIn) profile.linkedIn = row.linkedIn;
   if (row?.portfolio) profile.portfolio = row.portfolio;
@@ -55,6 +60,7 @@ export async function updateProfile(actor: Actor, input: ProfileInputValues): Pr
     skills: input.skills,
     linkedIn: input.linkedIn || null,
     portfolio: input.portfolio || null,
+    ...detailsData(input),
   };
   const phone = (input.phone ?? "").replace(/\D/g, "").slice(-10) || null;
   await prisma.$transaction([
@@ -62,6 +68,38 @@ export async function updateProfile(actor: Actor, input: ProfileInputValues): Pr
     prisma.user.update({ where: { id: actor.id }, data: { phone } }),
   ]);
   return getProfile({ ...actor, user: { ...actor.user, phone } });
+}
+
+/**
+ * PUT /api/me/photo { key } — a checked photo upload becomes the profile photo;
+ * DELETE /api/me/photo (key null) removes it (B19, D4). The old file goes once
+ * the new one is saved.
+ */
+export async function setPhoto(actor: Actor, key: string | null): Promise<CandidateProfile> {
+  const before = await prisma.candidateProfile.findUnique({ where: { userId: actor.id }, select: { photoKey: true } });
+  const upload = key ? await confirmedUpload(key, "photo", actor.id) : null;
+  const finalKey = upload ? `photos/${actor.id}/${randomKeyPart(24)}.webp` : null;
+  if (upload && finalKey) await copyUpload(upload.key, finalKey);
+  try {
+    await prisma.$transaction(async (tx) => {
+      // Two requests for one upload (a double click): the claim lets one through.
+      if (upload) {
+        const claimed = await tx.upload.updateMany({ where: { key: upload.key, claimedAt: null }, data: { claimedAt: new Date() } });
+        if (claimed.count !== 1) throw new HttpError(404, "We couldn't find that upload.", "Choose the file again.");
+      }
+      await tx.candidateProfile.upsert({
+        where: { userId: actor.id },
+        create: { userId: actor.id, photoKey: finalKey },
+        update: { photoKey: finalKey },
+      });
+    });
+  } catch (err) {
+    if (finalKey) await storage().delete(finalKey).catch(() => undefined);
+    throw err;
+  }
+  if (upload) await storage().delete(upload.key).catch(() => undefined);
+  if (before?.photoKey && before.photoKey !== finalKey) await storage().delete(before.photoKey).catch(() => undefined);
+  return getProfile(actor);
 }
 
 /** A resume no profile and no application points at any more: row and file both go. */
@@ -105,7 +143,7 @@ export async function setResume(actor: Actor, uploadKey: string): Promise<Resume
     }
   }
   const finalKey = same?.key ?? `resumes/${actor.id}/${randomKeyPart(24)}.pdf`;
-  if (!same) await storage().copy(upload.key, finalKey);
+  if (!same) await copyUpload(upload.key, finalKey);
 
   let resume: Resume;
   try {

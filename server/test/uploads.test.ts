@@ -282,7 +282,7 @@ describe("GET / PATCH /api/me/profile", () => {
     const me = await candidate();
     const empty = await request(app).get("/api/me/profile").set("Cookie", me.cookie);
     expect(empty.status).toBe(200);
-    expect(empty.body).toEqual({ userId: me.id, headline: "", location: "", phone: "", skills: [], resume: null });
+    expect(empty.body).toEqual({ userId: me.id, headline: "", location: "", phone: "", skills: [], resume: null, fatherName: null, experienceLevel: null, preferredLocation: null, expectedSalary: null, workPreference: null, photoKey: null });
 
     const priya = await loginAs(app, "priya@example.com");
     const seeded = await request(app).get("/api/me/profile").set("Cookie", priya);
@@ -297,12 +297,12 @@ describe("GET / PATCH /api/me/profile", () => {
     const input = { headline: "QA Engineer", location: "Pune", phone: "+91 98765-43210", skills: [" Cypress ", "SQL"], linkedIn: "https://linkedin.com/in/me", portfolio: "" };
     const res = await request(app).patch("/api/me/profile").set("Cookie", me.cookie).send(input);
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ userId: me.id, headline: "QA Engineer", location: "Pune", phone: "9876543210", skills: ["Cypress", "SQL"], linkedIn: "https://linkedin.com/in/me", resume: null });
+    expect(res.body).toEqual({ userId: me.id, headline: "QA Engineer", location: "Pune", phone: "9876543210", skills: ["Cypress", "SQL"], linkedIn: "https://linkedin.com/in/me", resume: null, fatherName: null, experienceLevel: null, preferredLocation: null, expectedSalary: null, workPreference: null, photoKey: null });
     expect((await prisma.user.findUniqueOrThrow({ where: { id: me.id } })).phone).toBe("9876543210");
     expect((await request(app).get("/api/me/profile").set("Cookie", me.cookie)).body).toEqual(res.body);
     // Clearing fields works, and another user's id in the body is ignored.
     const cleared = await request(app).patch("/api/me/profile").set("Cookie", me.cookie).send({ headline: "", location: "", phone: "", skills: [], userId: "u-cand-1" });
-    expect(cleared.body).toEqual({ userId: me.id, headline: "", location: "", phone: "", skills: [], resume: null });
+    expect(cleared.body).toEqual({ userId: me.id, headline: "", location: "", phone: "", skills: [], resume: null, fatherName: null, experienceLevel: null, preferredLocation: null, expectedSalary: null, workPreference: null, photoKey: null });
     expect((await prisma.candidateProfile.findUniqueOrThrow({ where: { userId: "u-cand-1" } })).headline).not.toBe("");
   }, T);
 

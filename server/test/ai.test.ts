@@ -152,6 +152,27 @@ describe("the key pool", () => {
     expect(row.key).not.toContain(TEST_AI_KEYS[0]!.key);
   }, T);
 
+  test("a 400 about the key itself (API_KEY_INVALID) rests that key and the next key answers (audit GC-001)", async () => {
+    useFakeAi((call) =>
+      call.key === TEST_AI_KEYS[0]!.key
+        ? fail(400, { error: { code: 400, status: "INVALID_ARGUMENT", details: [{ reason: "API_KEY_INVALID" }] } })
+        : good(call)
+    );
+    const me = await candidate();
+    expect((await setResume(me)).body.generalScore).toBe(FAKE_GENERAL.score);
+    expect(aiCalls.map((c) => c.key)).toEqual([TEST_AI_KEYS[0]!.key, TEST_AI_KEYS[1]!.key]);
+    const row = await prisma.rateLimit.findFirstOrThrow({ where: { key: { startsWith: "ai:key:" } } });
+    expect(row.lockedUntil!.getTime() - Date.now()).toBeGreaterThan(23 * 3_600_000);
+  }, T);
+
+  test("a 400 about the request itself stops this provider's keys and rests none", async () => {
+    useFakeAi((call) => (call.provider === "gemini" ? fail(400, { error: { code: 400, status: "INVALID_ARGUMENT" } }) : good(call)));
+    const me = await candidate();
+    expect((await setResume(me)).body.generalScore).toBe(FAKE_GENERAL.score);
+    expect(aiCalls.map((c) => c.provider)).toEqual(["gemini", "groq"]);
+    expect(await restingKeys()).toBe(0);
+  }, T);
+
   test("every Gemini key failing → the backup provider answers, with the text only", async () => {
     useFakeAi((call) => (call.provider === "gemini" ? fail(500) : good(call)));
     const me = await candidate();
@@ -288,6 +309,20 @@ describe("limits", () => {
     expect([again.status, again.body.error.message, aiCalls.length]).toEqual([429, "You've reached today's limit for resume analysis.", 2]);
     // Somebody else is not affected.
     expect((await setResume(await candidate())).body.generalScore).toBe(FAKE_GENERAL.score);
+  }, T);
+
+  test("an analysis the AI answered nothing to is given back (audit GC-003)", async () => {
+    await setting("aiResumeFilesPerDay", 1);
+    const warn = spyOn(console, "warn").mockImplementation(() => undefined);
+    useFakeAi(() => fail(500));
+    const me = await candidate();
+    expect((await setResume(me, RESUME)).body.generalScore).toBeNull();
+    warn.mockRestore();
+    await prisma.rateLimit.deleteMany({ where: { key: { startsWith: "ai:key:" } } });
+    useFakeAi();
+    // The day's one analysis is still there: the re-run is scored, not refused.
+    const again = await rescore(me);
+    expect([again.status, again.body.generalScore]).toEqual([200, FAKE_GENERAL.score]);
   }, T);
 
   test("the platform's daily budget: past 80% only match scores run; at 100% nothing does", async () => {

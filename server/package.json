@@ -30,6 +30,7 @@
     "@aws-sdk/s3-request-presigner": "^3.1148.0",
     "@prisma/adapter-pg": "^7.10.0",
     "@prisma/client": "^7.10.0",
+    "@sentry/node": "11.8.0",
     "@vercel/functions": "^3.9.11",
     "bcryptjs": "^3.0.3",
     "cookie-parser": "^1.4.7",

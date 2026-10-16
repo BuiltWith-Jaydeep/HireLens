@@ -1,5 +1,5 @@
 // What a signup nobody finished leaves behind (audit GA-006, owner decision D3):
-// when an UNVERIFIED signup is closed or expires, its resume / logo file and
+// when an UNVERIFIED signup is closed or expires, its resume / photo / logo file and
 // the rows that point at it go in the same pass — nobody ever proved the
 // address, so nothing of theirs is kept.
 //
@@ -21,8 +21,11 @@ export async function dropSignupFiles(tx: Db, userId: string, doomed: string[]):
   const user = await tx.user.findUnique({ where: { id: userId }, select: { emailVerifiedAt: true } });
   if (!user || user.emailVerifiedAt) return;
 
-  // A candidate's profile points at the resume, so it goes first. A resume an
-  // application used is never touched (an unverified person has none).
+  // A candidate's profile points at the resume, so it goes first — with its
+  // photo (B19, D4). A resume an application used is never touched (an
+  // unverified person has none).
+  const profile = await tx.candidateProfile.findUnique({ where: { userId }, select: { photoKey: true } });
+  if (profile?.photoKey) doomed.push(profile.photoKey);
   await tx.candidateProfile.deleteMany({ where: { userId } });
   const resumes = await tx.resume.findMany({
     where: { candidateId: userId, applications: { none: {} } },

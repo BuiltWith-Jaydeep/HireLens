@@ -1,8 +1,7 @@
 // Navigation for the public site (landing, About, Contact, Help, job board).
 //
-// The app uses HashRouter, so a plain <a href="#team"> would be read as the route
-// "/team". Sections are therefore reached by scrolling, never by a hash link, and
-// page changes go through the browser's View Transitions API where it exists.
+// Sections are reached by scrolling (the smooth scroller), never by a hash link,
+// and page changes go through the browser's View Transitions API where it exists.
 
 import { useCallback } from "react";
 import { flushSync } from "react-dom";

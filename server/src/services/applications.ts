@@ -49,7 +49,7 @@ import { AI_TIMEOUT_MS } from "../lib/ai.js";
 import { embedApplicationLater } from "./embeddings.js";
 import { emailApplicationReceived, emailSelected } from "./eventEmails.js";
 import { NO_MATCH, judgeMatch, judgeResume, refusedAsNotResume, resumeScoreData, type ResumeVerdict } from "./scoring.js";
-import { confirmedUpload, randomKeyPart, removeUpload } from "./uploads.js";
+import { confirmedUpload, copyUpload, randomKeyPart, removeUpload } from "./uploads.js";
 
 const DAY = 24 * 60 * 60_000;
 /** Applications one candidate sends in a day (owner decision 2026-10-03). */
@@ -351,7 +351,7 @@ export async function applyToJob(actor: Actor, body: ApplyBody): Promise<ApiAppl
         await removeUpload(picked.upload.key);
         throw notAResume();
       }
-      await storage().copy(picked.upload.key, picked.copiedKey!);
+      await copyUpload(picked.upload.key, picked.copiedKey!);
       copied = true;
     }
 
@@ -361,6 +361,11 @@ export async function applyToJob(actor: Actor, body: ApplyBody): Promise<ApiAppl
       const now = await tx.job.findUniqueOrThrow({ where: { id: job.id }, include: { company: { select: { status: true } } } });
       if (now.status !== "published" || now.company.status !== "active") throw notOpen();
 
+      // Two requests for one upload (a double click): the claim lets one through (audit GB-009).
+      if (picked.upload) {
+        const claimed = await tx.upload.updateMany({ where: { key: picked.upload.key, claimedAt: null }, data: { claimedAt: new Date() } });
+        if (claimed.count !== 1) throw new HttpError(404, "We couldn't find that upload.", "Choose the file again.");
+      }
       let resume = picked.existing;
       if (!resume && picked.upload && picked.copiedKey) {
         resume = await tx.resume.create({
@@ -377,7 +382,6 @@ export async function applyToJob(actor: Actor, body: ApplyBody): Promise<ApiAppl
         });
       }
       if (!resume) throw new HttpError(400, "Attach your resume to continue.", "Upload a resume and try again.");
-      if (picked.upload) await tx.upload.update({ where: { key: picked.upload.key }, data: { claimedAt: new Date() } });
       if (picked.setOnProfile) {
         await tx.candidateProfile.upsert({
           where: { userId: actor.id },

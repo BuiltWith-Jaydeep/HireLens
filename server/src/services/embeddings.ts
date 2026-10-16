@@ -78,9 +78,11 @@ async function save(
       "text" = EXCLUDED."text", "createdAt" = now(), "usedAt" = now()`;
 }
 
-/** A resume file's text as it is embedded and kept. Postgres text can't hold a NUL. */
+/** A resume file's text as it is embedded and kept. Postgres text can't hold a NUL.
+ *  null = the file is gone for good. A storage error that may pass (network, B2
+ *  busy) is thrown, never remembered as "no file" (audit GC-002). */
 async function resumeText(key: string): Promise<string | null> {
-  const bytes = await storage().get(key, MAX_RESUME_BYTES).catch(() => null);
+  const bytes = await storage().get(key, MAX_RESUME_BYTES);
   if (!bytes) return null;
   return (await pdfText(bytes).catch(() => "")).replace(/\u0000/g, "").slice(0, MAX_RESUME_CHARS);
 }
@@ -135,7 +137,12 @@ export async function embedResume(resumeId: string): Promise<EmbedResult> {
   const before = await stored("resume", resumeId);
   if (before) return before.has ? "kept" : "no-text";
 
-  const text = await resumeText(resume.key);
+  let text: string | null;
+  try {
+    text = await resumeText(resume.key);
+  } catch {
+    return "busy"; // storage didn't answer: the next run tries again
+  }
   if (text === null) {
     await save("resume", resumeId, NO_FILE, null);
     return "no-text";
@@ -276,7 +283,12 @@ export async function fillResumeTexts(budgetMs = 10_000): Promise<number> {
   let done = 0;
   for (const { id, key } of await missingTexts(200)) {
     if (Date.now() > stopAt) break;
-    const text = (await resumeText(key)) ?? "";
+    let text: string;
+    try {
+      text = (await resumeText(key)) ?? "";
+    } catch {
+      break; // storage didn't answer: the rest waits for the next run (audit GC-002)
+    }
     await prisma.$executeRaw`UPDATE "Embedding" SET "text" = ${text} WHERE "kind" = 'resume' AND "refId" = ${id}`;
     done += 1;
   }

@@ -65,22 +65,41 @@ export const PASSWORD_CHANGE_RULE: LimitRule = { limit: 5, windowMs: 15 * MINUTE
  *  address. Signing out is never counted: refusing it would help nobody. */
 export const PUBLIC_WRITE_RULE: LimitRule = { limit: 300, windowMs: 15 * MINUTE, lockMs: 15 * MINUTE };
 
+/**
+ * The counter's name for an address (audit GE-004). An IPv6 home or phone
+ * connection owns a whole /64 and can pick a new address inside it at will, so
+ * counting the raw address would give it billions of fresh allowances: IPv6 is
+ * counted per /64. An IPv4 address (also when written as ::ffff:1.2.3.4) is
+ * counted as itself.
+ */
+export function network(ip: string): string {
+  const bare = ip.split("%")[0]!.toLowerCase();
+  const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/.exec(bare);
+  if (mapped) return mapped[1]!;
+  if (!bare.includes(":")) return bare;
+  const [head = "", tail] = bare.split("::");
+  const left = head ? head.split(":") : [];
+  const right = tail ? tail.split(":") : [];
+  const groups = tail === undefined ? left : [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right];
+  return `${groups.slice(0, 4).map((g) => (parseInt(g, 16) || 0).toString(16)).join(":")}::/64`;
+}
+
 export const limitKey = {
-  publicWrite: (ip: string) => `public:ip:${ip}`,
-  resetIp: (ip: string) => `reset:ip:${ip}`,
+  publicWrite: (ip: string) => `public:ip:${network(ip)}`,
+  resetIp: (ip: string) => `reset:ip:${network(ip)}`,
   resetAskHour: (email: string) => `reset:ask-hour:${email}`,
   resetAskDay: (email: string) => `reset:ask-day:${email}`,
   passwordChange: (userId: string) => `password:user:${userId}`,
   recruiterCreate: (adminId: string) => `recruiter-create:user:${adminId}`,
   loginEmail: (email: string) => `login:email:${email}`,
-  loginIp: (ip: string) => `login:ip:${ip}`,
-  gateIp: (ip: string) => `gate:ip:${ip}`,
-  uploadIp: (ip: string) => `upload:ip:${ip}`,
+  loginIp: (ip: string) => `login:ip:${network(ip)}`,
+  gateIp: (ip: string) => `gate:ip:${network(ip)}`,
+  uploadIp: (ip: string) => `upload:ip:${network(ip)}`,
   uploadUser: (userId: string) => `upload:user:${userId}`,
   mailHour: (email: string) => `mail:hour:${email}`,
   mailDay: (email: string) => `mail:day:${email}`,
-  signupIp: (ip: string) => `signup:ip:${ip}`,
-  codeIp: (ip: string) => `code:ip:${ip}`,
+  signupIp: (ip: string) => `signup:ip:${network(ip)}`,
+  codeIp: (ip: string) => `code:ip:${network(ip)}`,
 };
 
 /** The caller's address. `trust proxy` is on only behind Vercel (app.ts), so a

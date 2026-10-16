@@ -168,6 +168,89 @@ All from `server/`, all with **bun**. The Prisma CLI reads the **direct** URL (`
 - `prisma migrate reset` needs your explicit consent when an AI agent runs it. `bun run db:reset:dev` is the everyday way to empty dev.
 - If a `bun install` is interrupted (terminal closed mid-install), bun's cache can keep half-written files and later installs break with `Invalid package config`. Fix: `bun pm cache rm`, delete `node_modules`, `bun install`.
 
+## 9. Google Cloud project "HireLens" — Google Drive (planned B21) → `VITE_GOOGLE_CLIENT_ID`, `VITE_GOOGLE_PICKER_API_KEY`, `VITE_GOOGLE_APP_ID`
+
+**Owner decisions (2026-10-16):** 100% free — **no billing account, no card, ever**. One new project
+"HireLens" under `cppraja5722@gmail.com` for both Drive (this section) and push (§10); not one of the
+Gemini-key projects. Places, Geocoding, Model Armor and Sign in with Google were dropped (Places and
+Geocoding allow 1 request a day without billing).
+
+Facts checked 2026-10-16 (sources in phases.md B21):
+- `drive.file` is a **non-sensitive** scope: the person picks one file and the app sees only that file
+  (and files it created). With only non-sensitive scopes Google verification is **optional**: no
+  "unverified app" screen, no 100-user cap once the app is **published**. Without *brand verification*
+  the consent screen shows the site's address instead of the name "HireLens" — acceptable.
+- Drive API standard use is free (no billing account); far below the daily threshold.
+- Exact-origin rule: each address is listed by hand, no wildcards → **Vercel Preview links don't work**;
+  test on localhost and the live site. Changes can take 5 minutes to a few hours to apply.
+- An OAuth client unused for six months is deleted automatically (Google emails 30 days before).
+
+Steps (done by the owner in their own Chrome — Google refuses sign-in in a tool-driven browser):
+
+1. **console.cloud.google.com** → project picker → **New project** → name `HireLens`, location
+   "No organization" → Create. If it asks for billing: **skip**. (If the Firebase project of §10 was
+   created first, select that one instead — it is the same kind of project.)
+2. On the project's **Dashboard** copy the **Project number** (digits) → `VITE_GOOGLE_APP_ID`.
+3. **APIs & Services → Library** → enable **Google Picker API** and **Google Drive API**.
+4. **Google Auth Platform** (left menu; "Get started" the first time):
+   - **Branding:** app name `HireLens`, user support email `cppraja5722@gmail.com`, homepage
+     `https://hire-lens-wheat.vercel.app`, privacy `…/privacy`, terms `…/terms`, authorized domain
+     `hire-lens-wheat.vercel.app`, developer contact `cppraja5722@gmail.com`. No logo (a logo asks for
+     brand verification).
+   - **Audience:** External → **Publish app** → confirm.
+   - **Data Access → Add or remove scopes:** only `https://www.googleapis.com/auth/drive.file` → Save.
+5. **Clients → Create client** → type **Web application**, name `HireLens web` → Authorized JavaScript
+   origins: `http://localhost`, `http://localhost:5173`, `https://hire-lens-wheat.vercel.app`
+   (no redirect URIs) → Create → copy the **Client ID** → `VITE_GOOGLE_CLIENT_ID`. The client secret is
+   not used by a web page — ignore it.
+6. **APIs & Services → Credentials → Create credentials → API key** → **Edit**: name `HireLens Picker` →
+   Application restrictions **Websites**: `http://localhost:5173/*`, `https://hire-lens-wheat.vercel.app/*`,
+   `https://docs.google.com/*` (the picker window lives there; without it: "API developer key is
+   invalid") → API restrictions **Restrict key** → only **Google Picker API** → Save → copy →
+   `VITE_GOOGLE_PICKER_API_KEY`. Keep it separate from the Firebase key (§10).
+
+All three values are public (they ship in the browser) and go in `client/.env` (and Vercel, Production +
+Preview, at B21).
+
+## 10. Firebase Cloud Messaging — push (planned B23) → `VITE_FIREBASE_*`, `FCM_*`
+
+Facts checked 2026-10-16: FCM is no-cost on every plan; the **Spark** plan needs no payment details. Our
+own server sends through the FCM HTTP v1 API with a service account — no Cloud Functions (those need the
+paid plan). A personal Gmail project has no organization, so creating a service-account key is allowed.
+Firebase web config values are non-secret identifiers; the **service-account file is a secret**.
+
+1. **console.firebase.google.com** → **Create a project** → choose **"Add Firebase to Google Cloud project"**
+   and pick `HireLens` (§9) — or create it here first and use it in §9. Turn **off** Google Analytics and
+   Gemini in Firebase. Stay on **Spark** (never upgrade).
+2. **Project overview → Add app → Web (</>)** → nickname `HireLens web`, **no** Firebase Hosting →
+   Register → from the `firebaseConfig` shown copy `apiKey` → `VITE_FIREBASE_API_KEY`, `projectId` →
+   `VITE_FIREBASE_PROJECT_ID`, `messagingSenderId` → `VITE_FIREBASE_MESSAGING_SENDER_ID`, `appId` →
+   `VITE_FIREBASE_APP_ID`.
+3. **Project settings (gear) → Cloud Messaging → Web configuration → Web Push certificates → Generate
+   key pair** → copy the public key → `VITE_FIREBASE_VAPID_KEY`. (Check that "Firebase Cloud Messaging
+   API (V1)" shows **Enabled** on the same tab.)
+4. **Project settings → Service accounts → Generate new private key** → a `.json` downloads. **Never paste
+   it in chat or commit it.** From it: `project_id` → `FCM_PROJECT_ID`, `client_email` →
+   `FCM_CLIENT_EMAIL`, `private_key` base64-encoded → `FCM_PRIVATE_KEY_B64` (server/.env; Vercel
+   Production + Preview, Sensitive, at B23). Then delete the downloaded file.
+
+**Setup done and tested 2026-10-16** (owner's Chrome Beta, a throw-away test page on `localhost:5173` outside
+the repo): Google project `hirelens-502405` (number `171238167677`); OAuth client "Web client 1" with the three
+origins; `drive.file` only; app **published**; key "HireLens Picker" restricted (websites + Picker API). Results:
+sign-in → picker → a 627 KB PDF downloaded (`%PDF-`) ✅; a file created in Drive ✅ — no "unverified app"
+screen. Firebase added to the same project on **Spark**; web app "HireLens web"; service account
+`firebase-adminsdk-fbsvc@…` → our own Node script got a token and FCM HTTP v1 delivered a real notification
+with the new `fid` target ✅ — **no billing needed**. All values are in `client/.env` / `server/.env`.
+
+**Lessons for B21 / B23:**
+- Windows can hide every Chrome notification (*Settings → System → Notifications*, per browser — "Google
+  Chrome Beta" is its own app). A test that "shows nothing" may be Windows, not us — test a local
+  `showNotification` first. The Account page's push switch should say so.
+- **Replacing the Web Push key pair cuts off every registered device** (FCM answers 404 "Device unregistered"
+  for the old FID; the browser keeps its old registration until `unregister()` + push unsubscribe). B23 must
+  re-register a device when its saved key differs, and drop rows that get 404.
+- The picker shows no thumbnails in a plain page (cosmetic).
+
 ## Variable reference
 
 | File | Variable | Source | Secret? |
@@ -201,5 +284,9 @@ All from `server/`, all with **bun**. The Prisma CLI reads the **direct** URL (`
 | server | `CRON_SECRET` | B7: protects `/api/internal/sweep` (the daily sweep: expiry of signups and requests; since B8 read notifications older than 90 days; since 2026-10-11 also idle rate-limit rows, codes and tickets, expired uploads and email-log rows older than 30 days — architecture.md §9.1d; **nothing calls it until B19 adds the daily cron**, and the function's time limit must be above the sweep's 4-minute budget). 64 random hex characters; empty = the route answers 404 to everyone. Vercel Cron sends it as `Authorization: Bearer …` | **yes** |
 | server | `SUPERADMIN_EMAIL`, `SUPERADMIN_NAME` | from B3: the seeded super-admin (your own inbox — receives "new company waiting" emails). Dev falls back to `rhea@hirelens.app` / Rhea Menon; the production seed refuses to run without them (§8) | no (but personal — keep out of git) |
 | server | `DEMO_PASSWORD` | from B3: the one password of every demo account in dev/tests (§8). You choose it; never set it in Vercel | **yes** |
+| client | `VITE_GOOGLE_CLIENT_ID`, `VITE_GOOGLE_PICKER_API_KEY`, `VITE_GOOGLE_APP_ID` | §9 (planned B21 — Google Drive pick / save). Empty = the Drive buttons are hidden | no (public) |
+| client | `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`, `VITE_FIREBASE_VAPID_KEY` | §10 (planned B23 — push). Empty = no "Turn on notifications" | no (public) |
+| server | `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL` | §10 step 4 (planned B23) | no |
+| server | `FCM_PRIVATE_KEY_B64` | §10 step 4: the service account's `private_key`, base64-encoded. Empty = no push is sent | **yes** |
 
 **Paste rules:** one `NAME=value` per line, no spaces around `=`, no quotes needed. Replace the whole `PASTE_…` placeholder.

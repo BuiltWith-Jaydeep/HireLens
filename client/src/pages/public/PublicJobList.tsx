@@ -34,6 +34,7 @@ import { BriefcaseIcon, SearchIcon, SparklesIcon } from "../../components/ui/ico
 import type { JobType } from "@shared/types";
 import { JOB_TYPE_LABEL } from "@shared/types";
 
+import { usePageMeta } from "../../hooks/usePageMeta";
 const TYPE_OPTIONS: { value: JobType | "all"; label: string }[] = [
   { value: "all", label: "All types" },
   ...(Object.keys(JOB_TYPE_LABEL) as JobType[]).map((t) => ({
@@ -46,6 +47,7 @@ const TYPE_OPTIONS: { value: JobType | "all"; label: string }[] = [
 const SEARCH_DELAY_MS = 300;
 
 export default function PublicJobList() {
+  usePageMeta("Open roles — HireLens", "Browse open jobs from companies hiring on HireLens. Search by role, skill or place, and apply with the resume on your profile.");
   const [params, setParams] = useSearchParams();
   const page = Math.max(1, Number(params.get("page")) || 1);
 

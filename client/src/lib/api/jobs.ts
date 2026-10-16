@@ -15,7 +15,7 @@
 // reads and the final close are limited to the admin's own company; the
 // public board shows only ACTIVE companies' published jobs.
 
-import type { Job, JobInput, JobStatus, JobType, SmartSearchState, StageMoves } from "@shared/types";
+import type { Job, JobInput, JobStatus, JobType, PublicJob, SmartSearchState, StageMoves } from "@shared/types";
 import type { CapacityState, CloseChoice } from "@shared/pipeline";
 import { http } from "./http";
 
@@ -35,7 +35,7 @@ export interface JobFilters {
 
 /** One page of the public board. */
 export interface JobPage {
-  items: Job[];
+  items: PublicJob[];
   /** Jobs matching the filters, across every page. */
   total: number;
   page: number;
@@ -66,7 +66,9 @@ export async function getJobs(filters: JobFilters = {}): Promise<JobPage> {
 
 /** GET /api/jobs/:id — published, closing and closed jobs for anyone; a
  *  DRAFT only for its owner or its company's admin. Anyone else gets the same
- *  404 as a missing id, so hidden postings can't be read by URL. */
+ *  404 as a missing id, so hidden postings can't be read by URL. The owner
+ *  and the two internal timestamps come only to the job's own company
+ *  (audit GB-016) — the pages that read them are recruiter/admin pages. */
 export async function getJob(jobId: string): Promise<Job> {
   return http.get<Job>(`/jobs/${id(jobId)}`, { auth: false });
 }

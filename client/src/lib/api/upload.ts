@@ -190,3 +190,9 @@ export async function openStoredFile(key: string, options: { download?: boolean 
     throw err;
   }
 }
+
+/** An <img> address for a stored picture (a candidate's photo, B19 D4): the
+ *  server checks who is asking, then redirects to a one-minute link. */
+export function photoSrc(key: string): string {
+  return `${String(import.meta.env.VITE_API_BASE_URL || "/api").replace(/\/+$/, "")}/files/${key}`;
+}

@@ -8,7 +8,9 @@ import {
   getRecruiter,
   getRecruiters,
   getUsers,
+  removeProfilePhoto,
   rescoreResume,
+  setProfilePhoto,
   resetRecruiterPassword,
   setUserStatus,
   updateProfile,
@@ -116,6 +118,17 @@ export function useUpdateProfile(userId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: ProfileInput) => updateProfile(userId, input),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qk.profile(userId) });
+    },
+  });
+}
+
+/** Set (a checked upload's key) or remove (null) the profile photo — B19, D4. */
+export function useProfilePhoto(userId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (key: string | null) => (key ? setProfilePhoto(key) : removeProfilePhoto()),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: qk.profile(userId) });
     },

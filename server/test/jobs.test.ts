@@ -149,6 +149,19 @@ describe("GET /api/jobs/:id", () => {
     }
   }, T);
 
+  test("privacy (audit GB-016): who owns a job and its internal timestamps reach only its own company", async () => {
+    const hidden = ["postedByRecruiterId", "closeRequestedAt", "capacityNotifiedAt"];
+    for (const cookie of [undefined, priya, ritu]) {
+      const one = (await get("/api/jobs/job-1", cookie)).body as Record<string, unknown>;
+      for (const key of hidden) expect(key in one).toBe(false);
+    }
+    for (const job of ((await get("/api/jobs")).body as { items: Record<string, unknown>[] }).items) {
+      for (const key of hidden) expect(key in job).toBe(false);
+    }
+    expect(((await get("/api/jobs/job-1", amit)).body as Job).postedByRecruiterId).toBe("u-rec-1");
+    expect(((await get("/api/jobs/job-1", neha)).body as Job).postedByRecruiterId).toBe("u-rec-1");
+  }, T);
+
   test("normal: a recruiter's own list has every status and nobody else's jobs", async () => {
     const mine = (await get("/api/jobs/mine", amit)).body as Job[];
     expect(mine.every((j) => j.postedByRecruiterId === "u-rec-1")).toBe(true);

@@ -674,7 +674,9 @@ describe("companies and platform counts", () => {
     farida = await loginAs(app, "farida@brewandbloom.in");
     expect((await get("/api/admin/company", farida)).status).toBe(200);
     expect((await audits("company.enabled", "co-3")).length).toBe(1);
-    expect((await mailsTo("farida@brewandbloom.in", "company-disabled")).at(-1)!.subject).toBe("Brew & Bloom Cafe is enabled again");
+    expect((await mailsTo("farida@brewandbloom.in", "company-enabled")).at(-1)!.subject).toBe("Brew & Bloom Cafe is enabled again");
+    // Logged under its own kind (audit GB-008), not as a second "disabled" email.
+    expect((await mailsTo("farida@brewandbloom.in", "company-disabled")).length).toBe(1);
   }, T);
 
   test("only an approved company can be disabled; an unknown id is a 404", async () => {

@@ -1,14 +1,12 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
+import { usePageMeta } from "../../hooks/usePageMeta";
 export default function RoleSelector() {
   const navigate = useNavigate();
   const [logoError, setLogoError] = useState(false);
 
-  // Set the browser tab title
-  useEffect(() => {
-    document.title = "Role Selection – HireLens";
-  }, []);
+  usePageMeta("Role Selection – HireLens");
 
   return (
     <div className="min-h-screen w-full bg-gradient-to-br from-[#060b24] via-[#09143c] to-[#040817] flex flex-col items-center justify-between py-12 px-4 sm:px-6 md:px-8 selection:bg-blue-500/30 selection:text-blue-200 relative overflow-hidden font-sans">
@@ -20,7 +18,9 @@ export default function RoleSelector() {
       <div className="flex flex-col items-center justify-center pt-4 pb-8 z-10">
         <Link to="/" className="flex items-center gap-3 transition hover:opacity-90">
           <img 
-            src="/photoes/noBgColor.png" 
+            src="/photoes/logo.webp" 
+            width={1200}
+            height={310}
             alt="HireLens Logo" 
             className="h-10 w-auto object-contain" 
             onError={(e) => {

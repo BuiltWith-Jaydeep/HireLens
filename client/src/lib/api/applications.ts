@@ -6,7 +6,7 @@
 // application's stage belongs to its own job's pipeline. A candidate-facing
 // answer never carries the match score or a recruiter's score.
 
-import type { Application, SimilarResume } from "@shared/types";
+import type { Application, CandidateDetails, SimilarResume } from "@shared/types";
 import { http } from "./http";
 
 export {
@@ -97,4 +97,11 @@ export async function withdrawApplication(applicationId: string): Promise<Applic
  *  job's owner recruiter and its company's admin only. */
 export async function getSimilarResumes(applicationId: string): Promise<SimilarResume[]> {
   return http.get<SimilarResume[]>(`/applications/${id(applicationId)}/similar-resumes`);
+}
+
+/** GET /api/applications/:id/candidate — what the candidate told us at signup
+ *  (B19, D4) for the candidate panel. The job's owner recruiter and its
+ *  company's admin only; never used by the AI. */
+export async function getCandidateDetails(applicationId: string): Promise<CandidateDetails> {
+  return http.get<CandidateDetails>(`/applications/${id(applicationId)}/candidate`);
 }

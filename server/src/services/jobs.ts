@@ -48,7 +48,7 @@ import type { Actor } from "../middleware/requireAuth.js";
 import { embedJobLater } from "./embeddings.js";
 import { emailCloseRequested, emailJobClosed } from "./eventEmails.js";
 import { deleteExamFilesLater } from "./exams.js";
-import { companyAdminIds, jobInclude, lockJob, stageIdOf, syncCapacity, toApiJob, toPipeline, type JobRow } from "./hiring.js";
+import { companyAdminIds, jobInclude, lockJob, stageIdOf, syncCapacity, toApiJob, toPipeline, toPublicJob, type JobRow, type PublicJob } from "./hiring.js";
 import { companyIdOf } from "./views.js";
 
 const jobNotFound = () =>
@@ -65,7 +65,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const PUBLIC = { status: "published", company: { status: "active" } } as const;
 
 export interface JobPage {
-  items: ApiJob[];
+  items: PublicJob[];
   total: number;
   page: number;
   pageSize: number;
@@ -116,7 +116,7 @@ export async function listPublicJobs(query: JobListQuery): Promise<JobPage> {
     });
     suggestion = didYouMean(q, corpus.map((j) => `${j.title} ${j.location} ${j.company.name}`));
   }
-  return { items: rows.map(toApiJob), total, page: query.page, pageSize: JOBS_PAGE_SIZE, suggestion };
+  return { items: rows.map(toPublicJob), total, page: query.page, pageSize: JOBS_PAGE_SIZE, suggestion };
 }
 
 /** GET /api/jobs/locations — the distinct locations across the public jobs. */
@@ -129,7 +129,7 @@ export async function listJobLocations(): Promise<string[]> {
  *  only for its owner or its company's admin; a job of a company that isn't
  *  active only for its own people. Anyone else gets the same 404 as a missing
  *  id, so hidden postings can't be read by URL. */
-export async function getJob(actor: Actor | null, id: string): Promise<ApiJob> {
+export async function getJob(actor: Actor | null, id: string): Promise<ApiJob | PublicJob> {
   const job = await prisma.job.findUnique({ where: { id }, include: jobInclude });
   if (!job) throw jobNotFound();
   const member = Boolean(actor && (actor.role === "admin" || actor.role === "recruiter") && actor.companyId === job.companyId);
@@ -137,7 +137,7 @@ export async function getJob(actor: Actor | null, id: string): Promise<ApiJob> {
     throw jobNotFound();
   }
   if (job.company.status !== "active" && !member) throw jobNotFound();
-  return toApiJob(job);
+  return member ? toApiJob(job) : toPublicJob(job);
 }
 
 /** GET /api/jobs/mine — the signed-in recruiter's own postings (all statuses). */

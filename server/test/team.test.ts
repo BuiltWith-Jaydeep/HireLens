@@ -426,6 +426,24 @@ describe("delete a recruiter", () => {
     expect([row.status, row.deletedAt !== null]).toEqual(["disabled", true]);
   }, T);
 
+  test("crossed disables (audit GB-007): A's jobs to B while B's go to A — one wins, the other is a clear 400, never a 500", async () => {
+    const one = await mkRecruiter();
+    const two = await mkRecruiter();
+    for (const owner of [one, two]) {
+      await prisma.job.create({
+        data: { id: newId("job"), companyId: "co-1", title: "Crossed Role", type: "full_time", vacancies: 1, status: "draft", postedByRecruiterId: owner.id },
+      });
+    }
+    const results = await Promise.all([
+      patch(`/api/admin/users/${one.id}/status`, neha, { status: "disabled", reassignToId: two.id }),
+      patch(`/api/admin/users/${two.id}/status`, neha, { status: "disabled", reassignToId: one.id }),
+    ]);
+    expect(results.map((r) => r.status).sort()).toEqual([200, 400]);
+    // Every job still has an owner who can sign in.
+    const jobs = await prisma.job.findMany({ where: { title: "Crossed Role" }, include: { postedBy: true } });
+    expect(jobs.every((j) => j.postedBy.status === "active")).toBe(true);
+  }, T);
+
   test("disable and delete at the same moment: the jobs move once and the audit log says so once", async () => {
     const rec = await mkRecruiter();
     await prisma.job.create({

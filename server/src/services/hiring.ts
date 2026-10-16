@@ -3,7 +3,7 @@
 // returns it, the row lock that keeps a job's changes in order, a move with
 // its timeline row, and the once-per-crossing capacity notice.
 import { capacity, capacityMessage, capacityNoticeAction, stageInfo, FINAL_STAGE_ID } from "@shared/pipeline.js";
-import type { ExamConfig, Job as ApiJob, OutcomeStageId, PipelineStage as ApiStage, StageInfo } from "@shared/types/index.js";
+import type { ExamConfig, Job as ApiJob, OutcomeStageId, PipelineStage as ApiStage, PublicJob, StageInfo } from "@shared/types/index.js";
 import type { Job, PipelineStage } from "../generated/prisma/client.js";
 import type { Db } from "../lib/accounts.js";
 import { enums } from "../lib/enums.js";
@@ -55,6 +55,14 @@ export function toApiJob(j: JobRow): ApiJob {
     closedAt: iso(j.closedAt),
     capacityNotifiedAt: iso(j.capacityNotifiedAt),
   };
+}
+
+/** A job as the public board, a guest, a candidate or another company sees it. */
+export type { PublicJob };
+
+export function toPublicJob(j: JobRow): PublicJob {
+  const { postedByRecruiterId: _owner, closeRequestedAt: _asked, capacityNotifiedAt: _notified, ...rest } = toApiJob(j);
+  return rest;
 }
 
 /**

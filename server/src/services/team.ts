@@ -340,6 +340,18 @@ export async function resetRecruiterPassword(actor: Actor, id: string): Promise<
 
 // ----------------------------------------------------- disable and delete ---
 
+/**
+ * Hold the account being disabled or deleted and the one receiving its jobs,
+ * always in the same order (audit GB-007). Two admins crossing — A's jobs to B
+ * while B's jobs go to A — would otherwise lock them in opposite orders and
+ * end in a deadlock (a 500); now the second waits, then finds its receiver
+ * disabled and gets the usual "pick a different recruiter".
+ */
+async function lockAccounts(tx: Db, ids: (string | undefined)[]): Promise<void> {
+  const sorted = [...new Set(ids.filter((id): id is string => Boolean(id)))].sort();
+  for (const id of sorted) await tx.$queryRaw`SELECT 1 FROM "User" WHERE "id" = ${id} FOR UPDATE`;
+}
+
 /** Move every non-closed job of `from` to the recruiter `toId`, and tell them. */
 async function reassignJobs(tx: Db, actor: Actor, from: User, toId: string | undefined, verb: string): Promise<void> {
   const jobs = await tx.job.findMany({
@@ -427,6 +439,7 @@ export async function setUserStatus(actor: Actor, id: string, body: UserStatusBo
 
   await prisma.$transaction(async (tx) => {
     if (disable) {
+      await lockAccounts(tx, [id, body.reassignToId]);
       const changed = await tx.user.updateMany({
         where: { id, deletedAt: null, status: user.status },
         data: { status: "disabled", tokenVersion: { increment: 1 } },
@@ -469,6 +482,7 @@ export async function deleteRecruiter(actor: Actor, id: string, reassignToId: st
   const companyId = companyIdOf(actor);
   const user = await findRecruiter(actor, id);
   await prisma.$transaction(async (tx) => {
+    await lockAccounts(tx, [id, reassignToId]);
     const changed = await tx.user.updateMany({
       where: { id, deletedAt: null },
       data: { deletedAt: new Date(), status: "disabled", tokenVersion: { increment: 1 } },

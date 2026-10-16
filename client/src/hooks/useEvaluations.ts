@@ -1,7 +1,7 @@
 // Evaluation hooks — recruiter-only (see lib/api/evaluations.ts access note).
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { addEvaluation, getEvaluations, getSimilarResumes } from "../lib/api";
+import { addEvaluation, getCandidateDetails, getEvaluations, getSimilarResumes } from "../lib/api";
 import type { EvaluationInput } from "@shared/types";
 import { qk } from "./queryKeys";
 
@@ -32,6 +32,15 @@ export function useSimilarResumes(applicationId: string | undefined) {
   return useQuery({
     queryKey: qk.similarResumes(applicationId ?? ""),
     queryFn: () => getSimilarResumes(applicationId as string),
+    enabled: Boolean(applicationId),
+  });
+}
+
+/** The candidate's signup details for the panel (B19, D4). */
+export function useCandidateDetails(applicationId: string | undefined) {
+  return useQuery({
+    queryKey: qk.candidateDetails(applicationId ?? ""),
+    queryFn: () => getCandidateDetails(applicationId as string),
     enabled: Boolean(applicationId),
   });
 }
