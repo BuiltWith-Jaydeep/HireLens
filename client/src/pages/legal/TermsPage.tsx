@@ -1,17 +1,15 @@
 // /terms — Terms of Use (🌐 public). Plain language; governed by Indian law.
 // The contact address comes from config (VITE_SUPPORT_EMAIL).
 
-import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import { LegalDocument, type LegalSection } from "../../features/legal/LegalDocument";
 import { supportEmail } from "../../lib/config";
 
+import { usePageMeta } from "../../hooks/usePageMeta";
 export const TERMS_UPDATED = "8 October 2026";
 
 export default function TermsPage() {
-  useEffect(() => {
-    document.title = "Terms of Use — HireLens";
-  }, []);
+  usePageMeta("Terms of Use — HireLens", "The terms of use for HireLens: accounts, the responsibilities of companies and recruiters, and acceptable use of the platform.");
   const email = supportEmail();
 
   const sections: LegalSection[] = [

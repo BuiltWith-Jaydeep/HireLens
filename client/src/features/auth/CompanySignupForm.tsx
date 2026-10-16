@@ -41,10 +41,9 @@ import {
   SubmittingOverlay,
   TermsLabel,
   inputCls,
-  jumpToFirstError,
   labelCls,
   selectCls } from "./signup/SignupKit";
-import { industryOptions } from "./signup/signupHelpers";
+import { industryOptions, jumpToFirstError } from "./signup/signupHelpers";
 
 const THIS_YEAR = new Date().getFullYear();
 

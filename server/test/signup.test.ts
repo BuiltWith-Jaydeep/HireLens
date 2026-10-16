@@ -627,7 +627,7 @@ describe("email template and Turnstile (no database)", () => {
     expect(html).not.toContain("<img src=x");
     expect(html).not.toContain("<script");
     expect(html).not.toMatch(/(src|href)="https?:\/\/(?!localhost:5173)/);
-    expect(html).toContain('href="http://localhost:5173/#/"');
+    expect(html).toContain('href="http://localhost:5173/"');
     expect(html).toContain("@keyframes");
     expect(escapeHtml(`a'b"c`)).toBe("a&#39;b&quot;c");
   });

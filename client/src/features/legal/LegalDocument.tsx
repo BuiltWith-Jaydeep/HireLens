@@ -60,7 +60,7 @@ export function LegalDocument({
   );
 }
 
-/** In-page jump without touching the HashRouter's URL. */
+/** In-page jump without adding a #section to the URL. */
 function jump(e: React.MouseEvent, id: string) {
   e.preventDefault();
   document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });

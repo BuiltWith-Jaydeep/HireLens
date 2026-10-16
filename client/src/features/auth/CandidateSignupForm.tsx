@@ -9,10 +9,13 @@ import { RESUME_ACCEPT, registerCandidate, validateResume, type UploadedFile } f
 import { useFileUpload } from "../upload/useFileUpload";
 import { humanizeError } from "../../components/ui/humanizeError";
 import { PERSON_NAME_MESSAGE, isPersonName } from "@shared/validation/names";
+import { MAX_EXPECTED_SALARY } from "@shared/types";
+import { photoProblem } from "@shared/validation/upload";
 import { humanCheckMessage, useTurnstile } from "./Turnstile";
 import { holdSignupPassword } from "./signupPassword";
-import { jumpToFirstError } from "./signup/SignupKit";
+import { jumpToFirstError, wizardDetails } from "./signup/signupHelpers";
 
+import { usePageMeta } from "../../hooks/usePageMeta";
 // Form schemas
 const step1Schema = z.object({
   // Real names: letters in any language plus apostrophes, hyphens and dots
@@ -53,8 +56,12 @@ const step3Schema = z.object({
     }),
   linkedIn: z.string().regex(/^https?:\/\/\S+$/i, "Enter a full URL, starting with https://").optional().or(z.literal("")),
   portfolio: z.string().regex(/^https?:\/\/\S+$/i, "Enter a full URL, starting with https://").optional().or(z.literal("")),
-  preferredLocation: z.string().optional(),
-  expectedSalary: z.string().optional(),
+  preferredLocation: z.string().max(120, "That location looks too long.").optional(),
+  // Whole rupees a year (B19, D4): digits only (Rule 19), up to one crore.
+  expectedSalary: z
+    .string()
+    .refine((v) => v === "" || (/^\d+$/.test(v) && Number(v) <= MAX_EXPECTED_SALARY), "Enter whole rupees a year, up to ₹1,00,00,000.")
+    .optional(),
   workPreference: z.enum(["Remote", "Hybrid", "Onsite"]),
   acceptTerms: z.boolean().refine((val) => val === true, {
     message: "You must agree to the terms before continuing."
@@ -90,16 +97,17 @@ export default function CandidateSignupForm() {
   const { upload: uploadFile, warningModal } = useFileUpload("resume");
   const [checkingResume, setCheckingResume] = useState(false);
   const [uploadedResume, setUploadedResume] = useState<UploadedFile | null>(null);
+  // The photo goes the same way (B19, D4): checked as soon as it is picked.
+  const { upload: uploadPhotoFile, warningModal: photoWarningModal } = useFileUpload("photo");
+  const [checkingPhoto, setCheckingPhoto] = useState(false);
+  const [uploadedPhoto, setUploadedPhoto] = useState<UploadedFile | null>(null);
   const human = useTurnstile();
   const [submitState, setSubmitState] = useState("idle");
   const [submitMessage, setSubmitMessage] = useState("Creating your account…");
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [logoError, setLogoError] = useState(false);
 
-  // Set page tab title
-  useEffect(() => {
-    document.title = "Candidate Signup — HireLens";
-  }, []);
+  usePageMeta("Candidate Signup — HireLens");
 
   // Cleanup object URL on unmount or preview changes
   useEffect(() => {
@@ -161,16 +169,41 @@ export default function CandidateSignupForm() {
     },
   });
 
-  // Handle local photo upload
-  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const clearPhoto = () => {
+    setPhotoPreview(null);
+    setUploadedPhoto(null);
+    step3Form.setValue("profilePhoto", undefined, { shouldValidate: true });
+    const input = document.getElementById("photo-upload") as HTMLInputElement | null;
+    if (input) input.value = "";
+  };
+
+  // The photo: previewed at once, then uploaded and checked by the server.
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      step3Form.setValue("profilePhoto", file, { shouldValidate: true });
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setPhotoPreview(reader.result as string);
-      };
-      reader.readAsDataURL(file);
+    if (!file) return;
+    const problem = photoProblem(file);
+    if (problem) {
+      clearPhoto();
+      step3Form.setError("profilePhoto", { message: problem });
+      return;
+    }
+    step3Form.setValue("profilePhoto", file, { shouldValidate: true });
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      setPhotoPreview(reader.result as string);
+    };
+    reader.readAsDataURL(file);
+    setCheckingPhoto(true);
+    try {
+      const uploaded = await uploadPhotoFile(file, () => {});
+      if (!uploaded) clearPhoto();
+      else setUploadedPhoto(uploaded);
+    } catch (err) {
+      const { message, action } = humanizeError(err);
+      clearPhoto();
+      step3Form.setError("profilePhoto", { message: `${message} ${action ?? ""}`.trim() });
+    } finally {
+      setCheckingPhoto(false);
     }
   };
 
@@ -220,6 +253,10 @@ export default function CandidateSignupForm() {
   // Submission handler
   const onFinalSubmit = async (values: Step3Values) => {
     setSubmitError(null);
+    if (checkingPhoto) {
+      setSubmitError("Your photo is still uploading — wait a moment, then register.");
+      return;
+    }
     if (!human.ready) {
       setSubmitError(humanCheckMessage(human.status));
       return;
@@ -248,6 +285,15 @@ export default function CandidateSignupForm() {
         linkedIn: values.linkedIn,
         portfolio: values.portfolio,
         resumeKey: uploadedResume?.key ?? null,
+        // The rest of what this wizard asks (B19, D4) — stored, never sent to the AI.
+        ...wizardDetails({
+          fatherName: step1.fatherName,
+          experienceLabel: step2.experienceLevel,
+          preferredLocation: values.preferredLocation,
+          expectedSalary: values.expectedSalary,
+          workPreferenceLabel: values.workPreference,
+        }),
+        photoKey: uploadedPhoto?.key ?? null,
         turnstileToken: human.token,
       });
       holdSignupPassword(result.email, step1.password);
@@ -275,7 +321,9 @@ export default function CandidateSignupForm() {
       <div className="flex flex-col items-center justify-center pt-2 pb-6 z-10">
         <Link to="/" className="flex items-center gap-3 transition hover:opacity-90">
           <img 
-            src="/photoes/noBgColor.png" 
+            src="/photoes/logo.webp" 
+            width={1200}
+            height={310}
             alt="HireLens Logo" 
             className="h-9 w-auto object-contain" 
             onError={(e) => {
@@ -620,7 +668,7 @@ export default function CandidateSignupForm() {
                       <input
                         id="photo-upload"
                         type="file"
-                        accept="image/*"
+                        accept="image/png,image/jpeg,image/webp"
                         className="hidden"
                         onChange={handlePhotoUpload}
                       />
@@ -635,10 +683,7 @@ export default function CandidateSignupForm() {
                       ) : (
                         <button
                           type="button"
-                          onClick={() => {
-                            setPhotoPreview(null);
-                            step3Form.setValue("profilePhoto", undefined, { shouldValidate: true });
-                          }}
+                          onClick={clearPhoto}
                           className="text-xs font-bold text-rose-500 hover:text-rose-400 transition-colors bg-transparent border-none p-0 cursor-pointer"
                         >
                           Remove Photo
@@ -646,11 +691,16 @@ export default function CandidateSignupForm() {
                       )}
                       {step3Form.watch("profilePhoto") && (
                         <span className="text-[10px] text-emerald-400 font-mono truncate max-w-[200px]">
-                          {step3Form.watch("profilePhoto")?.name}
+                          {checkingPhoto ? "Checking the photo…" : step3Form.watch("profilePhoto")?.name}
                         </span>
                       )}
                     </div>
                   </div>
+                  {step3Form.formState.errors.profilePhoto && (
+                    <span data-field-error className="text-[10px] text-rose-500 font-mono mt-0.5">
+                      {step3Form.formState.errors.profilePhoto.message}
+                    </span>
+                  )}
                 </div>
 
                 {/* Resume upload box */}
@@ -774,13 +824,17 @@ export default function CandidateSignupForm() {
                   </label>
 
                   <label className="space-y-1.5 text-xs font-semibold flex flex-col text-slate-300">
-                    <span>Expected Salary (in INR)</span>
+                    <span>Expected Salary (₹ per year)</span>
                     <div className="relative">
                       <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 font-semibold text-sm">
                         ₹
                       </span>
                       <input
                         {...step3Form.register("expectedSalary")}
+                        inputMode="numeric"
+                        onChange={(e) =>
+                          step3Form.setValue("expectedSalary", e.target.value.replace(/[^0-9]/g, "").slice(0, 8), { shouldValidate: true })
+                        }
                         className="w-full rounded-2xl border bg-slate-950/50 border-white/10 pl-9 pr-4 py-2 text-sm text-white placeholder-slate-500 focus:border-cyan-500 focus:ring-4 focus:ring-cyan-500/10 transition outline-none"
                       />
                     </div>
@@ -874,6 +928,7 @@ export default function CandidateSignupForm() {
       {/* Bottom spacer / Footer placeholder */}
       <div className="pb-2 text-center z-10" />
       {warningModal}
+      {photoWarningModal}
     </div>
   );
 }

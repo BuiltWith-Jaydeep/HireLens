@@ -3,13 +3,14 @@ import { Link } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import "./NotFoundPage.css";
 
+import { usePageMeta } from "../hooks/usePageMeta";
 export default function NotFoundPage() {
   const [step, setStep] = useState<number>(0);
   const [logoError, setLogoError] = useState<boolean>(false);
 
-  useEffect(() => {
-    document.title = "404 – Page Not Found";
+  usePageMeta("404 – Page Not Found");
 
+  useEffect(() => {
     // Timing sequence for animations
     // Step 0: Center 404 fades in (instant on load)
     
@@ -67,7 +68,9 @@ export default function NotFoundPage() {
       <header className="w-full flex justify-center pt-2 pb-4 z-50">
         <Link to="/" className="flex items-center gap-3 transition hover:opacity-90 active:scale-95">
           <img 
-            src="/photoes/noBgColor.png" 
+            src="/photoes/logo.webp" 
+            width={1200}
+            height={310}
             alt="HireLens Logo" 
             className="h-10 w-auto object-contain" 
             onError={() => {

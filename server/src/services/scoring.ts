@@ -21,7 +21,7 @@ import { prisma } from "../lib/db.js";
 import { pdfText } from "../lib/files/resumePdf.js";
 import { MIN_TEXT_CHARS } from "../lib/files/resumeText.js";
 import { notify } from "../lib/notify.js";
-import { countTry, type LimitRule } from "../lib/rateLimit.js";
+import { countTry, refund, type LimitRule } from "../lib/rateLimit.js";
 import { getSettings } from "../lib/settings.js";
 import { storage } from "../lib/storage.js";
 import { forgetResume } from "./embeddings.js";
@@ -222,10 +222,13 @@ async function resumePart(bytes: Uint8Array, hide?: { name: string | null }): Pr
 
 const analysisKey = (userId: string) => `ai:files:user:${userId}`;
 
-/** One of today's analyses for this candidate, or false when the day's are used up. */
-async function spendAnalysis(userId: string): Promise<boolean> {
+async function analysisRule(): Promise<LimitRule> {
   const { aiResumeFilesPerDay } = await getSettings();
-  const rule: LimitRule = { limit: aiResumeFilesPerDay, windowMs: DAY, lockMs: DAY };
+  return { limit: aiResumeFilesPerDay, windowMs: DAY, lockMs: DAY };
+}
+
+/** One of today's analyses for this candidate, or false when the day's are used up. */
+async function spendAnalysis(userId: string, rule: LimitRule): Promise<boolean> {
   // One atomic count: analyses asked at the same instant can't pass a lock check together.
   return (await countTry(analysisKey(userId), rule)).counted;
 }
@@ -240,11 +243,16 @@ export type ResumeVerdict =
  * that candidate's analyses for the day; the nightly retry passes null.
  */
 export async function judgeResume(candidateId: string | null, bytes: Uint8Array, deadline?: number): Promise<ResumeVerdict> {
-  if (candidateId && !(await spendAnalysis(candidateId))) return { kind: "unscored", why: "limit" };
+  const rule = candidateId ? await analysisRule() : null;
+  if (candidateId && rule && !(await spendAnalysis(candidateId, rule))) return { kind: "unscored", why: "limit" };
   const { part, scanned } = await resumePart(bytes);
   const said = await askAiTraced({ feature: scanned ? "vision" : "general", system: GENERAL_SYSTEM, parts: [part], schema: GENERAL_SCHEMA, ...(deadline ? { deadline } : {}) });
   const answer = generalAnswer.safeParse(said?.answer);
-  if (!said || !answer.success) return { kind: "unscored", why: "busy" };
+  if (!said || !answer.success) {
+    // Nothing was analysed: the candidate gets this one of today's back (audit GC-003).
+    if (candidateId && rule) await refund(analysisKey(candidateId), rule).catch(() => undefined);
+    return { kind: "unscored", why: "busy" };
+  }
   return { kind: "scored", ...answer.data, model: said.model };
 }
 

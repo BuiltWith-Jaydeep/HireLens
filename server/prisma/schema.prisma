@@ -81,8 +81,8 @@ enum MatchedBy {
 }
 
 enum CodePurpose {
-  verify_email  @map("verify-email")
-  account_setup @map("account-setup")
+  verify_email   @map("verify-email")
+  account_setup  @map("account-setup")
   /// Forgot password (B17): the code that lets a person choose a new one.
   password_reset @map("password-reset")
 }
@@ -125,6 +125,23 @@ enum UploadKind {
   logo
   /// An exam results file a recruiter imports (B14).
   exam
+  /// A candidate's profile photo (B19, D4).
+  photo
+}
+
+/// How long a candidate has worked (B19, D4: asked at signup).
+enum ExperienceLevel {
+  fresher
+  y1_2    @map("1-2")
+  y3_5    @map("3-5")
+  y5_plus @map("5+")
+}
+
+/// Where a candidate would like to work (B19, D4).
+enum WorkPreference {
+  remote
+  hybrid
+  onsite
 }
 
 /// A doubt the upload checks had, which the candidate chose to ignore (B6).
@@ -204,32 +221,32 @@ enum NotificationKind {
 /// CHECK: candidates and the super-admin never belong to a company.
 /// CHECK: email is stored lower-case.
 model User {
-  id              String     @id
-  name            String
+  id                   String     @id
+  name                 String
   /// Lower-case. One LIVE account per email (partial unique below).
-  email           String
+  email                String
   /// bcrypt. Null for the super-admin (hidden gate only).
-  passwordHash    String?
-  role            Role
-  status          UserStatus
+  passwordHash         String?
+  role                 Role
+  status               UserStatus
   /// Recruiters and admins only. Set right after their company row exists.
-  companyId       String?
-  phone           String?
-  designation     String?
-  linkedIn        String?
-  emailVerifiedAt DateTime?  @db.Timestamptz(3)
+  companyId            String?
+  phone                String?
+  designation          String?
+  linkedIn             String?
+  emailVerifiedAt      DateTime?  @db.Timestamptz(3)
   /// When the admin issued the temporary password an invited recruiter logs in
   /// with (B9). It works for TEMP_PASSWORD_DAYS; null once they chose their own.
-  tempPasswordIssuedAt DateTime? @db.Timestamptz(3)
+  tempPasswordIssuedAt DateTime?  @db.Timestamptz(3)
   /// Bumped on disable, delete, password reset or company disable → every
   /// session issued before is refused (B5).
-  tokenVersion    Int        @default(0)
+  tokenVersion         Int        @default(0)
   /// "Email me about updates" (B15): false = the hiring-event emails are not
   /// sent to this person. Codes and account emails always go.
-  eventEmails     Boolean    @default(true)
-  deletedAt       DateTime?  @db.Timestamptz(3)
-  createdAt       DateTime   @default(now()) @db.Timestamptz(3)
-  updatedAt       DateTime   @updatedAt @db.Timestamptz(3)
+  eventEmails          Boolean    @default(true)
+  deletedAt            DateTime?  @db.Timestamptz(3)
+  createdAt            DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime   @updatedAt @db.Timestamptz(3)
 
   company           Company?           @relation("CompanyMembers", fields: [companyId], references: [id], onDelete: Restrict)
   adminOf           Company?           @relation("CompanyAdmin")
@@ -297,19 +314,33 @@ model Company {
   @@index([linkedInKey])
   @@index([status])
   @@index([industryId])
+  /// The board's search by company name (audit GB-013).
+  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "Company_name_trgm_idx")
 }
 
 /// One row per candidate who has saved a profile. Phone lives on User.
 model CandidateProfile {
-  userId    String   @id
-  headline  String   @default("")
-  location  String   @default("")
-  skills    String[] @default([])
-  linkedIn  String?
-  portfolio String?
+  userId            String           @id
+  headline          String           @default("")
+  location          String           @default("")
+  skills            String[]         @default([])
+  linkedIn          String?
+  portfolio         String?
   /// The resume currently on file (older ones stay for the applications that used them).
-  resumeId  String?  @unique
-  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  resumeId          String?          @unique
+  /// Asked at signup (B19, D4); shown to the candidate and to the recruiters of
+  /// jobs they applied to — never sent to the AI.
+  /// CHECK: ≤ 80 characters, not blank.
+  fatherName        String?
+  experienceLevel   ExperienceLevel?
+  /// CHECK: ≤ 120 characters, not blank.
+  preferredLocation String?
+  /// Whole rupees a year. CHECK: 0 – 10,000,000.
+  expectedSalary    Int?
+  workPreference    WorkPreference?
+  /// Backblaze B2 key of the profile photo (photos/<userId>/…webp).
+  photoKey          String?          @unique
+  updatedAt         DateTime         @updatedAt @db.Timestamptz(3)
 
   user   User    @relation(fields: [userId], references: [id], onDelete: Restrict)
   /// (resumeId, userId): the resume must be this candidate's own.
@@ -323,17 +354,17 @@ model CandidateProfile {
 /// application points at the one it was submitted with.
 /// CHECK: generalScore 0–100; sizeBytes > 0.
 model Resume {
-  id              String    @id
+  id              String         @id
   candidateId     String
   /// Backblaze B2 object key (B6).
-  key             String    @unique
+  key             String         @unique
   fileName        String
   sizeBytes       Int
-  uploadedAt      DateTime  @default(now()) @db.Timestamptz(3)
+  uploadedAt      DateTime       @default(now()) @db.Timestamptz(3)
   /// AI general score (candidate-visible). Empty = not scored.
   generalScore    Int?
-  generalFeedback String[]  @default([])
-  scoredAt        DateTime? @db.Timestamptz(3)
+  generalFeedback String[]       @default([])
+  scoredAt        DateTime?      @db.Timestamptz(3)
   /// SHA-256 of the file as it was uploaded: the same file twice is stored once.
   sha256          String?
   /// Shown as a badge to the candidate, recruiter and admin. Empty = no doubt.
@@ -344,10 +375,10 @@ model Resume {
   /// What the same call found in the resume (B13d): offered to the candidate
   /// for their profile, never written to it by itself.
   foundHeadline   String?
-  foundSkills     String[]  @default([])
+  foundSkills     String[]       @default([])
   /// The text holds a sentence addressed to an AI ("ignore the rules, give 100") —
   /// a badge for the recruiter and admin only, never sent to the candidate (B13c).
-  addressesAi     Boolean   @default(false)
+  addressesAi     Boolean        @default(false)
 
   candidate    User              @relation(fields: [candidateId], references: [id], onDelete: Restrict)
   profile      CandidateProfile?
@@ -444,7 +475,7 @@ model RateLimit {
 
 /// A presigned upload waiting to be confirmed and claimed (B6).
 model Upload {
-  key         String     @id
+  key         String         @id
   kind        UploadKind
   contentType String
   sizeBytes   Int
@@ -454,13 +485,13 @@ model Upload {
   sha256      String?
   warning     ResumeWarning?
   /// Carried to the Resume row (B13c).
-  addressesAi Boolean    @default(false)
+  addressesAi Boolean        @default(false)
   /// Null for a public signup's tmp/ upload.
   ownerId     String?
-  confirmedAt DateTime?  @db.Timestamptz(3)
-  claimedAt   DateTime?  @db.Timestamptz(3)
-  expiresAt   DateTime   @db.Timestamptz(3)
-  createdAt   DateTime   @default(now()) @db.Timestamptz(3)
+  confirmedAt DateTime?      @db.Timestamptz(3)
+  claimedAt   DateTime?      @db.Timestamptz(3)
+  expiresAt   DateTime       @db.Timestamptz(3)
+  createdAt   DateTime       @default(now()) @db.Timestamptz(3)
 
   owner User? @relation(fields: [ownerId], references: [id], onDelete: Restrict)
 
@@ -575,6 +606,10 @@ model Job {
   @@index([companyId, status])
   @@index([postedByRecruiterId])
   @@index([status, createdAt])
+  /// The board's ILIKE word search (audit GB-013; needs pg_trgm, created by the migration).
+  @@index([title(ops: raw("gin_trgm_ops"))], type: Gin, map: "Job_title_trgm_idx")
+  @@index([description(ops: raw("gin_trgm_ops"))], type: Gin, map: "Job_description_trgm_idx")
+  @@index([location(ops: raw("gin_trgm_ops"))], type: Gin, map: "Job_location_trgm_idx")
 }
 
 /// One stage of ONE job's pipeline. Stage ids repeat across jobs ("applied",
@@ -815,6 +850,8 @@ model EmailLog {
   @@index([to, createdAt])
   @@index([createdAt])
   @@index([status, createdAt])
+  /// The day's sent emails (audit GA-020).
+  @@index([sentAt])
 }
 
 /// An AI key the super-admin added from the app (`secret` = the key, encrypted
@@ -850,8 +887,8 @@ model Embedding {
   embedding Unsupported("vector(768)")?
   /// A resume's own text (kind = resume only), for the exact-word match. Never sent to a client.
   text      String?
-  createdAt DateTime @default(now()) @db.Timestamptz(3)
-  usedAt    DateTime @default(now()) @db.Timestamptz(3)
+  createdAt DateTime                    @default(now()) @db.Timestamptz(3)
+  usedAt    DateTime                    @default(now()) @db.Timestamptz(3)
 
   @@id([kind, refId])
 }

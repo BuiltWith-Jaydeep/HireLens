@@ -105,7 +105,7 @@ describe("who is emailed", () => {
     expect(rest).toHaveLength(0);
     expect(mail).toMatchObject({ kind: "application-received", status: "logged" });
     expect(mail!.subject).toBe("We received your application for Receipt Role");
-    expect(mail!.text).toContain(`/#/app/applications/${applied.id}`);
+    expect(mail!.text).toContain(`/app/applications/${applied.id}`);
     expect(mail!.text).toContain("> 1. Applied");
     expect(mail!.text).not.toMatch(PRIVATE);
     expect(await notices(priya.id, job.id)).toHaveLength(1);
@@ -153,7 +153,7 @@ describe("who is emailed", () => {
     expect(await kinds(NEHA, since)).toEqual(["capacity-reached", "close-requested"]);
     const request_ = (await mails(NEHA, since))[1]!;
     expect(request_.subject).toContain('asked to close "Capacity Role"');
-    expect(request_.text).toContain(`/#/admin/jobs/${job.id}`);
+    expect(request_.text).toContain(`/admin/jobs/${job.id}`);
     expect(request_.text).toContain("Seats filled: 1 of 1");
 
     for (const other of [RITU, SARA, AMIT, "rhea@hirelens.app"]) expect(await kinds(other, since)).toEqual([]);
@@ -191,8 +191,8 @@ describe("who is emailed", () => {
       }
       expect(mail.text).not.toMatch(PRIVATE);
     }
-    expect(toAdmin!.text).toContain(`/#/admin/jobs/${job.id}`);
-    expect(toOwner!.text).toContain(`/#/recruiter/jobs/${job.id}/board`);
+    expect(toAdmin!.text).toContain(`/admin/jobs/${job.id}`);
+    expect(toOwner!.text).toContain(`/recruiter/jobs/${job.id}/board`);
 
     // The candidates read about the close in the app.
     for (const person of [winner, waiting, gone]) expect(await kinds(person.email, since)).toEqual([]);
@@ -315,7 +315,7 @@ describe("sending (a fake mail server)", () => {
 
 describe("the web copy of an email", () => {
   const view = { kind: "job-closed" as const, title: "Report Role", meter: { label: "Seats filled", value: 1, of: 1 } };
-  const tokenOf = (url: string) => url.split("/#/email/")[1]!;
+  const tokenOf = (url: string) => url.split("/email/")[1]!;
 
   test("a signed link shows what it carries; a changed, old or made-up one shows nothing", async () => {
     const token = tokenOf(webViewUrl(view));
@@ -345,7 +345,7 @@ describe("the web copy of an email", () => {
     });
     expect((await call("patch", `/api/admin/jobs/${job.id}/close`, neha, {})).status).toBe(200);
     await emailsSettled();
-    const link = html.match(/href="([^"]*\/#\/email\/[^"]+)"/)![1]!;
+    const link = html.match(/href="([^"]*\/email\/[^"]+)"/)![1]!;
     const shown = await call("get", `/api/email-view/${tokenOf(link)}`);
     expect(shown.status).toBe(200);
     const text = JSON.stringify(shown.body);
@@ -381,8 +381,8 @@ describe("the layout (no database)", () => {
 
       for (const [, href] of html.matchAll(/href="([^"]+)"/g)) {
         if (href!.startsWith("mailto:") || href === "#") continue;
-        expect(href).toStartWith("http://localhost:5173/#/");
-        const route = href!.slice("http://localhost:5173/#".length).split("?")[0]!;
+        expect(href).toStartWith("http://localhost:5173/");
+        const route = href!.slice("http://localhost:5173".length).split("?")[0]!;
         expect({ route, known: routes.some((r) => r.test(route)) }).toEqual({ route, known: true });
       }
     }

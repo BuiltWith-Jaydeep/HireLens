@@ -9,7 +9,7 @@
 // admin's own company; the public board shows only ACTIVE companies'
 // published jobs, one page at a time.
 
-import type { Job, JobInput, Role, StageMoves } from "@shared/types";
+import type { Job, JobInput, PublicJob, Role, StageMoves } from "@shared/types";
 import { REJECTED_STAGE_ID } from "@shared/types";
 import {
   capacity,
@@ -59,6 +59,14 @@ function isPublic(j: Job): boolean {
 // ------------------------------------------------------------------ reads ---
 
 /** GET /api/jobs — one page of the public board, newest first. */
+function publicJob(job: Job): PublicJob {
+  const copy: Partial<Job> = { ...job };
+  delete copy.postedByRecruiterId;
+  delete copy.closeRequestedAt;
+  delete copy.capacityNotifiedAt;
+  return copy as PublicJob;
+}
+
 export function fakeGetJobs(filters: JobFilters = {}): JobPage {
   const q = filters.q?.trim().toLowerCase() ?? "";
   const loc = filters.location?.trim().toLowerCase() ?? "";
@@ -77,7 +85,10 @@ export function fakeGetJobs(filters: JobFilters = {}): JobPage {
       ? didYouMean(q, db.jobs.filter(isPublic).map((j) => `${j.title} ${j.location} ${j.company}`))
       : null;
   return clone({
-    items: rows.slice((page - 1) * JOBS_PAGE_SIZE, page * JOBS_PAGE_SIZE),
+    // Like the server (audit GB-016): the board never shows who owns a job.
+    items: rows
+      .slice((page - 1) * JOBS_PAGE_SIZE, page * JOBS_PAGE_SIZE)
+      .map(publicJob),
     total: rows.length,
     page,
     pageSize: JOBS_PAGE_SIZE,

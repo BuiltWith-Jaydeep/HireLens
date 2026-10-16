@@ -1,15 +1,13 @@
 // /contact — the two real ways to reach the team (🌐 public). No form: nothing here
 // pretends to send a message.
 
-import { useEffect } from "react";
 import { GITHUB_URL, INSTAGRAM_URL } from "../../components/site/navigation";
 import { SiteLink } from "../../components/site/SiteLink";
 import { GitHubIcon, InstagramIcon } from "../../components/site/SiteNav";
 
+import { usePageMeta } from "../../hooks/usePageMeta";
 export default function ContactPage() {
-  useEffect(() => {
-    document.title = "Contact — HireLens";
-  }, []);
+  usePageMeta("Contact — HireLens", "How to reach the HireLens team for help with an account, a company signup or feedback about the platform.");
 
   return (
     <>

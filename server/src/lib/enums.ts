@@ -17,6 +17,7 @@ import type {
   CompanySize,
   CompanyStatus,
   ExamSource,
+  ExperienceLevel,
   JobStatus,
   JobType,
   MatchedBy,
@@ -28,12 +29,13 @@ import type {
   StageType,
   TemplateScope,
   UserStatus,
+  WorkPreference,
 } from "@shared/types/index.js";
 import type * as Db from "../generated/prisma/enums.js";
 
 /** Values with no shared type yet (server-only columns). */
 export type EmailStatus = "logged" | "queued" | "sent" | "failed";
-export type UploadKind = "resume" | "logo" | "exam";
+export type UploadKind = "resume" | "logo" | "exam" | "photo";
 export type PassFail = "pass" | "fail";
 
 export interface EnumMap<Api extends string, Prisma extends string> {
@@ -114,7 +116,12 @@ const auditTargetType = {
 } as const satisfies Record<AuditEntry["targetType"], Db.AuditTargetType>;
 const emailStatus = { logged: "logged", queued: "queued", sent: "sent", failed: "failed" } as const satisfies Record<EmailStatus, Db.EmailStatus>;
 const templateScope = { global: "global", company: "company" } as const satisfies Record<TemplateScope, Db.TemplateScope>;
-const uploadKind = { resume: "resume", logo: "logo", exam: "exam" } as const satisfies Record<UploadKind, Db.UploadKind>;
+const uploadKind = { resume: "resume", logo: "logo", exam: "exam", photo: "photo" } as const satisfies Record<UploadKind, Db.UploadKind>;
+const experienceLevel = { fresher: "fresher", "1-2": "y1_2", "3-5": "y3_5", "5+": "y5_plus" } as const satisfies Record<
+  ExperienceLevel,
+  Db.ExperienceLevel
+>;
+const workPreference = { remote: "remote", hybrid: "hybrid", onsite: "onsite" } as const satisfies Record<WorkPreference, Db.WorkPreference>;
 const resumeWarning = {
   scanned: "scanned",
   "not-resume": "not_resume",
@@ -179,6 +186,8 @@ export const enumMapsCoverPrisma: {
   examSource: Covers<typeof examSource, Db.ExamSource>;
   passFail: Covers<typeof passFail, Db.PassFail>;
   notificationKind: Covers<typeof notificationKind, Db.NotificationKind>;
+  experienceLevel: Covers<typeof experienceLevel, Db.ExperienceLevel>;
+  workPreference: Covers<typeof workPreference, Db.WorkPreference>;
 } = {
   role: true,
   userStatus: true,
@@ -202,6 +211,8 @@ export const enumMapsCoverPrisma: {
   examSource: true,
   passFail: true,
   notificationKind: true,
+  experienceLevel: true,
+  workPreference: true,
 };
 
 export const enums = {
@@ -227,4 +238,6 @@ export const enums = {
   examSource: enumMap<ExamSource, Db.ExamSource>(examSource),
   passFail: enumMap<PassFail, Db.PassFail>(passFail),
   notificationKind: enumMap<NotificationKind, Db.NotificationKind>(notificationKind),
+  experienceLevel: enumMap<ExperienceLevel, Db.ExperienceLevel>(experienceLevel),
+  workPreference: enumMap<WorkPreference, Db.WorkPreference>(workPreference),
 } as const;

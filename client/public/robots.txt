@@ -1,0 +1,11 @@
+# Only the seven public pages are meant for search engines (phases.md B19).
+User-agent: *
+Allow: /
+Disallow: /app
+Disallow: /recruiter
+Disallow: /admin
+Disallow: /super
+Disallow: /dashboard
+Disallow: /api
+
+Sitemap: https://hire-lens-wheat.vercel.app/sitemap.xml

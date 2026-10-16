@@ -7,7 +7,7 @@
 import { Router, type Request, type Response } from "express";
 import { actorOf, actorOrNull, optionalAuth, requireAuth } from "../middleware/requireAuth.js";
 import { examFileLink } from "../services/exams.js";
-import { logoLink, resumeLink } from "../services/files.js";
+import { logoLink, photoLink, resumeLink } from "../services/files.js";
 
 export const filesRouter = Router();
 
@@ -24,6 +24,11 @@ function answer(req: Request, res: Response, url: string): void {
 
 filesRouter.get("/resumes/*rest", requireAuth, async (req: Request, res: Response) => {
   answer(req, res, await resumeLink(actorOf(res), keyOf(req, "resumes"), req.query.download === "1"));
+});
+
+// A candidate's profile photo (B19, D4): the same people as their resume, never cached.
+filesRouter.get("/photos/*rest", requireAuth, async (req: Request, res: Response) => {
+  answer(req, res, await photoLink(actorOf(res), keyOf(req, "photos")));
 });
 
 // An imported exam file: the job's owner and its company's admin, always as a download (B14).

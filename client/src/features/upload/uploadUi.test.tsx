@@ -24,7 +24,8 @@ async function confirmReplace(user: ReturnType<typeof userEvent.setup>) {
 async function openProfile() {
   renderApp(<CandidateProfile />, { as: "candidate", route: "/app/profile", path: "/app/profile" });
   await screen.findByText("priya-resume.pdf");
-  return document.querySelector<HTMLInputElement>('input[type="file"]')!;
+  // The resume's picker (the profile also has the photo's since B19).
+  return document.querySelector<HTMLInputElement>('input[type="file"]:not(#profile-photo)')!;
 }
 
 describe("candidate profile — resume", () => {

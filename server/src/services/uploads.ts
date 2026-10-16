@@ -13,6 +13,7 @@ import { createHash, randomBytes } from "node:crypto";
 import {
   MAX_EXAM_BYTES,
   MAX_LOGO_BYTES,
+  MAX_PHOTO_BYTES,
   MAX_RESUME_BYTES,
   RESUME_WARNING_QUESTION,
   declaredType,
@@ -41,7 +42,12 @@ import type { Actor } from "../middleware/requireAuth.js";
 /** An upload is swept after this, claimed or not (services/sweep.ts, the daily run). */
 const UPLOAD_TTL_MS = 24 * 60 * 60 * 1000;
 
-const MAX_BYTES: Record<UploadKind, number> = { resume: MAX_RESUME_BYTES, logo: MAX_LOGO_BYTES, exam: MAX_EXAM_BYTES };
+const MAX_BYTES: Record<UploadKind, number> = {
+  resume: MAX_RESUME_BYTES,
+  logo: MAX_LOGO_BYTES,
+  exam: MAX_EXAM_BYTES,
+  photo: MAX_PHOTO_BYTES,
+};
 
 const ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyz";
 /** 32 random characters (about 160 bits): a key can't be guessed. */
@@ -78,6 +84,10 @@ export async function presignUpload(input: PresignInput, actor: Actor | null, ip
   // Exam results are imported by a recruiter into their own job (B14) — never by a guest.
   if (input.kind === "exam" && actor?.role !== "recruiter") {
     throw new HttpError(403, "Only a recruiter can upload exam results.", "Sign in as the job's owner.");
+  }
+  // A profile photo is a candidate's (B19, D4): at signup (a guest) or on the profile.
+  if (input.kind === "photo" && actor && actor.role !== "candidate") {
+    throw new HttpError(403, "Only a candidate can upload a profile photo.", "Sign in with your candidate account.");
   }
   await countUpload(actor, ip);
   const key = `tmp/${randomKeyPart()}`;
@@ -144,8 +154,8 @@ export async function confirmUpload(input: ConfirmUploadInput, actor: Actor | nu
   const result =
     kind === "resume"
       ? await inspectResume(original)
-      : kind === "logo"
-        ? await inspectLogo(original)
+      : kind === "logo" || kind === "photo"
+        ? await inspectLogo(original) // a photo gets the logo's check and re-encoding (512 px WebP, no EXIF)
         : await inspectExamFile(original, row.contentType);
   if (!result.ok) {
     // A refused file is never kept.
@@ -182,6 +192,23 @@ export async function discardUpload(key: string, actor: Actor | null): Promise<v
   // Already gone, claimed, or someone else's: nothing to do, and nothing to reveal.
   if (!row || row.claimedAt || (row.ownerId !== null && row.ownerId !== actor?.id)) return;
   await removeUpload(key);
+}
+
+/**
+ * Copy a checked upload to its final key. Two requests with one upload (a
+ * double click): the winner claims it and removes the temporary file, so the
+ * other's copy finds nothing — that is the same "couldn't find that upload" as
+ * the claim itself gives (audit GB-009), not a 500. Any other storage error is
+ * passed on as it is.
+ */
+export async function copyUpload(fromKey: string, toKey: string): Promise<void> {
+  try {
+    await storage().copy(fromKey, toKey);
+  } catch (err) {
+    const row = await prisma.upload.findUnique({ where: { key: fromKey }, select: { claimedAt: true } });
+    if (!row || row.claimedAt) throw notFound();
+    throw err;
+  }
 }
 
 /**

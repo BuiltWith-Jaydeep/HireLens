@@ -208,6 +208,19 @@ function errorCode(body: unknown): string {
   return /^[\w.-]{1,40}$/.test(code) ? code : "no code";
 }
 
+/**
+ * A 400 that is about the KEY, not the request (audit GC-001): Google answers
+ * 400 for a key that is wrong or expired (`API_KEY_INVALID`, `API_KEY_EXPIRED`)
+ * and for a key whose project may not be used from here (`FAILED_PRECONDITION`,
+ * e.g. an unsupported region). Such a key rests like a 401/403, and the next
+ * key is tried — a refusal of the request itself would be the same on every key.
+ */
+function keyProblem(body: unknown): boolean {
+  const error = (body as { error?: { status?: unknown; details?: { reason?: unknown }[] } } | null)?.error;
+  if (error?.status === "FAILED_PRECONDITION") return true;
+  return (error?.details ?? []).some((d) => typeof d?.reason === "string" && /^API_KEY_/.test(d.reason));
+}
+
 function answerOf(provider: AiProvider, body: unknown): unknown {
   const text =
     provider === "gemini"
@@ -306,6 +319,7 @@ export async function askAiTraced(request: AiRequest): Promise<AiAnswer | null> 
       }
       if (res.status === 429) await rest(key, quotaRestMs(res), "quota (429)");
       else if (res.status === 401 || res.status === 403) await rest(key, REFUSED_REST_MS, `refused (${res.status})`);
+      else if (res.status === 400 && keyProblem(res.body)) await rest(key, REFUSED_REST_MS, `refused (400 ${errorCode(res.body)})`);
       else if (res.status >= 500) await rest(key, SERVER_ERROR_REST_MS, `server error (${res.status})`);
       else {
         console.warn(`[ai] ${key.provider} key #${key.position} answered ${res.status} (${errorCode(res.body)})`);
@@ -479,6 +493,7 @@ export async function embedText(
       }
       if (res.status === 429) await restEmbedKey(key, position, quotaRestMs(res), "quota (429)");
       else if (res.status === 401 || res.status === 403) await restEmbedKey(key, position, REFUSED_REST_MS, `refused (${res.status})`);
+      else if (res.status === 400 && keyProblem(res.body)) await restEmbedKey(key, position, REFUSED_REST_MS, `refused (400 ${errorCode(res.body)})`);
       else if (res.status >= 500) await restEmbedKey(key, position, SERVER_ERROR_REST_MS, `server error (${res.status})`);
       else {
         console.warn(`[ai] gemini key #${position} answered ${res.status} to an embedding (${errorCode(res.body)})`);

@@ -3,17 +3,15 @@
 // (VITE_SUPPORT_EMAIL). Keep the "where data is stored" section in step with
 // docs/architecture.md §1 whenever a service changes.
 
-import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import { LegalDocument, type LegalSection } from "../../features/legal/LegalDocument";
 import { supportEmail } from "../../lib/config";
 
+import { usePageMeta } from "../../hooks/usePageMeta";
 export const PRIVACY_UPDATED = "8 October 2026";
 
 export default function PrivacyPage() {
-  useEffect(() => {
-    document.title = "Privacy Policy — HireLens";
-  }, []);
+  usePageMeta("Privacy Policy — HireLens", "How HireLens handles your data: what is stored, who can see it, and how resumes are scored with AI.");
   const email = supportEmail();
 
   const sections: LegalSection[] = [

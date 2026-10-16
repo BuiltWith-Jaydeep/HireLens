@@ -6,7 +6,7 @@
 // candidate-facing answer is a plain list of jobs.
 
 import type { StageInfo } from "./application.js";
-import type { Job, JobStatus } from "./job.js";
+import type { JobStatus, PublicJob } from "./job.js";
 
 /** One job in the Ctrl+K palette. */
 export interface JobHit {
@@ -63,7 +63,7 @@ export interface CandidateSearchPage {
 
 /** GET /api/me/recommended-jobs — jobs only, never a score. */
 export interface RecommendedJobs {
-  jobs: Job[];
+  jobs: PublicJob[];
   /**
    *   ok          jobs are listed
    *   no-resume   the profile has no resume

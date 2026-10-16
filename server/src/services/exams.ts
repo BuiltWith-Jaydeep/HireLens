@@ -45,7 +45,7 @@ import { storage } from "../lib/storage.js";
 import type { Actor } from "../middleware/requireAuth.js";
 import { readableBoard } from "./applications.js";
 import { jobInclude, lockJob, stageIdOf, toPipeline, type JobRow } from "./hiring.js";
-import { confirmedUpload, randomKeyPart } from "./uploads.js";
+import { confirmedUpload, copyUpload, randomKeyPart } from "./uploads.js";
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const LONG_TX = { timeout: 30_000, maxWait: 10_000 };
@@ -167,7 +167,7 @@ export async function commitExamImport(actor: Actor, jobId: string, stageId: str
   const upload = await confirmedUpload(body.fileKey, "exam", actor.id);
   const ext = Object.keys(EXAM_TYPE_BY_EXT).find((e) => EXAM_TYPE_BY_EXT[e] === upload.contentType) ?? extOf(upload.fileName);
   const finalKey = `exams/${jobId}/${randomKeyPart(24)}${ext}`;
-  await storage().copy(upload.key, finalKey);
+  await copyUpload(upload.key, finalKey);
 
   let outcome: ExamImportOutcome;
   try {

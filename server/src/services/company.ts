@@ -22,7 +22,7 @@ import { storage } from "../lib/storage.js";
 import type { Actor } from "../middleware/requireAuth.js";
 import { loadLookups } from "./signup.js";
 import { sweepExpired } from "./sweep.js";
-import { confirmedUpload, randomKeyPart } from "./uploads.js";
+import { confirmedUpload, copyUpload, randomKeyPart } from "./uploads.js";
 import { changedFields, companyIdOf, loadCompanyView } from "./views.js";
 
 const bad = (message: string, action: string) => new HttpError(400, message, action);
@@ -59,11 +59,16 @@ export async function updateCompanyProfile(actor: Actor, input: CompanyProfileBo
   // A new logo was uploaded (and checked) on the page: claim it, as a signup does.
   const upload = typeof input.logoKey === "string" ? await confirmedUpload(input.logoKey, "logo", actor.id) : null;
   const newKey = upload ? `logos/${companyId}/${randomKeyPart(24)}.webp` : null;
-  if (upload && newKey) await storage().copy(upload.key, newKey);
+  if (upload && newKey) await copyUpload(upload.key, newKey);
   const logoKey = newKey ?? (input.logoKey === null ? null : company.logoKey);
 
   try {
     await prisma.$transaction(async (tx) => {
+      // Two saves with one upload (a double click): the claim lets one through (audit GB-009).
+      if (upload) {
+        const claimed = await tx.upload.updateMany({ where: { key: upload.key, claimedAt: null }, data: { claimedAt: new Date() } });
+        if (claimed.count !== 1) throw new HttpError(404, "We couldn't find that upload.", "Choose the file again.");
+      }
       await tx.company.update({
         where: { id: companyId },
         data: {
@@ -76,7 +81,6 @@ export async function updateCompanyProfile(actor: Actor, input: CompanyProfileBo
           about: input.about,
         },
       });
-      if (upload) await tx.upload.update({ where: { key: upload.key }, data: { claimedAt: new Date() } });
       await audit(tx, actor.user, {
         companyId,
         action: "company.profile-updated",

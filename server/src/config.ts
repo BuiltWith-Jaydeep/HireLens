@@ -37,6 +37,10 @@ const schema = z.object({
   VERCEL_PROJECT_PRODUCTION_URL: z.string().min(1).optional(),
   // Set by Vercel on every deployment (NODE_ENV is deliberately not set there).
   VERCEL: z.string().optional(),
+  // Vercel's own "which deployment is this": production / preview / development.
+  // Production is read from here (audit GA-007): NODE_ENV stays unset on Vercel,
+  // because a NODE_ENV=production build would skip the devDependencies it needs.
+  VERCEL_ENV: z.string().optional(),
   JWT_SECRET: z.string().min(32, "must be at least 32 characters"),
   JWT_EXPIRES_IN: z
     .string()
@@ -95,6 +99,13 @@ const schema = z.object({
   TURNSTILE_SECRET_KEY: z.string().trim().optional(),
   // Protects /api/internal/sweep. Empty = the route refuses everyone.
   CRON_SECRET: z.string().trim().optional(),
+  // Sentry (B19 step 8): where unexpected errors are reported. Empty = not reported.
+  SENTRY_DSN: z
+    .string()
+    .trim()
+    .transform((v) => v || undefined)
+    .pipe(z.string().url().optional())
+    .optional(),
   // Encrypts the AI keys the super-admin adds from the app (B15b). Empty = keys
   // can't be added there. Changing it makes the stored keys unreadable.
   KEYS_SECRET: z
@@ -119,6 +130,10 @@ export interface Config {
   nodeEnv: "development" | "test" | "production";
   isProduction: boolean;
   isTest: boolean;
+  /** Where this copy runs, as error reports name it: VERCEL_ENV ("production",
+   *  "preview") on Vercel, otherwise nodeEnv. */
+  deployEnv: string;
+  sentryDsn: string | null;
   port: number;
   clientUrl: string;
   jwtSecret: string;
@@ -206,8 +221,11 @@ export function loadConfig(env: Env): Config {
   }
   const e = parsed.data;
   const onVercel = Boolean(e.VERCEL);
+  // Tests stay tests; otherwise a Vercel production deployment is production
+  // whatever NODE_ENV says (a Preview stays development-like).
+  const nodeEnv = e.NODE_ENV === "test" ? "test" : e.VERCEL_ENV === "production" ? "production" : e.NODE_ENV;
   // Tests never send, whatever .env says.
-  const send = e.EMAIL_MODE === "send" && e.NODE_ENV !== "test";
+  const send = e.EMAIL_MODE === "send" && nodeEnv !== "test";
   if (send) {
     const missing =
       e.EMAIL_PROVIDER === "gmail"
@@ -222,16 +240,18 @@ export function loadConfig(env: Env): Config {
     }
   }
   return {
-    nodeEnv: e.NODE_ENV,
-    isProduction: e.NODE_ENV === "production",
-    isTest: e.NODE_ENV === "test",
+    nodeEnv,
+    isProduction: nodeEnv === "production",
+    isTest: nodeEnv === "test",
+    deployEnv: e.VERCEL_ENV || nodeEnv,
+    sentryDsn: e.SENTRY_DSN ?? null,
     port: e.PORT,
     clientUrl:
       e.CLIENT_URL ?? (e.VERCEL_URL ? `https://${e.VERCEL_URL}` : "http://localhost:5173"),
     jwtSecret: e.JWT_SECRET,
     jwtExpiresIn: e.JWT_EXPIRES_IN,
     sessionTtlSeconds: durationSeconds(e.JWT_EXPIRES_IN),
-    secureCookies: e.NODE_ENV === "production" || onVercel,
+    secureCookies: nodeEnv === "production" || onVercel,
     trustProxy: onVercel,
     databaseUrl: e.DATABASE_URL,
     storage: {

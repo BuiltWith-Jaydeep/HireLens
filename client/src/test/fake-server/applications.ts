@@ -4,7 +4,7 @@
 // the actor; the real rules live in server/src/services/{applications,
 // evaluations}.ts and are tested there with Supertest.
 
-import type { Application, ApplicationRecord, Evaluation, Job, ResumeFile, SimilarResume, User } from "@shared/types";
+import type { Application, ApplicationRecord, CandidateDetails, Evaluation, Job, ResumeFile, SimilarResume, User } from "@shared/types";
 import { DECLINED_STAGE_ID, WITHDRAWN_STAGE_ID } from "@shared/types";
 import { checkMove, isOpenKind, stageInfo, APPLIED_STAGE_ID } from "@shared/pipeline";
 import { scoreJobMatch } from "@shared/demo/scoring";
@@ -354,6 +354,24 @@ export function fakeAddEvaluation(actorId: string, input: { applicationId: strin
   // Keep the denormalized score on the application so Kanban cards show it.
   app.latestScore = input.score;
   return clone(evaluation);
+}
+
+/** GET /api/applications/:id/candidate — the candidate's signup details (B19, D4). */
+export function fakeGetCandidateDetails(actorId: string, applicationId: string): CandidateDetails {
+  const u = member(actorId);
+  const { app, job } = companyApplication(u, applicationId);
+  if (u.role !== "admin" && job.postedByRecruiterId !== u.id) {
+    throw new ApiError("We couldn't find that application.", 404, "Refresh the board.");
+  }
+  const p = db.profiles.find((profile) => profile.userId === app.candidateId);
+  return {
+    fatherName: p?.fatherName ?? null,
+    experienceLevel: p?.experienceLevel ?? null,
+    preferredLocation: p?.preferredLocation ?? null,
+    expectedSalary: p?.expectedSalary ?? null,
+    workPreference: p?.workPreference ?? null,
+    photoKey: p?.photoKey ?? null,
+  };
 }
 
 /** GET /api/applications/:id/similar-resumes — the fake knows only "the very

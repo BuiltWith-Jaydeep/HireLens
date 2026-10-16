@@ -101,6 +101,7 @@ export type EmailKind =
   | "account-disabled"
   | "password-reset"
   | "company-disabled"
+  | "company-enabled"
   | "company-change-decided"
   // B15: a candidate's welcome and the hiring events.
   | "welcome"

@@ -81,8 +81,45 @@ export interface RecruiterWithPassword {
   temporaryPassword: string;
 }
 
+/** How long a candidate has worked (asked at signup — B19, D4). */
+export type ExperienceLevel = "fresher" | "1-2" | "3-5" | "5+";
+/** Where a candidate would like to work (B19, D4). */
+export type WorkPreference = "remote" | "hybrid" | "onsite";
+
+/** The choices as the signup wizard shows them, in order. */
+export const EXPERIENCE_LEVELS: readonly { value: ExperienceLevel; label: string }[] = [
+  { value: "fresher", label: "Fresher" },
+  { value: "1-2", label: "1-2 Year" },
+  { value: "3-5", label: "3-5 Year" },
+  { value: "5+", label: "5+ Year" },
+];
+export const WORK_PREFERENCES: readonly { value: WorkPreference; label: string }[] = [
+  { value: "remote", label: "Remote" },
+  { value: "hybrid", label: "Hybrid" },
+  { value: "onsite", label: "Onsite" },
+];
+/** Expected salary: whole rupees a year, up to one crore (the database CHECK). */
+export const MAX_EXPECTED_SALARY = 10_000_000;
+
+/**
+ * The details the candidate signup asks for besides the account (audit GA-004,
+ * owner decision D4). The candidate sees and edits them on their profile; the
+ * recruiters and admin of a job they applied to see them in the candidate
+ * panel. Never sent to the AI.
+ */
+export interface CandidateDetails {
+  fatherName?: string | null;
+  experienceLevel?: ExperienceLevel | null;
+  preferredLocation?: string | null;
+  /** Whole rupees a year. */
+  expectedSalary?: number | null;
+  workPreference?: WorkPreference | null;
+  /** Storage key of the profile photo (opened through /api/files/<key>). */
+  photoKey?: string | null;
+}
+
 /** Candidate-only profile extension (Profile / Resume page). */
-export interface CandidateProfile {
+export interface CandidateProfile extends CandidateDetails {
   userId: string;
   headline: string;
   location: string;

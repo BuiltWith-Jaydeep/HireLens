@@ -17,6 +17,8 @@
 import { Component } from "react";
 import type { ErrorInfo, ReactNode } from "react";
 import { Button } from "./Button";
+import { isChunkLoadError } from "./chunkError";
+import { reportError } from "../../lib/monitoring";
 
 interface Props {
   children: ReactNode;
@@ -36,14 +38,6 @@ interface State {
   error: unknown;
 }
 
-/** True when a lazy page's JavaScript file could not be fetched or parsed. */
-export function isChunkLoadError(error: unknown): boolean {
-  const text = error instanceof Error ? `${error.name} ${error.message}` : String(error ?? "");
-  return /dynamically imported module|importing a module script failed|loading chunk|loading css chunk|ChunkLoadError/i.test(
-    text
-  );
-}
-
 export class ErrorBoundary extends Component<Props, State> {
   state: State = { hasError: false, error: null };
 
@@ -52,8 +46,8 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    // In the backend phase this goes to an error reporting service.
     console.error("[HireLens] Render error:", error, info.componentStack);
+    reportError(error, { area: this.props.area, componentStack: info.componentStack });
   }
 
   componentDidUpdate(prev: Props) {

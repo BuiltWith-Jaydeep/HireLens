@@ -3,8 +3,9 @@
 // touched.
 
 import { z } from "zod";
-import { NOTE_MAX_LENGTH } from "../types/index.js";
+import { MAX_EXPECTED_SALARY, NOTE_MAX_LENGTH } from "../types/index.js";
 import { PERSON_NAME_MESSAGE, isPersonName } from "./names.js";
+import { candidateDetailsShape } from "./signup.js";
 
 /** Recruiter's score + note on a candidate. */
 export const evaluationSchema = z.object({
@@ -74,6 +75,21 @@ export const profileSchema = z.object({
     .url("Enter a full URL, starting with https://")
     .optional()
     .or(z.literal("")),
+  // The six signup details (B19, D4), as the form holds them: text, "" = not given.
+  fatherName: z
+    .string()
+    .trim()
+    .max(80, "Keep it under 80 characters.")
+    .refine((v) => v === "" || isPersonName(v), PERSON_NAME_MESSAGE)
+    .optional(),
+  experienceLevel: z.enum(["fresher", "1-2", "3-5", "5+"]).or(z.literal("")).optional(),
+  preferredLocation: z.string().trim().max(120, "That location looks too long.").optional(),
+  expectedSalary: z
+    .string()
+    .trim()
+    .refine((v) => v === "" || (/^\d+$/.test(v) && Number(v) <= MAX_EXPECTED_SALARY), "Enter whole rupees a year, up to ₹1,00,00,000.")
+    .optional(),
+  workPreference: z.enum(["remote", "hybrid", "onsite"]).or(z.literal("")).optional(),
 });
 export type ProfileFormValues = z.infer<typeof profileSchema>;
 
@@ -85,6 +101,7 @@ const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
  *  text can't hold a NUL). */
 export const profileInputSchema = profileSchema
   .extend({
+    ...candidateDetailsShape,
     skills: z
       .array(z.string().trim().min(1, "A skill can't be empty.").max(40, "Keep each skill under 40 characters."))
       .max(20, "You can list up to 20 skills."),

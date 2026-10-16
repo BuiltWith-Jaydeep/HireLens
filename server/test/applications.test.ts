@@ -223,6 +223,20 @@ describe("POST /api/applications", () => {
     expect((await prisma.candidateProfile.findUniqueOrThrow({ where: { userId: who.id } })).resumeId).toBe(before.resumeId);
   }, T);
 
+  test("race (audit GB-009): one upload sent to two jobs at once is used once", async () => {
+    const a = await createJob("Upload race A");
+    const b = await createJob("Upload race B");
+    const who = await mkCandidate();
+    const key = `tmp/${newId("resume").replace(/[^a-z0-9]/g, "")}${"1".repeat(12)}`;
+    fake.browserPut(key, new Uint8Array(4500));
+    await prisma.upload.create({
+      data: { key, kind: "resume", contentType: "application/pdf", sizeBytes: 4500, fileName: "once.pdf", sha256: "c".repeat(64), ownerId: who.id, confirmedAt: new Date(), expiresAt: new Date(Date.now() + 3_600_000) },
+    });
+    const results = await Promise.all([a, b].map((job) => post("/api/applications", who.cookie, { jobId: job.id, resumeKey: key })));
+    expect(results.map((r) => r.status).sort()).toEqual([201, 404]);
+    expect(await prisma.resume.count({ where: { candidateId: who.id, fileName: "once.pdf" } })).toBe(1);
+  }, T);
+
   test(`edge: at most ${APPLICATIONS_PER_DAY} applications a day`, async () => {
     const who = await mkCandidate();
     // Nine already sent today.
@@ -435,9 +449,9 @@ describe("capacity: never closes the job, notifies the owner and the admin once 
 
     // Two decline: 3 → 1, below the vacancies, so the marker is cleared…
     await patch(`/api/applications/${cards[2]!.app.id}/decline`, cards[2]!.who.cookie);
-    expect(((await get(`/api/jobs/${a.id}`)).body as Job).capacityNotifiedAt).toBeTruthy();
+    expect(((await get(`/api/jobs/${a.id}`, amit)).body as Job).capacityNotifiedAt).toBeTruthy();
     await patch(`/api/applications/${cards[1]!.app.id}/decline`, cards[1]!.who.cookie);
-    expect(((await get(`/api/jobs/${a.id}`)).body as Job).capacityNotifiedAt).toBeNull();
+    expect(((await get(`/api/jobs/${a.id}`, amit)).body as Job).capacityNotifiedAt).toBeNull();
     // …and the next crossing notifies again.
     await advance(cards[3]!.app.id, a, ["Exam", "Selected"]);
     expect(await capacityNotes("u-rec-1")).toHaveLength(2);
@@ -591,6 +605,19 @@ describe("evaluations", () => {
     expect(closed.status).toBe(409);
     expect(message(closed)).toMatch(/closed/);
     expect(await prisma.evaluation.count({ where: { applicationId: card.id } })).toBe(0);
+  }, T);
+
+  test("race (audit GB-005): an evaluation sent while the job is being closed is either before the close or refused", async () => {
+    const a = await createJob("Eval race");
+    const { app: card } = await apply(a);
+    const body = { applicationId: card.id, score: 7, note: "Sent during the close." };
+    const [closing, evaluating] = await Promise.all([patch(`/api/admin/jobs/${a.id}/close`, neha), post("/api/evaluations", amit, body)]);
+    expect(closing.status).toBe(200);
+    expect([201, 409]).toContain(evaluating.status);
+    const job = await prisma.job.findUniqueOrThrow({ where: { id: a.id } });
+    for (const e of await prisma.evaluation.findMany({ where: { applicationId: card.id } })) {
+      expect(e.createdAt.getTime()).toBeLessThanOrEqual(job.closedAt!.getTime());
+    }
   }, T);
 });
 

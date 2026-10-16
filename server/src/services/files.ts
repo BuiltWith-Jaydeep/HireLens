@@ -3,6 +3,9 @@
 //   resume — the candidate it belongs to · the recruiter who owns a job it was
 //            applied to · the admin of that job's company. Nobody else, and
 //            never the super-admin (governs companies, never reads candidates).
+//   photo  — a candidate's profile photo (B19, D4): the same people as their
+//            resume — the candidate, the owner recruiter of a job they applied
+//            to, that company's admin. Never kept by the browser.
 //   logo   — anyone, while its company is active; the super-admin always
 //            (a company it reviews or has disabled is not live).
 //
@@ -67,4 +70,24 @@ export async function logoLink(key: string, actor: Actor | null): Promise<LogoLi
     cacheControl: `private, max-age=${LOGO_CACHE_SECONDS}, immutable`,
   });
   return { url, cacheSeconds: LOGO_CACHE_SECONDS };
+}
+
+/** May `actor` see the photo of candidate `candidateId`? Like a resume (above). */
+async function mayReadPhoto(actor: Actor, candidateId: string): Promise<boolean> {
+  if (actor.role === "candidate") return actor.id === candidateId;
+  if (actor.role === "recruiter") {
+    return (await prisma.application.count({ where: { candidateId, job: { postedByRecruiterId: actor.id } } })) > 0;
+  }
+  if (actor.role === "admin" && actor.companyId) {
+    return (await prisma.application.count({ where: { candidateId, job: { companyId: actor.companyId } } })) > 0;
+  }
+  return false;
+}
+
+/** GET /api/files/photos/… — a candidate's profile photo (B19, D4). */
+export async function photoLink(actor: Actor, key: string): Promise<string> {
+  const profile = await prisma.candidateProfile.findUnique({ where: { photoKey: key }, select: { userId: true } });
+  if (!profile) throw notFound();
+  if (!(await mayReadPhoto(actor, profile.userId))) throw forbidden();
+  return storage().presignGet(key, { fileName: "photo.webp", contentType: "image/webp", inline: true });
 }

@@ -31,10 +31,11 @@ import { hashPassword } from "../lib/password.js";
 import { limitKey, SIGNUP_IP_RULE, spend } from "../lib/rateLimit.js";
 import { getSettings } from "../lib/settings.js";
 import { storage } from "../lib/storage.js";
+import { detailsData } from "./candidateDetails.js";
 import { formatDateTime, latestSignupRequest } from "./login.js";
 import { dropSignupFiles, removeFiles } from "./signupFiles.js";
 import { sweepExpired } from "./sweep.js";
-import { confirmedUpload, randomKeyPart } from "./uploads.js";
+import { confirmedUpload, copyUpload, randomKeyPart } from "./uploads.js";
 
 export interface SignupResult {
   email: string;
@@ -186,9 +187,19 @@ export async function registerCandidate(input: CandidateSignupBody, ip: string):
 
   // A guest's upload from the signup page: checked, unclaimed, nobody's yet.
   const upload = input.resumeKey ? await confirmedUpload(input.resumeKey, "resume", null) : null;
+  const photo = input.photoKey ? await confirmedUpload(input.photoKey, "photo", null) : null;
   const userId = newId("user");
   const finalKey = upload ? `resumes/${userId}/${randomKeyPart(24)}.pdf` : null;
-  if (upload && finalKey) await storage().copy(upload.key, finalKey);
+  const photoFinalKey = photo ? `photos/${userId}/${randomKeyPart(24)}.webp` : null;
+  if (upload && finalKey) await copyUpload(upload.key, finalKey);
+  if (photo && photoFinalKey) {
+    try {
+      await copyUpload(photo.key, photoFinalKey);
+    } catch (err) {
+      if (finalKey) await storage().delete(finalKey).catch(() => undefined);
+      throw err;
+    }
+  }
 
   const passwordHash = await hashPassword(input.password);
   let user: User;
@@ -227,6 +238,7 @@ export async function registerCandidate(input: CandidateSignupBody, ip: string):
         });
         await claimUpload(tx, upload.key, userId);
       }
+      if (photo) await claimUpload(tx, photo.key, userId);
       await tx.candidateProfile.create({
         data: {
           userId,
@@ -236,16 +248,21 @@ export async function registerCandidate(input: CandidateSignupBody, ip: string):
           linkedIn: input.linkedIn || null,
           portfolio: input.portfolio || null,
           resumeId,
+          // The rest of what the wizard asked (B19, D4) — kept, no longer thrown away.
+          ...detailsData(input),
+          photoKey: photoFinalKey,
         },
       });
       return created;
     });
   } catch (err) {
-    // Nothing was saved: don't leave the copy behind.
+    // Nothing was saved: don't leave the copies behind.
     if (finalKey) await storage().delete(finalKey).catch(() => undefined);
+    if (photoFinalKey) await storage().delete(photoFinalKey).catch(() => undefined);
     emailTaken(err);
   }
   if (upload) await storage().delete(upload.key).catch(() => undefined);
+  if (photo) await storage().delete(photo.key).catch(() => undefined);
   await removeFiles(doomed);
   return finish(user);
 }
@@ -344,7 +361,7 @@ export async function registerCompany(input: CompanySignupBody, ip: string): Pro
   const userId = newId("user");
   const companyId = newId("company");
   const logoKey = logo ? `logos/${companyId}/${randomKeyPart(24)}.webp` : null;
-  if (logo && logoKey) await storage().copy(logo.key, logoKey);
+  if (logo && logoKey) await copyUpload(logo.key, logoKey);
 
   const name = details.name;
   const website = normalizeWebsite(details.website);

@@ -71,6 +71,11 @@ export interface Job {
   capacityNotifiedAt?: string | null;
 }
 
+/** A job as the public board, a guest, a candidate or another company sees it:
+ *  who owns it and the two internal timestamps are for its own company only
+ *  (audit GB-016). */
+export type PublicJob = Omit<Job, "postedByRecruiterId" | "closeRequestedAt" | "capacityNotifiedAt">;
+
 /** Payload for the create/edit job form (Zod-validated in lib/validation). */
 export interface JobInput {
   title: string;

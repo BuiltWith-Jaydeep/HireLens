@@ -403,7 +403,7 @@ export async function setCompanyStatus(actor: Actor, companyId: string, input: C
     await notify(tx, admin.id, "account", `${company.name} is active on HireLens again.`, "/admin");
     await sendEmail(tx, {
       to: admin.email,
-      kind: "company-disabled",
+      kind: "company-enabled",
       audience: "admin",
       name: firstName(admin.name),
       subject: `${company.name} is enabled again`,

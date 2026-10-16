@@ -1,0 +1,53 @@
+# The safety net for main (phases.md B19, owner decision 8): every push and pull
+# request must install from the lockfiles, typecheck, lint, pass the client
+# tests and build exactly what Vercel builds. The server's database tests are
+# NOT run here — they reset the Neon test branch; run them by hand
+# (`cd server && bun test`) before merging a change to the server.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install (frozen lockfiles)
+        run: |
+          cd client && bun install --frozen-lockfile
+          cd ../shared && bun install --frozen-lockfile
+          cd ../server && bun install --frozen-lockfile
+
+      # shared/ is typechecked by both (each includes the files it imports).
+      - name: Typecheck
+        run: |
+          cd client && bun run typecheck
+          cd ../server && bun run typecheck
+
+      - name: Lint (client)
+        run: cd client && bun run lint
+
+      - name: Client tests
+        run: cd client && bun run test
+
+      # The same script Vercel runs: client build + bundle check, the API bundled
+      # into one file, sharp copied beside it and loaded once.
+      - name: Vercel build
+        run: node scripts/vercel-build.mjs

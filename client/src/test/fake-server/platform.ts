@@ -541,7 +541,7 @@ export function fakeSetCompanyStatus(superId: string, companyId: string, status:
     company.disabledAt = null;
     if (admin) {
       notify(admin.id, "account", `${company.name} is active on HireLens again.`, { href: "/admin" });
-      sendEmail(admin.email, "company-disabled", `${company.name} is enabled again`, `Hi ${first(admin.name)},\n\n${company.name} is active on HireLens again. Your team can log in and your published jobs are back on the board.`);
+      sendEmail(admin.email, "company-enabled", `${company.name} is enabled again`, `Hi ${first(admin.name)},\n\n${company.name} is active on HireLens again. Your team can log in and your published jobs are back on the board.`);
     }
     audit(reviewer, { companyId: company.id, action: "company.enabled", targetType: "company", targetId: company.id, summary: `Enabled ${company.name} again.` });
   }

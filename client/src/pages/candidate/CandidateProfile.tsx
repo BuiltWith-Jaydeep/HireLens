@@ -13,6 +13,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   useProfile,
+  useProfilePhoto,
   useRescoreResume,
   useUpdateProfile,
   useUpdateResume,
@@ -23,20 +24,25 @@ import {
   Button,
   Card,
   ConfirmModal,
+  Avatar,
   PageHeader,
   Progress,
   Section,
   Skeleton,
+  SelectField,
   StateWrapper,
   TextField,
   humanizeError,
 } from "../../components/ui";
+import { EXPERIENCE_LEVELS, WORK_PREFERENCES } from "@shared/types";
+import { pick } from "../../lib/utils/pick";
 import { FileTextIcon, UploadIcon, XIcon } from "../../components/ui/icons";
 import {
   profileSchema,
   type ProfileFormValues,
 } from "@shared/validation/formSchemas";
-import { ApiError, RESUME_ACCEPT, validateResume } from "../../lib/api";
+import { ApiError, RESUME_ACCEPT, photoSrc, validateResume } from "../../lib/api";
+import { LOGO_TYPES, photoProblem } from "@shared/validation/upload";
 import { FoundInResume } from "../../features/ai/FoundInResume";
 import { ResumeScoreCard } from "../../features/ai/ResumeScoreCard";
 import { ResumeActions, ResumeWarningBadge } from "../../features/upload/StoredResume";
@@ -50,6 +56,10 @@ export default function CandidateProfile() {
   const save = useUpdateProfile(user?.id ?? "");
   const saveResume = useUpdateResume(user?.id ?? "");
   const rescore = useRescoreResume(user?.id ?? "");
+  const savePhoto = useProfilePhoto(user?.id ?? "");
+  const { upload: uploadPhoto, warningModal: photoWarningModal } = useFileUpload("photo");
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
   const [scoreError, setScoreError] = useState<{
     message: string;
     action: string;
@@ -80,6 +90,11 @@ export default function CandidateProfile() {
       skills: [],
       linkedIn: "",
       portfolio: "",
+      fatherName: "",
+      experienceLevel: "",
+      preferredLocation: "",
+      expectedSalary: "",
+      workPreference: "",
     },
   });
 
@@ -96,8 +111,47 @@ export default function CandidateProfile() {
       skills: query.data.skills,
       linkedIn: query.data.linkedIn ?? "",
       portfolio: query.data.portfolio ?? "",
+      fatherName: query.data.fatherName ?? "",
+      experienceLevel: query.data.experienceLevel ?? "",
+      preferredLocation: query.data.preferredLocation ?? "",
+      expectedSalary: query.data.expectedSalary == null ? "" : String(query.data.expectedSalary),
+      workPreference: query.data.workPreference ?? "",
     });
   }, [query.data, reset]);
+
+  // The photo is saved as soon as it is checked (B19, D4) — not with the form.
+  const onPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setPhotoError(null);
+    const problem = photoProblem(file);
+    if (problem) return setPhotoError(problem);
+    setPhotoBusy(true);
+    try {
+      const uploaded = await uploadPhoto(file, () => {});
+      if (uploaded) {
+        await savePhoto.mutateAsync(uploaded.key);
+        toast.success("Photo saved", "Recruiters of jobs you apply to will see it.");
+      }
+    } catch (err) {
+      const { message, action } = humanizeError(err);
+      setPhotoError(action ? `${message} ${action}` : message);
+    } finally {
+      setPhotoBusy(false);
+    }
+  };
+
+  const onRemovePhoto = async () => {
+    setPhotoError(null);
+    try {
+      await savePhoto.mutateAsync(null);
+      toast.success("Photo removed");
+    } catch (err) {
+      const { message, action } = humanizeError(err);
+      setPhotoError(action ? `${message} ${action}` : message);
+    }
+  };
 
   const addSkill = () => {
     const value = skillInput.trim();
@@ -120,6 +174,12 @@ export default function CandidateProfile() {
         skills: values.skills,
         linkedIn: values.linkedIn || undefined,
         portfolio: values.portfolio || undefined,
+        // B19, D4: "" = not given (cleared on the server).
+        fatherName: values.fatherName?.trim() || null,
+        experienceLevel: values.experienceLevel || null,
+        preferredLocation: values.preferredLocation?.trim() || null,
+        expectedSalary: values.expectedSalary ? Number(values.expectedSalary) : null,
+        workPreference: values.workPreference || null,
       });
       toast.success("Profile saved", "Your details are up to date.");
     } catch (err) {
@@ -352,6 +412,50 @@ export default function CandidateProfile() {
                   />
                 </div>
 
+                {/* ---- What the signup asked (B19, D4): recruiters of jobs you apply to see it; the AI never does. ---- */}
+                <div className="flex flex-col gap-4 border-t border-[var(--glass-border-soft)] pt-4">
+                  <div>
+                    <p className="text-sm font-semibold text-[var(--ink)]">More about you</p>
+                    <p className="text-xs text-[var(--ink-muted)]">
+                      Shown to the recruiters of jobs you apply to. Never used to score you.
+                    </p>
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <TextField
+                      label="Father's name"
+                      placeholder="Optional"
+                      error={errors.fatherName?.message}
+                      {...register("fatherName")}
+                    />
+                    <SelectField
+                      label="Experience"
+                      options={[{ value: "", label: "Not given" }, ...EXPERIENCE_LEVELS]}
+                      error={errors.experienceLevel?.message}
+                      {...pick({ watch, setValue }, "experienceLevel")}
+                    />
+                    <TextField
+                      label="Preferred job location"
+                      placeholder="e.g. Pune or Remote"
+                      error={errors.preferredLocation?.message}
+                      {...register("preferredLocation")}
+                    />
+                    <TextField
+                      label="Expected salary (₹ per year)"
+                      placeholder="e.g. 600000"
+                      numeric="int"
+                      hint="Whole rupees a year."
+                      error={errors.expectedSalary?.message}
+                      {...register("expectedSalary")}
+                    />
+                    <SelectField
+                      label="Work preference"
+                      options={[{ value: "", label: "Not given" }, ...WORK_PREFERENCES]}
+                      error={errors.workPreference?.message}
+                      {...pick({ watch, setValue }, "workPreference")}
+                    />
+                  </div>
+                </div>
+
                 <div className="flex flex-wrap items-center gap-3 pt-1">
                   <Button
                     type="submit"
@@ -371,6 +475,39 @@ export default function CandidateProfile() {
                 </div>
               </Card>
             </form>
+
+            <div className="flex flex-col gap-6">
+            {/* ---- Profile photo (B19, D4): saved as soon as it is checked ---- */}
+            <Section title="Photo">
+              <Card className="flex items-center gap-4">
+                <Avatar name={user?.name ?? ""} src={profile.photoKey ? photoSrc(profile.photoKey) : undefined} size="lg" />
+                <div className="flex min-w-0 flex-col gap-2">
+                  <div className="flex flex-wrap gap-2">
+                    <input
+                      id="profile-photo"
+                      type="file"
+                      accept={LOGO_TYPES.join(",")}
+                      className="hidden"
+                      onChange={(e) => void onPhoto(e)}
+                    />
+                    <Button variant="secondary" size="sm" loading={photoBusy} onClick={() => document.getElementById("profile-photo")?.click()}>
+                      {profile.photoKey ? "Replace photo" : "Upload photo"}
+                    </Button>
+                    {profile.photoKey && (
+                      <Button variant="ghost" size="sm" loading={savePhoto.isPending && !photoBusy} onClick={() => void onRemovePhoto()}>
+                        Remove
+                      </Button>
+                    )}
+                  </div>
+                  <p className="text-xs text-[var(--ink-muted)]">PNG, JPG or WebP, up to 1 MB.</p>
+                  {photoError && (
+                    <p role="alert" className="text-xs text-[var(--danger)]">
+                      {photoError}
+                    </p>
+                  )}
+                </div>
+              </Card>
+            </Section>
 
             {/* ---- Resume panel (own section — Rule 1) ---- */}
             <Section title="Resume">
@@ -464,6 +601,7 @@ export default function CandidateProfile() {
                 </p>
               </Card>
             </Section>
+            </div>
           </div>
         )}
       </StateWrapper>
@@ -484,6 +622,7 @@ export default function CandidateProfile() {
         cancelLabel="Keep current"
       />
       {warningModal}
+      {photoWarningModal}
     </div>
   );
 }

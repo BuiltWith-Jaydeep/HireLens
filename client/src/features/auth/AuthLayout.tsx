@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { AuthThemeContext } from "./authTheme";
 
+import { usePageMeta } from "../../hooks/usePageMeta";
 interface AuthLayoutProps {
   title: string;
   description: string;
@@ -34,12 +35,7 @@ export default function AuthLayout({ title, description, children, brandText, do
     document.documentElement.classList.remove("light");
   }, []);
 
-  // Set the browser tab title
-  useEffect(() => {
-    if (documentTitle) {
-      document.title = documentTitle;
-    }
-  }, [documentTitle]);
+  usePageMeta(documentTitle ?? "HireLens");
 
   // Sync background canvas updates & interactive particles
   useEffect(() => {
@@ -253,7 +249,9 @@ export default function AuthLayout({ title, description, children, brandText, do
               {(logoGate ?? ((logo: ReactNode) => logo))(
                 <Link to="/" className="inline-flex items-center gap-2.5 transition hover:opacity-80">
                   <img
-                    src="/photoes/noBgColor.png"
+                    src="/photoes/logo.webp"
+                    width={1200}
+                    height={310}
                     alt="HireLens"
                     className="h-10 w-auto object-contain animate-float-logo"
                     onError={(e) => {

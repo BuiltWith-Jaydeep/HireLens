@@ -202,6 +202,17 @@ export const SAMPLES: { title: string; mail: EmailContent }[] = [
     },
   },
   {
+    title: "Company enabled again",
+    mail: {
+      kind: "company-enabled",
+      audience: "admin",
+      subject: "Threadline Apparel is enabled again",
+      name: "Neha",
+      text: "Threadline Apparel is active on HireLens again. Your team can sign in and your published jobs are back on the board.",
+      cta: { label: "Sign in", path: "/login" },
+    },
+  },
+  {
     title: "Company change decided",
     mail: {
       kind: "company-change-decided",

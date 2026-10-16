@@ -15,6 +15,7 @@ import Team from "../components/landing/Team";
 import SignOff from "../components/landing/SignOff";
 import "../components/landing/landing.css";
 
+import { usePageMeta, DEFAULT_DESCRIPTION } from "../hooks/usePageMeta";
 // "skipped": already seen this session, the page renders as-is.
 type IntroState = "skipped" | "playing" | "revealing" | "done";
 
@@ -27,9 +28,7 @@ export default function LandingPage() {
   const introOpen = intro === "playing" || intro === "revealing";
   useSmoothScroll(introOpen);
 
-  useEffect(() => {
-    document.title = "HireLens";
-  }, []);
+  usePageMeta("HireLens — hiring, without the spreadsheet", DEFAULT_DESCRIPTION);
 
   const handleReplayIntro = () => {
     window.scrollTo(0, 0);

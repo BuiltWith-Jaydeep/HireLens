@@ -153,6 +153,11 @@ export async function fakeRegisterCandidate(input: CandidateSignupInput): Promis
       // Unreadable PDF: kept unscored; the profile page offers a retry.
     }
   }
+  let photoKey: string | null = null;
+  if (input.photoKey) {
+    fakeClaimGuestUpload(input.photoKey, "photo");
+    photoKey = `photos/${user.id}/photo.webp`;
+  }
   db.profiles.push({
     userId: user.id,
     headline: input.jobTitle?.trim() ?? "",
@@ -162,6 +167,13 @@ export async function fakeRegisterCandidate(input: CandidateSignupInput): Promis
     linkedIn: input.linkedIn ?? "",
     portfolio: input.portfolio ?? "",
     resume,
+    // The wizard's other details (B19, D4).
+    fatherName: input.fatherName?.trim() || null,
+    experienceLevel: input.experienceLevel ?? null,
+    preferredLocation: input.preferredLocation?.trim() || null,
+    expectedSalary: input.expectedSalary ?? null,
+    workPreference: input.workPreference ?? null,
+    photoKey,
   });
   issueCode(user, "verify-email");
   return signupResult(user);

@@ -137,32 +137,37 @@ const GROUP_NAME = { candidate: "candidate update", company: "company update" } 
  * own "email me about updates" choice is changed.
  */
 export async function setEmailGroupSwitch(actor: Actor, input: EmailGroupSwitchBody): Promise<EmailUsage> {
-  const off = await updatesOff();
-  if (off.has(input.group) === input.on) {
+  // Read and written under the setting's row lock (audit GD-015): two quick
+  // clicks on the two switches each change their own group — neither is lost.
+  await prisma.$executeRaw`
+    INSERT INTO "PlatformSetting" ("key", "value", "updatedAt") VALUES (${MAIL_UPDATES_OFF_KEY}, '[]'::jsonb, now())
+    ON CONFLICT ("key") DO NOTHING`;
+  await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT 1 FROM "PlatformSetting" WHERE "key" = ${MAIL_UPDATES_OFF_KEY} FOR UPDATE`;
+    const off = await updatesOff(tx);
+    if (off.has(input.group) !== input.on) return; // already so: nothing to do, nothing to log
     if (input.on) off.delete(input.group);
     else off.add(input.group);
     const value = [...off];
-    await prisma.$transaction(async (tx) => {
-      await tx.platformSetting.upsert({ where: { key: MAIL_UPDATES_OFF_KEY }, create: { key: MAIL_UPDATES_OFF_KEY, value }, update: { value } });
-      if (!input.on) {
-        await tx.emailLog.updateMany({
-          where: {
-            kind: { in: [...EMAIL_GROUP_KINDS[input.group]] },
-            payload: { not: Prisma.DbNull },
-            OR: [{ status: "queued" }, { status: "failed", tries: { lt: EMAIL_MAX_TRIES }, createdAt: { gte: new Date(Date.now() - EMAIL_RETRY_HOURS * 3_600_000) } }],
-          },
-          data: { status: "logged", error: SWITCHED_OFF, payload: Prisma.DbNull },
-        });
-      }
-      await audit(tx, actor.user, {
-        companyId: null,
-        action: "email.updates-switched",
-        targetType: "setting",
-        targetId: "email",
-        summary: `Switched the ${GROUP_NAME[input.group]} emails ${input.on ? "on" : "off"} for everyone.`,
+    await tx.platformSetting.update({ where: { key: MAIL_UPDATES_OFF_KEY }, data: { value } });
+    if (!input.on) {
+      await tx.emailLog.updateMany({
+        where: {
+          kind: { in: [...EMAIL_GROUP_KINDS[input.group]] },
+          payload: { not: Prisma.DbNull },
+          OR: [{ status: "queued" }, { status: "failed", tries: { lt: EMAIL_MAX_TRIES }, createdAt: { gte: new Date(Date.now() - EMAIL_RETRY_HOURS * 3_600_000) } }],
+        },
+        data: { status: "logged", error: SWITCHED_OFF, payload: Prisma.DbNull },
       });
+    }
+    await audit(tx, actor.user, {
+      companyId: null,
+      action: "email.updates-switched",
+      targetType: "setting",
+      targetId: "email",
+      summary: `Switched the ${GROUP_NAME[input.group]} emails ${input.on ? "on" : "off"} for everyone.`,
     });
-  }
+  });
   return getEmailUsage();
 }
 

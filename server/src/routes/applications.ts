@@ -25,7 +25,7 @@ import {
   updateApplicationStage,
   withdrawApplication,
 } from "../services/applications.js";
-import { addEvaluation, listEvaluations } from "../services/evaluations.js";
+import { addEvaluation, candidateDetailsFor, listEvaluations } from "../services/evaluations.js";
 
 export const applicationsRouter = Router();
 applicationsRouter.use(requireAuth);
@@ -55,6 +55,11 @@ applicationsRouter.get("/:id/evaluations", requireCompanyMember, withId, async (
 
 applicationsRouter.get("/:id/similar-resumes", requireCompanyMember, withId, async (req: Request, res: Response) => {
   res.json(await similarResumes(actorOf(res), idOf(req)));
+});
+
+// The candidate's signup details for the panel (B19, D4) — never their AI data.
+applicationsRouter.get("/:id/candidate", requireCompanyMember, withId, async (req: Request, res: Response) => {
+  res.json(await candidateDetailsFor(actorOf(res), idOf(req)));
 });
 
 // --------------------------------------------------------------- candidate ---

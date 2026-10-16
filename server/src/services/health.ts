@@ -19,6 +19,7 @@ import { loadAiPool, forgetAiPool } from "../lib/aiKeys.js";
 import { prisma } from "../lib/db.js";
 import { emailSenders, pausedSenders, sendEmail, withEmailOutbox } from "../lib/email.js";
 import { HttpError } from "../lib/errors.js";
+import { reportError } from "../lib/monitoring.js";
 import { notifyMany } from "../lib/notify.js";
 import { spend, type LimitRule } from "../lib/rateLimit.js";
 
@@ -232,6 +233,7 @@ export async function sweepHealth(now: Date): Promise<boolean> {
     return true;
   } catch (err) {
     console.error(`[health] the weekly check did not run: ${err instanceof Error ? err.name : "unknown error"}`);
+    reportError(err, { sweep: "health" });
     return false;
   }
 }

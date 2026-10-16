@@ -3,7 +3,8 @@ import request from "supertest";
 import { z } from "zod";
 import { createApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
-import { HttpError } from "../src/lib/errors.js";
+import { describeError, HttpError } from "../src/lib/errors.js";
+import { scrubEvent } from "../src/lib/monitoring.js";
 import { validate } from "../src/middleware/validate.js";
 
 const app = createApp({
@@ -107,6 +108,18 @@ describe("error shape", () => {
   });
 });
 
+describe("500 log (audit GE-014)", () => {
+  test("keeps the name, code and frames, masks emails, drops the rest of the message", () => {
+    const err = Object.assign(new Error("duplicate key for amit@x.com\nDETAIL: Key (email)=(amit@x.com)"), { code: "23505" });
+    const line = describeError(err);
+    expect(line).toContain("Error [23505]: duplicate key for <email>");
+    expect(line).not.toContain("amit@x.com");
+    expect(line).not.toContain("DETAIL");
+    expect(line).toContain("at ");
+    expect(describeError("boom")).toBe("non-Error thrown (string)");
+  });
+});
+
 describe("config", () => {
   const good = { JWT_SECRET: "x".repeat(48), DATABASE_URL: "postgresql://u:p@localhost/db", S3_ENDPOINT: "https://s3.eu-central-003.backblazeb2.com", S3_REGION: "eu-central-003", S3_BUCKET: "b", S3_ACCESS_KEY_ID: "k", S3_SECRET_ACCESS_KEY: "s" };
 
@@ -127,6 +140,12 @@ describe("config", () => {
     expect(() => loadConfig({ JWT_SECRET: "short" })).toThrow(/JWT_SECRET: must be at least 32/);
   });
 
+  test("a Vercel production deployment is production without NODE_ENV (audit GA-007)", () => {
+    expect(loadConfig({ ...good, VERCEL: "1", VERCEL_ENV: "production" }).isProduction).toBe(true);
+    expect(loadConfig({ ...good, VERCEL: "1", VERCEL_ENV: "preview" }).nodeEnv).toBe("development");
+    expect(loadConfig({ ...good, NODE_ENV: "test", VERCEL_ENV: "production" }).isTest).toBe(true);
+  });
+
   test("CLIENT_URL falls back to the Vercel deployment URL", () => {
     expect(loadConfig({ ...good, VERCEL_URL: "x.vercel.app" }).clientUrl).toBe("https://x.vercel.app");
     expect(loadConfig({ ...good, CLIENT_URL: "https://hl.app", VERCEL_URL: "x.vercel.app" }).clientUrl).toBe(
@@ -142,5 +161,21 @@ describe("config — database", () => {
 
   test("a non-postgres DATABASE_URL is refused", () => {
     expect(() => loadConfig({ JWT_SECRET: "x".repeat(48), DATABASE_URL: "mysql://x" })).toThrow(/DATABASE_URL/);
+  });
+});
+
+describe("error reports to Sentry carry nothing personal (B19 step 8)", () => {
+  test("no user, no request, the message cut to one line with emails masked", () => {
+    const event = scrubEvent({
+      type: undefined,
+      user: { email: "asha@example.com" },
+      request: { url: "https://x.app/api/me", cookies: { hl_session: "x" } },
+      breadcrumbs: [{ message: "x" }],
+      exception: { values: [{ type: "PrismaClientKnownRequestError", value: "Unique failed for asha@example.com\nINSERT INTO ..." }] },
+    });
+    expect(event.user).toBeUndefined();
+    expect(event.request).toBeUndefined();
+    expect(event.breadcrumbs).toBeUndefined();
+    expect(event.exception?.values?.[0]?.value).toBe("Unique failed for <email>");
   });
 });

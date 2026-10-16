@@ -59,6 +59,7 @@ import {
   fakeGetApplications,
   fakeGetEvaluations,
   fakeGetSimilarResumes,
+  fakeGetCandidateDetails,
   fakeGetMyApplications,
   fakeGetRecruiterApplications,
   fakeUpdateApplicationStage,
@@ -124,6 +125,7 @@ import {
   fakePresign,
   fakeRescore,
   fakeSetResume,
+  fakeSetPhoto,
   fakeUpdateProfile,
 } from "./uploads";
 
@@ -243,6 +245,11 @@ export const userHandlers: HttpHandler[] = [
     return respond(() => fakeSetResume(requireFakeSession().id, key));
   }),
   http.post(`${API}/me/resume/score`, () => respond(() => fakeRescore(requireFakeSession().id))),
+  http.put(`${API}/me/photo`, async ({ request }) => {
+    const { key } = await bodyOf(request);
+    return respond(() => fakeSetPhoto(requireFakeSession().id, key));
+  }),
+  http.delete(`${API}/me/photo`, () => respond(() => fakeSetPhoto(requireFakeSession().id, null))),
 ];
 // B8 — the actor of every route below is the fake session's user (the cookie).
 const me = () => requireFakeSession().id;
@@ -471,6 +478,7 @@ export const applicationHandlers: HttpHandler[] = [
     return respond(() => fakeApplyToJob(me(), input as Parameters<typeof fakeApplyToJob>[1]), 201);
   }),
   http.get(`${API}/applications/:id/similar-resumes`, ({ params }) => respond(() => fakeGetSimilarResumes(me(), idOf(params)))),
+  http.get(`${API}/applications/:id/candidate`, ({ params }) => respond(() => fakeGetCandidateDetails(me(), idOf(params)))),
   http.get(`${API}/applications/:id/evaluations`, ({ params }) => respond(() => fakeGetEvaluations(me(), idOf(params)))),
   http.get(`${API}/applications/:id`, ({ params }) => respond(() => fakeGetApplication(me(), idOf(params)))),
   http.patch(`${API}/applications/:id/stage`, async ({ params, request }) => {

@@ -1,10 +1,9 @@
-// A job's public address, as it can be pasted anywhere. The app uses hash
-// URLs, so the link is built from this page's own address.
+// A job's public address, as it can be pasted anywhere.
 
 import { toast } from "../../stores/uiStore";
 
 export function publicJobUrl(jobId: string): string {
-  return `${window.location.origin}${window.location.pathname}#/jobs/${encodeURIComponent(jobId)}`;
+  return `${window.location.origin}/jobs/${encodeURIComponent(jobId)}`;
 }
 
 /** Ctrl+K's "Copy job link" (phases.md B13a). */

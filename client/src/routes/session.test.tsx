@@ -1,7 +1,7 @@
 // The session on the client (phases.md B5): restored from the server on page
 // load, re-checked on every route change, ended on the server at sign-out.
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http as route } from "msw";
@@ -22,7 +22,7 @@ import { RoleRoute } from "./RoleRoute";
 
 /** The app as index.tsx mounts it: nothing known about the session yet. */
 function renderFresh(route_: string) {
-  useSessionStore.setState({ user: null, hydrated: false, endedNotice: null });
+  useSessionStore.setState({ user: null, hydrated: false, endedNotice: null, unreachable: false });
   return render(
     <MemoryRouter initialEntries={[route_]}>
       <QueryProvider>
@@ -58,10 +58,31 @@ describe("session restore on page load (GET /api/auth/me)", () => {
     expect(useSessionStore.getState()).toMatchObject({ hydrated: true, user: null });
   });
 
-  it("a server that can't be reached counts as signed out (no endless loader)", async () => {
-    server.use(route.get(`${API}/auth/me`, () => new Response(null, { status: 502 })));
-    renderFresh("/recruiter");
-    expect(await screen.findByText("at /login")).toBeInTheDocument();
+  it("a server that can't be reached is retried, then said so — the visitor is never signed out (audit CL-020)", async () => {
+    let calls = 0;
+    server.use(
+      route.get(`${API}/auth/me`, () => {
+        calls += 1;
+        return new Response(null, { status: 502 });
+      })
+    );
+    setFakeSession(DEMO_USERS.recruiter); // the cookie is fine; only the network isn't
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      renderFresh("/recruiter");
+      await vi.advanceTimersByTimeAsync(7_500);
+      expect(await screen.findByText("Can't reach HireLens right now.")).toBeInTheDocument();
+      expect(calls).toBe(4); // the first ask + 3 quiet retries
+      expect(screen.queryByText("at /login")).toBeNull();
+      expect(useSessionStore.getState()).toMatchObject({ hydrated: false, user: null });
+
+      server.resetHandlers(); // the network is back
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      await user.click(screen.getByRole("button", { name: "Try again" }));
+      expect(await screen.findByText("recruiter area")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("nothing about the session is kept in browser storage", async () => {

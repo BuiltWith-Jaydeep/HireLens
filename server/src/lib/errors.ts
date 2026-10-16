@@ -5,6 +5,7 @@ import type { ErrorRequestHandler, RequestHandler } from "express";
 import { ZodError } from "zod";
 import { config } from "../config.js";
 import { loggedPath } from "../middleware/requestLog.js";
+import { reportError } from "./monitoring.js";
 
 /** Machine-readable reasons the UI branches on — mirrors the client's ApiErrorCode. */
 export type ErrorCode =
@@ -46,6 +47,28 @@ export class HttpError extends Error {
 
 const GENERIC_MESSAGE = "Something went wrong on our side — please try again.";
 
+/**
+ * What a 500 writes to the log (audit GE-014). Never the whole error object: a
+ * database error carries a SQL fragment and the values it failed on, and on
+ * Vercel the log is kept by a third party. The name, the driver's code, a short
+ * message with email addresses masked, and the stack frames are enough to find
+ * the line.
+ */
+export function describeError(err: unknown): string {
+  if (!(err instanceof Error)) return `non-Error thrown (${typeof err})`;
+  const code = (err as { code?: unknown }).code;
+  const message = (err.message.split("\n")[0] ?? "")
+    .replace(/[^\s@"'()<>]+@[^\s@"'()<>]+/g, "<email>")
+    .slice(0, 300);
+  const frames = (err.stack ?? "")
+    .split("\n")
+    .filter((line) => line.trimStart().startsWith("at "))
+    .slice(0, 8)
+    .join("\n");
+  return `${err.name}${typeof code === "string" ? ` [${code}]` : ""}: ${message}${frames ? `
+${frames}` : ""}`;
+}
+
 function toHttpError(err: unknown): HttpError | null {
   if (err instanceof HttpError) return err;
   if (err instanceof ZodError) {
@@ -79,7 +102,8 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
   const known = toHttpError(err);
   if (!known) {
     // Details only in the log — never in the response (rules.md Rule 9.1).
-    if (!config.isTest) console.error(`[${res.locals.requestId}] ${req.method} ${loggedPath(req)}`, err);
+    if (!config.isTest) console.error(`[${res.locals.requestId}] ${req.method} ${loggedPath(req)} ${describeError(err)}`);
+    reportError(err, { route: `${req.method} ${loggedPath(req)}`, requestId: String(res.locals.requestId) });
     res.status(500).json({ error: { message: GENERIC_MESSAGE } });
     return;
   }

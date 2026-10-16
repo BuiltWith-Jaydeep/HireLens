@@ -42,10 +42,9 @@ import {
   SubmittingOverlay,
   TermsLabel,
   inputCls,
-  jumpToFirstError,
   labelCls,
   selectCls } from "./signup/SignupKit";
-import { industryOptions } from "./signup/signupHelpers";
+import { industryOptions, jumpToFirstError } from "./signup/signupHelpers";
 
 const step1Schema = z.object({
   fullName: z.string().trim().min(1, "Full name is required.").refine(isPersonName, PERSON_NAME_MESSAGE),

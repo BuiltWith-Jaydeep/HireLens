@@ -86,7 +86,7 @@ describe("HireLens end to end (frontend phase)", () => {
     // 3. Raj posts two jobs, each with its own pipeline, under his company.
     const jobA = await createJob(jobInput("Job A", STAGES_A, { vacancies: 2 }), raj.id);
     const jobB = await createJob(jobInput("Job B", STAGES_B, { vacancies: 5 }), raj.id);
-    expect((await getJobs()).filter((j) => j.postedByRecruiterId === raj.id)).toHaveLength(2);
+    expect((await getJobs()).filter((j) => [jobA.id, jobB.id].includes(j.id))).toHaveLength(2);
     expect(jobA).toMatchObject({ companyId: kiran.companyId, company: "Loomcraft Textiles Pvt Ltd" });
     expect(await getAllJobs("u-admin-1")).not.toContainEqual(expect.objectContaining({ id: jobA.id }));
 

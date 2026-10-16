@@ -307,6 +307,17 @@ describe("update emails switched off for everyone", () => {
     expect(await prisma.platformSetting.findUnique({ where: { key: "mailUpdatesOff" } })).toMatchObject({ value: [] });
   }, T);
 
+  test("race (audit GD-015): both switches flipped at the same moment — both changes are kept", async () => {
+    const logged = () => prisma.auditLog.count({ where: { action: "email.updates-switched" } });
+    const before = await logged();
+    await Promise.all([flip("candidate", false), flip("company", false)]);
+    const row = await prisma.platformSetting.findUniqueOrThrow({ where: { key: "mailUpdatesOff" } });
+    expect([...(row.value as string[])].sort()).toEqual(["candidate", "company"]);
+    expect((await logged()) - before).toBe(2);
+    await Promise.all([flip("candidate", true), flip("company", true)]);
+    expect((await prisma.platformSetting.findUniqueOrThrow({ where: { key: "mailUpdatesOff" } })).value).toEqual([]);
+  }, T);
+
   test("an email already waiting for another try is dropped with the switch; the other group's keeps waiting", async () => {
     let up = false;
     const delivered: string[] = [];

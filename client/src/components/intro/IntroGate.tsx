@@ -5,7 +5,7 @@ import "./intro.css";
 
 export const INTRO_SEEN_KEY = "hirelens_intro_seen";
 const SOUND_KEY = "hirelens_intro_sound";
-const LOGO_SRC = "/photoes/noBgColor.png";
+const LOGO_SRC = "/photoes/logo.webp";
 
 // Timeline (ms). Phase A (traces → mark → glass) starts on mount; phase B (wordmark →
 // statement) waits for the logo image; the handoff waits for the page to be ready.

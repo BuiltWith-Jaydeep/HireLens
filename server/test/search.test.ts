@@ -13,6 +13,7 @@ import type { AiUsage, ApplicantSearch, CandidateSearchPage, Job, JobHit, Recomm
 import { createApp } from "../src/app.js";
 import { config } from "../src/config.js";
 import { backgroundSettled } from "../src/lib/background.js";
+import { embedResume } from "../src/services/embeddings.js";
 import { FAKE_MATCH, aiCalls, embedCalls, fakeVector, useFakeAi, useFakeEmbeddings } from "./helpers/ai.js";
 import { clearRateLimits, cookieOf, loginAs, mkLoginUser, postLogin, sessionCookieOf, TEST_PASSWORD } from "./helpers/auth.js";
 import { DB_TIMEOUT, prisma, resetAndSeed } from "./helpers/db.js";
@@ -258,6 +259,29 @@ describe("stored numbers", () => {
     expect(await rowOf("resume", scan)).toEqual({ textHash: "no-text", has: false });
   }, T);
 
+  test("a storage error while reading a resume means 'try again later', never 'no file' (audit GC-002)", async () => {
+    const me = await candidate();
+    expect((await setResume(me)).status).toBe(200);
+    await backgroundSettled();
+    const resume = (await prisma.resume.findFirstOrThrow({ where: { candidateId: me.id } })).id;
+    await prisma.$executeRaw`DELETE FROM "Embedding" WHERE "kind" = 'resume' AND "refId" = ${resume}`;
+
+    const realGet = fake.get;
+    fake.get = async () => {
+      throw new Error("storage is not answering");
+    };
+    try {
+      expect(await embedResume(resume)).toBe("busy");
+    } finally {
+      fake.get = realGet;
+    }
+    expect(await rowOf("resume", resume)).toBeNull(); // nothing remembered
+    expect(await embedResume(resume)).toBe("stored");
+    // Leave the stored numbers as they were: "by meaning" is measured against
+    // the average of every stored resume, which later tests rely on.
+    await prisma.$executeRaw`DELETE FROM "Embedding" WHERE "kind" = 'resume' AND "refId" = ${resume}`;
+  }, T);
+
   test("an application sent with a scan is found through the summary the AI wrote about it", async () => {
     const job = await createJob("Scan Role");
     const me = await candidate();
@@ -433,7 +457,8 @@ describe("exact words in a resume", () => {
     expect((await setResume(me)).status).toBe(200);
     await backgroundSettled();
     const first = (await prisma.resume.findFirstOrThrow({ where: { candidateId: me.id } })).id;
-    expect((await textOf(first))!.length).toBeGreaterThan(100);
+    const kept = (await textOf(first))!;
+    expect(kept.length).toBeGreaterThan(100);
 
     // A row read before the text was kept: the daily run reads the file again — and asks the AI nothing.
     await resumeSays(first, null);
@@ -441,7 +466,8 @@ describe("exact words in a resume", () => {
     const sweep = await request(app).post("/api/internal/sweep").set("Authorization", `Bearer ${TEST_CRON_SECRET}`);
     expect(sweep.status).toBe(200);
     expect((await textOf(first))!.length).toBeGreaterThan(100);
-    expect(embedCalls.filter((c) => c.text.length > 100).length).toBe(0);
+    // Never this resume's text (the same sweep may still be giving numbers to jobs).
+    expect(embedCalls.some((c) => c.text.includes(kept.slice(0, 80)))).toBe(false);
 
     // Replaced on the profile and used by no application: the row and its text go at once.
     expect((await setResume(me, "A04_non_it_retail.pdf")).status).toBe(200);

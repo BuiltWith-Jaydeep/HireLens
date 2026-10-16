@@ -7,7 +7,7 @@
 //         similar jobs. Word matches always come first; when the AI can't be
 //         asked the answer says so (`smart`) and is by words only.
 
-import type { ApplicantSearch, CandidateSearchPage, Job, JobHit, RecommendedJobs } from "@shared/types";
+import type { ApplicantSearch, CandidateSearchPage, JobHit, PublicJob, RecommendedJobs } from "@shared/types";
 import { http } from "./http";
 
 export {
@@ -50,6 +50,6 @@ export async function getRecommendedJobs(): Promise<RecommendedJobs> {
 }
 
 /** GET /api/jobs/:id/similar — open jobs close in meaning to this one (public). */
-export async function getSimilarJobs(jobId: string): Promise<Job[]> {
-  return http.get<Job[]>(`/jobs/${id(jobId)}/similar`, { auth: false });
+export async function getSimilarJobs(jobId: string): Promise<PublicJob[]> {
+  return http.get<PublicJob[]>(`/jobs/${id(jobId)}/similar`, { auth: false });
 }

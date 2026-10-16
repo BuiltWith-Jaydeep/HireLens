@@ -5,6 +5,7 @@
 
 import { z } from "zod";
 import { COMPANY_SIZES } from "../types/company.js";
+import { MAX_EXPECTED_SALARY } from "../types/user.js";
 import { PERSON_NAME_MESSAGE, isPersonName } from "./names.js";
 import { uploadKey } from "./upload.js";
 
@@ -62,6 +63,23 @@ const optionalUrl = line(300, "Enter a valid URL")
 /** The Turnstile widget's answer; checked by the server before anything else. */
 const turnstileToken = z.string().max(4000).optional();
 
+/** The six details of the candidate signup (B19, D4) — also the profile's. */
+export const candidateDetailsShape = {
+  /** Optional, but a person's name when given. */
+  fatherName: line(80, "Enter your father's name.")
+    .refine((v) => v === "" || isPersonName(v), PERSON_NAME_MESSAGE)
+    .nullish(),
+  experienceLevel: z.enum(["fresher", "1-2", "3-5", "5+"], { error: "Choose your experience." }).nullish(),
+  preferredLocation: line(120, "Enter where you'd like to work.").nullish(),
+  expectedSalary: z
+    .number({ error: "Enter the salary as a number of rupees a year." })
+    .int("Enter whole rupees.")
+    .min(0, "The salary can't be negative.")
+    .max(MAX_EXPECTED_SALARY, "Enter a yearly salary up to ₹1,00,00,000.")
+    .nullish(),
+  workPreference: z.enum(["remote", "hybrid", "onsite"], { error: "Choose how you'd like to work." }).nullish(),
+};
+
 /** POST /api/auth/signup */
 export const candidateSignupSchema = z.object({
   firstName: personName("First name is required."),
@@ -76,6 +94,9 @@ export const candidateSignupSchema = z.object({
   portfolio: optionalUrl,
   /** A checked upload (POST /api/uploads/confirm) made on the signup page. */
   resumeKey: uploadKey.nullish(),
+  ...candidateDetailsShape,
+  /** A checked photo upload (kind "photo") made on the signup page. */
+  photoKey: uploadKey.nullish(),
   turnstileToken,
 });
 export type CandidateSignupBody = z.infer<typeof candidateSignupSchema>;
