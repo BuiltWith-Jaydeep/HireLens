@@ -8,6 +8,7 @@
     "dev": "bun --watch src/local.ts",
     "test": "bun test",
     "typecheck": "tsc --noEmit && tsc --noEmit -p test && tsc --noEmit -p prisma",
+    "lint": "node ../client/node_modules/eslint/bin/eslint.js .",
     "postinstall": "prisma generate",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",

@@ -125,6 +125,7 @@ const score = z.number().transform((n) => Math.min(100, Math.max(0, Math.round(n
 const points = (max: number) =>
   z.array(z.string()).transform((list) => list.map((s) => s.trim().slice(0, BULLET_MAX)).filter(Boolean).slice(0, max));
 /** One line a person could have typed into their profile: no control characters, one space between words. */
+// eslint-disable-next-line no-control-regex -- removing control characters is the point
 const line = (text: string, max: number) => text.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max).trim();
 /** What the resume says about its owner (B13d). Left out by the model = nothing found, never a failed answer. */
 const foundHeadline = z.string().optional().transform((s) => line(s ?? "", PROFILE_HEADLINE_MAX));

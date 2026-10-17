@@ -270,8 +270,9 @@ async function recordWaiting(id: string, reason: string): Promise<boolean> {
 /** Send one claimed email. True = it was delivered. `retry` = it was queued before and is being tried again. */
 async function deliver({ id, mail }: Queued, retry = false): Promise<boolean> {
   let sender: string | null = null;
-  let reason = SKIPPED;
-  let held = false;
+  // Both are set on every path that reaches the code after the try.
+  let reason: string;
+  let held: boolean;
   try {
     // Switched off after it was queued (or while it waited for another try): dropped for good.
     if (await isSwitchedOff(prisma, mail.kind)) {

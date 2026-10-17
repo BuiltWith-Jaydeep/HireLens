@@ -24,5 +24,8 @@ export default defineConfig({
   datasource: {
     // Empty is fine for `prisma generate`; migrate/studio fail with a clear message.
     url: process.env.DIRECT_URL ?? "",
+    // CI only: a throwaway Postgres that `migrate diff --from-migrations` replays
+    // the migrations into (Prisma 7 takes it only from here). Unset everywhere else.
+    ...(process.env.SHADOW_DATABASE_URL ? { shadowDatabaseUrl: process.env.SHADOW_DATABASE_URL } : {}),
   },
 });

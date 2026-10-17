@@ -58,6 +58,7 @@ export function createApiRouter(): Router {
   // Postgres text can't hold a NUL: an id like "job-1%00" would reach the
   // database and come back as a 500. No real id or filter contains one.
   api.use((req, _res, next) => {
+    // eslint-disable-next-line no-control-regex -- the NUL is exactly what this looks for
     if (/%00|\u0000/i.test(req.originalUrl)) throw new HttpError(400, "That address isn't valid.");
     next();
   });

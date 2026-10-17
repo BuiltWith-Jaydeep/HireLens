@@ -84,6 +84,7 @@ async function save(
 async function resumeText(key: string): Promise<string | null> {
   const bytes = await storage().get(key, MAX_RESUME_BYTES);
   if (!bytes) return null;
+  // eslint-disable-next-line no-control-regex -- Postgres text can't hold a NUL; it is removed on purpose
   return (await pdfText(bytes).catch(() => "")).replace(/\u0000/g, "").slice(0, MAX_RESUME_CHARS);
 }
 
