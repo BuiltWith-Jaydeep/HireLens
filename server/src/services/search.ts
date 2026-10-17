@@ -427,3 +427,6 @@ export async function similarJobs(actor: Actor | null, jobId: string): Promise<P
   await getJob(actor, jobId);
   return jobsNear("job", jobId, SIMILAR_JOBS, Prisma.sql`AND j."id" <> ${jobId}`);
 }
+
+// THROWAWAY: deliberate type error for the CI test (PR #26). Never merge.
+export const wrongOnPurpose: number = "not a number";
