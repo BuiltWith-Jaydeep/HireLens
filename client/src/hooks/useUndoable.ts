@@ -37,10 +37,12 @@ interface ScheduleOptions<T> {
 export function useUndoable<T = true>() {
   const waiting = useRef(new Map<string, Waiting<T>>());
   const [, rerender] = useReducer((n: number) => n + 1, 0);
+  // A save fired by leaving the page finishes after the page is gone: nothing to redraw then.
+  const mounted = useRef(true);
 
   const settle = useCallback((key: string) => {
     waiting.current.delete(key);
-    rerender();
+    if (mounted.current) rerender();
   }, []);
 
   /** Save now: the window ended, or the page is being left. */
@@ -91,7 +93,9 @@ export function useUndoable<T = true>() {
   // Leaving the page ends every open window: save what is waiting.
   useEffect(() => {
     const open = waiting.current;
+    mounted.current = true;
     return () => {
+      mounted.current = false;
       for (const key of [...open.keys()]) void fire(key);
     };
   }, [fire]);
