@@ -245,7 +245,7 @@ Tests sit next to what they test (`*.test.ts(x)`); see §10.
 
 ## 3. Complete page map & navigation
 
-The router is **HashRouter**, so URLs look like `http://localhost:5173/#/jobs`.
+The router is **BrowserRouter** (since B19), so URLs look like `http://localhost:5173/jobs` and `https://hire-lens-wheat.vercel.app/jobs`. An old `/#/jobs` link (emails sent before B19, bookmarks) is turned into `/jobs` on load (`main.tsx`). Public pages set their title, description and canonical link with `usePageMeta` (`hooks/usePageMeta.ts`).
 
 ### Public (no login needed)
 
@@ -627,7 +627,7 @@ by phase, is [docs/phases.md](docs/phases.md) (B0–B20). Where it stands:
 | The mock left the app bundle and lives on as the tests' fake server (`client/src/test/fake-server/`); `bun run build` checks it | ✅ B16 |
 | Login, sessions, RBAC + company scope, invited setup, the server-side gate; demo logins removed | ✅ B5 |
 | Password reset/change (B17), Turnstile on every form + hardening + pages on demand (B18, built 2026-10-09, awaiting review) | ✅ B17, B18 |
-| Deployment | ⏳ B19 |
+| Deployment | ✅ B19 — live at https://hire-lens-wheat.vercel.app (2026-10-17) |
 
 Each domain phase swaps that domain's `lib/api/*` function bodies from mock to `fetch()` —
 signatures stay identical. The server enforces the rules by importing the same `shared/` files the
