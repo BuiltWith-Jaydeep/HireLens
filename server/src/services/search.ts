@@ -427,3 +427,6 @@ export async function similarJobs(actor: Actor | null, jobId: string): Promise<P
   await getJob(actor, jobId);
   return jobsNear("job", jobId, SIMILAR_JOBS, Prisma.sql`AND j."id" <> ${jobId}`);
 }
+
+// THROWAWAY: deliberate lint error for the CI test (PR #26). Never merge.
+const unusedOnPurpose = 1;
