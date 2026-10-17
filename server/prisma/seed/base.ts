@@ -71,7 +71,8 @@ export async function seedBase(
       } catch (err) {
         if ((err as { code?: string }).code === "P2002") {
           throw new Error(
-            `SUPERADMIN_EMAIL ${opts.superadmin.email} already belongs to another account — use a different address.`
+            `SUPERADMIN_EMAIL ${opts.superadmin.email} already belongs to another account — use a different address.`,
+            { cause: err }
           );
         }
         throw err;

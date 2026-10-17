@@ -18,7 +18,6 @@ import type {
   ApplicantSearch,
   CandidateHit,
   CandidateSearchPage,
-  Job as ApiJob,
   JobHit,
   RecommendedJobs,
   SmartSearchState,

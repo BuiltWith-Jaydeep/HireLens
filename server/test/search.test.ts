@@ -18,7 +18,7 @@ import { FAKE_MATCH, aiCalls, embedCalls, fakeVector, useFakeAi, useFakeEmbeddin
 import { clearRateLimits, cookieOf, loginAs, mkLoginUser, postLogin, sessionCookieOf, TEST_PASSWORD } from "./helpers/auth.js";
 import { DB_TIMEOUT, prisma, resetAndSeed } from "./helpers/db.js";
 import { TEST_CRON_SECRET } from "./helpers/env.js";
-import { mkActiveCompany, mkApplication, mkJob, mkResume, mkUser, newId } from "./helpers/factory.js";
+import { mkActiveCompany, mkJob, mkResume, mkUser, newId } from "./helpers/factory.js";
 import { mustFixture, useFakeStorage, type FakeStorage } from "./helpers/fakeStorage.js";
 
 const app = createApp();
