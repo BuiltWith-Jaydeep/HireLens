@@ -9,6 +9,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { cn } from "../../lib/utils";
+import { useSessionStore } from "../../stores/sessionStore";
 
 interface Tip {
   text: string;
@@ -20,6 +22,7 @@ interface Tip {
 const SHOW_DELAY_MS = 350;
 
 export function TitleTooltips() {
+  const role = useSessionStore((s) => s.user?.role);
   const [tip, setTip] = useState<Tip | null>(null);
   const current = useRef<{ el: HTMLElement; title: string; labelled: boolean } | null>(null);
   const timer = useRef<number | undefined>(undefined);
@@ -92,7 +95,7 @@ export function TitleTooltips() {
 
   if (!tip) return null;
   return createPortal(
-    <div className="hl-app pointer-events-none fixed inset-0 z-[400]" style={{ background: "transparent" }}>
+    <div className={cn("hl-app pointer-events-none fixed inset-0 z-[400]", role && `role-${role}`)} style={{ background: "transparent" }}>
       <div
         role="tooltip"
         className="glass-strong absolute max-w-[18rem] rounded-lg px-2.5 py-1.5 text-xs font-medium text-[var(--ink)]"
