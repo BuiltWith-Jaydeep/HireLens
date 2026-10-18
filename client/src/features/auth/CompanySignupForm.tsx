@@ -45,7 +45,7 @@ import {
   inputCls,
   labelCls,
   selectCls } from "./signup/SignupKit";
-import { industryOptions, jumpToFirstError } from "./signup/signupHelpers";
+import { industryOptions, jumpToFirstError, useWizardPersist } from "./signup/signupHelpers";
 
 const THIS_YEAR = new Date().getFullYear();
 
@@ -107,24 +107,27 @@ export default function CompanySignupForm() {
   const [step, setStep] = useState(1);
   const [showPassword, setShowPassword] = useState(false);
   const logoUpload = useImageUpload("logo");
-  const [logo, setLogo] = useState<{ key: string } | null>(null);
+  const [logo, setLogo] = useState<{ key: string; name: string } | null>(null);
   const human = useTurnstile();
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<{ message: string; action?: string } | null>(null);
 
   const step1Form = useForm<Step1Values>({
     resolver: zodResolver(step1Schema),
-    mode: "onChange",
+    mode: "onTouched",
+    reValidateMode: "onChange",
     defaultValues: { fullName: "", email: "", mobile: "", password: "", designation: "Founder" },
   });
   const step2Form = useForm<Step2Values>({
     resolver: zodResolver(step2Schema),
-    mode: "onChange",
+    mode: "onTouched",
+    reValidateMode: "onChange",
     defaultValues: { companyName: "", industryId: "", industryOther: "", companySize: "1-10", hqCity: "", foundedYear: "" },
   });
   const step3Form = useForm<Step3Values>({
     resolver: zodResolver(step3Schema),
-    mode: "onChange",
+    mode: "onTouched",
+    reValidateMode: "onChange",
     defaultValues: { website: "", linkedIn: "", about: "", acceptTerms: false },
   });
 
@@ -153,11 +156,36 @@ export default function CompanySignupForm() {
   };
   const logoError = logoPickError ?? logoUpload.error;
   useEffect(() => {
-    if (logoUpload.result) setLogo({ key: logoUpload.result.uploaded.key });
+    if (logoUpload.result) setLogo({ key: logoUpload.result.uploaded.key, name: logoUpload.result.uploaded.fileName });
   }, [logoUpload.result]);
+
+  // Signup data must never drop: a refresh restores step and typed values
+  // (never the password) and the uploaded logo's key+name — not the File
+  // itself, so a restored logo shows as the Building2 placeholder + its name,
+  // never a broken <img>, but is still sent in the final payload below.
+  const wizardPersist = useWizardPersist(
+    "hirelens-signup-company",
+    step,
+    [step1Form, step2Form, step3Form],
+    { logo: logo ? { key: logo.key, name: logo.name } : null },
+    (snapshot) => {
+      const [s1, s2, s3] = snapshot.values;
+      if (s1) step1Form.reset({ ...step1Form.getValues(), ...s1, password: "" }, { keepDefaultValues: true });
+      if (s2) step2Form.reset({ ...step2Form.getValues(), ...s2 }, { keepDefaultValues: true });
+      if (s3) step3Form.reset({ ...step3Form.getValues(), ...s3 }, { keepDefaultValues: true });
+      if (snapshot.files.logo) {
+        setLogo({ key: snapshot.files.logo.key, name: snapshot.files.logo.name });
+      }
+      if (snapshot.step >= 1 && snapshot.step <= 3) setStep(snapshot.step);
+    }
+  );
 
   const onFinalSubmit = async (values: Step3Values) => {
     setSubmitError(null);
+    if (logoUpload.isUploading) {
+      setSubmitError({ message: "Your logo is still uploading — wait a moment, then register." });
+      return;
+    }
     if (!human.ready) {
       setSubmitError({ message: humanCheckMessage(human.status) });
       return;
@@ -187,6 +215,7 @@ export default function CompanySignupForm() {
         turnstileToken: human.token,
       });
       holdSignupPassword(result.email, s1.password);
+      wizardPersist.clear();
       navigate("/verify-email", { state: { email: result.email, reason: "signup-company", resendIn: result.resendIn } });
     } catch (err) {
       setSubmitError(humanizeError(err));
@@ -237,7 +266,11 @@ export default function CompanySignupForm() {
                 <Phone className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
                 <input
                   value={step1Form.watch("mobile")}
-                  onChange={(e) => step1Form.setValue("mobile", e.target.value.replace(/[^0-9]/g, "").slice(0, 10), { shouldValidate: true })}
+                  onChange={(e) => {
+                    const v = e.target.value.replace(/[^0-9]/g, "").slice(0, 10);
+                    step1Form.setValue("mobile", v, { shouldValidate: v.length === 0 || v.length === 10 });
+                  }}
+                  onBlur={() => step1Form.trigger("mobile")}
                   inputMode="numeric"
                   placeholder="9876543210"
                   className={`${inputCls} pl-11`}
@@ -321,7 +354,11 @@ export default function CompanySignupForm() {
                     (+) Upload logo
                   </button>
                 )}
-                {!logo && <span className="text-[10px] font-normal text-slate-500">PNG, JPG or WebP, up to 1 MB</span>}
+                {logo && !logoUpload.phase ? (
+                  <span className="text-[10px] font-normal text-slate-500 truncate max-w-[200px]">{logo.name}</span>
+                ) : !logo ? (
+                  <span className="text-[10px] font-normal text-slate-500">PNG, JPG or WebP, up to 1 MB</span>
+                ) : null}
               </div>
             </div>
             {logoUpload.phase && (
@@ -378,9 +415,13 @@ export default function CompanySignupForm() {
               <span>Founded (optional)</span>
               <input
                 value={step2Form.watch("foundedYear") ?? ""}
-                onChange={(e) => step2Form.setValue("foundedYear", e.target.value.replace(/\D/g, "").slice(0, 4), { shouldValidate: true, shouldDirty: true })}
+                onChange={(e) => {
+                  const v = e.target.value.replace(/\D/g, "").slice(0, 4);
+                  step2Form.setValue("foundedYear", v, { shouldValidate: v.length === 0 || v.length === 4, shouldDirty: true });
+                }}
+                onBlur={() => step2Form.trigger("foundedYear")}
                 inputMode="numeric"
-                placeholder="e.g. 2019"
+                placeholder={`e.g. ${THIS_YEAR - 5}`}
                 className={inputCls}
               />
               <FieldError message={e2.foundedYear?.message} />
@@ -455,7 +496,12 @@ export default function CompanySignupForm() {
         </form>
       </SignupCard>
 
-      {submitting && <SubmittingOverlay message="Registering your company…" />}
+      {submitting && (
+        <SubmittingOverlay
+          message="Registering your company…"
+          subLabel="We're sending a verification email to your inbox."
+        />
+      )}
     </SignupShell>
   );
 }

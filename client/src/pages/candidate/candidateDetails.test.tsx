@@ -56,6 +56,8 @@ describe("candidate — More about you", () => {
 
     const input = container.querySelector<HTMLInputElement>("#profile-photo")!;
     await user.upload(input, new File([new Uint8Array(2048)], "me.png", { type: "image/png" }));
+    // Picking a photo opens the crop step (BUG-002) before it uploads.
+    await user.click(await screen.findByRole("button", { name: "Use this crop" }));
     await waitFor(() => expect(profile().photoKey).toMatch(/^photos\/u-cand-1\//));
     expect(await screen.findByRole("button", { name: "Replace photo" })).toBeInTheDocument();
 

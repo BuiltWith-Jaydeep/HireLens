@@ -37,13 +37,20 @@ async function openPage() {
   return document.querySelector<HTMLInputElement>("#company-logo")!;
 }
 
+/** Picking a logo/photo opens the crop step (BUG-002) before it uploads. */
+async function pickAndCrop(user: ReturnType<typeof userEvent.setup>, input: HTMLInputElement, file: File) {
+  await user.upload(input, file);
+  await user.click(await screen.findByRole("button", { name: "Use this crop" }));
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Use this crop" })).not.toBeInTheDocument());
+}
+
 describe("company profile page — logo", () => {
   it("a picked logo is uploaded, and Save profile attaches it to the company", async () => {
     const user = userEvent.setup();
     const input = await openPage();
     expect(screen.getByRole("button", { name: "Save profile" })).toBeDisabled();
 
-    await user.upload(input, png());
+    await pickAndCrop(user, input, png());
     await screen.findByRole("button", { name: "Replace logo" });
     // Picking a logo alone is a change worth saving.
     const save = screen.getByRole("button", { name: "Save profile" });
@@ -59,7 +66,7 @@ describe("company profile page — logo", () => {
     const user = userEvent.setup();
     const input = await openPage();
 
-    await user.upload(input, png());
+    await pickAndCrop(user, input, png());
     await waitFor(() => expect(screen.getByRole("button", { name: "Save profile" })).toBeEnabled());
     await user.click(screen.getByRole("button", { name: "Reset" }));
     expect(screen.getByRole("button", { name: "Save profile" })).toBeDisabled();
