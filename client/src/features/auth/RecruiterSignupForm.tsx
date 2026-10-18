@@ -25,6 +25,7 @@ import { useSignupOptions } from "../../hooks/usePlatform";
 import { linkedInKey, parseCompanyWebsite } from "@shared/company/normalize";
 import { holdSignupPassword } from "./signupPassword";
 import { PERSON_NAME_MESSAGE, isPersonName } from "@shared/validation/names";
+import { INDUSTRY_MESSAGE, LABEL_MESSAGE, PLACE_MESSAGE, hasLetter, isLabel, isPlace } from "@shared/validation/fieldRules";
 import {
   COMPANY_SIZES,
   COMPANY_SIZE_LABEL,
@@ -59,12 +60,12 @@ const step1Schema = z.object({
 
 const step2Schema = z
   .object({
-    companyName: z.string().trim().min(2, "Company name is required."),
+    companyName: z.string().trim().min(2, "Company name is required.").max(120, "That name looks too long.").refine(isLabel, LABEL_MESSAGE),
     companySize: z.enum(COMPANY_SIZES),
     designation: z.enum(RECRUITER_DESIGNATIONS),
     industryId: z.string().min(1, "Pick the company's industry."),
-    industryOther: z.string().trim().max(60, "Keep it under 60 characters.").optional(),
-    location: z.string().trim().min(1, "Company location is required."),
+    industryOther: z.string().trim().max(60, "Keep it under 60 characters.").refine(hasLetter, INDUSTRY_MESSAGE).optional(),
+    location: z.string().trim().min(1, "Company location is required.").refine(isPlace, PLACE_MESSAGE),
   })
   .refine((v) => v.industryId !== OTHER_INDUSTRY_ID || Boolean(v.industryOther), {
     message: "Type the company's industry.",

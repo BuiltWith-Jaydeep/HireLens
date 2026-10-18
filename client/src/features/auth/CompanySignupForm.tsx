@@ -24,6 +24,7 @@ import { useSignupOptions } from "../../hooks/usePlatform";
 import { linkedInKey, parseCompanyWebsite } from "@shared/company/normalize";
 import { holdSignupPassword } from "./signupPassword";
 import { PERSON_NAME_MESSAGE, isPersonName } from "@shared/validation/names";
+import { INDUSTRY_MESSAGE, LABEL_MESSAGE, PLACE_MESSAGE, hasLetter, isLabel, isPlace } from "@shared/validation/fieldRules";
 import {
   ADMIN_DESIGNATIONS,
   COMPANY_SIZES,
@@ -61,11 +62,11 @@ const step1Schema = z.object({
 
 const step2Schema = z
   .object({
-    companyName: z.string().trim().min(2, "Company name is required.").max(80, "That name looks too long."),
+    companyName: z.string().trim().min(2, "Company name is required.").max(80, "That name looks too long.").refine(isLabel, LABEL_MESSAGE),
     industryId: z.string().min(1, "Pick the company's industry."),
-    industryOther: z.string().trim().max(60, "Keep it under 60 characters.").optional(),
+    industryOther: z.string().trim().max(60, "Keep it under 60 characters.").refine(hasLetter, INDUSTRY_MESSAGE).optional(),
     companySize: z.enum(COMPANY_SIZES),
-    hqCity: z.string().trim().min(1, "Head-office city is required."),
+    hqCity: z.string().trim().min(1, "Head-office city is required.").refine(isPlace, PLACE_MESSAGE),
     foundedYear: z
       .string()
       .trim()

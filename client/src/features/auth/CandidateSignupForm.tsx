@@ -9,6 +9,7 @@ import { RESUME_ACCEPT, registerCandidate, validateResume, type UploadedFile } f
 import { useFileUpload } from "../upload/useFileUpload";
 import { humanizeError } from "../../components/ui/humanizeError";
 import { PERSON_NAME_MESSAGE, isPersonName } from "@shared/validation/names";
+import { JOB_TITLE_MESSAGE, LABEL_MESSAGE, PLACE_MESSAGE, isLabel, isPlace, isTitle } from "@shared/validation/fieldRules";
 import { MAX_EXPECTED_SALARY } from "@shared/types";
 import { photoProblem } from "@shared/validation/upload";
 import { humanCheckMessage, useTurnstile } from "./Turnstile";
@@ -42,10 +43,11 @@ const step1Schema = z.object({
 });
 
 const step2Schema = z.object({
-  location: z.string().min(1, "Current location is required."),
-  jobTitle: z.string().optional(),
+  // Same limits and character rules as the profile and the server (BUG-011).
+  location: z.string().trim().min(1, "Current location is required.").max(60, "That location looks too long.").refine(isPlace, PLACE_MESSAGE),
+  jobTitle: z.string().trim().max(80, "Keep your job title under 80 characters.").refine(isTitle, JOB_TITLE_MESSAGE).optional(),
   experienceLevel: z.enum(["Fresher", "1-2 Year", "3-5 Year", "5+ Year"]),
-  skills: z.array(z.string()).min(1, "Add at least one skill."),
+  skills: z.array(z.string().refine(isLabel, LABEL_MESSAGE)).min(1, "Add at least one skill.").max(20, "Keep it to 20 skills."),
 });
 
 const step3Schema = z.object({
@@ -57,7 +59,7 @@ const step3Schema = z.object({
     }),
   linkedIn: z.string().regex(/^https?:\/\/\S+$/i, "Enter a full URL, starting with https://").optional().or(z.literal("")),
   portfolio: z.string().regex(/^https?:\/\/\S+$/i, "Enter a full URL, starting with https://").optional().or(z.literal("")),
-  preferredLocation: z.string().max(120, "That location looks too long.").optional(),
+  preferredLocation: z.string().max(120, "That location looks too long.").refine(isPlace, PLACE_MESSAGE).optional(),
   // Whole rupees a year (B19, D4): digits only (Rule 19), up to one crore.
   expectedSalary: z
     .string()
