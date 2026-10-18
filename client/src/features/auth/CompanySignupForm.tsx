@@ -11,16 +11,18 @@
 
 import { pick } from "../../lib/utils/pick";
 import { Select } from "../../components/ui/Select";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Link, useNavigate } from "react-router-dom";
 import { z } from "zod";
 import { Building2, Eye, EyeOff, Globe, Lock, Mail, Phone } from "lucide-react";
-import { ABOUT_MAX, ABOUT_MIN, LOGO_ACCEPT, registerCompany, uploadLogo, validateLogo } from "../../lib/api";
+import { ABOUT_MAX, ABOUT_MIN, LOGO_ACCEPT, registerCompany, validateLogo } from "../../lib/api";
 import { humanCheckMessage, useTurnstile } from "./Turnstile";
 import { humanizeError } from "../../components/ui/humanizeError";
 import { useSignupOptions } from "../../hooks/usePlatform";
+import { useImageUpload } from "../upload/useImageUpload";
+import { UploadProgress } from "../upload/UploadProgress";
 import { linkedInKey, parseCompanyWebsite } from "@shared/company/normalize";
 import { holdSignupPassword } from "./signupPassword";
 import { PERSON_NAME_MESSAGE, isPersonName } from "@shared/validation/names";
@@ -104,10 +106,9 @@ export default function CompanySignupForm() {
   const options = useSignupOptions();
   const [step, setStep] = useState(1);
   const [showPassword, setShowPassword] = useState(false);
-  const [logo, setLogo] = useState<{ url: string; name: string; key: string } | null>(null);
+  const logoUpload = useImageUpload("logo");
+  const [logo, setLogo] = useState<{ key: string } | null>(null);
   const human = useTurnstile();
-  const [logoError, setLogoError] = useState<string | null>(null);
-  const [logoChecking, setLogoChecking] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<{ message: string; action?: string } | null>(null);
 
@@ -133,36 +134,27 @@ export default function CompanySignupForm() {
   const industryId = step2Form.watch("industryId");
   const aboutLength = (step3Form.watch("about") ?? "").length;
 
-  // The logo goes to storage and the server checks it (a real image, not too
-  // large) as soon as it is picked (B6); the signup claims that upload by its
-  // key (B7). The picture shown here is the local preview.
-  const onLogo = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  // The logo goes through the shared crop + compress + upload flow (BUG-002):
+  // the server checks it (a real image, not too large) once it's picked, and
+  // the signup claims that upload by its key (B7).
+  const [logoPickError, setLogoPickError] = useState<string | null>(null);
+  const onLogo = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
     const check = validateLogo(file);
     if (!check.ok) {
-      setLogoError(check.error ?? "Use a PNG, JPG or WebP image.");
+      setLogoPickError(check.error ?? "Use a PNG, JPG or WebP image.");
       return;
     }
-    setLogoError(null);
-    setLogoChecking(true);
-    let key: string;
-    try {
-      const uploaded = await uploadLogo(file, () => {});
-      if (uploaded.status !== "ok") return;
-      key = uploaded.file.key;
-    } catch (err) {
-      const { message, action } = humanizeError(err);
-      setLogoError(`${message} ${action ?? ""}`.trim());
-      return;
-    } finally {
-      setLogoChecking(false);
-    }
-    const reader = new FileReader();
-    reader.onloadend = () => setLogo({ url: String(reader.result), name: file.name, key });
-    reader.readAsDataURL(file);
+    setLogoPickError(null);
+    setLogo(null);
+    logoUpload.pick(file);
   };
+  const logoError = logoPickError ?? logoUpload.error;
+  useEffect(() => {
+    if (logoUpload.result) setLogo({ key: logoUpload.result.uploaded.key });
+  }, [logoUpload.result]);
 
   const onFinalSubmit = async (values: Step3Values) => {
     setSubmitError(null);
@@ -305,12 +297,23 @@ export default function CompanySignupForm() {
             <span>Company Logo (optional)</span>
             <div className="flex items-center gap-4 bg-slate-950/40 p-2.5 rounded-2xl border border-white/5 w-full">
               <div className="w-12 h-12 rounded-xl overflow-hidden bg-slate-800 border border-white/10 flex items-center justify-center shrink-0">
-                {logo ? <img src={logo.url} alt="Logo preview" className="w-full h-full object-cover" /> : <Building2 className="w-5 h-5 text-slate-500" />}
+                {logoUpload.result ? (
+                  <img src={logoUpload.result.thumbnailUrl} alt="Logo preview" className="w-full h-full object-cover" />
+                ) : (
+                  <Building2 className="w-5 h-5 text-slate-500" />
+                )}
               </div>
               <div className="flex flex-col items-start gap-1">
-                <input id="co-logo" type="file" accept={LOGO_ACCEPT} className="hidden" onChange={(e) => void onLogo(e)} />
+                <input id="co-logo" type="file" accept={LOGO_ACCEPT} className="hidden" onChange={onLogo} />
                 {logo ? (
-                  <button type="button" onClick={() => setLogo(null)} className="text-xs font-bold text-rose-500 hover:text-rose-400">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLogo(null);
+                      logoUpload.reset();
+                    }}
+                    className="text-xs font-bold text-rose-500 hover:text-rose-400"
+                  >
                     Remove logo
                   </button>
                 ) : (
@@ -318,11 +321,22 @@ export default function CompanySignupForm() {
                     (+) Upload logo
                   </button>
                 )}
-                <span className="text-[10px] font-normal text-slate-500" role={logoChecking ? "status" : undefined}>{logoChecking ? "Checking your logo…" : logo ? logo.name : "PNG, JPG or WebP, up to 1 MB"}</span>
+                {!logo && <span className="text-[10px] font-normal text-slate-500">PNG, JPG or WebP, up to 1 MB</span>}
               </div>
             </div>
+            {logoUpload.phase && (
+              <UploadProgress
+                phase={logoUpload.phase}
+                percent={logoUpload.percent}
+                fileName={logoUpload.result?.uploaded.fileName ?? "logo"}
+                thumbnailUrl={logoUpload.result?.thumbnailUrl}
+                className="mt-1 flex flex-col gap-1"
+              />
+            )}
             <FieldError message={logoError ?? undefined} />
           </div>
+          {logoUpload.cropModal}
+          {logoUpload.warningModal}
           <label className={labelCls}>
             <span>Company Name</span>
             <input {...step2Form.register("companyName")} className={inputCls} />

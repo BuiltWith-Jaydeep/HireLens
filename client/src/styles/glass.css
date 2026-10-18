@@ -336,6 +336,20 @@
   animation: hl-shimmer 1.4s infinite;
 }
 
+/* BUG-002: upload bar pulses in place when progress hasn't moved in a while. */
+@keyframes hl-upload-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+.hl-app .hl-upload-bar-pulse {
+  animation: hl-upload-pulse 1.1s ease-in-out infinite;
+}
+
 @keyframes hl-spin {
   to {
     transform: rotate(360deg);

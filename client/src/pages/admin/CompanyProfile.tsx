@@ -24,8 +24,10 @@ import {
 } from "../../components/ui";
 import { BuildingIcon, GlobeIcon, HourglassIcon, LinkIcon, PencilIcon } from "../../components/ui/icons";
 import { useMyCompany, useRequestCompanyChange, useSignupOptions, useUpdateCompanyProfile } from "../../hooks/usePlatform";
-import { ABOUT_MAX, ABOUT_MIN, LOGO_ACCEPT, uploadLogo, validateLogo } from "../../lib/api";
+import { ABOUT_MAX, ABOUT_MIN, LOGO_ACCEPT, validateLogo } from "../../lib/api";
 import { toast } from "../../stores/uiStore";
+import { useImageUpload } from "../../features/upload/useImageUpload";
+import { UploadProgress } from "../../features/upload/UploadProgress";
 import {
   COMPANY_SIZES,
   COMPANY_SIZE_LABEL,
@@ -80,11 +82,18 @@ function CompanyBody({ company: c }: { company: CompanyView }) {
   };
   const [form, setForm] = useState(initial);
   const [founded, setFounded] = useState(c.foundedYear ? String(c.foundedYear) : "");
-  // The logo shown, and what saving does with it: `key` left out = keep the
-  // stored one, a key = the file just uploaded, null = remove it.
-  const [logo, setLogo] = useState<{ url: string | null; key?: string | null }>({ url: c.logoUrl });
-  const [logoError, setLogoError] = useState<string | null>(null);
-  const [logoChecking, setLogoChecking] = useState(false);
+  // What saving does with the logo: `key` left out = keep the stored one, a
+  // key = the file just uploaded, null = remove it. `removed` overrides a
+  // freshly uploaded result when "Remove logo" was clicked afterwards.
+  const [removed, setRemoved] = useState(false);
+  const [logoPickError, setLogoPickError] = useState<string | null>(null);
+  const logoUpload = useImageUpload("logo");
+  const logoError = logoPickError ?? logoUpload.error;
+  const logo: { url: string | null; key?: string | null } = removed
+    ? { url: null, key: null }
+    : logoUpload.result
+      ? { url: logoUpload.result.thumbnailUrl, key: logoUpload.result.uploaded.key }
+      : { url: c.logoUrl };
 
   const foundedOk = founded === "" || (/^\d{4}$/.test(founded) && +founded >= 1800 && +founded <= new Date().getFullYear());
   const aboutLen = form.about.trim().length;
@@ -105,30 +114,18 @@ function CompanyBody({ company: c }: { company: CompanyView }) {
     { value: OTHER_INDUSTRY_ID, label: "Other (type it)" },
   ];
 
-  // The logo goes to storage and the server checks it as soon as it is
-  // picked (B6); "Save profile" then attaches that upload to the company (B8).
-  const onLogo = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  // The logo goes through the shared crop + compress + upload flow (BUG-002)
+  // as soon as it is picked (B6); "Save profile" then attaches that upload
+  // to the company (B8).
+  const onLogo = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
     const check = validateLogo(file);
-    if (!check.ok) return setLogoError(check.error ?? "Use a PNG, JPG or WebP image.");
-    setLogoError(null);
-    setLogoChecking(true);
-    let key: string;
-    try {
-      const uploaded = await uploadLogo(file, () => {});
-      if (uploaded.status !== "ok") return;
-      key = uploaded.file.key;
-    } catch (err) {
-      const { message, action } = humanizeError(err);
-      return setLogoError(`${message} ${action ?? ""}`.trim());
-    } finally {
-      setLogoChecking(false);
-    }
-    const reader = new FileReader();
-    reader.onloadend = () => setLogo({ url: String(reader.result), key });
-    reader.readAsDataURL(file);
+    if (!check.ok) return setLogoPickError(check.error ?? "Use a PNG, JPG or WebP image.");
+    setLogoPickError(null);
+    setRemoved(false);
+    logoUpload.pick(file);
   };
 
   const save = async () => {
@@ -217,18 +214,33 @@ function CompanyBody({ company: c }: { company: CompanyView }) {
           <p className="text-sm text-[var(--ink-muted)]">Saved straight away.</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <input id="company-logo" type="file" accept={LOGO_ACCEPT} className="hidden" onChange={(e) => void onLogo(e)} />
-          <Button variant="secondary" size="sm" loading={logoChecking} onClick={() => document.getElementById("company-logo")?.click()}>
+          <input id="company-logo" type="file" accept={LOGO_ACCEPT} className="hidden" onChange={onLogo} />
+          <Button variant="secondary" size="sm" onClick={() => document.getElementById("company-logo")?.click()}>
             {logo.url ? "Replace logo" : "Upload logo"}
           </Button>
           {logo.url && (
-            <Button variant="ghost" size="sm" onClick={() => setLogo({ url: null, key: null })}>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setRemoved(true);
+                logoUpload.reset();
+              }}
+            >
               Remove logo
             </Button>
           )}
           <span className="text-xs text-[var(--ink-muted)]">PNG, JPG or WebP, up to 1 MB</span>
           {logoError && <span className="text-xs text-[var(--danger)]">{logoError}</span>}
         </div>
+        {logoUpload.phase && (
+          <UploadProgress
+            phase={logoUpload.phase}
+            percent={logoUpload.percent}
+            fileName={logoUpload.result?.uploaded.fileName ?? "logo"}
+            thumbnailUrl={logoUpload.result?.thumbnailUrl}
+          />
+        )}
         <div className="grid gap-4 sm:grid-cols-2">
           <SelectField
             label="Industry"
@@ -276,7 +288,8 @@ function CompanyBody({ company: c }: { company: CompanyView }) {
             disabled={!dirty}
             onClick={() => {
               setForm(initial);
-              setLogo({ url: c.logoUrl });
+              setRemoved(false);
+              logoUpload.reset();
               setFounded(c.foundedYear ? String(c.foundedYear) : "");
             }}
           >
@@ -288,6 +301,8 @@ function CompanyBody({ company: c }: { company: CompanyView }) {
         </div>
       </Card>
 
+      {logoUpload.cropModal}
+      {logoUpload.warningModal}
       {changing && <ChangeRequestModal company={c} onClose={() => setChanging(false)} />}
     </>
   );

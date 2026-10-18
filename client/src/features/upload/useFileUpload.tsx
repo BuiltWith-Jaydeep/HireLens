@@ -3,14 +3,18 @@
 // file, the "upload anyway?" question (owner decision 2026-10-03: a doubtful
 // resume is a warning the person may override, never a silent refusal).
 //
-//   const { upload, warningModal } = useFileUpload("resume");
+//   const { upload, warningModal, isUploading } = useFileUpload("resume");
 //   const file = await upload(picked, setProgress);   // null = they cancelled
 //   …render {warningModal} once in the component.
 //
 // A REFUSED file (not a PDF, damaged, password-protected…) throws an ApiError
 // with what is wrong and what to do — show it like any other error.
+//
+// `isUploading` is true from the moment upload() is called until it settles,
+// including while a warning question is pending an answer — useful for a
+// caller that must not submit (or refetch over) an in-flight file.
 
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { ConfirmModal } from "../../components/ui";
 import { acceptUpload, discardUpload, uploadFile, type UploadedFile } from "../../lib/api";
 import type { UploadKind } from "@shared/validation/upload";
@@ -25,15 +29,26 @@ interface Question {
 export function useFileUpload(kind: UploadKind) {
   const [question, setQuestion] = useState<Question | null>(null);
   const [keeping, setKeeping] = useState(false);
+  // Slice A (signup submit) and slice E (CandidateProfile refetch) read this
+  // to hold off while a file from this hook is still in flight.
+  const inFlight = useRef(0);
+  const [isUploading, setIsUploading] = useState(false);
 
   const upload = useCallback(
     async (file: File, onProgress: (percent: number) => void, signal?: AbortSignal): Promise<UploadedFile | null> => {
-      const outcome = await uploadFile(kind, file, onProgress, signal);
-      if (outcome.status === "ok") return outcome.file;
-      // Held on the server until the person answers.
-      return new Promise<UploadedFile | null>((resolve, reject) => {
-        setQuestion({ key: outcome.key, message: outcome.message, resolve, reject });
-      });
+      inFlight.current += 1;
+      setIsUploading(true);
+      try {
+        const outcome = await uploadFile(kind, file, onProgress, signal);
+        if (outcome.status === "ok") return outcome.file;
+        // Held on the server until the person answers.
+        return await new Promise<UploadedFile | null>((resolve, reject) => {
+          setQuestion({ key: outcome.key, message: outcome.message, resolve, reject });
+        });
+      } finally {
+        inFlight.current -= 1;
+        if (inFlight.current <= 0) setIsUploading(false);
+      }
     },
     [kind]
   );
@@ -71,5 +86,5 @@ export function useFileUpload(kind: UploadKind) {
     />
   );
 
-  return { upload, warningModal };
+  return { upload, warningModal, isUploading };
 }

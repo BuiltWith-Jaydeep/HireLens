@@ -7,6 +7,8 @@ import { Eye, EyeOff, Mail, Lock, Phone, User, FileText } from "lucide-react";
 import { SignupResumeScore } from "../ai/SignupResumeScore";
 import { RESUME_ACCEPT, registerCandidate, validateResume, type UploadedFile } from "../../lib/api";
 import { useFileUpload } from "../upload/useFileUpload";
+import { useImageUpload } from "../upload/useImageUpload";
+import { UploadProgress } from "../upload/UploadProgress";
 import { humanizeError } from "../../components/ui/humanizeError";
 import { PERSON_NAME_MESSAGE, isPersonName } from "@shared/validation/names";
 import { MAX_EXPECTED_SALARY } from "@shared/types";
@@ -93,14 +95,17 @@ export default function CandidateSignupForm() {
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [resumePreviewUrl, setResumePreviewUrl] = useState<string | null>(null);
   // The resume goes to storage and is checked by the server as soon as it is
-  // picked (B6); the signup then claims that upload by its key (B7).
-  const { upload: uploadFile, warningModal } = useFileUpload("resume");
-  const [checkingResume, setCheckingResume] = useState(false);
+  // picked (B6); the signup then claims that upload by its key (B7). It gets
+  // the shared phased progress UI (BUG-002) but no crop — PDFs aren't images.
+  const { upload: uploadFile, warningModal, isUploading: checkingResume } = useFileUpload("resume");
+  const [resumePhase, setResumePhase] = useState<"uploading" | "checking" | "done" | null>(null);
+  const [resumePercent, setResumePercent] = useState(0);
   const [uploadedResume, setUploadedResume] = useState<UploadedFile | null>(null);
-  // The photo goes the same way (B19, D4): checked as soon as it is picked.
-  const { upload: uploadPhotoFile, warningModal: photoWarningModal } = useFileUpload("photo");
-  const [checkingPhoto, setCheckingPhoto] = useState(false);
+  // The photo goes through the shared crop + compress + upload flow (B19,
+  // D4; BUG-002): checked as soon as it's picked.
+  const photoUpload = useImageUpload("photo", { round: true });
   const [uploadedPhoto, setUploadedPhoto] = useState<UploadedFile | null>(null);
+  const checkingPhoto = photoUpload.isUploading;
   const human = useTurnstile();
   const [submitState, setSubmitState] = useState("idle");
   const [submitMessage, setSubmitMessage] = useState("Creating your account…");
@@ -172,13 +177,14 @@ export default function CandidateSignupForm() {
   const clearPhoto = () => {
     setPhotoPreview(null);
     setUploadedPhoto(null);
+    photoUpload.reset();
     step3Form.setValue("profilePhoto", undefined, { shouldValidate: true });
     const input = document.getElementById("photo-upload") as HTMLInputElement | null;
     if (input) input.value = "";
   };
 
-  // The photo: previewed at once, then uploaded and checked by the server.
-  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  // The photo: validated, then run through crop + compress + upload (BUG-002).
+  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const problem = photoProblem(file);
@@ -188,30 +194,29 @@ export default function CandidateSignupForm() {
       return;
     }
     step3Form.setValue("profilePhoto", file, { shouldValidate: true });
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      setPhotoPreview(reader.result as string);
-    };
-    reader.readAsDataURL(file);
-    setCheckingPhoto(true);
-    try {
-      const uploaded = await uploadPhotoFile(file, () => {});
-      if (!uploaded) clearPhoto();
-      else setUploadedPhoto(uploaded);
-    } catch (err) {
-      const { message, action } = humanizeError(err);
-      clearPhoto();
-      step3Form.setError("profilePhoto", { message: `${message} ${action ?? ""}`.trim() });
-    } finally {
-      setCheckingPhoto(false);
-    }
+    photoUpload.pick(file);
   };
+
+  // The crop/compress/upload result lands here once "Use this crop" finishes.
+  useEffect(() => {
+    if (!photoUpload.result) return;
+    setUploadedPhoto(photoUpload.result.uploaded);
+    setPhotoPreview(photoUpload.result.thumbnailUrl);
+  }, [photoUpload.result]);
+  useEffect(() => {
+    if (!photoUpload.error) return;
+    clearPhoto();
+    step3Form.setError("profilePhoto", { message: photoUpload.error });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [photoUpload.error]);
 
   // Handle local resume file preview/validation
   const clearResume = () => {
     if (resumePreviewUrl) URL.revokeObjectURL(resumePreviewUrl);
     setResumePreviewUrl(null);
     setUploadedResume(null);
+    setResumePhase(null);
+    setResumePercent(0);
     step3Form.setValue("resume", undefined, { shouldValidate: true });
     const resInput = document.getElementById("resume-upload") as HTMLInputElement | null;
     if (resInput) resInput.value = "";
@@ -230,17 +235,22 @@ export default function CandidateSignupForm() {
     if (resumePreviewUrl) URL.revokeObjectURL(resumePreviewUrl);
     setResumePreviewUrl(URL.createObjectURL(file));
     // The server's checks: refused → why; doubtful → "upload anyway?".
-    setCheckingResume(true);
+    setResumePhase("uploading");
+    setResumePercent(0);
     try {
-      const uploaded = await uploadFile(file, () => {});
+      const uploaded = await uploadFile(file, (p) => {
+        setResumePercent(p);
+        if (p >= 99) setResumePhase("checking");
+      });
       if (!uploaded) clearResume();
-      else setUploadedResume(uploaded);
+      else {
+        setUploadedResume(uploaded);
+        setResumePhase("done");
+      }
     } catch (err) {
       const { message, action } = humanizeError(err);
       clearResume();
       step3Form.setError("resume", { message: `${message} ${action ?? ""}`.trim() });
-    } finally {
-      setCheckingResume(false);
     }
   };
 
@@ -255,6 +265,10 @@ export default function CandidateSignupForm() {
     setSubmitError(null);
     if (checkingPhoto) {
       setSubmitError("Your photo is still uploading — wait a moment, then register.");
+      return;
+    }
+    if (checkingResume) {
+      setSubmitError("Your resume is still uploading — wait a moment, then register.");
       return;
     }
     if (!human.ready) {
@@ -689,13 +703,22 @@ export default function CandidateSignupForm() {
                           Remove Photo
                         </button>
                       )}
-                      {step3Form.watch("profilePhoto") && (
+                      {step3Form.watch("profilePhoto") && !photoUpload.phase && (
                         <span className="text-[10px] text-emerald-400 font-mono truncate max-w-[200px]">
-                          {checkingPhoto ? "Checking the photo…" : step3Form.watch("profilePhoto")?.name}
+                          {step3Form.watch("profilePhoto")?.name}
                         </span>
                       )}
                     </div>
                   </div>
+                  {photoUpload.phase && (
+                    <UploadProgress
+                      phase={photoUpload.phase}
+                      percent={photoUpload.percent}
+                      fileName={photoUpload.result?.uploaded.fileName ?? "photo"}
+                      thumbnailUrl={photoUpload.result?.thumbnailUrl}
+                      className="flex flex-col gap-1 [&_span]:text-slate-400"
+                    />
+                  )}
                   {step3Form.formState.errors.profilePhoto && (
                     <span data-field-error className="text-[10px] text-rose-500 font-mono mt-0.5">
                       {step3Form.formState.errors.profilePhoto.message}
@@ -729,8 +752,13 @@ export default function CandidateSignupForm() {
                         ? step3Form.watch("resume")?.name 
                         : "Upload Resume (Optional) — PDF, up to 5 MB"}
                     </span>
-                    {checkingResume && (
-                      <span className="text-[10px] text-cyan-400 mt-1" role="status">Checking your resume…</span>
+                    {resumePhase && (
+                      <UploadProgress
+                        phase={resumePhase}
+                        percent={resumePercent}
+                        fileName={step3Form.watch("resume")?.name ?? "resume"}
+                        className="mt-1 w-full flex flex-col gap-1 [&_span]:text-slate-400"
+                      />
                     )}
                     {step3Form.watch("resume") && (
                       <span className="text-[9px] text-slate-500 font-mono mt-0.5">
@@ -928,7 +956,8 @@ export default function CandidateSignupForm() {
       {/* Bottom spacer / Footer placeholder */}
       <div className="pb-2 text-center z-10" />
       {warningModal}
-      {photoWarningModal}
+      {photoUpload.warningModal}
+      {photoUpload.cropModal}
     </div>
   );
 }
