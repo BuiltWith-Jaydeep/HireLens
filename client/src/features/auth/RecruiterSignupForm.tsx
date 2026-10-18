@@ -44,7 +44,7 @@ import {
   inputCls,
   labelCls,
   selectCls } from "./signup/SignupKit";
-import { industryOptions, jumpToFirstError } from "./signup/signupHelpers";
+import { industryOptions, jumpToFirstError, useWizardPersist } from "./signup/signupHelpers";
 
 const step1Schema = z.object({
   fullName: z.string().trim().min(1, "Full name is required.").refine(isPersonName, PERSON_NAME_MESSAGE),
@@ -101,17 +101,20 @@ export default function RecruiterSignupForm() {
 
   const step1Form = useForm<Step1Values>({
     resolver: zodResolver(step1Schema),
-    mode: "onChange",
+    mode: "onTouched",
+    reValidateMode: "onChange",
     defaultValues: { fullName: "", email: "", mobile: "", password: "" },
   });
   const step2Form = useForm<Step2Values>({
     resolver: zodResolver(step2Schema),
-    mode: "onChange",
+    mode: "onTouched",
+    reValidateMode: "onChange",
     defaultValues: { companyName: "", companySize: "1-10", designation: "HR", industryId: "", industryOther: "", location: "" },
   });
   const step3Form = useForm<Step3Values>({
     resolver: zodResolver(step3Schema),
-    mode: "onChange",
+    mode: "onTouched",
+    reValidateMode: "onChange",
     defaultValues: { linkedIn: "", website: "", aboutCompany: "", acceptTerms: false },
   });
 
@@ -121,8 +124,25 @@ export default function RecruiterSignupForm() {
   const e2 = step2Form.formState.errors;
   const e3 = step3Form.formState.errors;
 
+  // Signup data must never drop: a refresh restores step and typed values
+  // (never the password). This wizard has no file upload.
+  const wizardPersist = useWizardPersist(
+    "hirelens-signup-recruiter",
+    step,
+    [step1Form, step2Form, step3Form],
+    {},
+    (snapshot) => {
+      const [s1, s2, s3] = snapshot.values;
+      if (s1) step1Form.reset({ ...step1Form.getValues(), ...s1, password: "" }, { keepDefaultValues: true });
+      if (s2) step2Form.reset({ ...step2Form.getValues(), ...s2 }, { keepDefaultValues: true });
+      if (s3) step3Form.reset({ ...step3Form.getValues(), ...s3 }, { keepDefaultValues: true });
+      if (snapshot.step >= 1 && snapshot.step <= 3) setStep(snapshot.step);
+    }
+  );
+
   const handleMobileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    step1Form.setValue("mobile", e.target.value.replace(/[^0-9]/g, "").slice(0, 10), { shouldValidate: true });
+    const v = e.target.value.replace(/[^0-9]/g, "").slice(0, 10);
+    step1Form.setValue("mobile", v, { shouldValidate: v.length === 0 || v.length === 10 });
   };
 
   const onFinalSubmit = async (values: Step3Values) => {
@@ -154,6 +174,7 @@ export default function RecruiterSignupForm() {
         turnstileToken: human.token,
       });
       holdSignupPassword(result.email, s1.password);
+      wizardPersist.clear();
       navigate("/verify-email", { state: { email: result.email, reason: "signup-recruiter", resendIn: result.resendIn } });
     } catch (err) {
       const { message, action } = humanizeError(err);
@@ -199,7 +220,14 @@ export default function RecruiterSignupForm() {
             <span>Mobile Number</span>
             <div className="relative">
               <Phone className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
-              <input value={step1Form.watch("mobile")} onChange={handleMobileChange} inputMode="numeric" placeholder="9876543210" className={`${inputCls} pl-11`} />
+              <input
+                value={step1Form.watch("mobile")}
+                onChange={handleMobileChange}
+                onBlur={() => step1Form.trigger("mobile")}
+                inputMode="numeric"
+                placeholder="9876543210"
+                className={`${inputCls} pl-11`}
+              />
             </div>
             <FieldError message={e1.mobile?.message} />
           </label>
@@ -358,7 +386,12 @@ export default function RecruiterSignupForm() {
         </form>
       </SignupCard>
 
-      {submitting && <SubmittingOverlay message="Finding your company…" />}
+      {submitting && (
+        <SubmittingOverlay
+          message="Finding your company…"
+          subLabel="Your request will be reviewed by the company."
+        />
+      )}
     </SignupShell>
   );
 }
