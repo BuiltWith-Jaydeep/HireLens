@@ -248,7 +248,8 @@ describe("company signup", () => {
 
     const done = await verify(email, await latestCode(email));
     expect(done.status).toBe(200);
-    expect(done.body).toEqual({ outcome: "awaiting-approval", reviewer: "hirelens", companyName: company.name });
+    // BUG-007: a one-time ticket for POST /auth/request-status (only its hash is stored — see requestStatus.test.ts).
+    expect(done.body).toEqual({ outcome: "awaiting-approval", reviewer: "hirelens", companyName: company.name, ticket: expect.any(String) });
     expect(sessionSetCookie(done)).toBeUndefined();
 
     const pending = await prisma.accessRequest.findUniqueOrThrow({ where: { id: req.id } });
@@ -390,7 +391,8 @@ describe("recruiter signup", () => {
     expect((await prisma.company.findUniqueOrThrow({ where: { id: "co-1" } })).name).toBe("HireLens Labs");
 
     const done = await verify(email, await latestCode(email));
-    expect(done.body).toEqual({ outcome: "awaiting-approval", reviewer: "company-admin", companyName: "HireLens Labs", companyPending: false });
+    // BUG-007: a one-time ticket for POST /auth/request-status (only its hash is stored — see requestStatus.test.ts).
+    expect(done.body).toEqual({ outcome: "awaiting-approval", reviewer: "company-admin", companyName: "HireLens Labs", companyPending: false, ticket: expect.any(String) });
     expect(await prisma.notification.count({ where: { userId: "u-admin-1", kind: "access_requested", message: { contains: email } } })).toBe(1);
     expect(await prisma.notification.count({ where: { userId: { in: ["u-admin-2", "u-admin-3"] }, message: { contains: email } } })).toBe(0);
     expect((await mailsTo("neha@hirelens.com")).some((m) => m.kind === "access-requested" && m.text.includes(email))).toBe(true);

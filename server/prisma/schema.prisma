@@ -413,6 +413,11 @@ model AccessRequest {
   expiresAt       DateTime            @db.Timestamptz(3)
   createdAt       DateTime            @default(now()) @db.Timestamptz(3)
   updatedAt       DateTime            @updatedAt @db.Timestamptz(3)
+  /// BUG-007: hash of the one-time ticket the verify-email answer handed the
+  /// browser, so /auth/request-status can find this row without a session.
+  /// Cleared once a decided (approved/rejected) answer has been read once, or
+  /// the request expires — whichever first; a pending answer doesn't clear it.
+  statusTicketHash String?
 
   user     User    @relation("RequestApplicant", fields: [userId], references: [id], onDelete: Restrict)
   reviewer User?   @relation("RequestReviewer", fields: [reviewerId], references: [id], onDelete: Restrict)
@@ -423,6 +428,7 @@ model AccessRequest {
   @@index([companyId, kind, status])
   @@index([userId, createdAt])
   @@index([status, expiresAt])
+  @@index([statusTicketHash])
 }
 
 /// A 6-digit one-time code. Only its hash is stored (B7).

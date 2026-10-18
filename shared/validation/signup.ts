@@ -150,3 +150,9 @@ export const verifyEmailSchema = z.object({
     .min(1, "Enter your password.")
     .max(200, "That password is too long."),
 });
+
+/** POST /api/auth/request-status (BUG-007). An unknown or malformed ticket is
+ *  refused the same way as a real-but-decided one: "pending". */
+export const requestStatusSchema = z.object({
+  ticket: z.string({ error: "Missing ticket." }).max(200, "Missing ticket."),
+});

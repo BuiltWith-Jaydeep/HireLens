@@ -27,6 +27,7 @@ import {
   candidateSignupSchema,
   companySignupSchema,
   recruiterSignupSchema,
+  requestStatusSchema,
   sendCodeSchema,
   verifyEmailSchema,
   type CandidateSignupBody,
@@ -35,7 +36,7 @@ import {
 } from "@shared/validation/signup.js";
 import { requireHuman } from "../lib/turnstile.js";
 import { registerCandidate, registerCompany, requestRecruiterAccess } from "../services/signup.js";
-import { sendVerificationCode, verifyEmail } from "../services/verifyEmail.js";
+import { requestStatus, sendVerificationCode, verifyEmail } from "../services/verifyEmail.js";
 
 export const authRouter = Router();
 
@@ -118,6 +119,13 @@ authRouter.post("/verify-email", publicWriteLimit, validate({ body: verifyEmailS
   const { user } = result;
   setSessionCookie(res, { sub: user.id, role: enums.role.fromDb(user.role), companyId: user.companyId, tv: user.tokenVersion });
   res.json({ outcome: "signed-in", ...sessionBody(user) });
+});
+
+// BUG-007: the "awaiting approval" screen polls this to show a decision
+// without the user refreshing or logging in. Public (there's no session yet)
+// and rate-limited; the ticket alone decides what anyone sees.
+authRouter.post("/request-status", publicWriteLimit, validate({ body: requestStatusSchema }), async (req, res) => {
+  res.json(await requestStatus((req.body as { ticket: string }).ticket));
 });
 
 // ------------------------------------------------- forgot password (B17) ---
