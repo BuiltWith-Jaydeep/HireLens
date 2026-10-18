@@ -69,7 +69,7 @@ export default function RoleSelector() {
             {/* Bottom Button */}
             <button
               onClick={() => navigate("/signup/candidate")}
-              className="w-full mt-8 rounded-2xl bg-blue-700 hover:bg-blue-600 active:bg-blue-800 text-white py-4 px-6 text-xs font-bold uppercase tracking-widest transition-all duration-300 shadow-[0_4px_18px_rgba(29,78,216,0.3)] hover:shadow-[0_6px_25px_rgba(29,78,216,0.55)] active:scale-[0.98] cursor-pointer"
+              className="w-full mt-8 rounded-2xl bg-[#f97362] hover:bg-[#f8604c] active:bg-[#e2543f] text-white py-4 px-6 text-xs font-bold uppercase tracking-widest transition-all duration-300 shadow-[0_4px_18px_rgba(249,115,98,0.3)] hover:shadow-[0_6px_25px_rgba(249,115,98,0.55)] active:scale-[0.98] cursor-pointer"
             >
               CANDIDATE SIGNUP
             </button>
@@ -107,7 +107,7 @@ export default function RoleSelector() {
             {/* Bottom Button */}
             <button
               onClick={() => navigate("/signup/recruiter")}
-              className="w-full mt-8 rounded-2xl bg-blue-700 hover:bg-blue-600 active:bg-blue-800 text-white py-4 px-6 text-xs font-bold uppercase tracking-widest transition-all duration-300 shadow-[0_4px_18px_rgba(29,78,216,0.3)] hover:shadow-[0_6px_25px_rgba(29,78,216,0.55)] active:scale-[0.98] cursor-pointer"
+              className="w-full mt-8 rounded-2xl bg-[#8b5cf6] hover:bg-[#7c4deb] active:bg-[#6d3fd6] text-white py-4 px-6 text-xs font-bold uppercase tracking-widest transition-all duration-300 shadow-[0_4px_18px_rgba(139,92,246,0.3)] hover:shadow-[0_6px_25px_rgba(139,92,246,0.55)] active:scale-[0.98] cursor-pointer"
             >
               RECRUITER SIGNUP
             </button>
@@ -143,7 +143,7 @@ export default function RoleSelector() {
 
             <button
               onClick={() => navigate("/signup/company")}
-              className="w-full mt-8 rounded-2xl bg-blue-700 hover:bg-blue-600 active:bg-blue-800 text-white py-4 px-6 text-xs font-bold uppercase tracking-widest transition-all duration-300 shadow-[0_4px_18px_rgba(29,78,216,0.3)] hover:shadow-[0_6px_25px_rgba(29,78,216,0.55)] active:scale-[0.98] cursor-pointer"
+              className="w-full mt-8 rounded-2xl bg-[#2da8b8] hover:bg-[#2796a4] active:bg-[#228491] text-white py-4 px-6 text-xs font-bold uppercase tracking-widest transition-all duration-300 shadow-[0_4px_18px_rgba(45,168,184,0.3)] hover:shadow-[0_6px_25px_rgba(45,168,184,0.55)] active:scale-[0.98] cursor-pointer"
             >
               COMPANY SIGNUP
             </button>
