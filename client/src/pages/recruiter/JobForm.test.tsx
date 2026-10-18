@@ -60,6 +60,32 @@ describe("Post a job — with its own pipeline", () => {
     const job = (await getRecruiterJobs("u-rec-1")).find((j) => j.title === "Future role")!;
     expect(job.status).toBe("draft");
   });
+
+  it("polishes the salary box to an Indian-grouped number on blur", async () => {
+    newForm();
+    const min = await screen.findByLabelText(/Minimum salary/);
+    await userEvent.type(min, "6l");
+    await userEvent.tab();
+    expect(min).toHaveValue("6,00,000");
+  });
+
+  it("adds a typed-but-not-submitted responsibility when the box loses focus", async () => {
+    newForm();
+    const draft = await screen.findByPlaceholderText(/Build and ship React components/);
+    await userEvent.type(draft, "Own the on-call rotation");
+    await userEvent.tab();
+    expect(await screen.findByDisplayValue("Own the on-call rotation")).toBeInTheDocument();
+  });
+
+  it("warns instead of silently saving when a draft's salary can't be read", async () => {
+    newForm();
+    await userEvent.type(await screen.findByLabelText(/Job title/), "Unreadable salary role");
+    const min = await screen.findByLabelText(/Minimum salary/);
+    await userEvent.type(min, "not a number");
+    await userEvent.click(screen.getAllByRole("button", { name: /Save as draft/ })[0]);
+    expect(await screen.findByText(/Fix the minimum salary first/)).toBeInTheDocument();
+    expect((await getRecruiterJobs("u-rec-1")).find((j) => j.title === "Unreadable salary role")).toBeUndefined();
+  });
 });
 
 describe("Edit a job — removing a stage that holds candidates", () => {

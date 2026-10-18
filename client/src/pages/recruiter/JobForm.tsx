@@ -62,7 +62,7 @@ import {
   pipelineFromTemplate,
   validatePipeline,
 } from "@shared/pipeline";
-import { compactINR, parseSalary } from "../../lib/utils/format";
+import { compactINR, formatSalaryInput, parseSalary } from "../../lib/utils/format";
 import { cn } from "../../lib/utils";
 import {
   JOB_TYPE_LABEL,
@@ -253,8 +253,8 @@ function JobFormBody({
   const createJob = useCreateJob();
   const updateJob = useUpdateJob();
 
-  const [minText, setMinText] = useState(job?.salaryMin != null ? String(job.salaryMin) : "");
-  const [maxText, setMaxText] = useState(job?.salaryMax != null ? String(job.salaryMax) : "");
+  const [minText, setMinText] = useState(job?.salaryMin != null ? formatSalaryInput(job.salaryMin) : "");
+  const [maxText, setMaxText] = useState(job?.salaryMax != null ? formatSalaryInput(job.salaryMax) : "");
   const [pipeline, setPipeline] = useState<PipelineStage[]>(() => {
     if (job) return job.pipeline;
     const start = defaultTemplate(templates);
@@ -346,6 +346,13 @@ function JobFormBody({
     trigger(field === "salaryMin" ? "salaryMax" : "salaryMin");
   };
 
+  // Polish the visible text to a clean Indian-grouped number once the user is
+  // done typing (BUG-012); the parsed number driving form state is untouched.
+  const onSalaryBlur = (text: string, setText: (v: string) => void) => {
+    const parsed = parseSalary(text);
+    if (parsed != null) setText(formatSalaryInput(parsed));
+  };
+
   const toInput = (v: JobFormValues, status: JobInput["status"]): JobInput => ({
     title: v.title.trim(),
     company: v.company.trim(),
@@ -418,7 +425,20 @@ function JobFormBody({
   const onSaveDraft = async () => {
     const ok = await trigger("title");
     if (!ok) return;
-    submit(toInput(getValues(), "draft"));
+    if (minText.trim() !== "" && parseSalary(minText) == null) {
+      toast.error("Fix the minimum salary first", "Couldn't read that as a number — try 6L, 6,00,000 or 600000.");
+      return;
+    }
+    if (maxText.trim() !== "" && parseSalary(maxText) == null) {
+      toast.error("Fix the maximum salary first", "Couldn't read that as a number — try 6L, 6,00,000 or 600000.");
+      return;
+    }
+    const v = getValues();
+    if (!Number.isFinite(v.vacancies) || v.vacancies < 1) {
+      toast.error("Fix vacancies first", "Enter how many people you need to hire for this role.");
+      return;
+    }
+    submit(toInput(v, "draft"));
   };
 
   const checklist: { label: string; done: boolean }[] = [
@@ -528,6 +548,7 @@ function JobFormBody({
               label="Description"
               required
               rows={7}
+              spellCheck
               placeholder="Describe the role, the team, and what success looks like…"
               error={errors.description?.message}
               count={{ value: (values.description ?? "").length, max: DESCRIPTION_MAX }}
@@ -560,6 +581,7 @@ function JobFormBody({
                 placeholder="e.g. 6L or 600000"
                 value={minText}
                 onChange={(e) => onSalaryChange(e.target.value, "salaryMin", setMinText)}
+                onBlur={() => onSalaryBlur(minText, setMinText)}
                 error={errors.salaryMin?.message}
                 hint={
                   parseSalary(minText) != null
@@ -573,6 +595,7 @@ function JobFormBody({
                 placeholder="e.g. 12L or 1200000"
                 value={maxText}
                 onChange={(e) => onSalaryChange(e.target.value, "salaryMax", setMaxText)}
+                onBlur={() => onSalaryBlur(maxText, setMaxText)}
                 error={errors.salaryMax?.message}
                 hint={
                   parseSalary(maxText) != null
