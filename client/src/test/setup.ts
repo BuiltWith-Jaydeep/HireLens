@@ -34,47 +34,6 @@ class NoIntersectionObserver {
 }
 globalThis.IntersectionObserver ??= NoIntersectionObserver as unknown as typeof IntersectionObserver;
 
-// jsdom decodes no image formats, so <img>.onload never fires for a real (or
-// fake) picture, naturalWidth/Height stay 0, and it lays out at 0×0 (BUG-002's
-// crop modal and its compress/crop step all load the picked file into an
-// <img> first — react-easy-crop also needs a believable getBoundingClientRect
-// to compute a crop area at all). This shim fires onload on the next
-// microtask with a fixed 100×100 "decoded" size, gives every element a 100×100
-// layout box, and gives canvas a minimal 2D context — enough for the whole
-// pipeline to run for real in tests instead of hanging or staying disabled.
-if (!HTMLCanvasElement.prototype.getContext.toString().includes("[test-shim]")) {
-  const realSrc = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src");
-  Object.defineProperty(HTMLImageElement.prototype, "src", {
-    configurable: true,
-    get() {
-      return realSrc?.get?.call(this) ?? "";
-    },
-    set(value: string) {
-      realSrc?.set?.call(this, value);
-      for (const prop of ["width", "height", "naturalWidth", "naturalHeight", "offsetWidth", "offsetHeight"]) {
-        Object.defineProperty(this, prop, { value: 100, configurable: true });
-      }
-      Object.defineProperty(this, "complete", { value: true, configurable: true });
-      // React's onLoad listens via addEventListener, not the onload property.
-      queueMicrotask(() => this.dispatchEvent(new Event("load")));
-    },
-  });
-
-  Element.prototype.getBoundingClientRect = function getBoundingClientRect() {
-    return { x: 0, y: 0, width: 100, height: 100, top: 0, left: 0, right: 100, bottom: 100, toJSON() {} };
-  };
-
-  HTMLCanvasElement.prototype.getContext = function getContext(this: HTMLCanvasElement) {
-    return { drawImage() {} } as unknown as CanvasRenderingContext2D;
-  } as unknown as typeof HTMLCanvasElement.prototype.getContext;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- tagging the stub so a re-run of this file doesn't double-wrap it
-  (HTMLCanvasElement.prototype.getContext as any).toString = () => "[test-shim] function getContext";
-
-  HTMLCanvasElement.prototype.toBlob = function toBlob(callback: BlobCallback, type?: string) {
-    callback(new Blob([new Uint8Array(100)], { type: type ?? "image/png" }));
-  };
-}
-
 // MSW 3's name for v2's `onUnhandledRequest`.
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 

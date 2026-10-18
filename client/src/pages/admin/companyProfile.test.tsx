@@ -1,7 +1,7 @@
 // B8 — the company profile on the server: the logo is a checked upload that
 // "Save profile" attaches (a key, never a data URL), and the rules that came
 // with the switch. Through MSW → the fake server.
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import CompanyProfile from "./CompanyProfile";
@@ -11,6 +11,12 @@ import { setFakeSession } from "../../test/fake-server/session";
 import { DEMO_USERS, latestCode, outbox, refusal } from "../../test/fixtures";
 import { renderApp } from "../../test/render";
 import { withActor } from "../../test/withActor";
+import { installImageShims, uninstallImageShims } from "../../test/imageShims";
+
+// The logo picker opens a crop step (BUG-002) backed by react-easy-crop and
+// canvas compression — jsdom needs the opt-in image shims to run it for real.
+beforeEach(() => installImageShims());
+afterEach(() => uninstallImageShims());
 
 const NEHA = "u-admin-1";
 const RITU = "u-admin-2";
