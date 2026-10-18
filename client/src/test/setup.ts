@@ -27,6 +27,9 @@ beforeEach(() => {
   resetDb();
   setFakeSession(null);
   setFakeGatePassphrase(null);
+  // The signup wizards persist their in-progress state to sessionStorage
+  // (survive-a-refresh) — jsdom keeps it across tests otherwise.
+  sessionStorage.clear();
 });
 
 afterEach(() => {

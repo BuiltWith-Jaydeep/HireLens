@@ -80,6 +80,7 @@ function CompanyBody({ company: c }: { company: CompanyView }) {
   };
   const [form, setForm] = useState(initial);
   const [founded, setFounded] = useState(c.foundedYear ? String(c.foundedYear) : "");
+  const [foundedTouched, setFoundedTouched] = useState(false);
   // The logo shown, and what saving does with it: `key` left out = keep the
   // stored one, a key = the file just uploaded, null = remove it.
   const [logo, setLogo] = useState<{ url: string | null; key?: string | null }>({ url: c.logoUrl });
@@ -255,10 +256,11 @@ function CompanyBody({ company: c }: { company: CompanyView }) {
             label="Founded"
             numeric="int"
             maxLength={4}
-            placeholder="e.g. 2019"
+            placeholder={`e.g. ${new Date().getFullYear() - 5}`}
             value={founded}
-            error={foundedOk ? undefined : "Enter a year like 2019, or leave it empty."}
+            error={foundedTouched && !foundedOk ? "Enter a year like 2019, or leave it empty." : undefined}
             onChange={(e) => setFounded(e.target.value.replace(/\D/g, "").slice(0, 4))}
+            onBlur={() => setFoundedTouched(true)}
           />
         </div>
         <TextAreaField
@@ -279,6 +281,7 @@ function CompanyBody({ company: c }: { company: CompanyView }) {
               setForm(initial);
               setLogo({ url: c.logoUrl });
               setFounded(c.foundedYear ? String(c.foundedYear) : "");
+              setFoundedTouched(false);
             }}
           >
             Reset
