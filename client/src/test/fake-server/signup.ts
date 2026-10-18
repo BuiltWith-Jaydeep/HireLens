@@ -526,7 +526,7 @@ export async function fakeVerifyEmail(email: string, code: string, password: str
       sendEmail(s.email, "access-requested", `New company to review: ${company.name}`, `${user.name} (${user.email}) registered ${company.name} — ${company.website}. Review it in HireLens before ${expires}.`);
     }
     sendEmail(user.email, "request-received", `We received ${company.name}'s registration`, `Hi ${first(user.name)},\n\nThanks — your email is verified. A HireLens admin will review ${company.name} and you'll get an email with the decision (usually within a day; the request stays open until ${expires}).`);
-    return { outcome: "awaiting-approval", reviewer: "hirelens", companyName: company.name };
+    return { outcome: "awaiting-approval", reviewer: "hirelens", companyName: company.name, ticket: nextId("ticket") };
   }
 
   const companyPending = company.status === "pending";
@@ -548,7 +548,7 @@ export async function fakeVerifyEmail(email: string, code: string, password: str
         : `${company.name}'s admin will review your request.`
     } You'll get an email with the decision (the request stays open until ${expires}).`
   );
-  return { outcome: "awaiting-approval", reviewer: "company-admin", companyName: company.name, companyPending };
+  return { outcome: "awaiting-approval", reviewer: "company-admin", companyName: company.name, companyPending, ticket: nextId("ticket") };
 }
 
 // --------------------------------------------------------- signup lookups ---

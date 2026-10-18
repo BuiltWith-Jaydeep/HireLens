@@ -58,6 +58,8 @@ export const qk = {
   candidateSearch: (viewerId: string, q: string, page: number) => ["candidate-search", viewerId, q, page] as const,
   recommendedJobs: (candidateId: string) => ["recommended-jobs", candidateId] as const,
   similarJobs: (jobId: string) => ["similar-jobs", jobId] as const,
+
+  requestStatus: (ticket: string) => ["request-status", ticket] as const,
 };
 
 /**
