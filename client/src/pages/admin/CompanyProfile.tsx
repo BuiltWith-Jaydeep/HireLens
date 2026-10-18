@@ -270,7 +270,7 @@ function CompanyBody({ company: c }: { company: CompanyView }) {
             maxLength={4}
             placeholder={`e.g. ${new Date().getFullYear() - 5}`}
             value={founded}
-            error={foundedTouched && !foundedOk ? "Enter a year like 2019, or leave it empty." : undefined}
+            error={foundedTouched && !foundedOk ? `Enter a year like ${new Date().getFullYear() - 5}, or leave it empty.` : undefined}
             onChange={(e) => setFounded(e.target.value.replace(/\D/g, "").slice(0, 4))}
             onBlur={() => setFoundedTouched(true)}
           />

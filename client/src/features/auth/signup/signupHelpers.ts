@@ -78,14 +78,23 @@ interface WizardSnapshot {
   step: number;
   values: Record<string, unknown>[];
   files: Record<string, WizardFileMeta | null>;
+  /** Date.now() when this snapshot was written. */
+  savedAt: number;
 }
+
+/** An unclaimed upload is swept after 24h (server/src/services/uploads.ts
+ *  UPLOAD_TTL_MS) — but a half-filled wizard left open that long is itself
+ *  stale, so a snapshot (and the file keys inside it) is only trusted for an
+ *  hour, well inside that sweep window. */
+const SNAPSHOT_TTL_MS = 60 * 60 * 1000;
 
 /**
  * Signup data must never drop (owner decision): a refresh should restore the
  * wizard's step, every step's typed values (minus passwords, which never
  * touch storage) and any uploaded file's key/name so the person doesn't have
  * to re-pick it. Call once per wizard with that wizard's forms in step order.
- * `clear()` removes the snapshot once the signup actually succeeds.
+ * `clear()` removes the snapshot once the signup actually succeeds — closing
+ * the tab or navigating away does NOT clear it, so Back still restores it.
  */
 export function useWizardPersist(
   storageKey: string,
@@ -93,7 +102,7 @@ export function useWizardPersist(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each wizard's steps have unrelated shapes
   forms: UseFormReturn<any>[],
   files: Record<string, WizardFileMeta | null>,
-  onRestore: (snapshot: WizardSnapshot) => void
+  onRestore: (snapshot: Omit<WizardSnapshot, "savedAt">) => void
 ) {
   const restored = useRef(false);
 
@@ -104,7 +113,14 @@ export function useWizardPersist(
     if (!raw) return;
     try {
       const snapshot = JSON.parse(raw) as WizardSnapshot;
-      onRestore(snapshot);
+      const fresh = Date.now() - snapshot.savedAt <= SNAPSHOT_TTL_MS;
+      if (!fresh) {
+        // The whole draft is stale; drop it rather than restore typed text
+        // next to upload keys the server may already have swept.
+        sessionStorage.removeItem(storageKey);
+        return;
+      }
+      onRestore({ step: snapshot.step, values: snapshot.values, files: snapshot.files });
     } catch {
       sessionStorage.removeItem(storageKey);
     }
@@ -119,7 +135,7 @@ export function useWizardPersist(
       delete current.password;
       return current;
     });
-    const snapshot: WizardSnapshot = { step, values, files };
+    const snapshot: WizardSnapshot = { step, values, files, savedAt: Date.now() };
     sessionStorage.setItem(storageKey, JSON.stringify(snapshot));
     // Re-save on every render after restoring: cheap, and simplest way to
     // stay in sync with whatever the forms currently hold.
