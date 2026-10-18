@@ -12,8 +12,9 @@ import {
 import type { AppNotification } from "@shared/types";
 import { invalidateHiringScreens, qk } from "./queryKeys";
 
-/** The bell asks the server for new notices this often (owner decision, B8). */
-export const NOTIFICATIONS_REFETCH_MS = 60_000;
+/** The bell asks the server for new notices this often while the tab is
+ *  visible, and also refetches on window focus (bug batch 2026-10-18). */
+export const NOTIFICATIONS_REFETCH_MS = 15_000;
 
 export function useNotifications(userId: string | undefined) {
   const qc = useQueryClient();
