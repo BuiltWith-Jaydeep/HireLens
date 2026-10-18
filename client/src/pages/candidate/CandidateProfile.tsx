@@ -318,6 +318,7 @@ export default function CandidateProfile() {
                   placeholder="e.g. Frontend Developer · React & TypeScript"
                   error={errors.headline?.message}
                   hint="One line that describes what you do."
+                  spellCheck
                   {...register("headline")}
                 />
 

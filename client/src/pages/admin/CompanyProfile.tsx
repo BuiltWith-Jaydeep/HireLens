@@ -277,6 +277,7 @@ function CompanyBody({ company: c }: { company: CompanyView }) {
           label="About the company"
           required
           rows={4}
+          spellCheck
           value={form.about}
           count={{ value: aboutLen, max: ABOUT_MAX }}
           error={aboutLen < ABOUT_MIN ? `At least ${ABOUT_MIN} characters.` : undefined}
