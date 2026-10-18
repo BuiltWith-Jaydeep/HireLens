@@ -41,6 +41,9 @@ export interface User {
    *  disabled = blocked from logging in (their published jobs stay live). */
   status: UserStatus;
   createdAt: string;
+  /** Candidates: the first name and surname typed at signup (name = both joined). */
+  firstName?: string;
+  surname?: string;
   phone?: string;
   /** The company a recruiter or admin belongs to (null for candidates and
    *  the super-admin). Every company-scoped rule keys off this id. */

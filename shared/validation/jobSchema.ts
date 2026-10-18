@@ -7,6 +7,7 @@
 // given, max ≥ min. The pipeline is validated by lib/pipeline.ts.
 
 import { z } from "zod";
+import { JOB_TITLE_MESSAGE, PLACE_MESSAGE, isPlace, isTitle } from "./fieldRules.js";
 
 export const DESCRIPTION_MAX = 2000;
 export const LIST_ITEM_MAX = 160;
@@ -17,7 +18,8 @@ const title = z
   .string()
   .trim()
   .min(3, "Give the role a title of at least 3 characters.")
-  .max(80, "Keep the title under 80 characters.");
+  .max(80, "Keep the title under 80 characters.")
+  .refine(isTitle, JOB_TITLE_MESSAGE);
 
 const salary = z
   .number({ message: "Enter a number like 6L, 6,00,000 or 600000." })
@@ -46,7 +48,7 @@ export const jobSchema = z
       .max(DESCRIPTION_MAX, `Keep the description under ${DESCRIPTION_MAX} characters.`),
     responsibilities: bulletList,
     requirements: bulletList,
-    location: z.string().trim().min(2, "Where is this role based?"),
+    location: z.string().trim().min(2, "Where is this role based?").max(200, "That location looks too long.").refine(isPlace, PLACE_MESSAGE),
     type: z.enum(["full-time", "part-time", "internship", "contract"]),
     // Salary arrives from a forgiving text input ("6L", "6,00,000") and is
     // normalized to a number (or null when left empty) before validation.

@@ -27,6 +27,7 @@ import type {
 } from "./types/index.js";
 import { DECLINED_STAGE_ID, REJECTED_STAGE_ID, WITHDRAWN_STAGE_ID } from "./types/index.js";
 import { defaultExamConfig, validateExamConfig } from "./exam/scoring.js";
+import { LABEL_MESSAGE, isLabel } from "./validation/fieldRules.js";
 
 export const APPLIED_STAGE_ID = "applied";
 export const FINAL_STAGE_ID = "final";
@@ -169,6 +170,7 @@ export function validatePipeline(stages: PipelineStage[]): PipelineIssue[] {
       issues.push({ stageId: s.id, message: "Give this stage a name." });
       continue;
     }
+    if (!isLabel(name)) issues.push({ stageId: s.id, message: `Stage names: ${LABEL_MESSAGE.toLowerCase()}` });
     if (name.length > STAGE_NAME_MAX) {
       issues.push({
         stageId: s.id,

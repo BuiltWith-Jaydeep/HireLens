@@ -6,6 +6,7 @@
 
 import { z } from "zod";
 import { COMPANY_SIZES } from "../types/company.js";
+import { DESIGNATION_MESSAGE, INDUSTRY_MESSAGE, LABEL_MESSAGE, MOBILE_MESSAGE, PLACE_MESSAGE, hasLetter, isLabel, isMobileOrEmpty, isPlace, isTitle } from "./fieldRules.js";
 import { createRecruiterSchema } from "./formSchemas.js";
 import { CONTROL_EXCEPT_NEWLINES, line } from "./signup.js";
 import { uploadKey } from "./upload.js";
@@ -41,8 +42,8 @@ export const companyProfileSchema = z.object({
   logoKey: uploadKey.nullish(),
   size: z.enum(COMPANY_SIZES, { error: "Pick the company size." }),
   industryId: line(80, "Pick the company's industry."),
-  industryOther: line(80, "Type the company's industry.").nullish(),
-  hqCity: line(120, "Enter the head-office city."),
+  industryOther: line(80, "Type the company's industry.").refine(hasLetter, INDUSTRY_MESSAGE).nullish(),
+  hqCity: line(120, "Enter the head-office city.").refine(isPlace, PLACE_MESSAGE),
   foundedYear: z.number().int("The founding year doesn't look right.").nullish(),
   about: text(5000),
 });
@@ -50,7 +51,7 @@ export type CompanyProfileBody = z.infer<typeof companyProfileSchema>;
 
 /** POST /api/admin/company/change-requests — only what should change. */
 export const companyChangeSchema = z.object({
-  name: line(120, "Enter the company's new name.").optional(),
+  name: line(120, "Enter the company's new name.").refine(isLabel, LABEL_MESSAGE).optional(),
   website: line(300, "Enter the new website.").optional(),
   linkedInUrl: line(300, "Enter the LinkedIn link.").optional(),
 });
@@ -64,11 +65,11 @@ export const companyStatusSchema = z.object({
 export type CompanyStatusBody = z.infer<typeof companyStatusSchema>;
 
 /** POST /api/super/industries */
-export const industryCreateSchema = z.object({ name: line(200, "Enter the industry's name.") });
+export const industryCreateSchema = z.object({ name: line(200, "Enter the industry's name.").refine(hasLetter, INDUSTRY_MESSAGE) });
 
 /** PATCH /api/super/industries/:id */
 export const industryUpdateSchema = z.object({
-  name: line(200, "Enter the industry's name.").optional(),
+  name: line(200, "Enter the industry's name.").refine(hasLetter, INDUSTRY_MESSAGE).optional(),
   active: z.boolean({ error: "Choose whether the industry is offered." }).optional(),
 });
 export type IndustryUpdateBody = z.infer<typeof industryUpdateSchema>;
@@ -136,10 +137,10 @@ export const COMPANY_TEMPLATE_LIMIT = 20;
 /** POST /api/templates · PATCH /api/templates/:id — the name, description and
  *  pipeline rules have their own messages in the service. */
 export const templateSchema = z.object({
-  name: line(200, "Name the template."),
+  name: line(200, "Name the template.").refine(isLabel, LABEL_MESSAGE),
   description: line(500, "Describe the template.").default(""),
-  stages: z.array(line(200, "Give every stage a name."), { error: "Add the template's stages." }).max(50, "That is too many stages."),
-  examStages: z.array(line(200, "Give every stage a name.")).max(50, "That is too many stages.").optional(),
+  stages: z.array(line(200, "Give every stage a name.").refine(isLabel, LABEL_MESSAGE), { error: "Add the template's stages." }).max(50, "That is too many stages."),
+  examStages: z.array(line(200, "Give every stage a name.").refine(isLabel, LABEL_MESSAGE)).max(50, "That is too many stages.").optional(),
 });
 export type TemplateBody = z.infer<typeof templateSchema>;
 
@@ -216,13 +217,8 @@ export const recruiterInputSchema = z.object({
     .min(1, "Enter a work email address.")
     .max(254, "That email address is too long.")
     .regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, "That doesn't look like a valid email address."),
-  designation: line(60, "Enter the designation.").optional(),
-  phone: z
-    .string()
-    .trim()
-    .max(20, "Enter a 10-digit mobile number.")
-    .refine((v) => v === "" || (/^[0-9+\-\s()]+$/.test(v) && v.replace(/\D/g, "").length >= 10), "Enter a 10-digit mobile number.")
-    .optional(),
+  designation: line(60, "Enter the designation.").refine(isTitle, DESIGNATION_MESSAGE).optional(),
+  phone: z.string().trim().max(20, MOBILE_MESSAGE).refine(isMobileOrEmpty, MOBILE_MESSAGE).optional(),
 });
 export type RecruiterInputBody = z.infer<typeof recruiterInputSchema>;
 

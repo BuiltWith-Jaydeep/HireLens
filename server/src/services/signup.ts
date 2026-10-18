@@ -212,6 +212,8 @@ export async function registerCandidate(input: CandidateSignupBody, ip: string):
         data: {
           id: userId,
           name: [input.firstName, input.surname].join(" "),
+          firstName: input.firstName,
+          surname: input.surname,
           email: input.email,
           passwordHash,
           role: "candidate",

@@ -101,9 +101,14 @@ export default function CandidateProfile() {
   const skills = watch("skills") ?? [];
   const headline = watch("headline") ?? "";
 
-  // Rule 7.4: prefill everything we already know.
+  // Rule 7.4: prefill everything we already know. The profile is fetched again
+  // after a photo or resume change; keepDirtyValues keeps what the person has
+  // typed but not saved yet (BUG batch 2026-10-18: nothing typed is lost).
+  const filled = useRef(false);
   useEffect(() => {
     if (!query.data) return;
+    const keep = filled.current;
+    filled.current = true;
     reset({
       headline: query.data.headline,
       location: query.data.location,
@@ -116,7 +121,7 @@ export default function CandidateProfile() {
       preferredLocation: query.data.preferredLocation ?? "",
       expectedSalary: query.data.expectedSalary == null ? "" : String(query.data.expectedSalary),
       workPreference: query.data.workPreference ?? "",
-    });
+    }, keep ? { keepDirtyValues: true } : undefined);
   }, [query.data, reset]);
 
   // The photo is saved as soon as it is checked (B19, D4) — not with the form.
@@ -181,6 +186,8 @@ export default function CandidateProfile() {
         expectedSalary: values.expectedSalary ? Number(values.expectedSalary) : null,
         workPreference: values.workPreference || null,
       });
+      // What was saved is the new starting point, so later refetches may update every field again.
+      reset(values);
       toast.success("Profile saved", "Your details are up to date.");
     } catch (err) {
       const { message, action } = humanizeError(err);
@@ -289,7 +296,7 @@ export default function CandidateProfile() {
                     label="Full name"
                     value={user?.name ?? ""}
                     readOnly
-                    hint="Managed by your account"
+                    hint="Change it on the Account page"
                     className="cursor-not-allowed opacity-70"
                   />
                   <TextField
@@ -340,6 +347,8 @@ export default function CandidateProfile() {
                       id="skill-input"
                       value={skillInput}
                       onChange={(e) => setSkillInput(e.target.value)}
+                      // A skill typed but not added is added on leaving the box, never lost.
+                      onBlur={addSkill}
                       onKeyDown={(e) => {
                         if (e.key === "Enter") {
                           e.preventDefault();
