@@ -40,6 +40,8 @@ export default function LoginForm() {
   // Set when a session was ended for the user (e.g. the account no longer
   // exists after a reload, or it was disabled).
   const notice = (location.state as { notice?: string } | undefined)?.notice;
+  // BUG-007: approval redirects here with the email already known.
+  const prefillEmail = (location.state as { email?: string } | undefined)?.email ?? "";
 
   const {
     register,
@@ -53,7 +55,7 @@ export default function LoginForm() {
     mode: "onTouched",
     reValidateMode: "onChange",
     defaultValues: {
-      email: "",
+      email: prefillEmail,
       password: "",
       remember: false,
     },

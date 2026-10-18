@@ -180,6 +180,9 @@ export type VerifyOutcome =
       /** Recruiter joining a company HireLens hasn't approved yet: the
        *  admin sees the request once the company is approved. */
       companyPending?: boolean;
+      /** BUG-007: a one-time token for requestStatus — kept in sessionStorage
+       *  so the "awaiting approval" screen survives a reload. */
+      ticket: string;
     };
 
 /**
@@ -194,6 +197,18 @@ export async function verifyEmail(email: string, code: string, password: string)
   const answer = await http.post<Answer>("/auth/verify-email", { email, code, password }, { auth: false });
   if (answer.outcome !== "signed-in") return answer;
   return { outcome: "signed-in", user: answer.user };
+}
+
+export type RequestStatus =
+  | { status: "pending" }
+  | { status: "approved"; companyName: string }
+  | { status: "rejected"; companyName: string };
+
+/** POST /api/auth/request-status (BUG-007) — polled by the "awaiting
+ *  approval" screen. The ticket alone is the credential; an unknown, already-
+ *  read or expired one answers the same as a genuinely pending request. */
+export async function getRequestStatus(ticket: string): Promise<RequestStatus> {
+  return http.post<RequestStatus>("/auth/request-status", { ticket }, { auth: false });
 }
 
 // ------------------------------------------------ invited first-login setup ---
