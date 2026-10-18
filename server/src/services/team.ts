@@ -14,6 +14,7 @@
 // draft) requires reassigning them to another ACTIVE recruiter of the company.
 import { randomInt } from "node:crypto";
 import { FINAL_STAGE_ID } from "@shared/pipeline.js";
+import { indianMobile } from "@shared/validation/fieldRules.js";
 import type { RecruiterSummary, RecruiterWithPassword, User as ApiUser } from "@shared/types/index.js";
 import { TEMP_PASSWORD_DAYS, USERS_CANDIDATE_PAGE, type RecruiterInputBody, type UserStatusBody } from "@shared/validation/platform.js";
 import type { User } from "../generated/prisma/client.js";
@@ -224,7 +225,7 @@ export async function createRecruiter(actor: Actor, input: RecruiterInputBody): 
           role: "recruiter",
           status: "invited",
           companyId,
-          phone: input.phone || null,
+          phone: indianMobile(input.phone ?? ""),
           designation: input.designation || null,
         },
       });
@@ -273,7 +274,7 @@ export async function updateRecruiter(actor: Actor, id: string, input: Recruiter
         data: {
           name: input.name,
           email: input.email,
-          phone: input.phone || null,
+          phone: indianMobile(input.phone ?? ""),
           designation: input.designation || null,
           ...(emailChanged ? { emailVerifiedAt: null } : {}),
         },

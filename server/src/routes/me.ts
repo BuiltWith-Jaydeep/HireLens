@@ -2,7 +2,14 @@
 // the candidate's profile and resume (B6).
 import { Router, type Request, type Response } from "express";
 import { changePasswordSchema, type ChangePasswordInput } from "@shared/validation/auth.js";
-import { profileInputSchema, type ProfileInputValues } from "@shared/validation/formSchemas.js";
+import {
+  adminDetailsSchema,
+  candidateNameSchema,
+  profileInputSchema,
+  type AdminDetailsValues,
+  type CandidateNameValues,
+  type ProfileInputValues,
+} from "@shared/validation/formSchemas.js";
 import { emailUpdatesSchema } from "@shared/validation/platform.js";
 import { uploadKeySchema } from "@shared/validation/upload.js";
 import { HttpError } from "../lib/errors.js";
@@ -13,6 +20,7 @@ import { actorOf, requireRole } from "../middleware/requireAuth.js";
 import { validate } from "../middleware/validate.js";
 import { accountStatus } from "../services/accountStatus.js";
 import { getEmailUpdates, setEmailUpdates } from "../services/eventEmails.js";
+import { updateAdminDetails, updateCandidateName } from "../services/ownDetails.js";
 import { changePassword } from "../services/passwords.js";
 import { getProfile, rescoreResume, setPhoto, setResume, updateProfile } from "../services/profile.js";
 import { recommendedJobs } from "../services/search.js";
@@ -56,6 +64,16 @@ meRouter.post("/password", emailed, validate({ body: changePasswordSchema }), as
 
 // Only candidates have a profile and a resume.
 const candidate = requireRole("candidate");
+
+// Their own details (Account page): a candidate's name, an admin's name, mobile
+// and designation. Recruiters' details stay with their admin (S12).
+meRouter.patch("/name", candidate, validate({ body: candidateNameSchema }), async (req: Request, res: Response) => {
+  res.json(await updateCandidateName(actorOf(res), req.body as CandidateNameValues));
+});
+
+meRouter.patch("/details", requireRole("admin"), validate({ body: adminDetailsSchema }), async (req: Request, res: Response) => {
+  res.json(await updateAdminDetails(actorOf(res), req.body as AdminDetailsValues));
+});
 
 meRouter.get("/profile", candidate, async (_req: Request, res: Response) => {
   res.json(await getProfile(actorOf(res)));

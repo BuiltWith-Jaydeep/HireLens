@@ -255,3 +255,13 @@ export async function resetPassword(input: { email: string; code: string; passwo
 export async function changePassword(input: { currentPassword: string; newPassword: string }): Promise<User> {
   return (await http.post<SessionBody>("/me/password", input)).user;
 }
+
+/** A candidate fixes their own first name and surname (Account page). */
+export async function updateMyName(input: { firstName: string; surname: string }): Promise<User> {
+  return (await http.patch<SessionBody>("/me/name", input)).user;
+}
+
+/** A company admin fixes their own name, mobile and designation (Account page). */
+export async function updateMyDetails(input: { name: string; phone: string; designation: string }): Promise<User> {
+  return (await http.patch<SessionBody>("/me/details", input)).user;
+}

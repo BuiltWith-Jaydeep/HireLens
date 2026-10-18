@@ -1,15 +1,17 @@
 // Account — /app/account, /recruiter/account, /admin/account (phases.md B17).
-// Who you are signed in as, and the one thing every role can change here:
-// their own password. The super-admin has no page: it has no password (the
+// Who you are signed in as, their own details (a candidate's name; an admin's
+// name, mobile and designation — BUG batch 2026-10-18) and their own password. The super-admin has no page: it has no password (the
 // hidden gate's passphrase lives in the server's environment).
 
 import { useMemo, useRef, useState } from "react";
-import { Button, Card, PageHeader, TextField, humanizeError } from "../../components/ui";
+import { Button, Card, PageHeader, SelectField, TextField, humanizeError } from "../../components/ui";
 import { LockIcon } from "../../components/ui/icons";
-import { changePassword, passwordProblem } from "../../lib/api";
+import { changePassword, passwordProblem, updateMyDetails, updateMyName } from "../../lib/api";
+import { formatPhone } from "../../lib/utils/format";
 import { useSessionStore } from "../../stores/sessionStore";
 import { toast } from "../../stores/uiStore";
-import type { Role } from "@shared/types";
+import { ADMIN_DESIGNATIONS, type Role, type User } from "@shared/types";
+import { adminDetailsSchema, candidateNameSchema } from "@shared/validation/formSchemas";
 
 const ROLE_LABEL: Record<Role, string> = {
   candidate: "Candidate",
@@ -101,12 +103,14 @@ export default function AccountPage() {
         </dl>
         <p className="mt-4 text-xs text-[var(--ink-muted)]">
           {user.role === "candidate"
-            ? "Your name and contact details are on Profile & resume."
+            ? "Change your name below. Your mobile and other details are on Profile & resume."
             : user.role === "recruiter"
               ? "Your company's admin changes your name and email."
-              : "Your company's details are on Company profile."}
+              : "Change your own details below. Your company's details are on Company profile."}
         </p>
       </Card>
+
+      {(user.role === "candidate" || user.role === "admin") && <MyDetailsCard user={user} />}
 
       <Card>
         <h2 className="flex items-center gap-2 text-base font-semibold text-[var(--ink)]">
@@ -163,7 +167,13 @@ export default function AccountPage() {
             onChange={(e) => setConfirm(e.target.value)}
           />
           <label className="flex min-h-[2.25rem] cursor-pointer items-center gap-2 text-sm text-[var(--ink-2)]">
-            <input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} className="h-4 w-4" />
+            <input
+              type="checkbox"
+              checked={show}
+              onChange={(e) => setShow(e.target.checked)}
+              className="h-4 w-4 cursor-pointer rounded"
+              style={{ accentColor: "var(--role)" }}
+            />
             Show passwords
           </label>
           <div>
@@ -177,5 +187,105 @@ export default function AccountPage() {
         </p>
       </Card>
     </div>
+  );
+}
+
+type DetailErrors = Partial<Record<"firstName" | "surname" | "name" | "phone" | "designation", string>>;
+
+/** The signed-in person's own details. Errors show on save and re-check as they type (BUG-001 rule). */
+function MyDetailsCard({ user }: { user: User }) {
+  const signIn = useSessionStore((s) => s.signIn);
+  const candidate = user.role === "candidate";
+  // Older candidate accounts have only the joined name: split it at the last space.
+  const parts = user.name.trim().split(/\s+/);
+  const [form, setForm] = useState({
+    firstName: user.firstName ?? (parts.length > 1 ? parts.slice(0, -1).join(" ") : user.name),
+    surname: user.surname ?? (parts.length > 1 ? parts[parts.length - 1]! : ""),
+    name: user.name,
+    phone: user.phone ? formatPhone(user.phone) : "",
+    designation: user.designation ?? "",
+  });
+  const [errors, setErrors] = useState<DetailErrors>({});
+  const [tried, setTried] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const check = (values: typeof form): DetailErrors => {
+    const parsed = candidate
+      ? candidateNameSchema.safeParse({ firstName: values.firstName, surname: values.surname })
+      : adminDetailsSchema.safeParse({ name: values.name, phone: values.phone, designation: values.designation });
+    if (parsed.success) return {};
+    const found: DetailErrors = {};
+    for (const issue of parsed.error.issues) {
+      const key = issue.path[0] as keyof DetailErrors;
+      found[key] ??= issue.message;
+    }
+    return found;
+  };
+
+  const set = (key: keyof typeof form, value: string) => {
+    const next = { ...form, [key]: value };
+    setForm(next);
+    if (tried) setErrors(check(next));
+  };
+
+  const save = async () => {
+    if (busy) return;
+    setTried(true);
+    const found = check(form);
+    setErrors(found);
+    const first = Object.keys(found)[0];
+    if (first) return document.getElementById(`me-${first}`)?.focus();
+    setBusy(true);
+    try {
+      const updated = candidate
+        ? await updateMyName({ firstName: form.firstName.trim(), surname: form.surname.trim() })
+        : await updateMyDetails({ name: form.name.trim(), phone: form.phone, designation: form.designation });
+      signIn(updated);
+      toast.success("Details saved", "Your name now shows everywhere in HireLens.");
+    } catch (err) {
+      const { message, action } = humanizeError(err);
+      toast.error(message, action);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card>
+      <h2 className="text-base font-semibold text-[var(--ink)]">Your details</h2>
+      <form
+        noValidate
+        className="mt-4 grid max-w-2xl gap-4 sm:grid-cols-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void save();
+        }}
+      >
+        {candidate ? (
+          <>
+            <TextField id="me-firstName" label="First name" autoComplete="given-name" value={form.firstName} maxLength={80} error={errors.firstName} onChange={(e) => set("firstName", e.target.value)} />
+            <TextField id="me-surname" label="Surname" autoComplete="family-name" value={form.surname} maxLength={80} error={errors.surname} onChange={(e) => set("surname", e.target.value)} />
+          </>
+        ) : (
+          <>
+            <TextField id="me-name" label="Full name" autoComplete="name" value={form.name} maxLength={80} error={errors.name} onChange={(e) => set("name", e.target.value)} />
+            <TextField id="me-phone" label="Mobile number" type="tel" autoComplete="tel" value={form.phone} maxLength={20} error={errors.phone} onChange={(e) => set("phone", e.target.value)} />
+            <SelectField
+              id="me-designation"
+              label="Designation"
+              value={form.designation}
+              error={errors.designation}
+              options={[{ value: "", label: "Choose…" }, ...ADMIN_DESIGNATIONS.map((d) => ({ value: d, label: d }))]}
+              onChange={(e) => set("designation", e.target.value)}
+            />
+          </>
+        )}
+        <div className="sm:col-span-2">
+          <Button type="submit" loading={busy}>
+            Save details
+          </Button>
+        </div>
+      </form>
+    </Card>
   );
 }

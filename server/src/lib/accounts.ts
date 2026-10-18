@@ -25,6 +25,8 @@ export function toApiUser(u: UserWithCompany): ApiUser {
     companyId: u.companyId,
     emailVerifiedAt: iso(u.emailVerifiedAt),
   };
+  if (u.firstName) out.firstName = u.firstName;
+  if (u.surname) out.surname = u.surname;
   if (u.phone) out.phone = u.phone;
   if (u.designation) out.designation = u.designation;
   if (u.linkedIn) out.linkedIn = u.linkedIn;

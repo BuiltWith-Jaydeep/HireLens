@@ -15,6 +15,7 @@ import { detailsData, toDetails } from "./candidateDetails.js";
 import { embedResumeLater, forgetResume } from "./embeddings.js";
 import { judgeResume, refusedAsNotResume, resumeScoreData, scoreStoredResume, type ResumeVerdict } from "./scoring.js";
 import { confirmedUpload, copyUpload, randomKeyPart, removeUpload } from "./uploads.js";
+import { indianMobile } from "@shared/validation/fieldRules.js";
 
 export function toResumeFile(r: Resume): ResumeFile {
   return {
@@ -62,7 +63,8 @@ export async function updateProfile(actor: Actor, input: ProfileInputValues): Pr
     portfolio: input.portfolio || null,
     ...detailsData(input),
   };
-  const phone = (input.phone ?? "").replace(/\D/g, "").slice(-10) || null;
+  // The same 10-digit form signup stores; the schema already refused anything that isn't a mobile.
+  const phone = indianMobile(input.phone ?? "");
   await prisma.$transaction([
     prisma.candidateProfile.upsert({ where: { userId: actor.id }, create: { userId: actor.id, ...data }, update: data }),
     prisma.user.update({ where: { id: actor.id }, data: { phone } }),

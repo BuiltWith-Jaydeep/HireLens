@@ -222,7 +222,12 @@ enum NotificationKind {
 /// CHECK: email is stored lower-case.
 model User {
   id                   String     @id
+  /// The full name everyone sees. For a candidate it is firstName + " " + surname.
   name                 String
+  /// Candidates only (BUG batch 2026-10-18): the two parts typed at signup,
+  /// kept apart so nothing typed is lost. The middle name is CandidateProfile.fatherName.
+  firstName            String?
+  surname              String?
   /// Lower-case. One LIVE account per email (partial unique below).
   email                String
   /// bcrypt. Null for the super-admin (hidden gate only).
