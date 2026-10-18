@@ -172,7 +172,7 @@ export function RequestCard({ request: r, onApprove, onReject, busy }: RequestCa
         <Button variant="secondary" leftIcon={<XIcon size={15} />} onClick={() => setRejecting(true)} disabled={busy}>
           Reject
         </Button>
-        <Button leftIcon={<CheckIcon size={15} />} onClick={() => setConfirming(true)} disabled={busy}>
+        <Button variant="success" leftIcon={<CheckIcon size={15} />} onClick={() => setConfirming(true)} disabled={busy}>
           Approve
         </Button>
       </div>
@@ -191,6 +191,7 @@ export function RequestCard({ request: r, onApprove, onReject, busy }: RequestCa
               : "The new details replace the current ones at once."
         }
         confirmLabel="Approve"
+        confirmVariant="success"
       />
       {rejecting && (
         <RejectRequestModal

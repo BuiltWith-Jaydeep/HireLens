@@ -92,6 +92,11 @@ export function formatPhone(raw: string): string {
   return `${digits.slice(0, 5)} ${digits.slice(5)}`;
 }
 
+/** Indian-grouped plain number for a salary input box after blur: 600000 -> "6,00,000". */
+export function formatSalaryInput(n: number): string {
+  return n.toLocaleString("en-IN");
+}
+
 /**
  * Forgiving salary parsing (rules.md 7.6): "6,00,000", "₹6L", "600000" all work.
  */

@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import type { ReactElement } from "react";
 import { createPortal } from "react-dom";
 import { useUiStore, type Toast as ToastModel } from "../../stores/uiStore";
+import { useSessionStore } from "../../stores/sessionStore";
+import { cn } from "../../lib/utils";
 
 const TONE: Record<ToastModel["kind"], { color: string; icon: ReactElement }> = {
   success: {
@@ -80,7 +82,7 @@ function ToastItem({ toast }: { toast: ToastModel }) {
               dismiss(toast.id);
             }}
             className="mt-2 text-sm font-semibold underline underline-offset-2"
-            style={{ color: tone.color }}
+            style={{ color: "var(--role)" }}
           >
             {toast.actionLabel}
             {toast.countdown && <span className="ml-1 font-normal tabular-nums">({left}s)</span>}
@@ -105,11 +107,15 @@ function ToastItem({ toast }: { toast: ToastModel }) {
 /** Mounted once at the app root. */
 export function Toaster() {
   const toasts = useUiStore((s) => s.toasts);
+  const role = useSessionStore((s) => s.user?.role);
   if (!toasts.length) return null;
 
   return createPortal(
     <div
-      className="hl-app pointer-events-none fixed inset-x-0 bottom-0 z-[200] flex flex-col items-center gap-2 p-4 sm:inset-x-auto sm:right-0 sm:top-0 sm:bottom-auto sm:max-w-sm sm:items-end"
+      className={cn(
+        "hl-app pointer-events-none fixed inset-x-0 bottom-0 z-[200] flex flex-col items-center gap-2 p-4 sm:inset-x-auto sm:right-0 sm:top-0 sm:bottom-auto sm:max-w-sm sm:items-end",
+        role && `role-${role}`
+      )}
       style={{ background: "transparent" }}
     >
       {toasts.map((t) => (
