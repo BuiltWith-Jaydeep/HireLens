@@ -94,6 +94,7 @@ import {
   fakeRegisterCandidate,
   fakeRegisterCompany,
   fakeRequestRecruiterAccess,
+  fakeRequestStatus,
   fakeSendVerificationCode,
   fakeVerifyEmail,
 } from "./signup";
@@ -205,6 +206,10 @@ export const authHandlers: HttpHandler[] = [
       const result = await fakeVerifyEmail(email, code, password);
       return result.outcome === "signed-in" ? { outcome: "signed-in", ...startSession(result.user) } : result;
     });
+  }),
+  http.post(`${API}/auth/request-status`, async ({ request }) => {
+    const { ticket } = await bodyOf(request);
+    return respond(() => fakeRequestStatus(ticket));
   }),
   http.get(`${API}/lookups/signup`, () => respond(() => fakeGetSignupOptions())),
 ];
