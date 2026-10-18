@@ -65,6 +65,7 @@ export function ListEditor({
                 value={item}
                 aria-label={`${label} item ${i + 1}`}
                 maxLength={LIST_ITEM_MAX}
+                spellCheck
                 onChange={(e) =>
                   onChange(value.map((v, j) => (j === i ? e.target.value : v)))
                 }
@@ -89,6 +90,7 @@ export function ListEditor({
           value={draft}
           maxLength={LIST_ITEM_MAX}
           disabled={full}
+          spellCheck
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
@@ -96,6 +98,7 @@ export function ListEditor({
               add();
             }
           }}
+          onBlur={add}
           placeholder={full ? `Maximum of ${LIST_MAX} items` : placeholder}
           className="hl-input"
         />
