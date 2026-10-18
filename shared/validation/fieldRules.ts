@@ -13,8 +13,8 @@ const LETTER_OR_DIGIT = /[\p{L}\p{N}]/u;
 /** Letters (any language) required; digits allowed for sector / block numbers. */
 const PLACE_RE = /^[\p{L}\p{M}\p{N} .,'’()&/-]+$/u;
 /** Characters no title or headline needs (markup and code-like symbols). Headlines
- *  legitimately carry "·", "|", "–" and "@" ("Frontend Developer · React", "SDE @ Flipkart"). */
-const TITLE_BAD = /[<>{}[\]^`~=;"$%*]/;
+ *  legitimately carry "·", "|", "–", "@" and "%" ("Frontend Developer · React", "100% Remote SDE"). */
+const TITLE_BAD = /[<>{}[\]^`~=;"$*]/;
 
 export const PLACE_MESSAGE = "Enter a place name in letters, like Pune or New Delhi.";
 export const DESIGNATION_MESSAGE = "Enter a designation using letters (e.g. Talent Partner).";
@@ -51,14 +51,15 @@ export function hasLetter(value: string): boolean {
 
 /**
  * The 10-digit Indian mobile inside forgiving input (rules.md 7.6) — spaces,
- * dashes, brackets, a leading +91, 91 or 0 — or null when it isn't one. Every
+ * dashes, brackets, a leading +91, 0091, 91 or 0 — or null when it isn't one. Every
  * form stores this same 10-digit form.
  */
 export function indianMobile(raw: string): string | null {
   const v = raw.trim();
   if (!/^[\d\s()+-]+$/.test(v)) return null;
   let digits = v.replace(/\D/g, "");
-  if (digits.length === 12 && digits.startsWith("91")) digits = digits.slice(2);
+  if (digits.length === 14 && digits.startsWith("0091")) digits = digits.slice(4);
+  else if (digits.length === 12 && digits.startsWith("91")) digits = digits.slice(2);
   else if (digits.length === 11 && digits.startsWith("0")) digits = digits.slice(1);
   return /^[6-9]\d{9}$/.test(digits) ? digits : null;
 }

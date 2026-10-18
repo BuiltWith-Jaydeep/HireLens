@@ -33,7 +33,7 @@ export async function updateAdminDetails(actor: Actor, input: AdminDetailsValues
   if (!before) throw gone();
   const phone = indianMobile(input.phone);
   await prisma.$transaction(async (tx) => {
-    const user = await tx.user.update({ where: { id: actor.id }, data: { name: input.name, phone, designation: input.designation } });
+    const user = await tx.user.update({ where: { id: actor.id }, data: { name: input.name, phone, designation: input.designation || null } });
     await audit(tx, user, {
       companyId: user.companyId,
       action: "user.details-updated",

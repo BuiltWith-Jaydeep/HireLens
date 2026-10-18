@@ -150,6 +150,7 @@ export type CandidateNameValues = z.infer<typeof candidateNameSchema>;
 export const adminDetailsSchema = z.object({
   name: ownName("Enter your full name.").refine((v) => v.length >= 2, "Enter your full name."),
   phone: z.string({ error: MOBILE_MESSAGE }).trim().max(20, MOBILE_MESSAGE).refine((v) => indianMobile(v) !== null, MOBILE_MESSAGE),
-  designation: z.enum(ADMIN_DESIGNATIONS, { error: "Pick your designation." }),
+  // "" = not given (an admin without one can still fix their name and mobile).
+  designation: z.enum(ADMIN_DESIGNATIONS, { error: "Pick your designation." }).or(z.literal("")),
 });
 export type AdminDetailsValues = z.infer<typeof adminDetailsSchema>;

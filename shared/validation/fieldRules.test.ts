@@ -5,7 +5,7 @@ import { candidateSignupSchema } from "./signup";
 
 describe("field rules (BUG-011)", () => {
   it("titles need a letter but may carry numbers and the usual punctuation", () => {
-    for (const ok of ["Talent Partner", "Level 2 Support", "Sr. C++ Developer (Backend)", "C# Engineer", "Python Developer III", "Frontend Developer · React & TypeScript", "SDE @ Flipkart | Java", ""]) {
+    for (const ok of ["Talent Partner", "Level 2 Support", "Sr. C++ Developer (Backend)", "C# Engineer", "Python Developer III", "Frontend Developer · React & TypeScript", "SDE @ Flipkart | Java", "100% Remote SDE", ""]) {
       expect(isTitle(ok), ok).toBe(true);
     }
     for (const bad of ["5656", "12345", "!!!@@@", "---", "Recruiter <b>"]) expect(isTitle(bad), bad).toBe(false);
@@ -26,7 +26,7 @@ describe("field rules (BUG-011)", () => {
   });
 
   it("every mobile form becomes the same 10 digits; anything else is refused", () => {
-    for (const raw of ["9876543210", "98765 43210", "+91-98765-43210", "+91 98765 43210", "919876543210", "09876543210", "(98765) 43210"]) {
+    for (const raw of ["9876543210", "98765 43210", "+91-98765-43210", "+91 98765 43210", "919876543210", "09876543210", "(98765) 43210", "0091 98765 43210"]) {
       expect(indianMobile(raw), raw).toBe("9876543210");
     }
     for (const bad of ["12345", "5876543210", "98765432101", "98765abc10", "+44 7700 900123"]) expect(indianMobile(bad), bad).toBeNull();
