@@ -50,20 +50,20 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         ref={ref}
         disabled={isDisabled}
         className={cn(
-          "inline-flex items-center justify-center rounded-xl font-medium transition-all duration-150",
+          "inline-flex items-center justify-center r-md font-medium transition-all duration-150",
           "disabled:cursor-not-allowed disabled:opacity-55",
           SIZES[size],
           fullWidth && "w-full",
           variant === "primary" &&
-            "text-white shadow-sm hover:brightness-110 active:brightness-95",
+            "text-ink-invert elev-1 hover:brightness-110 active:brightness-95",
           variant === "secondary" &&
-            "glass text-[var(--ink)] hover:bg-white/70 active:brightness-95",
+            "glass text-[var(--ink)] hover:bg-wash-4 active:brightness-95",
           variant === "ghost" &&
-            "text-[var(--ink-2)] hover:bg-white/50 hover:text-[var(--ink)]",
+            "text-[var(--ink-2)] hover:bg-wash-2 hover:text-[var(--ink)]",
           variant === "danger" &&
-            "text-white shadow-sm hover:brightness-110 active:brightness-95",
+            "text-ink-invert elev-1 hover:brightness-110 active:brightness-95",
           variant === "success" &&
-            "text-white shadow-sm hover:brightness-110 active:brightness-95",
+            "text-ink-invert elev-1 hover:brightness-110 active:brightness-95",
           className
         )}
         style={{

@@ -289,7 +289,7 @@ function ImportFlow({ onClose, job, stage, apps, existing, imports = [] }: ExamI
             )}
             {extracted.source !== "ocr" && (
               <p className="flex items-center gap-2 text-xs text-[var(--ink-muted)]">
-                <SpreadsheetIcon size={14} aria-hidden />
+                <SpreadsheetIcon size={16} aria-hidden />
                 {fileName} · read as {EXAM_SOURCE_LABEL[extracted.source]} · header on row {table.headerRowNumber}
                 {extracted.notice ? ` · ${extracted.notice}` : ""}
               </p>
@@ -331,10 +331,10 @@ function ImportFlow({ onClose, job, stage, apps, existing, imports = [] }: ExamI
                   <li
                     key={i.message}
                     role={i.level === "error" ? "alert" : undefined}
-                    className="flex items-start gap-2 rounded-lg p-2.5 text-xs"
+                    className="flex items-start gap-2 r-sm p-2.5 text-xs"
                     style={{ background: i.level === "error" ? "var(--danger-soft)" : "var(--warning-soft)", color: "var(--ink)" }}
                   >
-                    <WarningIcon size={14} aria-hidden className="mt-0.5 shrink-0" style={{ color: i.level === "error" ? "var(--danger)" : "var(--warning)" }} />
+                    <WarningIcon size={16} aria-hidden className="mt-0.5 shrink-0" style={{ color: i.level === "error" ? "var(--danger)" : "var(--warning)" }} />
                     {i.message}
                   </li>
                 ))}
@@ -417,7 +417,7 @@ function ExamContext({
     ["Pass mark", config.passPercent != null ? `${config.passPercent}%` : "From the file's Result column, if any"],
   ];
   return (
-    <dl className="grid gap-x-4 gap-y-1 rounded-xl p-3 text-xs sm:grid-cols-2" style={{ background: "var(--role-soft)" }}>
+    <dl className="grid gap-x-4 gap-y-1 r-md p-3 text-xs sm:grid-cols-2" style={{ background: "var(--role-soft)" }}>
       {facts.map(([k, v]) => (
         <div key={k} className="flex gap-1.5">
           <dt className="shrink-0 text-[var(--ink-muted)]">{k}:</dt>
@@ -447,11 +447,11 @@ function ChooseFile({ error, onFile }: { error: string | null; onFile: (f: File 
           onFile(e.dataTransfer.files[0]);
         }}
         className={cn(
-          "flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed p-6 text-center transition-colors",
-          over ? "border-[var(--role)] bg-white/60" : "border-[var(--glass-border)] hover:bg-white/40"
+          "flex cursor-pointer flex-col items-center gap-2 r-md border-2 border-dashed p-6 text-center transition-colors",
+          over ? "border-[var(--role)] bg-wash-3" : "border-[var(--glass-border)] hover:bg-wash-1"
         )}
       >
-        <span className="grid h-11 w-11 place-items-center rounded-xl" style={{ background: "var(--role-soft)", color: "var(--role)" }} aria-hidden>
+        <span className="grid h-11 w-11 place-items-center r-md" style={{ background: "var(--role-soft)", color: "var(--role)" }} aria-hidden>
           <UploadIcon size={20} />
         </span>
         <span className="text-sm font-semibold text-[var(--ink)]">Choose a results file or drop it here</span>
@@ -459,7 +459,7 @@ function ChooseFile({ error, onFile }: { error: string | null; onFile: (f: File 
           Excel (.xlsx, .xls) or CSV exported by the exam software · up to 10 MB
         </span>
         <span className="flex items-center gap-1 text-xs text-[var(--ink-muted)]">
-          <ScanIcon size={13} aria-hidden /> PDFs work too — a scanned one (up to 3 pages) is read with OCR
+          <ScanIcon size={16} aria-hidden /> PDFs work too — a scanned one (up to 3 pages) is read with OCR
         </span>
         <input
           id="exam-file"
@@ -569,7 +569,7 @@ function PreviewSummary({
   return (
     <div className="flex flex-col gap-2">
       <h3 className="flex items-center gap-2 text-sm font-semibold text-[var(--ink)]">
-        <ExamIcon size={15} aria-hidden style={{ color: "var(--role)" }} />
+        <ExamIcon size={16} aria-hidden style={{ color: "var(--role)" }} />
         Import preview
       </h3>
       <div role="radiogroup" aria-label="Filter rows" className="hl-scroll flex gap-1 overflow-x-auto pb-0.5">
@@ -584,13 +584,13 @@ function PreviewSummary({
               aria-checked={active}
               onClick={() => onFilter(f)}
               className={cn(
-                "inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold",
-                active ? "text-white" : "bg-white/50 text-[var(--ink-2)] hover:bg-white/80"
+                "inline-flex shrink-0 items-center gap-1.5 r-sm px-2.5 py-1.5 text-xs font-semibold",
+                active ? "text-ink-invert" : "bg-wash-2 text-[var(--ink-2)] hover:bg-surface-solid/80"
               )}
               style={active ? { background: "var(--role)" } : undefined}
             >
               {f === "all" ? "Detected" : f === "ready" ? "Matched" : STATUS_LABEL[f]}
-              <span className={cn("rounded-full px-1.5 tabular-nums", active ? "bg-white/25" : "bg-black/5")}>{n}</span>
+              <span className={cn("rounded-full px-1.5 tabular-nums", active ? "bg-surface-solid/25" : "bg-shade-1")}>{n}</span>
             </button>
           );
         })}
@@ -666,7 +666,7 @@ function PreviewTable({
                     {STATUS_LABEL[r.status]}
                   </Badge>
                   {notes.length > 0 && (
-                    <ul className="mt-1 flex max-w-[16rem] flex-col gap-0.5 text-[11px] text-[var(--ink-2)]">
+                    <ul className="mt-1 flex max-w-[16rem] flex-col gap-0.5 text-micro text-[var(--ink-2)]">
                       {notes.map((n) => (
                         <li key={n}>{n}</li>
                       ))}

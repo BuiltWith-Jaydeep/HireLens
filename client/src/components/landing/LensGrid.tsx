@@ -26,6 +26,7 @@ function buildPalette() {
       const v = l / (LEVELS - 1);
       // a little white in the highlights so faces keep their shape
       const w = v * v * 70;
+      // token-ok: generated colour ramp for the canvas lenses
       lut.push(`rgb(${rgb.map((c) => Math.min(255, Math.round(c * v * 0.92 + w))).join(",")})`);
     }
   }
@@ -120,6 +121,7 @@ export default function LensGrid({ paused, stream }: LensGridProps) {
       const pr = pointer.y / cell;
       const size = cell - Math.max(1, Math.round(cell * 0.1));
 
+      // token-ok: canvas clear colour (= --dark-night)
       ctx.fillStyle = "#0a0a0a";
       ctx.fillRect(0, 0, W, H);
 

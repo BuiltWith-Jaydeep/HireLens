@@ -93,25 +93,25 @@ export function RequestCard({ request: r, onApprove, onReject, busy }: RequestCa
       </div>
 
       <dl className="grid gap-2 text-sm sm:grid-cols-2">
-        <Detail icon={<MailIcon size={14} />} label="Email">
+        <Detail icon={<MailIcon size={16} />} label="Email">
           {r.applicant.email}{" "}
           {r.applicant.emailVerified && (
             <span className="inline-flex items-center gap-0.5 text-xs text-[var(--success)]">
-              <CheckCircleIcon size={12} /> verified
+              <CheckCircleIcon size={16} /> verified
             </span>
           )}
         </Detail>
         {r.applicant.phone && (
-          <Detail icon={<PhoneIcon size={14} />} label="Mobile">
+          <Detail icon={<PhoneIcon size={16} />} label="Mobile">
             {r.applicant.phone}
           </Detail>
         )}
         {r.kind !== "company-change" && r.submitted && (
           <>
-            <Detail icon={<GlobeIcon size={14} />} label={r.kind === "recruiter-join" ? "Website they typed" : "Website"}>
+            <Detail icon={<GlobeIcon size={16} />} label={r.kind === "recruiter-join" ? "Website they typed" : "Website"}>
               <ExternalLink href={r.submitted.website} />
             </Detail>
-            <Detail icon={<LinkIcon size={14} />} label="LinkedIn">
+            <Detail icon={<LinkIcon size={16} />} label="LinkedIn">
               <ExternalLink href={r.kind === "recruiter-join" ? (r.applicant.linkedIn ?? r.submitted.linkedInUrl) : r.submitted.linkedInUrl} />
             </Detail>
           </>
@@ -123,13 +123,13 @@ export function RequestCard({ request: r, onApprove, onReject, busy }: RequestCa
             {r.submitted.size ? ` · ${COMPANY_SIZE_LABEL[r.submitted.size as CompanySize] ?? r.submitted.size}` : ""}
           </Detail>
         )}
-        <Detail icon={<ClockIcon size={14} />} label="Sent">
+        <Detail icon={<ClockIcon size={16} />} label="Sent">
           {timeAgo(r.verifiedAt ?? r.createdAt)} · expires {formatDateTime(r.expiresAt)}
         </Detail>
       </dl>
 
       {r.kind === "company-registration" && r.company && (
-        <div className="glass-subtle flex flex-col gap-1.5 rounded-xl p-3 text-sm">
+        <div className="glass-subtle flex flex-col gap-1.5 r-md p-3 text-sm">
           <p className="text-xs font-semibold uppercase tracking-wider text-[var(--ink-muted)]">Company profile</p>
           <p className="text-[var(--ink)]">
             {r.company.industryName} · {COMPANY_SIZE_LABEL[r.company.size as CompanySize] ?? r.company.size} · {r.company.hqCity}
@@ -140,7 +140,7 @@ export function RequestCard({ request: r, onApprove, onReject, busy }: RequestCa
       )}
 
       {r.kind === "company-change" && r.changes && (
-        <div className="glass-subtle flex flex-col gap-1.5 rounded-xl p-3 text-sm">
+        <div className="glass-subtle flex flex-col gap-1.5 r-md p-3 text-sm">
           <p className="text-xs font-semibold uppercase tracking-wider text-[var(--ink-muted)]">Requested change</p>
           {Object.entries(r.changes).map(([field, change]) => (
             <p key={field} className="text-[var(--ink)]">
@@ -156,11 +156,11 @@ export function RequestCard({ request: r, onApprove, onReject, busy }: RequestCa
           {[...warnings, ...infos].map((f, i) => (
             <li
               key={`${f.code}-${i}`}
-              className="flex items-start gap-2 rounded-lg px-2.5 py-1.5 text-sm"
+              className="flex items-start gap-2 r-sm px-2.5 py-1.5 text-sm"
               style={{ background: f.severity === "warning" ? "color-mix(in srgb, var(--warning) 12%, transparent)" : "color-mix(in srgb, var(--info) 10%, transparent)" }}
             >
               <span className="mt-0.5 shrink-0" style={{ color: f.severity === "warning" ? "var(--warning)" : "var(--info)" }}>
-                {f.severity === "warning" ? <WarningIcon size={15} /> : <InfoIcon size={15} />}
+                {f.severity === "warning" ? <WarningIcon size={16} /> : <InfoIcon size={16} />}
               </span>
               <span className="text-[var(--ink)]">{f.message}</span>
             </li>
@@ -169,10 +169,10 @@ export function RequestCard({ request: r, onApprove, onReject, busy }: RequestCa
       )}
 
       <div className="flex flex-wrap justify-end gap-2">
-        <Button variant="secondary" leftIcon={<XIcon size={15} />} onClick={() => setRejecting(true)} disabled={busy}>
+        <Button variant="secondary" leftIcon={<XIcon size={16} />} onClick={() => setRejecting(true)} disabled={busy}>
           Reject
         </Button>
-        <Button variant="success" leftIcon={<CheckIcon size={15} />} onClick={() => setConfirming(true)} disabled={busy}>
+        <Button variant="success" leftIcon={<CheckIcon size={16} />} onClick={() => setConfirming(true)} disabled={busy}>
           Approve
         </Button>
       </div>

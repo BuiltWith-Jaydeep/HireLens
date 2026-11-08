@@ -1,7 +1,9 @@
-// Bell + unread badge + dropdown preview (pages-and-dataflow.md §9).
+// Bell + unread badge + dropdown preview (pages-and-dataflow.md §9). The panel is
+// a Radix Popover (Phase 1): outside click and Escape close it, focus goes back to the bell.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import * as Popover from "@radix-ui/react-popover";
 import {
   useMarkNotificationRead,
   useNotifications,
@@ -25,6 +27,9 @@ export function NotificationBell() {
   const user = useSessionStore((s) => s.user);
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
+  // The panel is drawn inside the page's `.hl-app`, so its tokens and role colour apply.
+  const [portalEl, setPortalEl] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => setPortalEl(wrapRef.current?.closest<HTMLElement>(".hl-app") ?? null), []);
   const navigate = useNavigate();
 
   const { data, isLoading, isError, refetch } = useNotifications(user?.id);
@@ -54,42 +59,27 @@ export function NotificationBell() {
   }, [unread, loaded]);
   useEffect(() => () => clearTimeout(stopRinging.current), []);
 
-  // Close on outside click / Escape.
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
-
   if (!user) return null;
   const recent = data?.slice(0, 5) ?? [];
 
   return (
-    <div ref={wrapRef} className="relative">
+    <div ref={wrapRef}>
+      <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Trigger asChild>
       <button
         type="button"
-        onClick={() => setOpen((o) => !o)}
         aria-label={
           unread > 0 ? `Notifications, ${unread} unread` : "Notifications"
         }
-        aria-expanded={open}
-        className="relative grid h-10 w-10 place-items-center rounded-xl text-[var(--ink-2)] transition-colors hover:bg-white/60 hover:text-[var(--ink)]"
+        className="relative grid h-10 w-10 place-items-center r-md text-[var(--ink-2)] transition-colors hover:bg-wash-3 hover:text-[var(--ink)]"
       >
         <span className={cn("grid place-items-center", ringing && "hl-bell-ring")} aria-hidden>
-          <BellIcon size={19} />
+          <BellIcon size={20} />
         </span>
         {unread > 0 && (
           <span
             className={cn(
-              "absolute right-1.5 top-1.5 grid h-4 min-w-4 place-items-center rounded-full px-1 text-[10px] font-bold text-white tabular-nums",
+              "absolute right-1.5 top-1.5 grid h-4 min-w-4 place-items-center rounded-full px-1 text-micro font-bold text-ink-invert tabular-nums",
               ringing && "hl-badge-pop"
             )}
             style={{ background: "var(--danger)" }}
@@ -98,12 +88,19 @@ export function NotificationBell() {
           </span>
         )}
       </button>
+      </Popover.Trigger>
 
-      {open && (
-        <div
+      <Popover.Portal container={portalEl ?? undefined}>
+        <Popover.Content
+          align="end"
+          sideOffset={8}
+          collisionPadding={16}
+          data-hl-popup=""
+          // Focus stays on the bell, as it always has.
+          onOpenAutoFocus={(e) => e.preventDefault()}
           // Nearly opaque (see AccountMenu): nested backdrop blur can't see the page.
-          style={{ background: "rgba(255, 255, 255, 0.97)" }}
-          className="hl-pop glass-strong absolute right-0 z-50 mt-2 w-[min(20rem,calc(100vw-2rem))] overflow-hidden p-0"
+          style={{ background: "var(--glass-bg-menu)" }}
+          className="hl-pop glass-strong z-menu w-[min(20rem,calc(100vw-2rem))] overflow-hidden p-0"
         >
           <div className="flex items-center justify-between border-b border-[var(--glass-border-soft)] px-4 py-3">
             <p className="text-sm font-semibold text-[var(--ink)]">
@@ -138,7 +135,7 @@ export function NotificationBell() {
                 <button
                   type="button"
                   onClick={() => void refetch()}
-                  className="mt-3 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors hover:bg-white/60"
+                  className="mt-3 r-sm px-3 py-1.5 text-sm font-medium transition-colors hover:bg-wash-3"
                   style={{ color: "var(--role)" }}
                 >
                   Retry
@@ -174,7 +171,7 @@ export function NotificationBell() {
                         if (n.href) navigate(n.href);
                       }}
                       className={cn(
-                        "flex w-full gap-3 px-4 py-3 text-left transition-colors hover:bg-white/55",
+                        "flex w-full gap-3 px-4 py-3 text-left transition-colors hover:bg-wash-3",
                         !n.read && "bg-[var(--role-soft)]"
                       )}
                     >
@@ -205,14 +202,15 @@ export function NotificationBell() {
             <Link
               to={LIST_PATH[user.role] ?? "/app/notifications"}
               onClick={() => setOpen(false)}
-              className="block rounded-lg px-3 py-2 text-center text-sm font-medium transition-colors hover:bg-white/60"
+              className="block r-sm px-3 py-2 text-center text-sm font-medium transition-colors hover:bg-wash-3"
               style={{ color: "var(--role)" }}
             >
               View all notifications
             </Link>
           </div>
-        </div>
-      )}
+        </Popover.Content>
+      </Popover.Portal>
+      </Popover.Root>
     </div>
   );
 }

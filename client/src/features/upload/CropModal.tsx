@@ -52,7 +52,7 @@ export function CropModal({ file, round, onCancel, onChooseDifferent, onCropped 
       }
     >
       <div className="flex flex-col gap-4">
-        <div className="relative h-64 w-full overflow-hidden rounded-xl bg-black/80">
+        <div className="relative h-64 w-full overflow-hidden r-md bg-shade-3">
           <Cropper
             image={imageUrl}
             crop={crop}

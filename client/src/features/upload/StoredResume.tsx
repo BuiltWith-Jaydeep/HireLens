@@ -42,7 +42,7 @@ export function ResumeActions({ resume }: { resume: Pick<ResumeFile, "key" | "fi
       <Button
         size="sm"
         variant="secondary"
-        leftIcon={<EyeIcon size={15} />}
+        leftIcon={<EyeIcon size={16} />}
         loading={busy === "preview"}
         disabled={busy !== null}
         onClick={() => void open(false)}
@@ -53,7 +53,7 @@ export function ResumeActions({ resume }: { resume: Pick<ResumeFile, "key" | "fi
       <Button
         size="sm"
         variant="secondary"
-        leftIcon={<DownloadIcon size={15} />}
+        leftIcon={<DownloadIcon size={16} />}
         loading={busy === "download"}
         disabled={busy !== null}
         onClick={() => void open(true)}

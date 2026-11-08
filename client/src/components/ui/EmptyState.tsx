@@ -7,6 +7,7 @@
 
 import type { ReactNode } from "react";
 import { Button } from "./Button";
+import { CheckIcon, SearchIcon } from "./icons";
 import { cn } from "../../lib/utils";
 
 interface EmptyStateProps {
@@ -36,7 +37,7 @@ export function EmptyState({
     >
       {icon && (
         <span
-          className="mb-4 grid h-14 w-14 place-items-center rounded-2xl"
+          className="mb-4 grid h-14 w-14 place-items-center r-lg"
           style={{ background: "var(--role-soft)", color: "var(--role)" }}
           aria-hidden
         >
@@ -84,11 +85,11 @@ export function NoResultsState({
       )}
     >
       <span
-        className="mb-4 grid h-14 w-14 place-items-center rounded-2xl"
+        className="mb-4 grid h-14 w-14 place-items-center r-lg"
         style={{ background: "var(--role-soft)", color: "var(--role)" }}
         aria-hidden
       >
-        <SearchIcon />
+        <SearchIcon size={24} />
       </span>
       <h3 className="text-base font-semibold text-[var(--ink)]">
         No jobs match “{query}”
@@ -140,14 +141,14 @@ export function AchievementState({
       )}
     >
       <span
-        className="hl-celebrate mb-4 grid h-16 w-16 place-items-center rounded-2xl text-2xl"
+        className="hl-celebrate mb-4 grid h-16 w-16 place-items-center r-lg text-2xl"
         style={{
           background: "var(--success-soft)",
           color: "var(--success)",
         }}
         aria-hidden
       >
-        <CheckIcon />
+        <CheckIcon size={24} />
       </span>
       <h3 className="text-base font-semibold text-[var(--ink)]">{title}</h3>
       {description && (
@@ -156,22 +157,5 @@ export function AchievementState({
         </p>
       )}
     </div>
-  );
-}
-
-function SearchIcon() {
-  return (
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="11" cy="11" r="7" />
-      <path d="m20 20-3.5-3.5" />
-    </svg>
-  );
-}
-
-function CheckIcon() {
-  return (
-    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M20 6 9 17l-5-5" />
-    </svg>
   );
 }

@@ -137,7 +137,7 @@
    ========================================================================== */
 
 .hl-app .glass {
-  border-radius: 1rem;
+  border-radius: var(--r-lg);
   border: 1px solid var(--glass-border);
   background: var(--glass-bg);
   backdrop-filter: blur(var(--glass-blur));
@@ -146,7 +146,7 @@
 }
 
 .hl-app .glass-strong {
-  border-radius: 1rem;
+  border-radius: var(--r-lg);
   border: 1px solid var(--glass-border);
   background: var(--glass-bg-strong);
   backdrop-filter: blur(var(--glass-blur-strong));
@@ -155,7 +155,7 @@
 }
 
 .hl-app .glass-subtle {
-  border-radius: 0.75rem;
+  border-radius: var(--r-md);
   border: 1px solid var(--glass-border-soft);
   background: var(--glass-bg-subtle);
   backdrop-filter: blur(10px);
@@ -183,7 +183,7 @@
   .hl-app .glass,
   .hl-app .glass-strong,
   .hl-app .glass-subtle {
-    background: rgba(255, 255, 255, 0.92);
+    background: var(--c-white-a92);
   }
 }
 
@@ -202,9 +202,9 @@
 .hl-app .hl-textarea {
   min-width: 0;
   box-sizing: border-box;
-  border-radius: 0.75rem;
+  border-radius: var(--r-md);
   border: 1px solid var(--glass-border-soft);
-  background: rgba(255, 255, 255, 0.45);
+  background: var(--c-white-a45);
   /* index.css sets a 18px root font for the landing page; pin controls to the
      design-system size instead of inheriting it. */
   font-size: 0.9375rem;
@@ -244,8 +244,8 @@
 .hl-app .hl-textarea:focus-visible {
   outline: none;
   border-color: var(--role);
-  background: rgba(255, 255, 255, 0.7);
-  box-shadow: 0 0 0 3px var(--role-soft);
+  background: var(--c-white-a7);
+  box-shadow: var(--ring-role);
 }
 .hl-app .hl-input[aria-invalid="true"],
 .hl-app .hl-textarea[aria-invalid="true"] {
@@ -253,7 +253,7 @@
 }
 .hl-app .hl-input[aria-invalid="true"]:focus-visible,
 .hl-app .hl-textarea[aria-invalid="true"]:focus-visible {
-  box-shadow: 0 0 0 3px var(--danger-soft);
+  box-shadow: var(--ring-danger);
 }
 .hl-app .hl-select {
   appearance: none;
@@ -273,8 +273,8 @@
 }
 .hl-app .hl-select-btn[aria-expanded="true"] {
   border-color: var(--role);
-  background-color: rgba(255, 255, 255, 0.7);
-  box-shadow: 0 0 0 3px var(--role-soft);
+  background-color: var(--c-white-a7);
+  box-shadow: var(--ring-role);
 }
 .hl-app .hl-textarea {
   min-height: 7rem;
@@ -285,11 +285,11 @@
 .hl-app :is(a, button, [role="button"], [tabindex]):focus-visible {
   outline: 2px solid var(--role);
   outline-offset: 2px;
-  border-radius: 0.5rem;
+  border-radius: var(--r-sm);
 }
 .hl-app .hl-select-btn:focus-visible {
   outline: none;
-  border-radius: 0.75rem;
+  border-radius: var(--r-md);
 }
 
 /* ============================================================================
@@ -319,8 +319,8 @@
 .hl-app .hl-skeleton {
   position: relative;
   overflow: hidden;
-  border-radius: 0.5rem;
-  background: rgba(255, 255, 255, 0.45);
+  border-radius: var(--r-sm);
+  background: var(--c-white-a45);
 }
 .hl-app .hl-skeleton::after {
   content: "";
@@ -330,7 +330,7 @@
   background: linear-gradient(
     90deg,
     transparent,
-    rgba(255, 255, 255, 0.7),
+    var(--c-white-a7),
     transparent
   );
   animation: hl-shimmer 1.4s infinite;
@@ -375,11 +375,13 @@
 
 /* A section a KPI tile just scrolled to. */
 @keyframes hl-flash {
+  /* token-ok: one-shot flash ring, replaced by the Phase 2 success pulse */
   0% { box-shadow: 0 0 0 0 var(--role-soft); background-color: var(--role-soft); }
+  /* token-ok: end of the flash ring */
   100% { box-shadow: 0 0 0 14px transparent; background-color: transparent; }
 }
 .hl-app .hl-flash {
-  border-radius: 1rem;
+  border-radius: var(--r-lg);
   animation: hl-flash 1400ms ease-out both;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -552,7 +554,8 @@
   cursor: pointer;
   align-items: center;
   gap: 0.75rem;
-  border-radius: 0.75rem;
+  /* nested radius: the panel (--r-lg) minus the list's 0.5rem padding */
+  border-radius: max(0px, calc(var(--r-lg) - 0.5rem));
   padding: 0.5rem 0.75rem;
   font-size: 0.875rem;
   color: var(--ink-2);
@@ -564,7 +567,7 @@
   width: 1.75rem;
   flex-shrink: 0;
   place-items: center;
-  border-radius: 0.5rem;
+  border-radius: var(--r-sm);
   color: var(--ink-muted);
 }
 .hl-app.hl-palette .hl-palette-item[data-selected="true"] {
@@ -577,8 +580,8 @@
 
 .hl-app kbd {
   border: 1px solid var(--glass-border-soft);
-  border-radius: 0.375rem;
-  background: rgba(255, 255, 255, 0.55);
+  border-radius: var(--r-sm);
+  background: var(--c-white-a55);
   padding: 0.0625rem 0.375rem;
   font-family: inherit;
   font-size: 0.6875rem;

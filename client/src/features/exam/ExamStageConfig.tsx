@@ -43,7 +43,7 @@ export function ExamStageConfig({ stageName, value, onChange }: ExamStageConfigP
 
   return (
     <div
-      className="mt-1 flex flex-col gap-3 rounded-lg p-3 sm:ml-[4.25rem]"
+      className="mt-1 flex flex-col gap-3 r-sm p-3 sm:ml-[4.25rem]"
       style={{ background: "var(--role-soft)" }}
       aria-label={`${stageName || "Exam"} settings`}
       role="group"
@@ -134,9 +134,9 @@ export function ExamStageConfig({ stageName, value, onChange }: ExamStageConfigP
                 aria-label={`Remove category ${c.name || ""}`.trim()}
                 title="Remove category"
                 onClick={() => removeCategory(c.id)}
-                className="grid h-8 w-8 place-items-center rounded-lg text-[var(--ink-muted)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)]"
+                className="grid h-8 w-8 place-items-center r-sm text-[var(--ink-muted)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)]"
               >
-                <TrashIcon size={14} />
+                <TrashIcon size={16} />
               </button>
             </li>
           ))}
@@ -148,10 +148,10 @@ export function ExamStageConfig({ stageName, value, onChange }: ExamStageConfigP
             onClick={() =>
               set({ categories: [...value.categories, { id: newCategoryId(), name: "", minPercent: Number.NaN }] })
             }
-            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold disabled:opacity-40"
+            className="inline-flex items-center gap-1 r-sm px-2 py-1 text-xs font-semibold disabled:opacity-40"
             style={{ color: "var(--role)" }}
           >
-            <PlusIcon size={13} aria-hidden /> Add category
+            <PlusIcon size={16} aria-hidden /> Add category
           </button>
           {!value.categories.length && (
             <span className="text-xs text-[var(--ink-muted)]">No categories — results show marks and pass/fail only.</span>

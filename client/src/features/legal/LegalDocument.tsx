@@ -28,7 +28,7 @@ export function LegalDocument({
       <header className="flex flex-col gap-2">
         <h1 className="text-3xl font-bold text-[var(--ink)]">{title}</h1>
         <p className="text-sm text-[var(--ink-muted)]">Last updated: {updated}</p>
-        <div className="text-[15px] leading-relaxed text-[var(--ink-2)]">{intro}</div>
+        <div className="text-base leading-relaxed text-[var(--ink-2)]">{intro}</div>
       </header>
 
       <Card variant="subtle">
@@ -51,7 +51,7 @@ export function LegalDocument({
           <h2 className="mb-2 text-lg font-semibold text-[var(--ink)]">
             {i + 1}. {s.title}
           </h2>
-          <div className="flex flex-col gap-2 text-[15px] leading-relaxed text-[var(--ink-2)] [&_li]:ml-5 [&_li]:list-disc [&_strong]:text-[var(--ink)]">
+          <div className="flex flex-col gap-2 text-base leading-relaxed text-[var(--ink-2)] [&_li]:ml-5 [&_li]:list-disc [&_strong]:text-[var(--ink)]">
             {s.body}
           </div>
         </section>

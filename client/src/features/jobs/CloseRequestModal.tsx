@@ -46,7 +46,7 @@ export function CloseRequestModal({
         {capacity ? (
           <CapacityMeter confirmed={capacity.confirmed} vacancies={capacity.vacancies} />
         ) : (
-          <p role="status" className="rounded-xl bg-white/50 px-3 py-2 text-xs">
+          <p role="status" className="r-md bg-wash-2 px-3 py-2 text-xs">
             The current number of confirmed hires isn't available right now, so it isn't shown. You can
             still close the job.
           </p>

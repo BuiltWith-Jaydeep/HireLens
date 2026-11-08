@@ -68,7 +68,7 @@ export function DeleteRecruiterModal({ recruiter, others, onClose, onDeleted }: 
           <>
             <p className="flex items-start gap-2">
               <span className="mt-0.5 shrink-0" style={{ color: "var(--warning)" }}>
-                <WarningIcon size={15} aria-hidden />
+                <WarningIcon size={16} aria-hidden />
               </span>
               <span>
                 {recruiter.name} still owns <strong>{activeJobs}</strong> active or draft job

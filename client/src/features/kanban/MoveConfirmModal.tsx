@@ -90,7 +90,7 @@ export function MoveConfirmModal({ app, target, capacity, onCancel, onConfirm }:
         )}
         {overAfter && (
           <div
-            className="flex items-start gap-2.5 rounded-xl p-3"
+            className="flex items-start gap-2.5 r-md p-3"
             style={{ background: "var(--warning-soft)" }}
             role="alert"
           >

@@ -33,10 +33,10 @@ export function ResumeScoreCard({ resume, analyzing, error, onRetry }: ResumeSco
 
   if (error) {
     return (
-      <div className="glass-subtle flex flex-col gap-2 rounded-xl p-4" role="alert">
+      <div className="glass-subtle flex flex-col gap-2 r-md p-4" role="alert">
         <p className="flex items-start gap-2 text-sm font-medium text-[var(--ink)]">
           <span className="mt-0.5 shrink-0" style={{ color: "var(--warning)" }}>
-            <WarningIcon size={15} aria-hidden />
+            <WarningIcon size={16} aria-hidden />
           </span>
           {error.message}
         </p>
@@ -54,7 +54,7 @@ export function ResumeScoreCard({ resume, analyzing, error, onRetry }: ResumeSco
 
   if (resume.generalScore == null) {
     return (
-      <div className="glass-subtle flex flex-col gap-2 rounded-xl p-4">
+      <div className="glass-subtle flex flex-col gap-2 r-md p-4">
         <p className="text-sm text-[var(--ink-2)]">
           This resume hasn't been analyzed yet. It happens automatically; you can also ask now.
         </p>
@@ -70,12 +70,12 @@ export function ResumeScoreCard({ resume, analyzing, error, onRetry }: ResumeSco
   const score = resume.generalScore;
   const color = scoreColor(score);
   return (
-    <div className="glass-subtle flex flex-col gap-3 rounded-xl p-4">
+    <div className="glass-subtle flex flex-col gap-3 r-md p-4">
       <div className="flex items-center gap-3">
         <ScoreRing score={score} color={color} />
         <div className="min-w-0">
           <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
-            <SparklesIcon size={13} aria-hidden style={{ color: "var(--role)" }} />
+            <SparklesIcon size={16} aria-hidden style={{ color: "var(--role)" }} />
             AI resume score
           </p>
           <p className="text-sm font-semibold" style={{ color }}>
@@ -96,7 +96,7 @@ export function ResumeScoreCard({ resume, analyzing, error, onRetry }: ResumeSco
           </ul>
         </div>
       )}
-      <p className="text-[11px] text-[var(--ink-muted)]">
+      <p className="text-micro text-[var(--ink-muted)]">
         Judged on the resume alone — not on any particular job.
       </p>
     </div>
@@ -108,8 +108,9 @@ function ScoreRing({ score, color }: { score: number; color: string }) {
   const c = 2 * Math.PI * r;
   return (
     <span className="relative grid h-14 w-14 shrink-0 place-items-center" role="img" aria-label={`Score ${score} out of 100`}>
+      {/* token-ok: progress ring (a chart), not an icon */}
       <svg width="56" height="56" viewBox="0 0 56 56" className="-rotate-90" aria-hidden>
-        <circle cx="28" cy="28" r={r} fill="none" stroke="rgba(255,255,255,0.7)" strokeWidth="6" />
+        <circle cx="28" cy="28" r={r} fill="none" stroke="var(--wash-4)" strokeWidth="6" />
         <circle
           cx="28"
           cy="28"
@@ -134,7 +135,7 @@ function Analyzing() {
     return () => clearInterval(t);
   }, []);
   return (
-    <div className="glass-subtle flex items-center gap-3 rounded-xl p-4" role="status" aria-live="polite">
+    <div className="glass-subtle flex items-center gap-3 r-md p-4" role="status" aria-live="polite">
       <span
         aria-hidden
         className="hl-spin h-5 w-5 shrink-0 rounded-full border-2 border-t-transparent"

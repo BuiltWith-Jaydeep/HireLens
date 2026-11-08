@@ -3,6 +3,7 @@
 
 import type { ReactNode } from "react";
 import { cn } from "../../lib/utils";
+import { StarIcon } from "./icons";
 import { scoreColor } from "@shared/scoring";
 import type { JobStatus, StageInfo } from "@shared/types";
 import { JOB_STATUS_LABEL, stageColor } from "@shared/types";
@@ -127,9 +128,7 @@ export function MatchScoreBadge({
           : `${label} ${score} out of 100`
       }
     >
-      <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-        <path d="M12 2l1.9 5.8L20 9.7l-5 3.7L16.9 20 12 16.3 7.1 20 9 13.4 4 9.7l6.1-1.9z" />
-      </svg>
+      <StarIcon size={16} fill="currentColor" aria-hidden />
       {score == null ? "Not scored" : `${label} ${score}`}
     </span>
   );

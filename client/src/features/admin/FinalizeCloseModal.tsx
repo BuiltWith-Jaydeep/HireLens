@@ -128,7 +128,7 @@ export function FinalizeCloseModal({ job, apps, onClose, onDone }: FinalizeClose
         {exceeded && (
           <section className="flex flex-col gap-3">
             <div
-              className="flex items-start gap-2.5 rounded-xl p-3"
+              className="flex items-start gap-2.5 r-md p-3"
               style={{ background: "var(--warning-soft)" }}
               role="alert"
             >
@@ -206,7 +206,7 @@ export function FinalizeCloseModal({ job, apps, onClose, onDone }: FinalizeClose
                       <li key={a.id}>
                         <label
                           className={cn(
-                            "glass-subtle flex cursor-pointer items-center gap-3 rounded-xl p-3 transition-colors",
+                            "glass-subtle flex cursor-pointer items-center gap-3 r-md p-3 transition-colors",
                             checked && "ring-2",
                             disabled && "cursor-not-allowed opacity-55"
                           )}
@@ -269,7 +269,7 @@ function ChoiceCard({
       aria-checked={selected}
       onClick={onClick}
       className={cn(
-        "glass-subtle flex flex-col gap-1 rounded-xl p-3 text-left transition-colors hover:bg-white/60",
+        "glass-subtle flex flex-col gap-1 r-md p-3 text-left transition-colors hover:bg-wash-3",
         selected && "ring-2"
       )}
       style={selected ? ({ "--tw-ring-color": "var(--role)" } as React.CSSProperties) : undefined}

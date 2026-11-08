@@ -86,7 +86,7 @@ export function BoardSearch({ jobId, apps, onHighlight }: BoardSearchProps) {
       >
         <div className="relative flex-1">
           <SearchIcon
-            size={17}
+            size={16}
             aria-hidden
             className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ink-muted)]"
           />
@@ -110,7 +110,7 @@ export function BoardSearch({ jobId, apps, onHighlight }: BoardSearchProps) {
             style={{ background: "var(--role-soft)", color: "var(--role)" }}
             title="Press Enter to search resumes — the typed words, and what they mean"
           >
-            <SparklesIcon size={13} aria-hidden />
+            <SparklesIcon size={16} aria-hidden />
             Smart search
           </span>
           <Button type="submit" size="sm" variant="secondary" disabled={!canAsk} loading={loading}>
@@ -126,14 +126,14 @@ export function BoardSearch({ jobId, apps, onHighlight }: BoardSearchProps) {
           </span>
         )}
         {matched && (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/60 py-0.5 pl-2.5 pr-1 font-semibold text-[var(--ink)]">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-wash-3 py-0.5 pl-2.5 pr-1 font-semibold text-[var(--ink)]">
             {matched.size} {matched.size === 1 ? "match" : "matches"}
             <button
               type="button"
               onClick={clear}
-              className="inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 font-medium text-[var(--ink-2)] transition-colors hover:bg-white hover:text-[var(--ink)]"
+              className="inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 font-medium text-[var(--ink-2)] transition-colors hover:bg-surface-solid hover:text-[var(--ink)]"
             >
-              <XIcon size={12} aria-hidden />
+              <XIcon size={16} aria-hidden />
               Clear
             </button>
           </span>

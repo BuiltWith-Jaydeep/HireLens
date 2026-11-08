@@ -127,7 +127,7 @@ function Usage({ u }: { u: AiUsage }) {
           <Progress value={used} label="Share of today's limit used" />
           <ul className="grid gap-3 sm:grid-cols-3">
             {(Object.keys(FEATURE_LABEL) as AiFeature[]).map((f) => (
-              <li key={f} className="glass-subtle flex items-center justify-between gap-3 rounded-xl px-4 py-3">
+              <li key={f} className="glass-subtle flex items-center justify-between gap-3 r-md px-4 py-3">
                 <span className="text-sm text-[var(--ink-2)]">{FEATURE_LABEL[f]}</span>
                 <span className="text-lg font-bold tabular-nums text-[var(--ink)]">{u.byFeature[f]}</span>
               </li>
@@ -143,11 +143,11 @@ function Usage({ u }: { u: AiUsage }) {
               <li key={d.day} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1" title={`${d.label}: ${d.calls} calls, ${d.failures} failed`}>
                 <span className="text-xs font-semibold tabular-nums text-[var(--ink)]">{d.calls}</span>
                 <span
-                  className="w-full max-w-12 rounded-t-lg"
+                  className="w-full max-w-12 r-t-sm"
                   style={{ height: `${Math.max(2, (d.calls / peak) * 100)}%`, background: "var(--role)", opacity: d.day === u.day ? 1 : 0.55 }}
                   aria-hidden
                 />
-                <span className="truncate text-[11px] text-[var(--ink-muted)]">{d.label}</span>
+                <span className="truncate text-micro text-[var(--ink-muted)]">{d.label}</span>
               </li>
             ))}
           </ul>
@@ -218,11 +218,11 @@ function SmartSearch({ s }: { s: AiSearchUsage }) {
         <Card className="flex flex-col gap-4">
           <Progress value={used} label="Share of today's search budget used" />
           <ul className="grid gap-3 sm:grid-cols-2">
-            <li className="glass-subtle flex items-center justify-between gap-3 rounded-xl px-4 py-3">
+            <li className="glass-subtle flex items-center justify-between gap-3 r-md px-4 py-3">
               <span className="text-sm text-[var(--ink-2)]">Searches people typed</span>
               <span className="text-lg font-bold tabular-nums text-[var(--ink)]">{s.byUse.search}</span>
             </li>
-            <li className="glass-subtle flex items-center justify-between gap-3 rounded-xl px-4 py-3">
+            <li className="glass-subtle flex items-center justify-between gap-3 r-md px-4 py-3">
               <span className="text-sm text-[var(--ink-2)]">Jobs and resumes read</span>
               <span className="text-lg font-bold tabular-nums text-[var(--ink)]">{s.byUse.store}</span>
             </li>
@@ -377,7 +377,7 @@ function AddKeyForm({ canAdd }: { canAdd: boolean }) {
           />
         </div>
         <div>
-          <Button type="submit" leftIcon={<PlusIcon size={15} />} disabled={!checked.success} loading={add.isPending}>
+          <Button type="submit" leftIcon={<PlusIcon size={16} />} disabled={!checked.success} loading={add.isPending}>
             Add key
           </Button>
         </div>
@@ -390,7 +390,7 @@ function Notice({ tone, children }: { tone: string; children: ReactNode }) {
   return (
     <Card className="flex items-start gap-3" role="status">
       <span className="mt-0.5 shrink-0" style={{ color: tone }}>
-        <WarningIcon size={18} aria-hidden />
+        <WarningIcon size={20} aria-hidden />
       </span>
       <p className="text-sm text-[var(--ink)]">{children}</p>
     </Card>
@@ -449,7 +449,7 @@ function LimitsForm({ settings }: { settings: AiSettings }) {
             />
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <Button type="submit" leftIcon={<FileTextIcon size={15} />} disabled={!checked.success || !changed} loading={save.isPending}>
+            <Button type="submit" leftIcon={<FileTextIcon size={16} />} disabled={!checked.success || !changed} loading={save.isPending}>
               Save limits
             </Button>
             {checked.success && !changed && <p className="text-xs text-[var(--ink-muted)]">Change a value to save.</p>}
@@ -512,7 +512,7 @@ function SearchLimitsForm({ settings }: { settings: AiSearchSettings }) {
             />
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <Button type="submit" leftIcon={<FileTextIcon size={15} />} disabled={!checked.success || !changed} loading={save.isPending}>
+            <Button type="submit" leftIcon={<FileTextIcon size={16} />} disabled={!checked.success || !changed} loading={save.isPending}>
               Save search limits
             </Button>
             {checked.success && !changed && <p className="text-xs text-[var(--ink-muted)]">Change a value to save.</p>}

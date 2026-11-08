@@ -87,7 +87,7 @@ const AuditLogPage = lazy(() => import("./pages/shared/AuditLogPage"));
  *  dark background and nothing else — no spinner for a wait that is usually
  *  shorter than a second (rules.md Rule 10). */
 function RouteLoading() {
-  return <div role="status" aria-label="Loading" className="min-h-screen bg-[#050816]" />;
+  return <div role="status" aria-label="Loading" className="min-h-screen bg-dark-void" />;
 }
 
 export default function App() {

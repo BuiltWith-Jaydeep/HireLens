@@ -18,7 +18,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { CheckCircle2, Hourglass, Lock, Mail, XCircle } from "lucide-react";
+import { CheckCircleIcon as CheckCircle2, HourglassIcon as Hourglass, LockIcon as Lock, MailIcon as Mail, XCircleIcon as XCircle } from "../components/ui/icons";
 import AuthLayout from "../features/auth/AuthLayout";
 import { OTP_LENGTH, OtpInput } from "../features/auth/OtpInput";
 import {

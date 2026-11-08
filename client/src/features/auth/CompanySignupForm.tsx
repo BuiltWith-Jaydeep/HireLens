@@ -16,7 +16,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Link, useNavigate } from "react-router-dom";
 import { z } from "zod";
-import { Building2, Eye, EyeOff, Globe, Lock, Mail, Phone } from "lucide-react";
+import { BuildingIcon as Building2, EyeIcon as Eye, EyeOffIcon as EyeOff, GlobeIcon as Globe, LockIcon as Lock, MailIcon as Mail, PhoneIcon as Phone } from "../../components/ui/icons";
 import { ABOUT_MAX, ABOUT_MIN, LOGO_ACCEPT, registerCompany, validateLogo } from "../../lib/api";
 import { humanCheckMessage, useTurnstile } from "./Turnstile";
 import { humanizeError } from "../../components/ui/humanizeError";

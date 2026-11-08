@@ -23,7 +23,7 @@
 .site-nav-wrap {
   position: fixed;
   inset: 12px 0 auto;
-  z-index: 60;
+  z-index: var(--z-site-nav);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -35,7 +35,7 @@
 .site-nav-dim {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.62);
+  background: var(--c-black-a62);
   opacity: 0;
   transition: opacity 0.4s ease;
 }
@@ -44,9 +44,9 @@
 .site-nav {
   position: relative;
   width: min(calc(100vw - 24px), 620px);
-  border-radius: 14px;
+  border-radius: var(--r-md);
   background: var(--site-panel);
-  box-shadow: 0 0 0 1px var(--site-line), 0 12px 40px rgba(0, 0, 0, 0.45);
+  box-shadow: var(--shadow-site-menu);
   color: var(--site-paper);
   pointer-events: auto;
   /* closing: the panel folds first, then the pill narrows */
@@ -73,14 +73,14 @@
   height: 36px;
   padding: 0 12px;
   border: 0;
-  border-radius: 9px;
+  border-radius: var(--r-sm);
   background: transparent;
   color: inherit;
   font: 500 14px/1 var(--site-body);
   cursor: pointer;
   transition: background 0.2s;
 }
-.site-nav-menu:hover { background: rgba(255, 255, 255, 0.08); }
+.site-nav-menu:hover { background: var(--c-white-a08); }
 .site-nav-burger { position: relative; width: 16px; height: 10px; }
 .site-nav-burger i {
   position: absolute;
@@ -106,20 +106,20 @@
   justify-content: center;
   height: 36px;
   padding: 0 14px;
-  border-radius: 9px;
-  background: rgba(255, 255, 255, 0.09);
+  border-radius: var(--r-sm);
+  background: var(--c-white-a09);
   color: var(--site-paper);
   font: 600 14px/1 var(--site-body);
   white-space: nowrap;
   text-decoration: none;
   transition: background 0.2s, transform 0.2s;
 }
-.site-chip:hover { background: rgba(255, 255, 255, 0.16); }
+.site-chip:hover { background: var(--c-white-a16); }
 .site-chip:active { transform: scale(0.97); }
-.site-chip--go { background: var(--lens-gradient); color: #03120d; }
+.site-chip--go { background: var(--lens-gradient); color: var(--c-03120d); }
 .site-chip--go:hover { background: var(--lens-gradient); filter: brightness(1.1); }
-.site-chip--light { background: var(--site-paper); color: #0a0a0a; }
-.site-chip--light:hover { background: #fff; }
+.site-chip--light { background: var(--site-paper); color: var(--c-0a0a0a); }
+.site-chip--light:hover { background: var(--c-white); }
 
 .site-nav-progress {
   position: absolute;
@@ -157,7 +157,7 @@
   flex-direction: column;
   min-height: 280px;
   padding: 22px;
-  border-radius: 10px;
+  border-radius: var(--r-sm);
   background: var(--site-card);
   opacity: 0;
   transform: translateY(14px);
@@ -193,12 +193,12 @@
   place-items: center;
   width: 36px;
   height: 36px;
-  border-radius: 9px;
+  border-radius: var(--r-sm);
   color: var(--site-paper);
-  background: rgba(255, 255, 255, 0.07);
+  background: var(--c-white-a07);
   transition: background 0.2s;
 }
-.site-nav-social a:hover { background: rgba(255, 255, 255, 0.16); }
+.site-nav-social a:hover { background: var(--c-white-a16); }
 .site-nav-feature-title { font: 500 24px/1.1 var(--site-display); letter-spacing: -0.02em; }
 .site-nav-feature-text { font-size: 14px; line-height: 1.5; color: var(--site-dim); max-width: 30ch; }
 .site-nav-lens {
@@ -207,15 +207,15 @@
   margin-bottom: auto;
   border-radius: 50%;
   background: conic-gradient(from 140deg, var(--lens-green), var(--lens-blue), var(--lens-green));
-  -webkit-mask: radial-gradient(circle, transparent 54%, #000 56%);
-  mask: radial-gradient(circle, transparent 54%, #000 56%);
+  -webkit-mask: radial-gradient(circle, transparent 54%, var(--c-black) 56%);
+  mask: radial-gradient(circle, transparent 54%, var(--c-black) 56%);
 }
 
 .site-nav-tag {
   padding: 3px 8px;
-  border-radius: 4px;
+  border-radius: var(--r-xs);
   background: var(--site-paper);
-  color: #0a0a0a;
+  color: var(--c-0a0a0a);
   font: 600 11px/1.3 var(--site-body);
   transition: opacity 0.25s;
 }
@@ -244,7 +244,7 @@
 /* ───────────── Footer ───────────── */
 .site-footer {
   position: relative;
-  background: #000;
+  background: var(--c-black);
   color: var(--site-paper);
   font-family: var(--site-body);
   border-top: 1px solid var(--site-line);
@@ -268,15 +268,15 @@
   gap: 8px;
   height: 38px;
   padding: 0 14px;
-  border-radius: 9px;
-  background: rgba(255, 255, 255, 0.07);
+  border-radius: var(--r-sm);
+  background: var(--c-white-a07);
   color: var(--site-paper);
   font-size: 14px;
   font-weight: 600;
   text-decoration: none;
   transition: background 0.2s;
 }
-.site-footer-social a:hover { background: rgba(255, 255, 255, 0.15); }
+.site-footer-social a:hover { background: var(--c-white-a15); }
 .site-footer-cols { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px; }
 .site-footer-cols ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .site-footer-title { font-size: 13px; color: var(--site-dim); margin-bottom: 16px; }
@@ -312,8 +312,8 @@
   --wr: 150px;
   position: relative;
   line-height: 0;
-  -webkit-mask: linear-gradient(#000 55%, transparent 98%);
-  mask: linear-gradient(#000 55%, transparent 98%);
+  -webkit-mask: linear-gradient(var(--c-black) 55%, transparent 98%);
+  mask: linear-gradient(var(--c-black) 55%, transparent 98%);
 }
 .site-wordmark svg { display: block; width: 100%; height: auto; }
 .site-wordmark text { font: 900 232px var(--site-display); letter-spacing: -4px; }
@@ -329,16 +329,16 @@
   opacity: 0;
 }
 .site-wordmark-rig { position: absolute; inset: 0; height: 100% !important; opacity: 0; pointer-events: none; }
-.site-wordmark-rig rect { fill: #000; stroke: var(--site-paper); stroke-width: 1.2; }
+.site-wordmark-rig rect { fill: var(--c-black); stroke: var(--site-paper); stroke-width: 1.2; }
 .site-wordmark-rig line { stroke: var(--site-paper); stroke-width: 1; stroke-dasharray: 3 4; opacity: 0.6; }
 .site-wordmark[data-live="true"] .site-wordmark-solid {
-  -webkit-mask: radial-gradient(circle var(--wr) at var(--wx) var(--wy), transparent 55%, #000 100%);
-  mask: radial-gradient(circle var(--wr) at var(--wx) var(--wy), transparent 55%, #000 100%);
+  -webkit-mask: radial-gradient(circle var(--wr) at var(--wx) var(--wy), transparent 55%, var(--c-black) 100%);
+  mask: radial-gradient(circle var(--wr) at var(--wx) var(--wy), transparent 55%, var(--c-black) 100%);
 }
 .site-wordmark[data-live="true"] .site-wordmark-dots {
   opacity: 1;
-  -webkit-mask: radial-gradient(circle var(--wr) at var(--wx) var(--wy), #000 55%, transparent 100%);
-  mask: radial-gradient(circle var(--wr) at var(--wx) var(--wy), #000 55%, transparent 100%);
+  -webkit-mask: radial-gradient(circle var(--wr) at var(--wx) var(--wy), var(--c-black) 55%, transparent 100%);
+  mask: radial-gradient(circle var(--wr) at var(--wx) var(--wy), var(--c-black) 55%, transparent 100%);
 }
 .site-wordmark[data-live="true"] .site-wordmark-rig { opacity: 1; }
 
@@ -348,7 +348,7 @@
 }
 
 /* ───────────── Click effect: four dashes shoot out from the click ───────────── */
-.site-click-layer { position: fixed; inset: 0; z-index: 90; pointer-events: none; overflow: hidden; }
+.site-click-layer { position: fixed; inset: 0; z-index: var(--z-site-fx); pointer-events: none; overflow: hidden; }
 .site-click { position: absolute; width: 0; height: 0; }
 .site-click i {
   position: absolute;
@@ -356,7 +356,7 @@
   top: -1px;
   width: 20px;
   height: 2px;
-  background: #00f9ff;
+  background: var(--c-00f9ff);
   transform-origin: 0 50%;
   animation: site-click-dash 0.48s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
 }
@@ -382,12 +382,14 @@
 
 /* ───────────── Job board / legal pages under the fixed navbar ───────────── */
 .site-app-page { min-height: 100vh; padding-top: 84px; }
-.site-nav-account {
+/* The wrapper is also an .hl-app (for the role tokens), and .hl-app paints a full-height gradient.
+   Two classes, so this wins whichever stylesheet the browser loads last. */
+.hl-app.site-nav-account {
   display: flex;
   align-items: center;
   gap: 2px;
   min-height: 0;
   padding: 0 4px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.94);
+  border-radius: var(--r-sm);
+  background: var(--c-white-a94);
 }

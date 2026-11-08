@@ -62,19 +62,19 @@ export function CandidateCard({ app, onOpen, isDragging, readOnly, exam }: Candi
             className="-ml-1 mt-0.5 grid h-[23px] w-[23px] place-items-center text-[var(--ink-muted)] opacity-60"
             title="This card can't be moved"
           >
-            <LockIcon size={12} aria-hidden />
+            <LockIcon size={16} aria-hidden />
           </span>
         ) : (
           // Drag handle — separate from the click target so opening the panel
           // and dragging never fight each other.
           <button
             type="button"
-            className="-ml-1 mt-0.5 cursor-grab touch-none rounded p-1 text-[var(--ink-muted)] transition-colors hover:bg-white/60 hover:text-[var(--ink-2)] active:cursor-grabbing"
+            className="-ml-1 mt-0.5 cursor-grab touch-none rounded p-1 text-[var(--ink-muted)] transition-colors hover:bg-wash-3 hover:text-[var(--ink-2)] active:cursor-grabbing"
             aria-label={`Drag ${app.candidateName}`}
             {...attributes}
             {...listeners}
           >
-            <GripIcon size={15} />
+            <GripIcon size={16} />
           </button>
         )}
 

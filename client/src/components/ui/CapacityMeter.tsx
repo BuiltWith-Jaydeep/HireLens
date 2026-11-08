@@ -49,7 +49,7 @@ export function CapacityMeter({
         </span>
       </div>
       <div
-        className="h-1.5 w-full overflow-hidden rounded-full bg-white/55"
+        className="h-1.5 w-full overflow-hidden rounded-full bg-wash-3"
         role="meter"
         aria-valuemin={0}
         aria-valuemax={vacancies}

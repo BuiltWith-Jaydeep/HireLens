@@ -4,25 +4,23 @@
 
 import { useState } from "react";
 import { Button } from "../components/ui/Button";
+import { WarningIcon } from "../components/ui/icons";
 
 /** `onRetry` runs the whole check again; the page goes away by itself when it succeeds. */
 export function ServerUnreachable({ onRetry }: { onRetry: () => Promise<void> }) {
   const [trying, setTrying] = useState(false);
   return (
-    <div className="hl-app grid min-h-screen place-items-center bg-[#050816] p-6">
+    <div className="hl-app grid min-h-screen place-items-center bg-dark-void p-6">
       <div
         role="alert"
-        className="flex w-full max-w-md flex-col items-center gap-3 rounded-2xl bg-white px-6 py-10 text-center shadow-xl"
+        className="flex w-full max-w-md flex-col items-center gap-3 r-lg bg-surface-solid px-6 py-10 text-center elev-4"
       >
         <span
-          className="grid h-11 w-11 place-items-center rounded-xl"
+          className="grid h-11 w-11 place-items-center r-md"
           style={{ background: "var(--danger-soft)", color: "var(--danger)" }}
           aria-hidden
         >
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-            <path d="M12 9v4M12 17v.01" />
-            <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />
-          </svg>
+          <WarningIcon size={24} />
         </span>
         <div>
           <p className="text-base font-semibold text-[var(--ink)]">Can't reach HireLens right now.</p>

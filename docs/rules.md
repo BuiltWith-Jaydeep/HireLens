@@ -4,7 +4,7 @@
 > Part A = engineering do/avoid. Part B = the UI/UX rules (loading, empty, error,
 > forms, etc.) — follow these on **every** page. Companion to [prd.md](prd.md),
 > [architecture.md](architecture.md), [design.md](design.md).
-> **Last updated:** 2026-10-11 (UI rules 18–21: no system controls, number fields, KPI tiles, the bell; the 5 s Undo) · 2026-10-08 (B17: password rules, list edits re-key companies) · 2026-10-04 (UI rules 14–16: Fitts's law, disabled buttons, the six button states; Rule 7.1 rewritten) · 2026-10-04 (B14: exam results on the server) · 2026-10-04 (B13a + B13b: search rules) · 2026-10-03 (B8: one guard per router, one event one transaction, notification and template rules) · 2026-10-03 (B7: email rules) · 2026-10-03 (B6: upload rules) · 2026-10-03 (B5: server auth rules — guards, company scope, sessions, the gate's hash) · 2026-10-02 (B3: database rules for the server; every file path now names the real location) · 2026-09-30 (multi-company rules — see [signup-and-approval-flow.md](signup-and-approval-flow.md))
+> **Last updated:** 2026-11-08 (UI rule 22: tokens only — radius, type, layers, shadows, colours and icons; `bun run lint` checks it) · 2026-10-11 (UI rules 18–21: no system controls, number fields, KPI tiles, the bell; the 5 s Undo) · 2026-10-08 (B17: password rules, list edits re-key companies) · 2026-10-04 (UI rules 14–16: Fitts's law, disabled buttons, the six button states; Rule 7.1 rewritten) · 2026-10-04 (B14: exam results on the server) · 2026-10-04 (B13a + B13b: search rules) · 2026-10-03 (B8: one guard per router, one event one transaction, notification and template rules) · 2026-10-03 (B7: email rules) · 2026-10-03 (B6: upload rules) · 2026-10-03 (B5: server auth rules — guards, company scope, sessions, the gate's hash) · 2026-10-02 (B3: database rules for the server; every file path now names the real location) · 2026-09-30 (multi-company rules — see [signup-and-approval-flow.md](signup-and-approval-flow.md))
 
 ---
 
@@ -285,6 +285,20 @@ Every `StatTile` that has somewhere to go is one link or button: `to="/path?filt
 
 `NotificationBell` rings once and pops its badge when the unread count goes **up** while the page is open — not for the count the page loaded with, not when something is read. No motion under `prefers-reduced-motion`.
 
+## Rule 22 — Tokens only (2026-11-08)
+
+A component never writes a raw value the design system already names. `client/scripts/checkTokens.mjs` (part of `bun run lint`, so CI) lists every offender and fails on one:
+
+- **Colour:** no `#hex`, `rgb()/rgba()/hsl()`, Tailwind palette (`bg-slate-900`) or `bg-white/60`. Use the tokens (`var(--ink)`, `--role`, `--wash-1…4`, `--shade-*`, `--dark-*`, `bg-wash-3`, `text-ink-invert` …). A new colour is a new token in `styles/tokens.css` or `glass.css`, named for what it is for.
+- **Radius:** `r-xs / r-sm / r-md / r-lg / r-xl / r-2xl` (4 / 8 / 12 / 16 / 24 / 32 px), `rounded-full` for pills. Never `rounded-lg`, `rounded-xl` or `rounded-[22px]`. A rounded child inside a padded rounded parent uses `r-inner` (outer − padding) and is never rounder than its parent.
+- **Shadow:** `elev-1…5`, `--glass-shadow(-lg)`, `--ring-*`. Never `shadow-lg` or a literal `box-shadow`.
+- **Layer:** `z-sticky / sidebar / menu / palette / modal / toast / popover / tooltip`. Never `z-[150]`. (`z-0/10/20` inside one component is fine.)
+- **Type:** `text-micro / xs / sm / base / lg / xl / 3xl / 5xl`. Never `text-[13px]`.
+- **Icons:** only from `components/ui/icons.tsx` (Lucide, stroke 1.75, size 16, 20 or 24). No direct `lucide-react` import (ESLint stops it), no hand-drawn `<svg>` icon.
+- **Spacing:** the 4-pt scale (4, 8, 12, 16, 20, 24, 32, 40, 48, 64). Half steps (`p-1.5`, `gap-2.5`) are reported as warnings and removed screen by screen in Phase 5. Raw durations are warnings until Phase 2.
+- **A value that must stay literal** (a canvas colour ramp, an SVG mask, a logo) carries a `token-ok: <reason>` comment on its line or the line above; the reason is the review. The script's `TEMPORARY` list (the auth screens until Phase 4, the old 404 until Phase 8) must be emptied by those phases.
+- **Radix sits behind our component names** (`Modal`, `Select`, `AccountMenu`, the bell, `TitleTooltips`): don't import `@radix-ui/*` in a page. A popup drawn outside a dialog's DOM carries `data-hl-popup`.
+
 ## Quick per-page checklist (paste this into every new page)
 
 - [ ] Types defined and imported (no `any`).
@@ -298,6 +312,7 @@ Every `StatTile` that has somewhere to go is one link or button: `to="/path?filt
 - [ ] Tap targets: tappable area larger than the icon, labels clickable, a scroll never triggers a tap (Rule 14).
 - [ ] Buttons: all six states — default, hover, focus, pressed, loading (loader inside the button), disabled only when truly unavailable (Rules 15/16).
 - [ ] No system controls: `<Select>`, glass tooltips, `noValidate` forms, `numeric` number fields (Rules 18–19); KPI tiles link to their filtered list (Rule 20).
+- [ ] Tokens only (Rule 22): no raw colour / radius / shadow / layer / text size; icons from `components/ui/icons.tsx`.
 - [ ] Glassmorphism styling per [design.md](design.md); role accent applied.
 - [ ] Role protection correct (right layout/route).
 - [ ] Scores/notes hidden from candidates; stage names come from the job's own pipeline.

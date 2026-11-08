@@ -47,7 +47,7 @@ export default function SuperHealth() {
         title="Health check"
         description="Every AI key and every mail account, tested. It runs by itself once a week; you can run it whenever you like."
         action={
-          <Button leftIcon={<ActivityIcon size={15} />} loading={run.isPending} onClick={() => void onRun()}>
+          <Button leftIcon={<ActivityIcon size={16} />} loading={run.isPending} onClick={() => void onRun()}>
             Run check now
           </Button>
         }
@@ -81,7 +81,7 @@ function Result({ s, report }: { s: HealthStatus; report: HealthReport }) {
       {(report.shortage.ai || report.shortage.mail) && (
         <Card className="flex items-start gap-3" role="status">
           <span className="mt-0.5 shrink-0" style={{ color: "var(--danger)" }}>
-            <WarningIcon size={18} aria-hidden />
+            <WarningIcon size={20} aria-hidden />
           </span>
           <p className="text-sm text-[var(--ink)]">
             Too few are working: half or fewer of the {report.shortage.ai && report.shortage.mail ? "Gemini keys and of the mail accounts" : report.shortage.ai ? "Gemini keys" : "mail accounts"}.{" "}

@@ -2,6 +2,7 @@
 // Messages come from humanizeError, so raw errors never reach the screen.
 
 import { Button } from "./Button";
+import { AlertIcon } from "./icons";
 import { humanizeError } from "./humanizeError";
 import { cn } from "../../lib/utils";
 
@@ -32,14 +33,11 @@ export function ErrorState({
       style={{ borderColor: "color-mix(in srgb, var(--danger) 30%, transparent)" }}
     >
       <span
-        className="grid h-11 w-11 place-items-center rounded-xl"
+        className="grid h-11 w-11 place-items-center r-md"
         style={{ background: "var(--danger-soft)", color: "var(--danger)" }}
         aria-hidden
       >
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-          <circle cx="12" cy="12" r="9" />
-          <path d="M12 8v5M12 16.5v.01" />
-        </svg>
+        <AlertIcon size={24} />
       </span>
 
       <div>

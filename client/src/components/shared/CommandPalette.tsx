@@ -193,7 +193,7 @@ function Panel({ role, onSignOut, onClose }: CommandPaletteProps & { onClose: ()
     .map((a: PageAction) => ({
       id: `here:${a.id}`,
       label: a.label,
-      icon: a.icon ?? <PlusIcon size={18} />,
+      icon: a.icon ?? <PlusIcon size={20} />,
       keywords: a.keywords,
       hint: "On this page",
       run: () => {
@@ -205,15 +205,15 @@ function Panel({ role, onSignOut, onClose }: CommandPaletteProps & { onClose: ()
   // Only what the sidebar doesn't already offer as a page.
   const roleActions: Entry[] = [
     ...(role === "recruiter"
-      ? [{ id: "act:create-job", label: "Create job", icon: <PlusIcon size={18} />, keywords: "new post job posting", run: () => go("/recruiter/jobs/new") }]
+      ? [{ id: "act:create-job", label: "Create job", icon: <PlusIcon size={20} />, keywords: "new post job posting", run: () => go("/recruiter/jobs/new") }]
       : []),
     ...(role === "admin"
-      ? [{ id: "act:add-recruiter", label: "Add recruiter", icon: <UserPlusIcon size={18} />, keywords: "new create invite team", run: () => go("/admin/recruiters?new=1") }]
+      ? [{ id: "act:add-recruiter", label: "Add recruiter", icon: <UserPlusIcon size={20} />, keywords: "new create invite team", run: () => go("/admin/recruiters?new=1") }]
       : []),
     {
       id: "act:log-out",
       label: "Log out",
-      icon: <LogOutIcon size={18} />,
+      icon: <LogOutIcon size={20} />,
       keywords: "sign out logout",
       run: () =>
         leave(() => {
@@ -228,7 +228,7 @@ function Panel({ role, onSignOut, onClose }: CommandPaletteProps & { onClose: ()
     ? {
         id: "act:find-candidates",
         label: `Find candidates matching “${typed}”`,
-        icon: <UsersIcon size={18} />,
+        icon: <UsersIcon size={20} />,
         hint: "Smart search",
         run: () => go(`/${role}/candidates?q=${encodeURIComponent(typed)}`),
       }
@@ -243,7 +243,7 @@ function Panel({ role, onSignOut, onClose }: CommandPaletteProps & { onClose: ()
     : recent.map((r) => ({
         id: `recent:${r.to}`,
         label: r.label,
-        icon: r.kind === "job" ? <BriefcaseIcon size={18} /> : <ClockIcon size={18} />,
+        icon: r.kind === "job" ? <BriefcaseIcon size={20} /> : <ClockIcon size={20} />,
         hint: r.kind === "job" ? "Job" : "Page",
         run: () => go(r.to, r),
       }));
@@ -266,8 +266,8 @@ function Panel({ role, onSignOut, onClose }: CommandPaletteProps & { onClose: ()
   );
 
   return createPortal(
-    <div className={cn("hl-app hl-palette fixed inset-0 z-[90] flex items-start justify-center", `role-${role}`)}>
-      <div className="hl-palette-backdrop absolute inset-0 bg-black/25 backdrop-blur-sm" onClick={onClose} aria-hidden />
+    <div className={cn("hl-app hl-palette fixed inset-0 z-palette flex items-start justify-center", `role-${role}`)}>
+      <div className="hl-palette-backdrop absolute inset-0 bg-scrim backdrop-blur-sm" onClick={onClose} aria-hidden />
 
       <div
         role="dialog"
@@ -276,7 +276,7 @@ function Panel({ role, onSignOut, onClose }: CommandPaletteProps & { onClose: ()
         className={cn(
           "hl-palette-panel glass-strong relative z-10 flex max-h-[85vh] w-full flex-col overflow-hidden",
           // Phone: a full-width sheet from the top. Tablet and up: a centred panel.
-          "rounded-t-none rounded-b-2xl sm:mt-[12vh] sm:max-w-xl sm:rounded-2xl"
+          "rounded-t-none r-b-lg sm:mt-[12vh] sm:max-w-xl sm:r-lg"
         )}
         onKeyDown={(e) => {
           if (e.key === "Escape") {
@@ -289,7 +289,7 @@ function Panel({ role, onSignOut, onClose }: CommandPaletteProps & { onClose: ()
       >
         <Command label="Command palette" shouldFilter={false} loop>
           <div className="flex items-center gap-3 border-b border-[var(--glass-border-soft)] px-4">
-            <SearchIcon size={18} aria-hidden className="shrink-0 text-[var(--ink-muted)]" />
+            <SearchIcon size={20} aria-hidden className="shrink-0 text-[var(--ink-muted)]" />
             <Command.Input
               autoFocus
               value={q}
@@ -301,7 +301,7 @@ function Panel({ role, onSignOut, onClose }: CommandPaletteProps & { onClose: ()
               type="button"
               onClick={onClose}
               aria-label="Close search"
-              className="shrink-0 rounded-lg px-2 py-1 text-xs font-medium text-[var(--ink-muted)] transition-colors hover:bg-white/60 hover:text-[var(--ink)]"
+              className="shrink-0 r-sm px-2 py-1 text-xs font-medium text-[var(--ink-muted)] transition-colors hover:bg-wash-3 hover:text-[var(--ink)]"
             >
               <span className="sm:hidden">Close</span>
               <kbd className="hidden sm:inline">Esc</kbd>
@@ -330,7 +330,7 @@ function Panel({ role, onSignOut, onClose }: CommandPaletteProps & { onClose: ()
                   row({
                     id: `job:${job.id}`,
                     label: job.title,
-                    icon: <BriefcaseIcon size={18} />,
+                    icon: <BriefcaseIcon size={20} />,
                     hint: (
                       <span className="flex items-center gap-2">
                         <span className="hidden max-w-[10rem] truncate sm:inline">
@@ -409,11 +409,11 @@ export function PaletteButton() {
       aria-keyshortcuts={isApple() ? "Meta+K" : "Control+K"}
       title={`Search (${shortcut})`}
       className={cn(
-        "flex h-10 shrink-0 items-center gap-2 rounded-xl text-sm text-[var(--ink-muted)] transition-colors hover:bg-white/60 hover:text-[var(--ink)]",
-        "w-10 justify-center md:w-auto md:justify-start md:border md:border-[var(--glass-border-soft)] md:bg-white/40 md:px-3"
+        "flex h-10 shrink-0 items-center gap-2 r-md text-sm text-[var(--ink-muted)] transition-colors hover:bg-wash-3 hover:text-[var(--ink)]",
+        "w-10 justify-center md:w-auto md:justify-start md:border md:border-[var(--glass-border-soft)] md:bg-wash-1 md:px-3"
       )}
     >
-      <SearchIcon size={18} aria-hidden />
+      <SearchIcon size={20} aria-hidden />
       <span className="hidden md:inline">Search</span>
       <kbd className="hidden md:inline">{shortcut}</kbd>
     </button>

@@ -49,18 +49,18 @@ export function UploadProgress({ phase, percent, fileName, thumbnailUrl, classNa
     return (
       <div className={className ?? "flex items-center gap-3"}>
         {thumbnailUrl ? (
-          <img src={thumbnailUrl} alt="" className="h-10 w-10 shrink-0 rounded-lg object-cover" />
+          <img src={thumbnailUrl} alt="" className="h-10 w-10 shrink-0 r-sm object-cover" />
         ) : (
           <span
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-lg"
+            className="grid h-10 w-10 shrink-0 place-items-center r-sm"
             style={{ background: "var(--success-soft)", color: "var(--success)" }}
             aria-hidden
           >
-            <FileTextIcon size={18} />
+            <FileTextIcon size={20} />
           </span>
         )}
         <div className="flex min-w-0 items-center gap-1.5">
-          <CheckIcon size={15} style={{ color: "var(--success)" }} aria-hidden />
+          <CheckIcon size={16} style={{ color: "var(--success)" }} aria-hidden />
           <span className="truncate text-sm font-medium text-[var(--ink)]">{fileName}</span>
         </div>
       </div>
@@ -74,7 +74,7 @@ export function UploadProgress({ phase, percent, fileName, thumbnailUrl, classNa
         <span className="tabular-nums text-[var(--ink-muted)]">{shown}%</span>
       </div>
       <div
-        className="hl-upload-bar-track h-2 w-full overflow-hidden rounded-full bg-white/50"
+        className="hl-upload-bar-track h-2 w-full overflow-hidden rounded-full bg-wash-2"
         role="progressbar"
         aria-valuenow={shown}
         aria-valuemin={0}

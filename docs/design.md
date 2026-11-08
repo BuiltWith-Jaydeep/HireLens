@@ -3,7 +3,7 @@
 > The visual language for HireLens. **Glassmorphism only. ONE fixed theme — no
 > dark/light toggle.** Built on Tailwind + shadcn/ui, with shadcn's tokens
 > overridden to a glass look. Companion to [rules.md](rules.md) (glass styling is
-> required on every page). **Last updated:** 2026-10-11 (the site's own dropdown, tooltip, scrollbar, KPI tile, bell and account menu in §6) · 2026-10-04 (B13a + B13b: the command palette and the search components in §6) · 2026-10-02 (file paths after the move to `shared/`; four role accents) · 2026-09-27
+> required on every page). **Last updated:** 2026-11-08 (UI polish Phase 1: tokens only — radius, type, spacing, elevation, layers, overlays, icons, Radix behind Modal / Select / menus / tooltips) · 2026-10-11 (the site's own dropdown, tooltip, scrollbar, KPI tile, bell and account menu in §6) · 2026-10-04 (B13a + B13b: the command palette and the search components in §6) · 2026-10-02 (file paths after the move to `shared/`; four role accents) · 2026-09-27
 
 ---
 
@@ -181,7 +181,7 @@ As a Tailwind utility (add to `index.css` `@layer components`):
 ## 4. Typography
 
 - **Font:** Inter (or the shadcn default `sans`). One family, weights 400/500/600/700.
-- **Scale:** page title `text-2xl/3xl font-bold`; section heading `text-lg font-semibold`; body `text-sm/base`; meta `text-xs text-[--ink-muted]`.
+- **Scale (tokens in `styles/tokens.css`):** micro 11 px (`text-micro`: badges, counters) · small 12 px (`text-xs`) · body 14 px (`text-sm`) · base 16 px · h3 18 px (`text-lg`) · h2 20 px (`text-xl`) · h1 30 px (`text-3xl`) · display 48 px (`text-5xl`). The names `text-micro / small / body / h3 / h2 / h1 / display` also exist. Page title `text-2xl/3xl font-bold`; section heading `text-lg font-semibold`; meta `text-xs text-[--ink-muted]`. **No `text-[13px]`-style sizes** — use a step of the scale (rule 22).
 - **Color:** primary text `--ink`, secondary `--ink-2`, hints `--ink-muted`. On an accent-filled button, `--ink-invert`.
 - Keep text **on glass legible** — never light-grey text on translucent white. Test contrast.
 
@@ -189,8 +189,12 @@ As a Tailwind utility (add to `index.css` `@layer components`):
 
 ## 5. Spacing, radius, elevation
 
-- **Radius:** panels `rounded-2xl` (16px), inputs/buttons `rounded-xl` (12px), pills/badges `rounded-full`.
-- **Spacing:** 4px base scale (Tailwind default). Panel padding `p-5`/`p-6`. Section gaps `gap-6`.
+- **Radius (tokens `--r-xs 4 / sm 8 / md 12 / lg 16 / xl 24 / 2xl 32`, utilities `r-xs … r-2xl`, `r-t-*`, `r-b-*`):** panels `r-lg` (16 px), inputs/buttons `r-md` (12 px), small controls and list rows `r-sm` (8 px), pills/badges `rounded-full` (`--r-full` in CSS). They are named `--r-*`, not `--radius-*`, because Tailwind v4 owns `--radius-*`: redefining it would change every `rounded-*` class, the landing page's included. **Nested radius = outer − padding:** a rounded child sitting inside a padded rounded parent gets `r-inner` with the parent's `--r-outer` and `--pad` set (the dropdown list, the account menu and the palette rows do); a child is never rounder than its parent. Where the padding is larger than the radius the child is not near the corner and keeps its own token.
+- **Spacing:** 4-pt scale — 4, 8, 12, 16, 20, 24, 32, 40, 48, 64 px (`--space-*`; Tailwind steps 1, 2, 3, 4, 5, 6, 8, 10, 12, 16). **Group by distance:** the gap inside a group is smaller than the gap between groups. Panel padding `p-5`/`p-6`, section gaps `gap-6`. Half steps (`p-1.5`, `gap-2.5`) are off the scale; `bun run lint` warns about them and Phase 5 removes them per screen.
+- **Elevation:** glass uses `--glass-shadow(-lg)`; solid surfaces use `elev-1 … elev-5` (`--elev-*`), never `shadow-lg`. Focus rings are `--ring-role` / `--ring-danger`.
+- **Layers (global z-index):** `z-sticky 30 · z-sidebar 40 · z-menu 50 · z-palette 90 · z-modal 100 · z-toast 200 · z-popover 300 · z-tooltip 400`. Inside one component `z-0/10/20` are fine.
+- **Overlays and the dark pages:** `--wash-1…4` (white on glass: hover rows, tracks), `--shade-1…3` / `--scrim` (black tints), `--surface-solid`, `--glass-bg-menu`, and the `--dark-*` palette for the signup wizards, intro and error shell. The dark landing / site / intro CSS uses a value-named palette (`--c-white-a12`, `--c-1c1f20` …) hoisted from the old literals in Phase 1 with no visual change; Phase 9 renames the landing ones by role.
+- **Optical alignment (judge by eye, note fixes per component):** a play or arrow icon is nudged toward its visual centre, not its box centre; an icon and its label are spaced with the `gap` tokens; text baselines line up across a row.
 - **Elevation is done with blur + shadow, not heavy borders.** Layer glass on glass sparingly (too many stacked blurs get muddy — use `.glass-subtle` for inner panels).
 
 ---
@@ -225,6 +229,8 @@ As a Tailwind utility (add to `index.css` `@layer components`):
 | **KPI tile** (`StatTile` with `to` / `onClick`) | The tile is one link: `.glass-hover` lift, a small arrow at the right that nudges and turns `--role` on hover, the normal focus ring. Same-page targets scroll and flash (`hl-flash`). |
 | **Notification bell** | Rings once (≈ 1 s swing) and the badge pops when the unread count rises; none under reduced motion. |
 | **Account menu** | The name box opens a `.glass-strong` menu: avatar, name, email, role pill; *Account* (super-admin: *View profile*, a read-only page) and *Log out*. ↑ ↓ move, Esc closes. |
+| **Icons** (`components/ui/icons.tsx`) | **Lucide only**, stroke **1.75**, sizes **16 / 20 / 24** only (the `size` prop is typed to those three). Every icon is imported from `components/ui/icons.tsx`: a direct `lucide-react` import fails ESLint (`no-restricted-imports`) and a hand-drawn `<svg>` fails the token check. Exceptions carry a `token-ok` comment: the logo drawings, the lens gate, the intro artwork, the Instagram / GitHub glyphs (Lucide has no brand marks) and charts. |
+| **Radix behind our names** (Phase 1) | `Modal` = Radix Dialog; `Select`'s popup = Radix Popover (the listbox, roles and keys are ours); `AccountMenu` = Radix Dropdown Menu; the bell's panel = Radix Popover; `TitleTooltips` still finds `title=` itself and draws the tip with Radix Tooltip. Same names, props, labels and keyboard behaviour as before. A popup drawn outside a dialog (a Select list, a menu, a toast) carries `data-hl-popup`, so a click on it is not a click "outside" the dialog. |
 | **Recommended for you · Similar roles** (B13b) | The existing `JobCard`s under one heading — never a score or a percentage. No resume / nothing close: one `.glass-subtle` line with a link, not an empty block. On the public board, jobs found by meaning sit under a small "Related to what you meant" heading after the word matches. |
 
 ---
@@ -258,6 +264,7 @@ As a Tailwind utility (add to `index.css` `@layer components`):
 - [ ] Rounded-2xl panels, rounded-xl controls.
 - [ ] **No** dark/light toggle anywhere.
 - [ ] shadcn components reskinned to glass (surface only; behavior untouched).
+- [ ] **Tokens only** (rule 22): no raw colour, `rounded-lg`-style radius, `shadow-*`, global z-index or `text-[Npx]`; icons from `components/ui/icons.tsx`. `bun run lint` checks this.
 
 ---
 

@@ -32,7 +32,7 @@ export default function SuperProfile() {
         </div>
         <dl className="grid gap-4 sm:grid-cols-2">
           {rows.map((r) => (
-            <div key={r.label} className="glass-subtle rounded-xl px-4 py-3">
+            <div key={r.label} className="glass-subtle r-md px-4 py-3">
               <dt className="text-xs font-medium text-[var(--ink-muted)]">{r.label}</dt>
               <dd className="mt-0.5 break-words text-sm font-medium text-[var(--ink)]">{r.value}</dd>
             </div>
@@ -41,7 +41,7 @@ export default function SuperProfile() {
         <p className="text-sm text-[var(--ink-2)]">
           There is no password to change on this account. Everything you did is listed in the{" "}
           <Link to="/super/audit" className="inline-flex items-center gap-1 font-medium text-[var(--role)] no-underline hover:underline">
-            Audit log <ArrowRightIcon size={14} aria-hidden />
+            Audit log <ArrowRightIcon size={16} aria-hidden />
           </Link>
           .
         </p>

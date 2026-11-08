@@ -82,7 +82,7 @@ export default function AuditLogPage() {
       />
       <Card className="flex flex-col gap-4">
         <div className="relative">
-          <SearchIcon size={17} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ink-muted)]" />
+          <SearchIcon size={16} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ink-muted)]" />
           <input
             type="search"
             value={q}
@@ -173,7 +173,7 @@ export default function AuditLogPage() {
                       <Badge size="sm" color={ROLE_TONE[e.actorRole]}>
                         {e.actorRole === "system" ? "System" : ROLE_LABEL[e.actorRole]}
                       </Badge>
-                      <code className="text-[11px]">{e.action}</code>
+                      <code className="text-micro">{e.action}</code>
                     </p>
                   </div>
                 </li>
@@ -216,7 +216,7 @@ function ExportButton({ filters, exporting, onExport }: { filters: AuditQuery; e
   const companies = useCompanies();
   const companyName = filters.companyId ? (companies.data?.find((c) => c.id === filters.companyId)?.name ?? null) : null;
   return (
-    <Button size="sm" leftIcon={<DownloadIcon size={15} />} loading={exporting} onClick={() => onExport(companyName)}>
+    <Button size="sm" leftIcon={<DownloadIcon size={16} />} loading={exporting} onClick={() => onExport(companyName)}>
       Export to Excel
     </Button>
   );

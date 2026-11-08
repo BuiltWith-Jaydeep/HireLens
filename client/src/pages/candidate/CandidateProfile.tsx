@@ -399,9 +399,9 @@ export default function CandidateProfile() {
                               type="button"
                               onClick={() => removeSkill(s)}
                               aria-label={`Remove ${s}`}
-                              className="grid h-4 w-4 place-items-center rounded-full hover:bg-white/60"
+                              className="grid h-4 w-4 place-items-center rounded-full hover:bg-wash-3"
                             >
-                              <XIcon size={11} />
+                              <XIcon size={16} />
                             </button>
                           </span>
                         </li>
@@ -550,14 +550,14 @@ export default function CandidateProfile() {
                 {profile.resume ? (
                   <div className="flex items-center gap-3">
                     <span
-                      className="grid h-11 w-11 shrink-0 place-items-center rounded-xl"
+                      className="grid h-11 w-11 shrink-0 place-items-center r-md"
                       style={{
                         background: "var(--role-soft)",
                         color: "var(--role)",
                       }}
                       aria-hidden
                     >
-                      <FileTextIcon size={19} />
+                      <FileTextIcon size={20} />
                     </span>
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium text-[var(--ink)]">
@@ -571,9 +571,9 @@ export default function CandidateProfile() {
                     </div>
                   </div>
                 ) : (
-                  <div className="rounded-xl border-2 border-dashed border-[var(--glass-border-soft)] bg-white/35 px-4 py-6 text-center">
+                  <div className="r-md border-2 border-dashed border-[var(--glass-border-soft)] bg-surface-solid/35 px-4 py-6 text-center">
                     <UploadIcon
-                      size={22}
+                      size={24}
                       aria-hidden
                       className="mx-auto mb-2 text-[var(--ink-muted)]"
                     />

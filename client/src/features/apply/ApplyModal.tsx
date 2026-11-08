@@ -156,11 +156,11 @@ export function ApplyModal({ job, open, onClose }: ApplyModalProps) {
       >
         <div className="flex flex-col items-center py-4 text-center">
           <span
-            className="hl-celebrate mb-4 grid h-16 w-16 place-items-center rounded-2xl"
+            className="hl-celebrate mb-4 grid h-16 w-16 place-items-center r-lg"
             style={{ background: "var(--success-soft)", color: "var(--success)" }}
             aria-hidden
           >
-            <CheckIcon size={30} />
+            <CheckIcon size={24} />
           </span>
           <p className="text-base font-semibold text-[var(--ink)]">
             You've applied to {job.title}
@@ -255,10 +255,10 @@ export function ApplyModal({ job, open, onClose }: ApplyModalProps) {
                 pickFile(e.dataTransfer.files?.[0]);
               }}
               className={cn(
-                "flex flex-col items-center justify-center rounded-xl border-2 border-dashed px-4 py-8 text-center transition-colors",
+                "flex flex-col items-center justify-center r-md border-2 border-dashed px-4 py-8 text-center transition-colors",
                 dragging
                   ? "border-[var(--role)] bg-[var(--role-soft)]"
-                  : "border-[var(--glass-border-soft)] bg-white/35"
+                  : "border-[var(--glass-border-soft)] bg-surface-solid/35"
               )}
             >
               <UploadIcon
@@ -292,11 +292,11 @@ export function ApplyModal({ job, open, onClose }: ApplyModalProps) {
           ) : (
             <div className="glass-subtle flex items-center gap-3 p-3">
               <span
-                className="grid h-10 w-10 shrink-0 place-items-center rounded-lg"
+                className="grid h-10 w-10 shrink-0 place-items-center r-sm"
                 style={{ background: "var(--role-soft)", color: "var(--role)" }}
                 aria-hidden
               >
-                <FileTextIcon size={18} />
+                <FileTextIcon size={20} />
               </span>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium text-[var(--ink)]">
@@ -311,7 +311,7 @@ export function ApplyModal({ job, open, onClose }: ApplyModalProps) {
                   type="button"
                   onClick={() => setFile(null)}
                   aria-label="Remove file"
-                  className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-[var(--ink-muted)] transition-colors hover:bg-white/60 hover:text-[var(--danger)]"
+                  className="grid h-8 w-8 shrink-0 place-items-center r-sm text-[var(--ink-muted)] transition-colors hover:bg-wash-3 hover:text-[var(--danger)]"
                 >
                   <XIcon size={16} />
                 </button>

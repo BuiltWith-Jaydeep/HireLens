@@ -125,7 +125,7 @@ export default function AdminDashboard() {
                   style={{ color: "var(--role)" }}
                 >
                   Full analytics
-                  <ArrowRightIcon size={15} aria-hidden />
+                  <ArrowRightIcon size={16} aria-hidden />
                 </Link>
               }
             >
@@ -213,7 +213,7 @@ function AttentionSection() {
           style={{ color: "var(--role)" }}
         >
           All jobs
-          <ArrowRightIcon size={15} aria-hidden />
+          <ArrowRightIcon size={16} aria-hidden />
         </Link>
       }
     >

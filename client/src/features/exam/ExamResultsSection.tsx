@@ -26,7 +26,7 @@ export function ExamResultsSection({
   return (
     <section aria-label="Exam results">
       <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-[var(--ink)]">
-        <ExamIcon size={15} aria-hidden style={{ color: "var(--role)" }} />
+        <ExamIcon size={16} aria-hidden style={{ color: "var(--role)" }} />
         Exam results
       </h3>
       <div className="flex flex-col gap-2">

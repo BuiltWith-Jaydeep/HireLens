@@ -21,7 +21,7 @@ export function ExamResultLine({ result }: { result: ExamResultView | null }) {
   if (!result) {
     return (
       <span className="inline-flex items-center gap-1 text-xs text-[var(--ink-muted)]">
-        <ExamIcon size={12} aria-hidden /> Awaiting result
+        <ExamIcon size={16} aria-hidden /> Awaiting result
       </span>
     );
   }
@@ -61,7 +61,7 @@ export function ExamColumnSummary({
   ];
   return (
     <div className="flex flex-col gap-2 border-b border-[var(--glass-border-soft)] px-3 py-2">
-      <p className="flex flex-wrap gap-x-2 gap-y-0.5 text-[11px] text-[var(--ink-2)]" aria-label={`${stageName} exam summary`}>
+      <p className="flex flex-wrap gap-x-2 gap-y-0.5 text-micro text-[var(--ink-2)]" aria-label={`${stageName} exam summary`}>
         {items
           .filter(([k, n]) => n > 0 || k === "results" || k === "awaiting")
           .map(([k, n]) => (
@@ -71,7 +71,7 @@ export function ExamColumnSummary({
           ))}
       </p>
       {onImport && (
-        <Button size="sm" variant="secondary" leftIcon={<UploadIcon size={14} />} onClick={onImport} aria-label={`Import results for ${stageName}`}>
+        <Button size="sm" variant="secondary" leftIcon={<UploadIcon size={16} />} onClick={onImport} aria-label={`Import results for ${stageName}`}>
           Import results
         </Button>
       )}

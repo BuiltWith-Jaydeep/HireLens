@@ -50,18 +50,18 @@ export function ScoreFilterBar({ apps, band, onBand, sort, onSort }: ScoreFilter
                 aria-checked={active}
                 onClick={() => onBand(b)}
                 className={cn(
-                  "inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors",
+                  "inline-flex shrink-0 items-center gap-1.5 r-sm px-2.5 py-1.5 text-xs font-semibold transition-colors",
                   active
-                    ? "text-white shadow-sm"
-                    : "bg-white/50 text-[var(--ink-2)] hover:bg-white/80 hover:text-[var(--ink)]"
+                    ? "text-ink-invert elev-1"
+                    : "bg-wash-2 text-[var(--ink-2)] hover:bg-surface-solid/80 hover:text-[var(--ink)]"
                 )}
                 style={active ? { background: "var(--role)" } : undefined}
               >
                 {SCORE_BAND_LABEL[b]}
                 <span
                   className={cn(
-                    "rounded-full px-1.5 text-[10px] tabular-nums",
-                    active ? "bg-white/25" : "bg-black/5"
+                    "rounded-full px-1.5 text-micro tabular-nums",
+                    active ? "bg-surface-solid/25" : "bg-shade-1"
                   )}
                 >
                   {count(b)}

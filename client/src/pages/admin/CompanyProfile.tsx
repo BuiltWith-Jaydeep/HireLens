@@ -146,8 +146,8 @@ function CompanyBody({ company: c }: { company: CompanyView }) {
   return (
     <>
       <Card className="flex flex-wrap items-center gap-4">
-        <div className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-2xl border border-[var(--glass-border-soft)] bg-white/60">
-          {logo.url ? <img src={logo.url} alt={`${c.name} logo`} className="h-full w-full object-cover" /> : <BuildingIcon size={26} />}
+        <div className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden r-lg border border-[var(--glass-border-soft)] bg-wash-3">
+          {logo.url ? <img src={logo.url} alt={`${c.name} logo`} className="h-full w-full object-cover" /> : <BuildingIcon size={24} />}
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-xl font-bold text-[var(--ink)]">{c.name}</p>
@@ -161,7 +161,7 @@ function CompanyBody({ company: c }: { company: CompanyView }) {
       {c.pendingChange && (
         <Banner tone="info">
           <span className="inline-flex items-center gap-1.5">
-            <HourglassIcon size={15} />
+            <HourglassIcon size={16} />
             Waiting for HireLens to approve your change:{" "}
             {Object.entries(c.pendingChange)
               .map(([k, v]) => `${k === "linkedInUrl" ? "LinkedIn" : k} → ${v.to}`)
@@ -177,7 +177,7 @@ function CompanyBody({ company: c }: { company: CompanyView }) {
             <h2 className="text-base font-semibold text-[var(--ink)]">Verified details</h2>
             <p className="text-sm text-[var(--ink-muted)]">HireLens matches recruiters to your company by these. Changing them needs HireLens approval.</p>
           </div>
-          <Button variant="secondary" size="sm" leftIcon={<PencilIcon size={14} />} disabled={Boolean(c.pendingChange)} onClick={() => setChanging(true)}>
+          <Button variant="secondary" size="sm" leftIcon={<PencilIcon size={16} />} disabled={Boolean(c.pendingChange)} onClick={() => setChanging(true)}>
             Request a change
           </Button>
         </div>
@@ -188,7 +188,7 @@ function CompanyBody({ company: c }: { company: CompanyView }) {
           </div>
           <div>
             <dt className="flex items-center gap-1 text-xs text-[var(--ink-muted)]">
-              <GlobeIcon size={13} /> Website
+              <GlobeIcon size={16} /> Website
             </dt>
             <dd className="truncate">
               <a href={c.website} target="_blank" rel="noopener noreferrer" className="text-[var(--role)] hover:underline">
@@ -198,7 +198,7 @@ function CompanyBody({ company: c }: { company: CompanyView }) {
           </div>
           <div>
             <dt className="flex items-center gap-1 text-xs text-[var(--ink-muted)]">
-              <LinkIcon size={13} /> LinkedIn
+              <LinkIcon size={16} /> LinkedIn
             </dt>
             <dd className="truncate">
               <a href={c.linkedInUrl} target="_blank" rel="noopener noreferrer" className="text-[var(--role)] hover:underline">

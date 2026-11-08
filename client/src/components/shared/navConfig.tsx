@@ -37,7 +37,7 @@ export interface NavItem {
   secondary?: boolean;
 }
 
-const size = 18;
+const size = 20;
 
 export const NAV: Record<Role, NavItem[]> = {
   candidate: [

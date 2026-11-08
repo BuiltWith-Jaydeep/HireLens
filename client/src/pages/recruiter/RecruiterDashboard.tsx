@@ -88,7 +88,7 @@ export default function RecruiterDashboard() {
               style={{ color: "var(--role)" }}
             >
               Manage all
-              <ArrowRightIcon size={15} aria-hidden />
+              <ArrowRightIcon size={16} aria-hidden />
             </Link>
           ) : undefined
         }
@@ -184,11 +184,11 @@ function JobRow({ job, stageIds }: { job: Job; stageIds: string[] | null }) {
       className="glass glass-hover flex flex-wrap items-center gap-4 p-4 no-underline"
     >
       <span
-        className="grid h-10 w-10 shrink-0 place-items-center rounded-xl"
+        className="grid h-10 w-10 shrink-0 place-items-center r-md"
         style={{ background: "var(--role-soft)", color: "var(--role)" }}
         aria-hidden
       >
-        <BriefcaseIcon size={18} />
+        <BriefcaseIcon size={20} />
       </span>
 
       <div className="min-w-0 flex-1">

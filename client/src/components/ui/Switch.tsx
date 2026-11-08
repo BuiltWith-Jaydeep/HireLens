@@ -25,11 +25,11 @@ export function Switch({
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className="relative h-7 w-12 shrink-0 rounded-full border border-[var(--glass-border-soft)] transition-colors before:absolute before:-inset-2 before:content-[''] disabled:opacity-60"
-      style={{ background: checked ? "var(--role)" : "rgba(15,23,42,0.18)" }}
+      style={{ background: checked ? "var(--role)" : "var(--switch-off)" }}
       {...aria}
     >
       <span
-        className="absolute top-0.5 h-[1.375rem] w-[1.375rem] rounded-full bg-white shadow transition-[left]"
+        className="absolute top-0.5 h-[1.375rem] w-[1.375rem] rounded-full bg-surface-solid elev-1 transition-[left]"
         style={{ left: checked ? "1.4rem" : "0.125rem" }}
       />
     </button>

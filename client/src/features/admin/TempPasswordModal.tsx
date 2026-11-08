@@ -78,9 +78,9 @@ export function TempPasswordModal({ title, name, email, password, onClose }: Tem
           Share this temporary password with <strong className="text-[var(--ink)]">{name}</strong>{" "}
           ({email}). They'll use it for their first login.
         </p>
-        <div className="glass-subtle flex items-center gap-3 rounded-xl p-3">
+        <div className="glass-subtle flex items-center gap-3 r-md p-3">
           <span className="shrink-0" style={{ color: "var(--role)" }} aria-hidden>
-            <KeyIcon size={18} />
+            <KeyIcon size={20} />
           </span>
           <code
             ref={codeRef}
@@ -92,7 +92,7 @@ export function TempPasswordModal({ title, name, email, password, onClose }: Tem
             size="sm"
             variant="secondary"
             onClick={copy}
-            leftIcon={copied ? <CheckIcon size={14} /> : <CopyIcon size={14} />}
+            leftIcon={copied ? <CheckIcon size={16} /> : <CopyIcon size={16} />}
           >
             {copied ? "Copied" : "Copy"}
           </Button>
@@ -111,7 +111,7 @@ export function TempPasswordModal({ title, name, email, password, onClose }: Tem
         )}
         <p className="flex items-start gap-2 text-xs">
           <span className="mt-0.5 shrink-0" style={{ color: "var(--warning)" }}>
-            <WarningIcon size={14} aria-hidden />
+            <WarningIcon size={16} aria-hidden />
           </span>
           This is the only time it's shown — HireLens keeps no copy and never
           emails it. It works for 7 days; at their first login they confirm

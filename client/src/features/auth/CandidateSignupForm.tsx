@@ -3,7 +3,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Link, useNavigate } from "react-router-dom";
 import { z } from "zod";
-import { Eye, EyeOff, Mail, Lock, Phone, User, FileText } from "lucide-react";
+import { EyeIcon as Eye, EyeOffIcon as EyeOff, MailIcon as Mail, LockIcon as Lock, PhoneIcon as Phone, UserIcon as User, FileTextIcon as FileText } from "../../components/ui/icons";
 import { SignupResumeScore } from "../ai/SignupResumeScore";
 import { RESUME_ACCEPT, registerCandidate, validateResume, type UploadedFile } from "../../lib/api";
 import { useFileUpload } from "../upload/useFileUpload";

@@ -189,7 +189,7 @@ export default function UserManagement() {
       {/* Explains the access model so the rule is visible in the UI itself. */}
       <Card variant="subtle" className="flex items-start gap-3 text-sm text-[var(--ink-2)]">
         <span className="mt-0.5 shrink-0" style={{ color: "var(--role)" }} aria-hidden>
-          <UsersIcon size={18} />
+          <UsersIcon size={20} />
         </span>
         <p>
           You see only your company. Recruiters join by signing up (you approve
@@ -202,7 +202,7 @@ export default function UserManagement() {
       <Card className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative flex-1">
           <SearchIcon
-            size={17}
+            size={16}
             aria-hidden
             className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ink-muted)]"
           />

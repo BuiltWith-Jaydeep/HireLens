@@ -225,7 +225,7 @@ function SearchBox({ asked, onSubmit: submit }: { asked: string; onSubmit: (word
       >
         <div className="relative flex-1">
           <SearchIcon
-            size={19}
+            size={20}
             aria-hidden
             className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--ink-muted)]"
           />
@@ -258,7 +258,7 @@ function SearchBox({ asked, onSubmit: submit }: { asked: string; onSubmit: (word
               key={example}
               type="button"
               onClick={() => submit(example)}
-              className="rounded-full border border-[var(--glass-border-soft)] bg-white/50 px-3 py-1.5 text-xs font-medium text-[var(--ink-2)] transition-colors hover:bg-white/80 hover:text-[var(--ink)]"
+              className="rounded-full border border-[var(--glass-border-soft)] bg-wash-2 px-3 py-1.5 text-xs font-medium text-[var(--ink-2)] transition-colors hover:bg-surface-solid/80 hover:text-[var(--ink)]"
             >
               {example}
             </button>

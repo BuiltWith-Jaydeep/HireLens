@@ -61,7 +61,7 @@ export function RemoveStagesDialog({
     >
       <div className="flex flex-col gap-4">
         {removed.map((r) => (
-          <div key={r.stageId} className="glass-subtle flex flex-col gap-2 rounded-xl p-4">
+          <div key={r.stageId} className="glass-subtle flex flex-col gap-2 r-md p-4">
             <p className="text-sm text-[var(--ink)]">
               <strong>{r.name}</strong> · {r.count} candidate{r.count === 1 ? "" : "s"}
             </p>
@@ -86,7 +86,7 @@ export function RemoveStagesDialog({
         ))}
         <p className="flex items-start gap-2 text-xs text-[var(--ink-2)]">
           <span className="mt-0.5 shrink-0" style={{ color: "var(--warning)" }}>
-            <WarningIcon size={14} aria-hidden />
+            <WarningIcon size={16} aria-hidden />
           </span>
           Moved candidates keep their history and are notified of their new
           stage, like any other move.

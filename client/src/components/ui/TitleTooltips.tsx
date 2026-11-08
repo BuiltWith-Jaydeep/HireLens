@@ -3,20 +3,23 @@
 // keyboard focus is on such an element its title is lifted off (so the browser
 // shows nothing), drawn here as a glass tip, and put back when it leaves.
 //
+// The tip itself is a Radix Tooltip (Phase 1) on an invisible anchor laid over the
+// element, so placement, flipping at the screen edge and the tip's own layer come
+// from Radix; finding the title and the 350 ms delay stay here.
+//
 // Mounted once, next to the Toaster. Nothing changes in the components: an
 // icon button keeps its `title`, and gets an aria-label from it for the moment
 // the title is lifted, so its accessible name never disappears.
 
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import * as Tooltip from "@radix-ui/react-tooltip";
 import { cn } from "../../lib/utils";
 import { useSessionStore } from "../../stores/sessionStore";
 
 interface Tip {
   text: string;
-  x: number;
-  y: number;
-  above: boolean;
+  /** The element's box; the tip is placed against it. */
+  rect: { left: number; top: number; width: number; height: number };
 }
 
 const SHOW_DELAY_MS = 350;
@@ -52,13 +55,7 @@ export function TitleTooltips() {
       timer.current = window.setTimeout(() => {
         if (current.current?.el !== el || !el.isConnected) return;
         const r = el.getBoundingClientRect();
-        const above = window.innerHeight - r.bottom < 56 && r.top > 56;
-        setTip({
-          text: title,
-          x: Math.min(Math.max(r.left + r.width / 2, 16), window.innerWidth - 16),
-          y: above ? r.top - 8 : r.bottom + 8,
-          above,
-        });
+        setTip({ text: title, rect: { left: r.left, top: r.top, width: r.width, height: r.height } });
       }, SHOW_DELAY_MS);
     };
 
@@ -94,20 +91,29 @@ export function TitleTooltips() {
   }, []);
 
   if (!tip) return null;
-  return createPortal(
-    <div className={cn("hl-app pointer-events-none fixed inset-0 z-[400]", role && `role-${role}`)} style={{ background: "transparent" }}>
-      <div
-        role="tooltip"
-        className="glass-strong absolute max-w-[18rem] rounded-lg px-2.5 py-1.5 text-xs font-medium text-[var(--ink)]"
-        style={{
-          left: tip.x,
-          top: tip.y,
-          transform: `translate(-50%, ${tip.above ? "-100%" : "0"})`,
-        }}
-      >
-        {tip.text}
-      </div>
-    </div>,
-    document.body
+  return (
+    <Tooltip.Provider delayDuration={0} skipDelayDuration={0}>
+      <Tooltip.Root open>
+        <Tooltip.Trigger asChild>
+          <span
+            aria-hidden
+            className="pointer-events-none fixed"
+            style={{ left: tip.rect.left, top: tip.rect.top, width: tip.rect.width, height: tip.rect.height }}
+          />
+        </Tooltip.Trigger>
+        <Tooltip.Portal>
+          <div className={cn("hl-app pointer-events-none fixed inset-0 z-tooltip", role && `role-${role}`)} style={{ background: "transparent" }}>
+            <Tooltip.Content
+              side="bottom"
+              sideOffset={8}
+              collisionPadding={16}
+              className="glass-strong max-w-[18rem] r-sm px-2.5 py-1.5 text-xs font-medium text-[var(--ink)]"
+            >
+              {tip.text}
+            </Tooltip.Content>
+          </div>
+        </Tooltip.Portal>
+      </Tooltip.Root>
+    </Tooltip.Provider>
   );
 }
