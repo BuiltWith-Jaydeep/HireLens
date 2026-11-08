@@ -274,6 +274,21 @@ The page (`/verify-email`) auto-submits when 6 digits are typed or pasted; "Wron
 person retype it; the result is either **signed in** (candidates, re-verification) or an
 **"email verified — your request is with X"** panel (company → HireLens, recruiter → company admin).
 
+**Live approval (BUG-007, 2026-10-18).** The `awaiting-approval` answer carries a one-time `ticket`; the
+page keeps it in `sessionStorage` (never the password) and asks `POST /api/auth/request-status` every
+20 s while the tab is visible, again when the tab regains focus, and stops at 60 minutes or at a decision.
+**Approved** shows "You're approved" for 3 s, then goes to `/login` with the email filled. **Rejected**
+stays on screen until the person leaves it. The server hands a decided answer back only once, so the page
+also keeps its own copy of the decision in `sessionStorage` — a reload during the hand-off or before a
+rejected person acts on it still shows the outcome. Both are forgotten when the person leaves the screen.
+
+**Signup data that is never dropped (2026-10-18).** The three signup wizards keep their typed values in
+`sessionStorage` (the password is never stored) so a refresh brings them back; the snapshot is dropped
+after it is an hour old and when the signup succeeds. `User.firstName` and `User.surname` keep a
+candidate's name as typed (older rows have them empty; `name` is unchanged and still shown everywhere).
+Field rules for names, places, titles and the 10-digit Indian mobile live in `shared/validation/fieldRules.ts`
+and are used by the forms and the server alike.
+
 ---
 
 ## 8. Login rules (`signInWithPassword`)

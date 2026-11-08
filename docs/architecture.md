@@ -337,7 +337,7 @@ PROJECT/
 ## 6. Data model (the draft below · **as built: §6.1**)
 
 ```
-User            { id, name, email, passwordHash, role: 'candidate'|'recruiter'|'admin'|'superadmin',
+User            { id, name, firstName?, surname?, email, passwordHash, role: 'candidate'|'recruiter'|'admin'|'superadmin',
                   status: 'active'|'invited'|'pending'|'rejected'|'disabled', companyId?, phone?,
                   designation?, linkedIn?, emailVerifiedAt?, tempPasswordIssuedAt? (B9), tokenVersion, deletedAt?, createdAt }
 Company         { id, name, nameKey, website, domainKey (unique among pending/active/disabled), sharedHost,
@@ -347,7 +347,7 @@ Company         { id, name, nameKey, website, domainKey (unique among pending/ac
 AccessRequest   { id, kind: 'company-registration'|'recruiter-join'|'company-change',
                   status: 'unverified'|'pending'|'approved'|'rejected'|'expired', userId, companyId,
                   matchedBy?, submitted JSON, changes JSON, flags JSON, verifiedAt?, reviewerId?,
-                  reviewedAt?, rejectionReason?, expiresAt, createdAt }
+                  reviewedAt?, rejectionReason?, statusTicketHash?, expiresAt, createdAt }
 VerificationCode{ id, userId, email, purpose: 'verify-email'|'account-setup'|'password-reset', codeHash, expiresAt, attempts, sentAt, usedAt? }
 AuditLog        { id, actorId?, actorName, actorRole, companyId?, action, targetType, targetId, summary, createdAt }
 EmailLog        { id, to, kind, subject, text, status, error?, createdAt, sentAt?,  ← every email; in send mode codes are stored masked
@@ -590,6 +590,7 @@ The frontend already calls these through the adapter (`scoreResume`, `updateResu
 | `POST /api/auth/signup` · `/company-signup` · `/recruiter-requests` (B7) | public · Turnstile · 50 signups per IP an hour (spent after the form's own checks pass) · 5 codes an hour / 10 a day per inbox | `201 { email, resendIn }` · `400` the form's own message (a company website that is a bare IP is refused) · `404 company-not-found` · `409` (email or website taken, `company-ambiguous`; the person's own unverified signup never blocks a restart) · `429` (`cooldown`, limits) · `503` no email budget |
 | `POST /api/auth/verify-email/send` (B7) | public · Turnstile · 100 per IP an hour | always `{ resendIn }` — the same for an unknown, a verified and a waiting email |
 | `POST /api/auth/verify-email` `{ email, code, password }` (B7; password since the audit fix GA-001) | public · 5 wrong tries per code, counted before it is compared | `{ outcome: "signed-in", user, company }` + cookie · `{ outcome: "awaiting-approval", reviewer, companyName, companyPending? }` · `400` one answer for every failure — unknown email, nothing to verify, no live code, a wrong or expired code, a wrong password · `429`. **The code alone signs nobody in:** it proves the inbox, the password proves the person who typed it at signup |
+| `POST /api/auth/request-status` `{ ticket }` (BUG-007, 2026-10-18) | public · the general public-write limit per IP (`publicWriteLimit`) · the ticket alone decides the answer | `{ status: "pending" }` · `{ status: "approved"\|"rejected", companyName }`. An unknown, spent or expired ticket answers `pending`, like a real one that is still waiting. A decided answer is handed back **once**: the ticket hash is cleared in the same step (conditional `updateMany`, count must be 1). The ticket (`ticket` in the `awaiting-approval` answer of `verify-email`) is stored only as `AccessRequest.statusTicketHash` |
 | `POST /api/auth/forgot-password` `{ email }` (B17) | public · Turnstile · 10 per IP an hour · every ask counted per email, real or invented: 5 an hour / 10 a day | always `{ resendIn }` — only an account that can log in is emailed · `429` "Too many codes were asked for this email address." (the same for every email) |
 | `POST /api/auth/reset-password` `{ email, code, password }` (B17) | public · Turnstile (since F2) · the code's own 5 tries, counted before the compare — no lock keyed to the email | `{ reset: true }` (nobody is signed in; `tokenVersion` bumped) · `400` one answer for an unknown email, no code, a spent, wrong or expired code · `400` weak or same password |
 | `POST /api/me/password` `{ currentPassword, newPassword }` (B17) | signed in (not the super-admin) · 5 wrong current passwords → locked 15 min, counted before the compare, a right one is given back | the user + a new cookie for this browser; every other session ends · `400` · `429` |
