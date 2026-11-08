@@ -124,3 +124,23 @@ jobs:
       # Exit 2 = drift (the diff is printed); add --script locally to see the SQL.
       - name: Migration drift check
         run: cd server && bun x prisma migrate diff --from-migrations prisma/migrations --to-schema prisma/schema.prisma --exit-code
+
+  # One stable check name for branch protection: require only "CI result" and the
+  # job list above can change later without touching the repository settings.
+  # `if: always()` matters — a skipped or failed needed job must turn this red,
+  # not leave it "skipped" (which branch protection treats as passing).
+  ci-result:
+    name: CI result
+    if: always()
+    needs: [check, prisma]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: All jobs succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "job results: $RESULTS"
+          for r in $RESULTS; do
+            [ "$r" = "success" ] || { echo "a required job did not succeed"; exit 1; }
+          done
