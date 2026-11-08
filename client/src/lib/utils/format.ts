@@ -1,4 +1,5 @@
 // Display formatters shared across pages. Pure functions, no side effects.
+import { indianMobile } from "@shared/validation/fieldRules";
 
 /** "2 days ago", "just now" — used on job cards and notifications. */
 export function timeAgo(iso: string): string {
@@ -83,13 +84,19 @@ export function formatFileSize(bytes: number): string {
  * parentheses, +91 — store digits only, display grouped.
  */
 export function normalizePhone(raw: string): string {
-  return raw.replace(/[^\d+]/g, "");
+  // The 10-digit form every account stores; anything else is sent as typed so the server's answer names the problem.
+  return indianMobile(raw) ?? raw.trim();
 }
 
 export function formatPhone(raw: string): string {
   const digits = raw.replace(/\D/g, "").slice(-10);
   if (digits.length !== 10) return raw;
   return `${digits.slice(0, 5)} ${digits.slice(5)}`;
+}
+
+/** Indian-grouped plain number for a salary input box after blur: 600000 -> "6,00,000". */
+export function formatSalaryInput(n: number): string {
+  return n.toLocaleString("en-IN");
 }
 
 /**

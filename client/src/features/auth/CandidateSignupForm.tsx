@@ -7,13 +7,17 @@ import { Eye, EyeOff, Mail, Lock, Phone, User, FileText } from "lucide-react";
 import { SignupResumeScore } from "../ai/SignupResumeScore";
 import { RESUME_ACCEPT, registerCandidate, validateResume, type UploadedFile } from "../../lib/api";
 import { useFileUpload } from "../upload/useFileUpload";
+import { useImageUpload } from "../upload/useImageUpload";
+import { UploadProgress } from "../upload/UploadProgress";
 import { humanizeError } from "../../components/ui/humanizeError";
 import { PERSON_NAME_MESSAGE, isPersonName } from "@shared/validation/names";
+import { JOB_TITLE_MESSAGE, LABEL_MESSAGE, PLACE_MESSAGE, isLabel, isPlace, isTitle } from "@shared/validation/fieldRules";
 import { MAX_EXPECTED_SALARY } from "@shared/types";
 import { photoProblem } from "@shared/validation/upload";
 import { humanCheckMessage, useTurnstile } from "./Turnstile";
 import { holdSignupPassword } from "./signupPassword";
-import { jumpToFirstError, wizardDetails } from "./signup/signupHelpers";
+import { jumpToFirstError, useWizardPersist, wizardDetails } from "./signup/signupHelpers";
+import { SubmittingOverlay } from "./signup/SignupKit";
 
 import { usePageMeta } from "../../hooks/usePageMeta";
 // Form schemas
@@ -41,10 +45,11 @@ const step1Schema = z.object({
 });
 
 const step2Schema = z.object({
-  location: z.string().min(1, "Current location is required."),
-  jobTitle: z.string().optional(),
+  // Same limits and character rules as the profile and the server (BUG-011).
+  location: z.string().trim().min(1, "Current location is required.").max(60, "That location looks too long.").refine(isPlace, PLACE_MESSAGE),
+  jobTitle: z.string().trim().max(80, "Keep your job title under 80 characters.").refine(isTitle, JOB_TITLE_MESSAGE).optional(),
   experienceLevel: z.enum(["Fresher", "1-2 Year", "3-5 Year", "5+ Year"]),
-  skills: z.array(z.string()).min(1, "Add at least one skill."),
+  skills: z.array(z.string().refine(isLabel, LABEL_MESSAGE)).min(1, "Add at least one skill.").max(20, "Keep it to 20 skills."),
 });
 
 const step3Schema = z.object({
@@ -56,7 +61,7 @@ const step3Schema = z.object({
     }),
   linkedIn: z.string().regex(/^https?:\/\/\S+$/i, "Enter a full URL, starting with https://").optional().or(z.literal("")),
   portfolio: z.string().regex(/^https?:\/\/\S+$/i, "Enter a full URL, starting with https://").optional().or(z.literal("")),
-  preferredLocation: z.string().max(120, "That location looks too long.").optional(),
+  preferredLocation: z.string().max(120, "That location looks too long.").refine(isPlace, PLACE_MESSAGE).optional(),
   // Whole rupees a year (B19, D4): digits only (Rule 19), up to one crore.
   expectedSalary: z
     .string()
@@ -93,14 +98,17 @@ export default function CandidateSignupForm() {
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [resumePreviewUrl, setResumePreviewUrl] = useState<string | null>(null);
   // The resume goes to storage and is checked by the server as soon as it is
-  // picked (B6); the signup then claims that upload by its key (B7).
-  const { upload: uploadFile, warningModal } = useFileUpload("resume");
-  const [checkingResume, setCheckingResume] = useState(false);
+  // picked (B6); the signup then claims that upload by its key (B7). It gets
+  // the shared phased progress UI (BUG-002) but no crop — PDFs aren't images.
+  const { upload: uploadFile, warningModal, isUploading: checkingResume } = useFileUpload("resume");
+  const [resumePhase, setResumePhase] = useState<"uploading" | "checking" | "done" | null>(null);
+  const [resumePercent, setResumePercent] = useState(0);
   const [uploadedResume, setUploadedResume] = useState<UploadedFile | null>(null);
-  // The photo goes the same way (B19, D4): checked as soon as it is picked.
-  const { upload: uploadPhotoFile, warningModal: photoWarningModal } = useFileUpload("photo");
-  const [checkingPhoto, setCheckingPhoto] = useState(false);
+  // The photo goes through the shared crop + compress + upload flow (B19,
+  // D4; BUG-002): checked as soon as it's picked.
+  const photoUpload = useImageUpload("photo", { round: true });
   const [uploadedPhoto, setUploadedPhoto] = useState<UploadedFile | null>(null);
+  const checkingPhoto = photoUpload.isUploading;
   const human = useTurnstile();
   const [submitState, setSubmitState] = useState("idle");
   const [submitMessage, setSubmitMessage] = useState("Creating your account…");
@@ -118,10 +126,11 @@ export default function CandidateSignupForm() {
     };
   }, [resumePreviewUrl]);
 
-  // Step 1 Form Hook (onChange mode for instant validation updates without trigger)
+  // Step 1 Form Hook
   const step1Form = useForm<Step1Values>({
     resolver: zodResolver(step1Schema),
-    mode: "onChange",
+    mode: "onTouched",
+    reValidateMode: "onChange",
     defaultValues: {
       firstName: "",
       fatherName: "",
@@ -144,7 +153,8 @@ export default function CandidateSignupForm() {
   // Step 2 Form Hook
   const step2Form = useForm<Step2Values>({
     resolver: zodResolver(step2Schema),
-    mode: "onChange",
+    mode: "onTouched",
+    reValidateMode: "onChange",
     defaultValues: {
       location: "",
       jobTitle: "",
@@ -156,7 +166,8 @@ export default function CandidateSignupForm() {
   // Step 3 Form Hook
   const step3Form = useForm<Step3Values>({
     resolver: zodResolver(step3Schema),
-    mode: "onChange",
+    mode: "onTouched",
+    reValidateMode: "onChange",
     defaultValues: {
       profilePhoto: undefined,
       resume: undefined,
@@ -169,16 +180,50 @@ export default function CandidateSignupForm() {
     },
   });
 
+  // Signup data must never drop: a refresh restores step, typed values (never
+  // the password) and the uploaded photo/resume's key+name — not the File
+  // object itself (and so no thumbnail either), since that can't survive a
+  // reload. A restored file is shown by name/icon and is still sent in the
+  // final payload below.
+  const wizardPersist = useWizardPersist(
+    "hirelens-signup-candidate",
+    step,
+    [step1Form, step2Form, step3Form],
+    {
+      photo: uploadedPhoto ? { key: uploadedPhoto.key, name: uploadedPhoto.fileName } : null,
+      resume: uploadedResume ? { key: uploadedResume.key, name: uploadedResume.fileName } : null,
+    },
+    (snapshot) => {
+      const [s1, s2, s3] = snapshot.values;
+      if (s1) step1Form.reset({ ...step1Form.getValues(), ...s1, password: "" }, { keepDefaultValues: true });
+      if (s2) step2Form.reset({ ...step2Form.getValues(), ...s2 }, { keepDefaultValues: true });
+      if (s3) {
+        const rest = { ...(s3 as Record<string, unknown>) };
+        delete rest.profilePhoto;
+        delete rest.resume;
+        step3Form.reset({ ...step3Form.getValues(), ...rest }, { keepDefaultValues: true });
+      }
+      if (snapshot.files.photo) {
+        setUploadedPhoto({ key: snapshot.files.photo.key, fileName: snapshot.files.photo.name, sizeBytes: 0, warning: null });
+      }
+      if (snapshot.files.resume) {
+        setUploadedResume({ key: snapshot.files.resume.key, fileName: snapshot.files.resume.name, sizeBytes: 0, warning: null });
+      }
+      if (snapshot.step >= 1 && snapshot.step <= 3) setStep(snapshot.step);
+    }
+  );
+
   const clearPhoto = () => {
     setPhotoPreview(null);
     setUploadedPhoto(null);
+    photoUpload.reset();
     step3Form.setValue("profilePhoto", undefined, { shouldValidate: true });
     const input = document.getElementById("photo-upload") as HTMLInputElement | null;
     if (input) input.value = "";
   };
 
-  // The photo: previewed at once, then uploaded and checked by the server.
-  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  // The photo: validated, then run through crop + compress + upload (BUG-002).
+  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const problem = photoProblem(file);
@@ -188,30 +233,29 @@ export default function CandidateSignupForm() {
       return;
     }
     step3Form.setValue("profilePhoto", file, { shouldValidate: true });
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      setPhotoPreview(reader.result as string);
-    };
-    reader.readAsDataURL(file);
-    setCheckingPhoto(true);
-    try {
-      const uploaded = await uploadPhotoFile(file, () => {});
-      if (!uploaded) clearPhoto();
-      else setUploadedPhoto(uploaded);
-    } catch (err) {
-      const { message, action } = humanizeError(err);
-      clearPhoto();
-      step3Form.setError("profilePhoto", { message: `${message} ${action ?? ""}`.trim() });
-    } finally {
-      setCheckingPhoto(false);
-    }
+    photoUpload.pick(file);
   };
+
+  // The crop/compress/upload result lands here once "Use this crop" finishes.
+  useEffect(() => {
+    if (!photoUpload.result) return;
+    setUploadedPhoto(photoUpload.result.uploaded);
+    setPhotoPreview(photoUpload.result.thumbnailUrl);
+  }, [photoUpload.result]);
+  useEffect(() => {
+    if (!photoUpload.error) return;
+    clearPhoto();
+    step3Form.setError("profilePhoto", { message: photoUpload.error });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [photoUpload.error]);
 
   // Handle local resume file preview/validation
   const clearResume = () => {
     if (resumePreviewUrl) URL.revokeObjectURL(resumePreviewUrl);
     setResumePreviewUrl(null);
     setUploadedResume(null);
+    setResumePhase(null);
+    setResumePercent(0);
     step3Form.setValue("resume", undefined, { shouldValidate: true });
     const resInput = document.getElementById("resume-upload") as HTMLInputElement | null;
     if (resInput) resInput.value = "";
@@ -230,24 +274,29 @@ export default function CandidateSignupForm() {
     if (resumePreviewUrl) URL.revokeObjectURL(resumePreviewUrl);
     setResumePreviewUrl(URL.createObjectURL(file));
     // The server's checks: refused → why; doubtful → "upload anyway?".
-    setCheckingResume(true);
+    setResumePhase("uploading");
+    setResumePercent(0);
     try {
-      const uploaded = await uploadFile(file, () => {});
+      const uploaded = await uploadFile(file, (p) => {
+        setResumePercent(p);
+        if (p >= 99) setResumePhase("checking");
+      });
       if (!uploaded) clearResume();
-      else setUploadedResume(uploaded);
+      else {
+        setUploadedResume(uploaded);
+        setResumePhase("done");
+      }
     } catch (err) {
       const { message, action } = humanizeError(err);
       clearResume();
       step3Form.setError("resume", { message: `${message} ${action ?? ""}`.trim() });
-    } finally {
-      setCheckingResume(false);
     }
   };
 
   // Restrict mobile input characters to digits only
   const handleMobileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const cleanVal = e.target.value.replace(/[^0-9]/g, "").slice(0, 10);
-    step1Form.setValue("mobile", cleanVal, { shouldValidate: true });
+    step1Form.setValue("mobile", cleanVal, { shouldValidate: cleanVal.length === 0 || cleanVal.length === 10 });
   };
 
   // Submission handler
@@ -255,6 +304,10 @@ export default function CandidateSignupForm() {
     setSubmitError(null);
     if (checkingPhoto) {
       setSubmitError("Your photo is still uploading — wait a moment, then register.");
+      return;
+    }
+    if (checkingResume) {
+      setSubmitError("Your resume is still uploading — wait a moment, then register.");
       return;
     }
     if (!human.ready) {
@@ -297,6 +350,7 @@ export default function CandidateSignupForm() {
         turnstileToken: human.token,
       });
       holdSignupPassword(result.email, step1.password);
+      wizardPersist.clear();
       navigate("/verify-email", {
         state: { email: result.email, reason: "signup-candidate", resendIn: result.resendIn },
       });
@@ -442,6 +496,7 @@ export default function CandidateSignupForm() {
                     <input
                       value={step1Form.watch("mobile")}
                       onChange={handleMobileChange}
+                      onBlur={() => step1Form.trigger("mobile")}
                       placeholder="9876543210"
                       className="w-full rounded-2xl border bg-slate-950/50 border-white/10 pl-11 pr-4 py-2.5 text-sm text-white placeholder-slate-500 focus:border-cyan-500 focus:ring-4 focus:ring-cyan-500/10 transition outline-none"
                     />
@@ -589,6 +644,14 @@ export default function CandidateSignupForm() {
                         }
                       }
                     }}
+                    onBlur={(event) => {
+                      const value = event.currentTarget.value.trim();
+                      const currentSkills = step2Form.getValues("skills") || [];
+                      if (value && !currentSkills.includes(value)) {
+                        step2Form.setValue("skills", [...currentSkills, value], { shouldValidate: true });
+                        event.currentTarget.value = "";
+                      }
+                    }}
                   />
                   {step2Form.formState.errors.skills && (
                     <span data-field-error className="text-[10px] text-rose-500 font-mono mt-0.5">{step2Form.formState.errors.skills.message}</span>
@@ -672,7 +735,7 @@ export default function CandidateSignupForm() {
                         className="hidden"
                         onChange={handlePhotoUpload}
                       />
-                      {!photoPreview ? (
+                      {!photoPreview && !uploadedPhoto ? (
                         <button
                           type="button"
                           onClick={() => document.getElementById("photo-upload")?.click()}
@@ -689,13 +752,22 @@ export default function CandidateSignupForm() {
                           Remove Photo
                         </button>
                       )}
-                      {step3Form.watch("profilePhoto") && (
+                      {(step3Form.watch("profilePhoto") || uploadedPhoto) && !photoUpload.phase && (
                         <span className="text-[10px] text-emerald-400 font-mono truncate max-w-[200px]">
-                          {checkingPhoto ? "Checking the photo…" : step3Form.watch("profilePhoto")?.name}
+                          {step3Form.watch("profilePhoto")?.name ?? uploadedPhoto?.fileName}
                         </span>
                       )}
                     </div>
                   </div>
+                  {photoUpload.phase && (
+                    <UploadProgress
+                      phase={photoUpload.phase}
+                      percent={photoUpload.percent}
+                      fileName={photoUpload.result?.uploaded.fileName ?? "photo"}
+                      thumbnailUrl={photoUpload.result?.thumbnailUrl}
+                      className="flex flex-col gap-1 [&_span]:text-slate-400"
+                    />
+                  )}
                   {step3Form.formState.errors.profilePhoto && (
                     <span data-field-error className="text-[10px] text-rose-500 font-mono mt-0.5">
                       {step3Form.formState.errors.profilePhoto.message}
@@ -706,14 +778,14 @@ export default function CandidateSignupForm() {
                 {/* Resume upload box */}
                 <div className="space-y-1.5 text-xs font-semibold flex flex-col text-slate-300">
                   <span>Resume Upload</span>
-                  <div 
+                  <div
                     onClick={() => {
-                      if (!step3Form.watch("resume")) {
+                      if (!step3Form.watch("resume") && !uploadedResume) {
                         document.getElementById("resume-upload")?.click();
                       }
                     }}
                     className={`w-full rounded-2xl border border-dashed border-white/10 bg-slate-950/40 p-4 text-center transition-colors flex flex-col items-center justify-center ${
-                      !step3Form.watch("resume") ? "cursor-pointer hover:border-blue-500/50" : ""
+                      !step3Form.watch("resume") && !uploadedResume ? "cursor-pointer hover:border-blue-500/50" : ""
                     }`}
                   >
                     <input
@@ -725,12 +797,15 @@ export default function CandidateSignupForm() {
                     />
                     <FileText className="w-7 h-7 text-slate-500 mb-1" />
                     <span className="text-[11px] text-slate-300 font-medium">
-                      {step3Form.watch("resume") 
-                        ? step3Form.watch("resume")?.name 
-                        : "Upload Resume (Optional) — PDF, up to 5 MB"}
+                      {step3Form.watch("resume")?.name ?? uploadedResume?.fileName ?? "Upload Resume (Optional) — PDF, up to 5 MB"}
                     </span>
-                    {checkingResume && (
-                      <span className="text-[10px] text-cyan-400 mt-1" role="status">Checking your resume…</span>
+                    {resumePhase && (
+                      <UploadProgress
+                        phase={resumePhase}
+                        percent={resumePercent}
+                        fileName={step3Form.watch("resume")?.name ?? "resume"}
+                        className="mt-1 w-full flex flex-col gap-1 [&_span]:text-slate-400"
+                      />
                     )}
                     {step3Form.watch("resume") && (
                       <span className="text-[9px] text-slate-500 font-mono mt-0.5">
@@ -744,23 +819,27 @@ export default function CandidateSignupForm() {
                   {!step3Form.formState.errors.resume && (
                     <SignupResumeScore file={step3Form.watch("resume")} />
                   )}
-                  {step3Form.watch("resume") && !step3Form.formState.errors.resume && (
+                  {(step3Form.watch("resume") || uploadedResume) && !step3Form.formState.errors.resume && (
                     <div className="flex gap-4 mt-2 justify-center select-none">
-                      <a
-                        href={resumePreviewUrl || "#"}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-xs font-bold text-cyan-400 hover:text-cyan-300 hover:underline transition cursor-pointer"
-                      >
-                        Preview
-                      </a>
-                      <a
-                        href={resumePreviewUrl || "#"}
-                        download={step3Form.watch("resume")?.name}
-                        className="text-xs font-bold text-cyan-400 hover:text-cyan-300 hover:underline transition cursor-pointer"
-                      >
-                        Download
-                      </a>
+                      {resumePreviewUrl && (
+                        <>
+                          <a
+                            href={resumePreviewUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-xs font-bold text-cyan-400 hover:text-cyan-300 hover:underline transition cursor-pointer"
+                          >
+                            Preview
+                          </a>
+                          <a
+                            href={resumePreviewUrl}
+                            download={step3Form.watch("resume")?.name}
+                            className="text-xs font-bold text-cyan-400 hover:text-cyan-300 hover:underline transition cursor-pointer"
+                          >
+                            Download
+                          </a>
+                        </>
+                      )}
                       <button
                         type="button"
                         onClick={clearResume}
@@ -816,7 +895,7 @@ export default function CandidateSignupForm() {
                 {/* Pref Location & Expected Salary */}
                 <div className="grid gap-3 sm:grid-cols-2">
                   <label className="space-y-1.5 text-xs font-semibold flex flex-col text-slate-300">
-                    <span>Preferred Job Location</span>
+                    <span className="min-h-[2rem] sm:min-h-[2rem] leading-tight flex items-end">Preferred Job Location</span>
                     <input
                       {...step3Form.register("preferredLocation")}
                       className="w-full rounded-2xl border bg-slate-950/50 border-white/10 px-4 py-2 text-sm text-white placeholder-slate-500 focus:border-cyan-500 focus:ring-4 focus:ring-cyan-500/10 transition outline-none"
@@ -824,7 +903,7 @@ export default function CandidateSignupForm() {
                   </label>
 
                   <label className="space-y-1.5 text-xs font-semibold flex flex-col text-slate-300">
-                    <span>Expected Salary (₹ per year)</span>
+                    <span className="min-h-[2rem] sm:min-h-[2rem] leading-tight flex items-end">Expected Salary (₹ per year)</span>
                     <div className="relative">
                       <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 font-semibold text-sm">
                         ₹
@@ -833,8 +912,9 @@ export default function CandidateSignupForm() {
                         {...step3Form.register("expectedSalary")}
                         inputMode="numeric"
                         onChange={(e) =>
-                          step3Form.setValue("expectedSalary", e.target.value.replace(/[^0-9]/g, "").slice(0, 8), { shouldValidate: true })
+                          step3Form.setValue("expectedSalary", e.target.value.replace(/[^0-9]/g, "").slice(0, 8), { shouldValidate: false })
                         }
+                        onBlur={() => step3Form.trigger("expectedSalary")}
                         className="w-full rounded-2xl border bg-slate-950/50 border-white/10 pl-9 pr-4 py-2 text-sm text-white placeholder-slate-500 focus:border-cyan-500 focus:ring-4 focus:ring-cyan-500/10 transition outline-none"
                       />
                     </div>
@@ -917,18 +997,17 @@ export default function CandidateSignupForm() {
 
       {/* Screen Loading Overlay during submission */}
       {submitState === "submitting" && (
-        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/85 backdrop-blur-md">
-          <div className="h-10 w-10 animate-spin rounded-full border-4 border-cyan-500 border-t-transparent shadow-[0_0_15px_rgba(6,182,212,0.4)]" />
-          <p className="mt-4 text-xs font-bold uppercase tracking-widest text-cyan-400 animate-pulse">
-            {submitMessage}
-          </p>
-        </div>
+        <SubmittingOverlay
+          message={submitMessage}
+          subLabel="We're sending a verification email to your inbox."
+        />
       )}
 
       {/* Bottom spacer / Footer placeholder */}
       <div className="pb-2 text-center z-10" />
       {warningModal}
-      {photoWarningModal}
+      {photoUpload.warningModal}
+      {photoUpload.cropModal}
     </div>
   );
 }

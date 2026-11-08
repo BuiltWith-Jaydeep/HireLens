@@ -44,6 +44,36 @@ import { fakeClaimGuestUpload } from "./uploads";
 
 const first = (name: string) => name.split(" ")[0];
 
+// --------------------------------------------------- BUG-007: status ticket ---
+// The real server stores only the ticket's hash on AccessRequest and clears it
+// on the first read of a decided answer. This in-memory map is the fake
+// server's stand-in for that column: ticket → request id, removed the same way.
+const statusTickets = new Map<string, string>();
+
+function issueStatusTicket(requestId: string): string {
+  const ticket = nextId("ticket");
+  statusTickets.set(ticket, requestId);
+  return ticket;
+}
+
+export type RequestStatus =
+  | { status: "pending" }
+  | { status: "approved"; companyName: string }
+  | { status: "rejected"; companyName: string };
+
+/** POST /api/auth/request-status — mirrors services/verifyEmail.ts requestStatus. */
+export async function fakeRequestStatus(ticket: string): Promise<RequestStatus> {
+  sweepExpired();
+  const requestId = statusTickets.get(ticket);
+  if (!requestId) return { status: "pending" };
+  const req = db.accessRequests.find((r) => r.id === requestId);
+  if (!req || (req.status !== "approved" && req.status !== "rejected")) return { status: "pending" };
+  // One-time read: gone whether or not this call is the one that "wins" a race.
+  statusTickets.delete(ticket);
+  const company = findCompany(req.companyId);
+  return { status: req.status, companyName: company?.name ?? "" };
+}
+
 function assertPassword(password: string) {
   const problem = passwordProblem(password);
   if (problem) throw new ApiError(`That password is too weak. ${problem}`, 400, "Choose a stronger password.");
@@ -526,7 +556,7 @@ export async function fakeVerifyEmail(email: string, code: string, password: str
       sendEmail(s.email, "access-requested", `New company to review: ${company.name}`, `${user.name} (${user.email}) registered ${company.name} — ${company.website}. Review it in HireLens before ${expires}.`);
     }
     sendEmail(user.email, "request-received", `We received ${company.name}'s registration`, `Hi ${first(user.name)},\n\nThanks — your email is verified. A HireLens admin will review ${company.name} and you'll get an email with the decision (usually within a day; the request stays open until ${expires}).`);
-    return { outcome: "awaiting-approval", reviewer: "hirelens", companyName: company.name };
+    return { outcome: "awaiting-approval", reviewer: "hirelens", companyName: company.name, ticket: issueStatusTicket(req.id) };
   }
 
   const companyPending = company.status === "pending";
@@ -548,7 +578,7 @@ export async function fakeVerifyEmail(email: string, code: string, password: str
         : `${company.name}'s admin will review your request.`
     } You'll get an email with the decision (the request stays open until ${expires}).`
   );
-  return { outcome: "awaiting-approval", reviewer: "company-admin", companyName: company.name, companyPending };
+  return { outcome: "awaiting-approval", reviewer: "company-admin", companyName: company.name, companyPending, ticket: issueStatusTicket(req.id) };
 }
 
 // --------------------------------------------------------- signup lookups ---

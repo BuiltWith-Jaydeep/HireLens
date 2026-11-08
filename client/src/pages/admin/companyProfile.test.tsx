@@ -1,7 +1,7 @@
 // B8 — the company profile on the server: the logo is a checked upload that
 // "Save profile" attaches (a key, never a data URL), and the rules that came
 // with the switch. Through MSW → the fake server.
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import CompanyProfile from "./CompanyProfile";
@@ -11,6 +11,12 @@ import { setFakeSession } from "../../test/fake-server/session";
 import { DEMO_USERS, latestCode, outbox, refusal } from "../../test/fixtures";
 import { renderApp } from "../../test/render";
 import { withActor } from "../../test/withActor";
+import { installImageShims, uninstallImageShims } from "../../test/imageShims";
+
+// The logo picker opens a crop step (BUG-002) backed by react-easy-crop and
+// canvas compression — jsdom needs the opt-in image shims to run it for real.
+beforeEach(() => installImageShims());
+afterEach(() => uninstallImageShims());
 
 const NEHA = "u-admin-1";
 const RITU = "u-admin-2";
@@ -37,13 +43,20 @@ async function openPage() {
   return document.querySelector<HTMLInputElement>("#company-logo")!;
 }
 
+/** Picking a logo/photo opens the crop step (BUG-002) before it uploads. */
+async function pickAndCrop(user: ReturnType<typeof userEvent.setup>, input: HTMLInputElement, file: File) {
+  await user.upload(input, file);
+  await user.click(await screen.findByRole("button", { name: "Use this crop" }));
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Use this crop" })).not.toBeInTheDocument());
+}
+
 describe("company profile page — logo", () => {
   it("a picked logo is uploaded, and Save profile attaches it to the company", async () => {
     const user = userEvent.setup();
     const input = await openPage();
     expect(screen.getByRole("button", { name: "Save profile" })).toBeDisabled();
 
-    await user.upload(input, png());
+    await pickAndCrop(user, input, png());
     await screen.findByRole("button", { name: "Replace logo" });
     // Picking a logo alone is a change worth saving.
     const save = screen.getByRole("button", { name: "Save profile" });
@@ -59,7 +72,7 @@ describe("company profile page — logo", () => {
     const user = userEvent.setup();
     const input = await openPage();
 
-    await user.upload(input, png());
+    await pickAndCrop(user, input, png());
     await waitFor(() => expect(screen.getByRole("button", { name: "Save profile" })).toBeEnabled());
     await user.click(screen.getByRole("button", { name: "Reset" }));
     expect(screen.getByRole("button", { name: "Save profile" })).toBeDisabled();

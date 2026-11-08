@@ -11,19 +11,22 @@
 
 import { pick } from "../../lib/utils/pick";
 import { Select } from "../../components/ui/Select";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Link, useNavigate } from "react-router-dom";
 import { z } from "zod";
 import { Building2, Eye, EyeOff, Globe, Lock, Mail, Phone } from "lucide-react";
-import { ABOUT_MAX, ABOUT_MIN, LOGO_ACCEPT, registerCompany, uploadLogo, validateLogo } from "../../lib/api";
+import { ABOUT_MAX, ABOUT_MIN, LOGO_ACCEPT, registerCompany, validateLogo } from "../../lib/api";
 import { humanCheckMessage, useTurnstile } from "./Turnstile";
 import { humanizeError } from "../../components/ui/humanizeError";
 import { useSignupOptions } from "../../hooks/usePlatform";
+import { useImageUpload } from "../upload/useImageUpload";
+import { UploadProgress } from "../upload/UploadProgress";
 import { linkedInKey, parseCompanyWebsite } from "@shared/company/normalize";
 import { holdSignupPassword } from "./signupPassword";
 import { PERSON_NAME_MESSAGE, isPersonName } from "@shared/validation/names";
+import { INDUSTRY_MESSAGE, LABEL_MESSAGE, PLACE_MESSAGE, hasLetter, isLabel, isPlace } from "@shared/validation/fieldRules";
 import {
   ADMIN_DESIGNATIONS,
   COMPANY_SIZES,
@@ -43,7 +46,7 @@ import {
   inputCls,
   labelCls,
   selectCls } from "./signup/SignupKit";
-import { industryOptions, jumpToFirstError } from "./signup/signupHelpers";
+import { industryOptions, jumpToFirstError, useWizardPersist } from "./signup/signupHelpers";
 
 const THIS_YEAR = new Date().getFullYear();
 
@@ -61,11 +64,11 @@ const step1Schema = z.object({
 
 const step2Schema = z
   .object({
-    companyName: z.string().trim().min(2, "Company name is required.").max(80, "That name looks too long."),
+    companyName: z.string().trim().min(2, "Company name is required.").max(80, "That name looks too long.").refine(isLabel, LABEL_MESSAGE),
     industryId: z.string().min(1, "Pick the company's industry."),
-    industryOther: z.string().trim().max(60, "Keep it under 60 characters.").optional(),
+    industryOther: z.string().trim().max(60, "Keep it under 60 characters.").refine(hasLetter, INDUSTRY_MESSAGE).optional(),
     companySize: z.enum(COMPANY_SIZES),
-    hqCity: z.string().trim().min(1, "Head-office city is required."),
+    hqCity: z.string().trim().min(1, "Head-office city is required.").refine(isPlace, PLACE_MESSAGE),
     foundedYear: z
       .string()
       .trim()
@@ -104,26 +107,28 @@ export default function CompanySignupForm() {
   const options = useSignupOptions();
   const [step, setStep] = useState(1);
   const [showPassword, setShowPassword] = useState(false);
-  const [logo, setLogo] = useState<{ url: string; name: string; key: string } | null>(null);
+  const logoUpload = useImageUpload("logo");
+  const [logo, setLogo] = useState<{ key: string; name: string } | null>(null);
   const human = useTurnstile();
-  const [logoError, setLogoError] = useState<string | null>(null);
-  const [logoChecking, setLogoChecking] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<{ message: string; action?: string } | null>(null);
 
   const step1Form = useForm<Step1Values>({
     resolver: zodResolver(step1Schema),
-    mode: "onChange",
+    mode: "onTouched",
+    reValidateMode: "onChange",
     defaultValues: { fullName: "", email: "", mobile: "", password: "", designation: "Founder" },
   });
   const step2Form = useForm<Step2Values>({
     resolver: zodResolver(step2Schema),
-    mode: "onChange",
+    mode: "onTouched",
+    reValidateMode: "onChange",
     defaultValues: { companyName: "", industryId: "", industryOther: "", companySize: "1-10", hqCity: "", foundedYear: "" },
   });
   const step3Form = useForm<Step3Values>({
     resolver: zodResolver(step3Schema),
-    mode: "onChange",
+    mode: "onTouched",
+    reValidateMode: "onChange",
     defaultValues: { website: "", linkedIn: "", about: "", acceptTerms: false },
   });
 
@@ -133,39 +138,55 @@ export default function CompanySignupForm() {
   const industryId = step2Form.watch("industryId");
   const aboutLength = (step3Form.watch("about") ?? "").length;
 
-  // The logo goes to storage and the server checks it (a real image, not too
-  // large) as soon as it is picked (B6); the signup claims that upload by its
-  // key (B7). The picture shown here is the local preview.
-  const onLogo = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  // The logo goes through the shared crop + compress + upload flow (BUG-002):
+  // the server checks it (a real image, not too large) once it's picked, and
+  // the signup claims that upload by its key (B7).
+  const [logoPickError, setLogoPickError] = useState<string | null>(null);
+  const onLogo = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
     const check = validateLogo(file);
     if (!check.ok) {
-      setLogoError(check.error ?? "Use a PNG, JPG or WebP image.");
+      setLogoPickError(check.error ?? "Use a PNG, JPG or WebP image.");
       return;
     }
-    setLogoError(null);
-    setLogoChecking(true);
-    let key: string;
-    try {
-      const uploaded = await uploadLogo(file, () => {});
-      if (uploaded.status !== "ok") return;
-      key = uploaded.file.key;
-    } catch (err) {
-      const { message, action } = humanizeError(err);
-      setLogoError(`${message} ${action ?? ""}`.trim());
-      return;
-    } finally {
-      setLogoChecking(false);
-    }
-    const reader = new FileReader();
-    reader.onloadend = () => setLogo({ url: String(reader.result), name: file.name, key });
-    reader.readAsDataURL(file);
+    setLogoPickError(null);
+    setLogo(null);
+    logoUpload.pick(file);
   };
+  const logoError = logoPickError ?? logoUpload.error;
+  useEffect(() => {
+    if (logoUpload.result) setLogo({ key: logoUpload.result.uploaded.key, name: logoUpload.result.uploaded.fileName });
+  }, [logoUpload.result]);
+
+  // Signup data must never drop: a refresh restores step and typed values
+  // (never the password) and the uploaded logo's key+name — not the File
+  // itself, so a restored logo shows as the Building2 placeholder + its name,
+  // never a broken <img>, but is still sent in the final payload below.
+  const wizardPersist = useWizardPersist(
+    "hirelens-signup-company",
+    step,
+    [step1Form, step2Form, step3Form],
+    { logo: logo ? { key: logo.key, name: logo.name } : null },
+    (snapshot) => {
+      const [s1, s2, s3] = snapshot.values;
+      if (s1) step1Form.reset({ ...step1Form.getValues(), ...s1, password: "" }, { keepDefaultValues: true });
+      if (s2) step2Form.reset({ ...step2Form.getValues(), ...s2 }, { keepDefaultValues: true });
+      if (s3) step3Form.reset({ ...step3Form.getValues(), ...s3 }, { keepDefaultValues: true });
+      if (snapshot.files.logo) {
+        setLogo({ key: snapshot.files.logo.key, name: snapshot.files.logo.name });
+      }
+      if (snapshot.step >= 1 && snapshot.step <= 3) setStep(snapshot.step);
+    }
+  );
 
   const onFinalSubmit = async (values: Step3Values) => {
     setSubmitError(null);
+    if (logoUpload.isUploading) {
+      setSubmitError({ message: "Your logo is still uploading — wait a moment, then register." });
+      return;
+    }
     if (!human.ready) {
       setSubmitError({ message: humanCheckMessage(human.status) });
       return;
@@ -195,6 +216,7 @@ export default function CompanySignupForm() {
         turnstileToken: human.token,
       });
       holdSignupPassword(result.email, s1.password);
+      wizardPersist.clear();
       navigate("/verify-email", { state: { email: result.email, reason: "signup-company", resendIn: result.resendIn } });
     } catch (err) {
       setSubmitError(humanizeError(err));
@@ -245,7 +267,11 @@ export default function CompanySignupForm() {
                 <Phone className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
                 <input
                   value={step1Form.watch("mobile")}
-                  onChange={(e) => step1Form.setValue("mobile", e.target.value.replace(/[^0-9]/g, "").slice(0, 10), { shouldValidate: true })}
+                  onChange={(e) => {
+                    const v = e.target.value.replace(/[^0-9]/g, "").slice(0, 10);
+                    step1Form.setValue("mobile", v, { shouldValidate: v.length === 0 || v.length === 10 });
+                  }}
+                  onBlur={() => step1Form.trigger("mobile")}
                   inputMode="numeric"
                   placeholder="9876543210"
                   className={`${inputCls} pl-11`}
@@ -305,12 +331,23 @@ export default function CompanySignupForm() {
             <span>Company Logo (optional)</span>
             <div className="flex items-center gap-4 bg-slate-950/40 p-2.5 rounded-2xl border border-white/5 w-full">
               <div className="w-12 h-12 rounded-xl overflow-hidden bg-slate-800 border border-white/10 flex items-center justify-center shrink-0">
-                {logo ? <img src={logo.url} alt="Logo preview" className="w-full h-full object-cover" /> : <Building2 className="w-5 h-5 text-slate-500" />}
+                {logoUpload.result ? (
+                  <img src={logoUpload.result.thumbnailUrl} alt="Logo preview" className="w-full h-full object-cover" />
+                ) : (
+                  <Building2 className="w-5 h-5 text-slate-500" />
+                )}
               </div>
               <div className="flex flex-col items-start gap-1">
-                <input id="co-logo" type="file" accept={LOGO_ACCEPT} className="hidden" onChange={(e) => void onLogo(e)} />
+                <input id="co-logo" type="file" accept={LOGO_ACCEPT} className="hidden" onChange={onLogo} />
                 {logo ? (
-                  <button type="button" onClick={() => setLogo(null)} className="text-xs font-bold text-rose-500 hover:text-rose-400">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLogo(null);
+                      logoUpload.reset();
+                    }}
+                    className="text-xs font-bold text-rose-500 hover:text-rose-400"
+                  >
                     Remove logo
                   </button>
                 ) : (
@@ -318,11 +355,26 @@ export default function CompanySignupForm() {
                     (+) Upload logo
                   </button>
                 )}
-                <span className="text-[10px] font-normal text-slate-500" role={logoChecking ? "status" : undefined}>{logoChecking ? "Checking your logo…" : logo ? logo.name : "PNG, JPG or WebP, up to 1 MB"}</span>
+                {logo && !logoUpload.phase ? (
+                  <span className="text-[10px] font-normal text-slate-500 truncate max-w-[200px]">{logo.name}</span>
+                ) : !logo ? (
+                  <span className="text-[10px] font-normal text-slate-500">PNG, JPG or WebP, up to 1 MB</span>
+                ) : null}
               </div>
             </div>
+            {logoUpload.phase && (
+              <UploadProgress
+                phase={logoUpload.phase}
+                percent={logoUpload.percent}
+                fileName={logoUpload.result?.uploaded.fileName ?? "logo"}
+                thumbnailUrl={logoUpload.result?.thumbnailUrl}
+                className="mt-1 flex flex-col gap-1"
+              />
+            )}
             <FieldError message={logoError ?? undefined} />
           </div>
+          {logoUpload.cropModal}
+          {logoUpload.warningModal}
           <label className={labelCls}>
             <span>Company Name</span>
             <input {...step2Form.register("companyName")} className={inputCls} />
@@ -364,9 +416,13 @@ export default function CompanySignupForm() {
               <span>Founded (optional)</span>
               <input
                 value={step2Form.watch("foundedYear") ?? ""}
-                onChange={(e) => step2Form.setValue("foundedYear", e.target.value.replace(/\D/g, "").slice(0, 4), { shouldValidate: true, shouldDirty: true })}
+                onChange={(e) => {
+                  const v = e.target.value.replace(/\D/g, "").slice(0, 4);
+                  step2Form.setValue("foundedYear", v, { shouldValidate: v.length === 0 || v.length === 4, shouldDirty: true });
+                }}
+                onBlur={() => step2Form.trigger("foundedYear")}
                 inputMode="numeric"
-                placeholder="e.g. 2019"
+                placeholder={`e.g. ${THIS_YEAR - 5}`}
                 className={inputCls}
               />
               <FieldError message={e2.foundedYear?.message} />
@@ -441,7 +497,12 @@ export default function CompanySignupForm() {
         </form>
       </SignupCard>
 
-      {submitting && <SubmittingOverlay message="Registering your company…" />}
+      {submitting && (
+        <SubmittingOverlay
+          message="Registering your company…"
+          subLabel="We're sending a verification email to your inbox."
+        />
+      )}
     </SignupShell>
   );
 }

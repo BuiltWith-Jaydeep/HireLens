@@ -6,6 +6,7 @@
 // category, using the exam stage's OWN configuration. Nothing is hard-coded
 // except the editable default bands a new exam stage starts with.
 
+import { LABEL_MESSAGE, isLabel } from "../validation/fieldRules.js";
 import type {
   ExamCategory,
   ExamConfig,
@@ -51,6 +52,7 @@ export function validateExamConfig(config: ExamConfig): string[] {
   if ((config.examName ?? "").trim().length > EXAM_NAME_MAX) {
     issues.push(`Keep the exam name under ${EXAM_NAME_MAX} characters.`);
   }
+  if (!isLabel(config.examName ?? "")) issues.push(`Exam name: ${LABEL_MESSAGE.toLowerCase()}`);
   if (config.maxMarks != null && (!Number.isFinite(config.maxMarks) || config.maxMarks <= 0)) {
     issues.push("Maximum marks must be a number above 0.");
   }
@@ -68,6 +70,7 @@ export function validateExamConfig(config: ExamConfig): string[] {
   for (const c of config.categories) {
     const name = c.name.trim();
     if (!name) issues.push("Give every category a name.");
+    else if (!isLabel(name)) issues.push(`Category names: ${LABEL_MESSAGE.toLowerCase()}`);
     else if (name.length > CATEGORY_NAME_MAX) {
       issues.push(`Keep category names under ${CATEGORY_NAME_MAX} characters.`);
     }

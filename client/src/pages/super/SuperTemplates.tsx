@@ -157,7 +157,13 @@ function TemplateModal({ template, onClose }: { template: PipelineTemplate | nul
             <legend className="mb-1 text-sm font-medium text-[var(--ink)]">Exam stages</legend>
             {middle.map((m) => (
               <label key={m} className="flex items-center gap-2 text-sm text-[var(--ink-2)]">
-                <input type="checkbox" checked={exams.includes(m)} onChange={(e) => setExams((x) => (e.target.checked ? [...x, m] : x.filter((y) => y !== m)))} />
+                <input
+                  type="checkbox"
+                  checked={exams.includes(m)}
+                  onChange={(e) => setExams((x) => (e.target.checked ? [...x, m] : x.filter((y) => y !== m)))}
+                  className="h-4 w-4 cursor-pointer rounded"
+                  style={{ accentColor: "var(--role)" }}
+                />
                 {m}
               </label>
             ))}

@@ -6,6 +6,7 @@
 //   candidate, or an existing user who had to re-verify → signed in
 //   company or recruiter signup → the request becomes PENDING and its
 //   reviewers are told (in-app + email)
+import { createHash, randomBytes } from "node:crypto";
 import type { UserWithCompany } from "../lib/accounts.js";
 import { findLiveUserByEmail, findUserById } from "../lib/accounts.js";
 import { audit } from "../lib/audit.js";
@@ -52,7 +53,19 @@ export async function sendVerificationCode(email: string, ip: string): Promise<{
 
 export type VerifyResult =
   | { outcome: "signed-in"; user: UserWithCompany }
-  | { outcome: "awaiting-approval"; reviewer: "hirelens" | "company-admin"; companyName: string; companyPending?: boolean };
+  | {
+      outcome: "awaiting-approval";
+      reviewer: "hirelens" | "company-admin";
+      companyName: string;
+      companyPending?: boolean;
+      /** BUG-007: a one-time token for POST /auth/request-status. Only its hash is stored. */
+      ticket: string;
+    };
+
+/** The id a status ticket is stored under: the hash of the token the browser holds. */
+export function statusTicketId(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
+}
 
 
 /** The one answer for every way this step can fail (audit GA-018): an unknown
@@ -95,6 +108,8 @@ export async function verifyEmail(email: string, entered: string, password: stri
   const now = new Date();
   const expiresAt = new Date(now.getTime() + pendingTtlDays * 24 * 3_600_000);
   const expires = formatDateTime(expiresAt);
+  // Generated whether or not it ends up used — one call either way, same cost.
+  const statusTicket = randomBytes(32).toString("hex");
 
   // All or nothing: the code is used up, the email is verified, the request
   // moves on and its reviewers are told — or none of it.
@@ -136,7 +151,7 @@ export async function verifyEmail(email: string, entered: string, password: stri
 
     const moved = await tx.accessRequest.updateMany({
       where: { id: awaiting.id, status: "unverified" },
-      data: { status: "pending", verifiedAt: now, expiresAt },
+      data: { status: "pending", verifiedAt: now, expiresAt, statusTicketHash: statusTicketId(statusTicket) },
     });
     if (moved.count !== 1) return;
 
@@ -239,12 +254,48 @@ export async function verifyEmail(email: string, entered: string, password: stri
     return { outcome: "signed-in", user: signedIn };
   }
   if (awaiting.kind === "company_registration") {
-    return { outcome: "awaiting-approval", reviewer: "hirelens", companyName: company.name };
+    return { outcome: "awaiting-approval", reviewer: "hirelens", companyName: company.name, ticket: statusTicket };
   }
   return {
     outcome: "awaiting-approval",
     reviewer: "company-admin",
     companyName: company.name,
     companyPending: company.status === "pending",
+    ticket: statusTicket,
   };
+}
+
+// ----------------------------------------------------- BUG-007: live status ---
+
+export type RequestStatusResult =
+  | { status: "pending" }
+  | { status: "approved"; companyName: string }
+  | { status: "rejected"; companyName: string };
+
+/**
+ * POST /api/auth/request-status — the one-time ticket verify-email handed the
+ * browser is the only credential; nobody without it learns anything (not even
+ * whether the ticket is real). A decided answer (approved/rejected) is only
+ * ever handed back once: the ticket is cleared as soon as it is read, so a
+ * copied link can't be replayed to watch the same decision twice. A pending
+ * answer never clears it — polling while nothing has happened costs nothing.
+ */
+export async function requestStatus(ticket: string): Promise<RequestStatusResult> {
+  await sweepExpired();
+  const hash = statusTicketId(ticket);
+  const req = await prisma.accessRequest.findFirst({
+    where: { statusTicketHash: hash },
+    include: { company: true },
+  });
+  // An unknown, already-read or expired ticket looks exactly like "pending" —
+  // the only safe answer when nothing proves who is asking.
+  if (!req) return { status: "pending" };
+  if (req.status !== "approved" && req.status !== "rejected") return { status: "pending" };
+
+  // Cleared atomically with the read: of two requests at the same moment,
+  // only the one whose update actually matched (count === 1) gets to see the
+  // decision — the other finds the hash already gone and gets "pending".
+  const cleared = await prisma.accessRequest.updateMany({ where: { id: req.id, statusTicketHash: hash }, data: { statusTicketHash: null } });
+  if (cleared.count !== 1) return { status: "pending" };
+  return { status: req.status, companyName: req.company.name };
 }

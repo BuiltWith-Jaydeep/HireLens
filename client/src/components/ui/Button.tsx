@@ -6,7 +6,7 @@ import { forwardRef } from "react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { cn } from "../../lib/utils";
 
-type Variant = "primary" | "secondary" | "ghost" | "danger";
+type Variant = "primary" | "secondary" | "ghost" | "danger" | "success";
 type Size = "sm" | "md" | "lg";
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -62,11 +62,14 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
             "text-[var(--ink-2)] hover:bg-white/50 hover:text-[var(--ink)]",
           variant === "danger" &&
             "text-white shadow-sm hover:brightness-110 active:brightness-95",
+          variant === "success" &&
+            "text-white shadow-sm hover:brightness-110 active:brightness-95",
           className
         )}
         style={{
           ...(variant === "primary" ? { background: "var(--role)" } : null),
           ...(variant === "danger" ? { background: "var(--danger)" } : null),
+          ...(variant === "success" ? { background: "var(--success)" } : null),
           ...style,
         }}
         {...rest}

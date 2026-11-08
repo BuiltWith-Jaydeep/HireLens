@@ -2,7 +2,7 @@
 // wizard sends them, the candidate edits them on the profile, and the
 // recruiter sees them in the candidate panel.
 
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import CandidateProfile from "./CandidateProfile";
@@ -11,6 +11,12 @@ import { wizardDetails } from "../../features/auth/signup/signupHelpers";
 import { renderApp } from "../../test/render";
 import { db } from "../../test/fake-server/store";
 import { getApplications } from "../../test/hiring";
+import { installImageShims, uninstallImageShims } from "../../test/imageShims";
+
+// The photo picker opens a crop step (BUG-002) backed by react-easy-crop and
+// canvas compression — jsdom needs the opt-in image shims to run it for real.
+beforeEach(() => installImageShims());
+afterEach(() => uninstallImageShims());
 
 describe("the signup wizard's details", () => {
   it("are sent as the API takes them: choices by value, the salary as a number, blanks as nothing", () => {
@@ -56,6 +62,8 @@ describe("candidate — More about you", () => {
 
     const input = container.querySelector<HTMLInputElement>("#profile-photo")!;
     await user.upload(input, new File([new Uint8Array(2048)], "me.png", { type: "image/png" }));
+    // Picking a photo opens the crop step (BUG-002) before it uploads.
+    await user.click(await screen.findByRole("button", { name: "Use this crop" }));
     await waitFor(() => expect(profile().photoKey).toMatch(/^photos\/u-cand-1\//));
     expect(await screen.findByRole("button", { name: "Replace photo" })).toBeInTheDocument();
 

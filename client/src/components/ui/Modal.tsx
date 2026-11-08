@@ -9,6 +9,7 @@ import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "../../lib/utils";
 import { useLatest } from "../../hooks/useLatest";
+import { useSessionStore } from "../../stores/sessionStore";
 import { Button } from "./Button";
 
 interface ModalProps {
@@ -41,6 +42,7 @@ export function Modal({
   size = "md",
   className,
 }: ModalProps) {
+  const role = useSessionStore((s) => s.user?.role);
   const panelRef = useRef<HTMLDivElement>(null);
   // Unique per dialog, so a dialog opened on top of another is named correctly.
   const titleId = useId();
@@ -104,10 +106,10 @@ export function Modal({
   if (!open) return null;
 
   return createPortal(
-    <div className="hl-app fixed inset-0 z-[100] flex items-end justify-center sm:items-center">
+    <div className={cn("hl-app fixed inset-0 z-[100] flex items-end justify-center sm:items-center", role && `role-${role}`)}>
       {/* Backdrop */}
       <div
-        className="absolute inset-0 bg-black/25 backdrop-blur-sm"
+        className="absolute inset-0 bg-[var(--bg-solid-fallback)]/50 backdrop-blur-md"
         onClick={onClose}
         aria-hidden
       />
@@ -176,6 +178,8 @@ interface ConfirmModalProps {
   cancelLabel?: string;
   /** Destructive actions get the danger button (rules.md Rule 6). */
   destructive?: boolean;
+  /** Override the confirm button's variant (e.g. "success" for a positive confirm). */
+  confirmVariant?: "primary" | "success";
   loading?: boolean;
   /** Keep the confirm button disabled (e.g. until a required choice). */
   confirmDisabled?: boolean;
@@ -193,6 +197,7 @@ export function ConfirmModal({
   confirmLabel = "Confirm",
   cancelLabel = "Cancel",
   destructive,
+  confirmVariant = "primary",
   loading,
   confirmDisabled,
   children,
@@ -209,7 +214,7 @@ export function ConfirmModal({
             {cancelLabel}
           </Button>
           <Button
-            variant={destructive ? "danger" : "primary"}
+            variant={destructive ? "danger" : confirmVariant}
             onClick={onConfirm}
             disabled={confirmDisabled}
             loading={loading}

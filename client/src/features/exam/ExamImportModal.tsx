@@ -19,6 +19,7 @@ import { discardUpload, uploadExamFile } from "../../lib/api/upload";
 import { formatDateTime } from "../../lib/utils/format";
 import { toast } from "../../stores/uiStore";
 import { Badge, Banner, Button, ConfirmModal, Modal, Progress, humanizeError } from "../../components/ui";
+import { UploadProgress } from "../upload/UploadProgress";
 import { ExamIcon, ScanIcon, SpreadsheetIcon, UploadIcon, WarningIcon } from "../../components/ui/icons";
 import { EXAM_FIELDS, FIELD_LABEL, type ColumnMapping, type ExamField, type MappingConflict } from "@shared/exam/columns";
 import {
@@ -87,6 +88,8 @@ function ImportFlow({ onClose, job, stage, apps, existing, imports = [] }: ExamI
   const [file, setFile] = useState<File | null>(null);
   const [fileKey, setFileKey] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [uploadPhase, setUploadPhase] = useState<"uploading" | "checking" | null>(null);
+  const [uploadPercent, setUploadPercent] = useState(0);
 
   const [step, setStep] = useState<Step>("choose");
   const [fileError, setFileError] = useState<string | null>(null);
@@ -175,9 +178,16 @@ function ImportFlow({ onClose, job, stage, apps, existing, imports = [] }: ExamI
   const onConfirm = async () => {
     if (!preview || !extracted || !file) return;
     setSaving(true);
+    setUploadPhase(fileKey ? null : "uploading");
+    setUploadPercent(0);
     try {
       // A spreadsheet was read here in the browser: the file goes up now, to be kept with the import.
-      const key = fileKey ?? (await uploadExamFile(file, () => {}));
+      const key =
+        fileKey ??
+        (await uploadExamFile(file, (p) => {
+          setUploadPercent(p);
+          if (p >= 99) setUploadPhase("checking");
+        }));
       setFileKey(key);
       await commit.mutateAsync({
         jobId: job.id,
@@ -202,6 +212,7 @@ function ImportFlow({ onClose, job, stage, apps, existing, imports = [] }: ExamI
       toast.error(message, action);
     } finally {
       setSaving(false);
+      setUploadPhase(null);
     }
   };
 
@@ -350,6 +361,7 @@ function ImportFlow({ onClose, job, stage, apps, existing, imports = [] }: ExamI
                   eligible={eligible}
                   onDecide={decide}
                 />
+                {uploadPhase && <UploadProgress phase={uploadPhase} percent={uploadPercent} fileName={fileName} />}
               </>
             )}
           </>

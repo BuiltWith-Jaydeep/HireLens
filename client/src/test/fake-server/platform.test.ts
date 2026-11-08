@@ -104,7 +104,8 @@ describe("company signup → email code → HireLens super-admin", () => {
     expect((await getCompanyRequests(SUPER)).some((r) => r.applicant.email === "kiran@loomcraft.in")).toBe(false);
 
     const outcome = await verifyEmail("kiran@loomcraft.in", await latestCode("kiran@loomcraft.in"), "Loom#2026");
-    expect(outcome).toEqual({ outcome: "awaiting-approval", reviewer: "hirelens", companyName: "Loomcraft Textiles" });
+    // BUG-007: a one-time ticket for POST /auth/request-status (only its hash is stored on the real server).
+    expect(outcome).toEqual({ outcome: "awaiting-approval", reviewer: "hirelens", companyName: "Loomcraft Textiles", ticket: expect.any(String) });
     expect((await notificationsOf(SUPER))[0]).toMatchObject({ kind: "access-requested" });
     expect((outbox()).some((m) => m.to === "rhea@hirelens.app" && /New company to review/.test(m.subject))).toBe(true);
     expect((await refusal(signInWithPassword("kiran@loomcraft.in", "Loom#2026"))).code).toBe("pending-approval");

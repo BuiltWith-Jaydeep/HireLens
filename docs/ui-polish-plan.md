@@ -1,0 +1,345 @@
+# HireLens — App-wide UI Polish Plan
+
+> **For a Claude Code session.** Open this file and start at **§0 How to start**.
+> Everything you need is here or linked. The owner's answers are in **§3 Decision log**.
+> If something isn't covered: **stop and ask the owner (AskUserQuestion, options, recommended first)**,
+> then write the answer into §3 before continuing.
+> Written 2026-11-08. Companion docs: [rules.md](rules.md), [design.md](design.md),
+> [architecture.md](architecture.md), [pages-and-dataflow.md](pages-and-dataflow.md).
+
+---
+
+## Quick start for a new chat
+
+The owner starts a session with one line, for example:
+> "Read `docs/ui-polish-plan.md` and start Phase 2." (or "continue Phase 0", or "resume where you stopped")
+
+Then, with no other instructions: read §0, §GR (ground rules), §3 (decision log), the phase in §6, and the phase notes in §9, and begin. If the owner names no phase, take the first one in §9 that isn't `done`.
+
+## GR. Ground rules (apply in every session, every phase, no exceptions)
+
+1. **Never assume. Stop and ask.** If anything is unclear, not in §3, or you're torn between two ways, stop and ask the owner with the **AskUserQuestion tool** (2–4 options, recommended first, each option's trade-off in one line; batch up to 4 questions per call; one question per decision). Do not guess and do not "pick the obvious one" for product, wording, data or flow decisions. Write each answer into §3 (dated) before building on it.
+2. **Never break what works.** A polish change must keep every function, route, API call, validation, permission, email, keyboard behaviour and test the same. If a change could alter behaviour, stop and ask first. After each component change, check every place that uses it.
+3. **Read before you change.** Read the file and its tests before editing. Don't delete or rewrite working code to "tidy up" without asking.
+4. **Test per phase, one thing at a time** (§7). Never run suites in parallel. Fix the product, not the check script, and don't re-run a browser script to make it pass.
+5. **Browser checks:** plan the checklist first (write it in §9), then run it once with Chrome DevTools MCP (visible window, never headless, `--isolated`). Keep MCP use short and targeted; no wandering.
+6. **Git:** work only on the phase's branch; never commit to `main`; never force-push; never skip hooks. Commit and open the PR when the phase's test gate is green (the owner approved one PR per phase). The owner merges.
+7. **Keep it lean:** short updates, report only at milestones or when a question is needed. No running commentary.
+8. **Use bun only.** Never npm.
+9. **Database:** server tests run on the Neon **test** branch only. Never reset or write to dev or production. A migration on dev runs only when the owner says so (see §3). Never run destructive database tools (delete, reset, restore) without asking.
+10. **Secrets:** never print, log or commit keys, passphrases or passwords. The super-admin gate is unlocked by the owner by hand.
+11. **Write progress as you go.** At every milestone (and before stopping for any reason) update §9 (status, what's done, what's left, exact next step) so a new chat can resume without asking what happened.
+12. **Say what you did not do.** Report skipped steps, failing tests and warnings plainly with the output. Don't claim "verified" for anything you didn't run.
+13. **If the owner asks for something not in this plan,** add it to §1 with a phase, then ask where it belongs.
+
+---
+
+## 0. How to start (read in this order)
+
+1. Read this file fully. Then [rules.md](rules.md) (Part A + Part B rules 1–21) and [design.md](design.md).
+2. Check `git status` and `git log -5`. Phase 0 (the bug batch) must be merged to `main` before Phase 1 starts. If it isn't, stop and tell the owner.
+3. Find the first phase in §6 whose status in §9 isn't `done`. Work on **that phase only**.
+4. For that phase: **audit → ask → write the phase notes into §9 → build → test gate (§7) → PR**.
+5. Use **bun** only (`bun install`, `bun run …`, `bunx …`). Never npm.
+6. Keep updates short. Report to the owner only when a phase is done or a question comes up.
+
+### Golden rules (never break these)
+- **Behaviour stays the same.** Every change is visual, motion, copy (approved) or an added feature listed here. No route, API, permission, validation rule, email trigger, or data flow changes unless this plan says so. If a polish change *would* change behaviour, stop and ask.
+- **One change, same function.** After each component change, every place that uses it must work exactly as before (same props, same callbacks, same keyboard behaviour, same test IDs/labels the tests use).
+- **Don't assume.** Anything not decided in §3 → ask the owner. Write the answer in §3.
+- **Don't delete working code to "simplify"** without asking.
+- **No commits to `main`.** One branch per phase (`polish/<n>-<slug>`), one PR per phase, and the owner merges.
+- **Server rules from rules.md Part A still apply** (guards, tenancy, one-event-one-transaction, email rules, AI rules). The polish work is almost all client-side; any server touch must follow them.
+- **Tests run one at a time** (the machine overloads with parallel suites). One session works sequentially, with no parallel worktrees.
+
+---
+
+## 1. The owner's original list (every item, mapped to a phase)
+
+Nothing here may be skipped. Tick each one in §9 when its phase is done.
+
+| # | Item (owner's words, cleaned) | Phase |
+|---|---|---|
+| 1 | Delete filler badges | 5 (copy audit, approval) |
+| 2 | Drop redundant labels | 5 |
+| 3 | Un-italicise random words | 5 |
+| 4 | Use a proper design system | 1 |
+| 5 | Group with spacing | 1 (spacing tokens) + 5 (per-screen pass) |
+| 6 | Keep all icons consistent | 1 |
+| 7 | Inner radius = outer radius − padding | 1 |
+| 8 | Improve headlines properly | 5 (approval) |
+| 9 | Align by eye, not pixels (optical alignment) | 1 (rules) + 5 (per-screen pass) |
+| 10 | Add loading states | 3 |
+| 11 | Animate useful feedback and icons | 2 |
+| 12 | Ease-out for entrances | 2 |
+| 13 | Dropdowns at 150–250 ms | 2 |
+| 14 | Stagger list rows by 30 ms | 2 |
+| 15 | Scale to 0.97 on press | 2 |
+| 16 | Stretch moving knobs 12% | 2 |
+| 17 | Arcs for object movement | 2 |
+| 18 | Pulse to confirm success | 2 |
+| 19 | Popovers start at scale 0.95 | 2 |
+| 20 | Popovers open from and close back to the trigger, never the centre | 2 |
+| 21 | Exits 20% shorter than entrances | 2 |
+| 22 | Overlap old and new states | 2 |
+| 23 | Crossfade icons + blur | 2 |
+| 24 | Smart form validation | 4 |
+| 25 | Keyboard shortcuts (+ shortcut hints) | 6 |
+| 26 | Tier-based UI indication | **Skipped** (owner decision, §3) |
+| 27 | Advanced data filtering | 6 |
+| 28 | Custom 404 page | 8 |
+| 29 | Mobile-optimised SaaS layout | 7 |
+| 30 | Graceful error recovery | 3 |
+| 31 | OTP: auto-submit | 4 |
+| 32 | OTP: better contrast | 4 |
+| 33 | OTP: animate typing | 4 |
+| 34 | OTP: visual feedback for each state | 4 |
+| 35 | OTP: autofill option (Paste button) | 4 |
+| 36 | Link previews (image + title + description) | 10 |
+| 37 | Dynamic skeleton loaders: map every screen, then design skeletons per rules.md | 3 |
+| 38 | Optimistic updates | 6 |
+| 39 | Undo toasts | 6 |
+| 40 | Pre-rendering (= prefetch on hover + keep data warm) | 6 |
+| 41 | Each part owns its loading / empty / error state; one break never breaks the rest | 3 |
+| 42 | App-wide check that nothing broke | 11 |
+| 43 | Landing: the opening statement section ("HireLens replaces the spreadsheet...") looks too simple next to the rest of the landing; improve it, keep its great text animation | 9 |
+| 44 | Landing: role-stories section compared with the satori-studio testimonial cards; many things missing, fix | 9 |
+| 45 | Landing: rework the "Pick your side" (Join as candidate / recruiter / company) cards | 9 |
+| 46 | New public "User stories" page (inspiration: details.so eladiodieste) with expanded role stories + example testimonials, clearly labelled | 9 |
+| 47 | Contact page redesign (inspiration: details.so realevate) | 9 |
+| 48 | New 404 page, inspired by osmo.supply/no-access (HireLens-native) | 8 |
+| 49 | Welcoming-words loader when the signup page opens, inspired by osmo.supply/resource/welcoming-words-loader (HireLens-native) | 4 |
+
+---
+
+## 2. What exists today (verified 2026-11-08; re-check before relying on it)
+
+- **Client:** React 19 + Vite 8 + Tailwind 4 + TanStack Query 5 + react-hook-form + Zod 4 + framer-motion 12 + Lucide + cmdk + zustand + recharts + dnd-kit. `BrowserRouter`, routes in `client/src/App.tsx` (catch-all `*` → `NotFoundPage`).
+- **Design:** light glassmorphism, one theme ([design.md](design.md)), tokens in `client/src/index.css` + `client/src/styles/glass.css`. Role accents: candidate coral, recruiter purple, admin teal, super-admin amber.
+- **UI kit** (`client/src/components/ui/`): Avatar, Badge, Banner, Button, CapacityMeter, Card, DataTable, EmptyState, ErrorBoundary, ErrorState, Field, Modal, NumberInput, Pagination, Progress, Select, Skeleton, StateWrapper, Switch, TitleTooltips, Toaster, icons.tsx, humanizeError, chunkError.
+- **Shared components:** AccountMenu, CommandPalette (Ctrl+K), NotificationBell, JobCard, navConfig, EmailUpdatesSwitch.
+- **Shell:** `layouts/AppShell.tsx` already has a desktop sidebar (72 px at md, 260 px at lg), a phone drawer and a bottom nav.
+- **OTP:** `features/auth/OtpInput.tsx`: 6 boxes, paste fills all of them, `autoComplete="one-time-code"` on box 1, dark styling (`bg-slate-950/50`). Used by VerifyEmailPage, SetupAccountPage, ForgotPasswordPage and the Account page email change.
+- **404:** `pages/NotFoundPage.tsx` + `.css`, a 568-line animated owl sequence (card appears after 6.5 s). To be **fully redesigned** (Phase 8).
+- **Link previews:** `client/index.html` has static OG/Twitter tags and `public/og-image.png` (1200×630). The live site sends **the same card for every URL** because the SPA serves one `index.html`. Build output is by hand: `scripts/vercel-build.mjs` (Build Output API, `.vercel/output`).
+- **Existing behaviour to keep:** Kanban drag is optimistic; there's a 5 s Undo (`hooks/useUndoable.ts`, saved after the window); `usePageActions` runs page actions from the palette; Turnstile on login after 3 fails; strict CSP (Report-Only in `vercel-build.mjs`).
+- **New auth design (to port):** HTML files in `D:\PROJECTS\1_HireLens\final\hire\bug\New Design\` (login, signup, signup-candidate/-recruiter/-company, verify-email, setup-account, forgot-password, dashboard hand-off, `design-spec.md`, `assets/`). This is outside the repo; read `design-spec.md` first.
+
+---
+
+## 3. Decision log (owner answers; append new ones with a date)
+
+### 2026-11-08 (inspiration requests, owner's words and answers)
+References the owner gave (the future session must open each with the MCP browser **before designing**, see Phase 9 step 1):
+- Contact page: https://www.details.so/inspo/realevate-01a048
+- User stories (landing section + new page): https://www.details.so/inspo/eladiodieste-09b85c
+- Testimonial cards to compare against: https://satori-studio.webflow.io (the testimonials section; the owner's screenshot shows dim photo cards with a name, a long quote, a "Made in Webflow" badge and horizontal scroll)
+- 404: https://www.osmo.supply/no-access
+- Signup loader: https://www.osmo.supply/resource/welcoming-words-loader
+
+Answers:
+- **Inspired by, HireLens-native** for the 404 and the loader: study how they work, then build the same *kind of idea* in HireLens's own brand (logo gradient, our words, our motion presets). Never copy another site's exact look, text, code or assets.
+- **"Too simple" section** = the opening statement "HireLens replaces the spreadsheet, the email thread and the group chat with one pipeline that everyone in the hire can see." The word-by-word fade animation is loved and **must stay**; the section needs more richness to match the rest of the landing. This overrides the earlier "landing: rules pass only" for this section.
+- **Role stories + "Pick your side" cards:** rework allowed (overrides "rules pass only" for these two). Compare with the satori-studio testimonials; the owner says many things are missing or not implemented properly. The session lists the differences after looking with the MCP, then asks.
+- **New public User stories page:** content = the role stories expanded (candidate, recruiter, company admin, super-admin) **plus made-up testimonials**, as the owner asked ("properly"). **Ground rule for these:** they must be **clearly labelled as examples** (an "Example story" tag and a line such as "Illustrative. Not real customers"), with invented first names only, no real people, no real company names or logos, no star ratings or metrics presented as measured. Showing invented testimonials as if real customers said them is **not** allowed (it would mislead visitors); if the owner asks for that, say so and offer the labelled version. The page's route, layout and number of stories: ask after mapping.
+- The owner asked the session to **use the MCP browser to visit each site and check how everything works**, then develop its own approach, **then ask the owner everything after mapping** (Phase 9 steps 1 and 7).
+
+### 2026-11-08 (Phase 0 session)
+- **Dev migrations:** the owner granted Claude permission to run migrations. The two batch migrations (`20261018120000_user_name_parts`, `20261018130000_b7_request_status_ticket`) go to the **dev** Neon branch **after the browser pass**, with `prisma migrate deploy` (not `migrate dev`). Before running it: show the pending list and check dev's migration table. Production migrates on deploy.
+- **Running the app for the browser pass:** OK to start the local server + client and a visible isolated Chrome Beta (DevTools MCP) against the Neon **test** branch from the integration worktree. Do not start it while the server test suite is running (the suite wipes the test branch). Stop the servers when done.
+- **Bug batch PR:** includes this plan file and the batch docs (only sections the batch touches, facts checked against code).
+- **Owner steps are announced one at a time.** When Claude needs the owner to do something (unlock the gate, confirm a visual, run a command), it says exactly what, step by step, and waits for "done".
+
+### 2026-11-08 (initial)
+- **Order:** finish the paused bug batch first (Phase 0), then the polish phases in order 1→10.
+- **Scope:** all 4 role dashboards + public pages + landing + emails + system screens.
+  - **Landing:** rules pass only (motion values, icons, spacing, filler, approved headlines). No layout or story change.
+  - **Emails (21):** consistency only (tokens, wording, filler, icons, spacing). No motion, no layout redesign.
+- **Auth:** port the new HTML design into React (Phase 4), with the OTP upgrades built in. Follow `design-spec.md` and the auth-redesign decisions (dark milky glass, dawn hand-off to the light dashboard, live card + lens focus signups, all states).
+- **Design system: HYBRID.** Tighten tokens everywhere (colour, radius, spacing, shadow, type, z-index, duration, easing). Use Radix primitives **only** inside `Modal` (Dialog), popovers/menus (`Popover`, `DropdownMenu`: Select, AccountMenu, NotificationBell, row menus) and `TitleTooltips` (Tooltip), **behind the existing component names and props**, so pages don't change. No full shadcn rebuild.
+- **Icons:** Lucide only, stroke width **1.75**, sizes **16 / 20 / 24** only, all imported through `components/ui/icons.tsx`. Replace emoji or other SVG icons (the logo is the exception).
+- **Copy changes** (filler badges, redundant labels, italics, headlines): the session writes a **before → after table** per screen for owner approval first, then applies it. Headline tone: **plain, task-first** (e.g. "Applicants for Frontend Developer", "Your applications"); no slogans.
+- **Motion:** one presets file + CSS variables; every component uses only presets. **Respect `prefers-reduced-motion`** (fades and colour only; no movement, scale, stagger or shimmer).
+  - Confirmed readings: **knob stretch 12%** = a Switch knob (and slider thumbs) gets 12% wider while pressed or moving, then settles. **Arcs** = travelling objects (a Kanban card dropped in another column, an item flying to the bell) follow a curved path. **Success pulse** = a short ring/pulse on the thing that just succeeded (button, moved card, approved row), plus the toast. **Icon crossfade + blur** = the old icon fades and blurs out while the new one fades and sharpens in, overlapping.
+- **Pre-rendering** = **prefetch on hover/focus** (route code + query data) + **keep data warm** (show cached data at once, refresh in the background). NOT static pre-rendering of app pages.
+- **Link previews:** each of the **7 public pages** (home, jobs, about, help, contact, privacy, terms) gets its own title, description and URL in its preview, built at deploy time. Not per-job, no generated image per job, shared `og-image.png` kept. Jobs stay out of search indexing (B19 decision).
+- **Tier-based UI: SKIPPED.**
+- **Keyboard shortcuts:** global navigation (`G` then a letter, per role) + a `?` shortcuts sheet; forms and dialogs (`Ctrl/⌘+Enter` submit, `Esc` close, `/` focuses the page's search); shortcut **hints in tooltips** (e.g. "New job · N"). Not J/K list navigation, not Kanban keyboard moves.
+- **Advanced filtering:** **applicants / Kanban only** (stage, AI score range, exam result, applied date, skills). Filters **kept in the URL** + **live result count** ("Showing 12 of 48"). No saved views, no chips requirement.
+- **404:** **fully redesign** as a HireLens-native page (no reuse of the owl sequence). Fast: the actions are visible immediately.
+- **Mobile:** every screen at **375 and 768**; **tables → cards** below 640 px; **Kanban on phone** = one column at a time with tabs/swipe + a "Move to…" sheet (same rules as drag); **bottom sheets** for modals and menus on phones.
+- **Error recovery:** per-section error boundaries with Retry; offline banner + refetch/retry on reconnect; **form drafts** kept locally on failed submit or tab close (never passwords, codes or tokens); reads retry 2–3 times with backoff; **writes never auto-retry**.
+- **Forms:** BUG-001 rules on **every** form (errors on blur + submit, fixed fields turn green live); **live server checks** on blur where an endpoint exists or is added safely (e.g. email already used); **jump to the first error** + error count on submit. Submit buttons are never disabled (Rule 7.1, F8).
+- **Optimistic updates:** **safe actions only** (mark read, move stage, inline field edits and similar), with roll-back on failure. **Undo toasts** for removals/archives. Approvals, rejections, anything that sends email and deletes stay **confirm → wait for the server**.
+- **Skeletons:** first a **screen-by-screen skeleton map** (§6 Phase 3), then build. **Smart timing:** no skeleton for loads under ~200 ms; once shown, keep it at least ~400 ms (no flash).
+- **OTP:** auto-submit on the 6th digit; wrong code → red + gentle shake, show tries left, clear, refocus box 1; **Paste button** (reads the clipboard when it holds 6 digits); keep the existing `one-time-code` autocomplete; states: typing/filled (digit pops in, box border lights), checking (boxes lock, soft wave), success (green pulse + check) / error, expired/locked (clear message + resend).
+- **Shipping:** one branch + PR per phase. **One session, sequential.** The owner merges.
+- **Test bar per phase:** full green bar + Lighthouse (a11y/perf must not drop) + **one** browser pass. **Plan the browser pass first** (written checklist in §9) and keep MCP use short and targeted, without re-running to "make it pass".
+
+---
+
+## 4. Design-system rules to add (Phase 1 writes these into design.md + rules.md)
+
+- **Tokens only.** No raw hex, px radius, shadow, z-index or duration in components. A grep check (`client/scripts/checkTokens.mjs`, run in `bun run lint` or CI) lists offenders; existing offenders are fixed, not allow-listed (ask if one can't be).
+- **Spacing scale:** 4-pt (4, 8, 12, 16, 20, 24, 32, 40, 48, 64). Group related items closer than unrelated ones (the gap inside a group is smaller than between groups).
+- **Radius:** tokens `--radius-sm/md/lg/xl`. **Nested radius = outer − padding** (helper class or CSS `calc(var(--r-outer) - var(--pad))`); never a bigger inner radius than outer.
+- **Type scale:** tokens for display / h1 / h2 / h3 / body / small / micro. Italics only for real emphasis or quotes (Phase 5 removes the rest).
+- **Optical alignment:** icons in buttons nudged to look centred (play/arrow icons), text baselines aligned, icon + label spacing via tokens. Judge by eye in the browser pass; note fixes per component.
+- **Icons:** see §3. The `Icon` wrapper sets stroke and size; no direct `lucide-react` imports outside `icons.tsx` (lint rule `no-restricted-imports`).
+- **Radix hybrid:** keep component names, props, `aria-*` and text the tests query. Check the strict CSP (inline styles from Radix are allowed by `style-src 'unsafe-inline'`; confirm no new console reports). Check the bundle budget (`client/scripts/checkBundle.mjs`).
+
+## 5. Motion presets (Phase 2 builds `client/src/lib/motion.ts` + CSS vars in index.css)
+
+| Token | Value | Use |
+|---|---|---|
+| `ease.out` | `cubic-bezier(0.22, 1, 0.36, 1)` | all entrances |
+| `ease.in` | `cubic-bezier(0.55, 0, 1, 0.45)` | exits |
+| `ease.inOut` | `cubic-bezier(0.65, 0, 0.35, 1)` | on-screen movement |
+| `dur.fast` | 150 ms | press, hover, small icon swaps |
+| `dur.base` | 200 ms | dropdowns/popovers/tooltips (allowed band 150–250 ms) |
+| `dur.slow` | 300 ms | modals, sheets, page sections |
+| exit rule | entrance × 0.8 | every exit is 20% shorter |
+| `stagger.row` | 30 ms | list/table rows, cards (cap ~10 items, then no extra delay) |
+| `press.scale` | 0.97 | buttons, cards, chips on press |
+| `popover.from` | scale 0.95 + opacity 0, `transform-origin` = trigger side (Radix `--radix-*-content-transform-origin`) | open and close back to the trigger |
+| `knob.stretch` | 1.12 width while pressed/moving | Switch, slider |
+| `pulse.success` | 1 ring, ~450 ms, ease.out | after a successful action |
+| `icon.swap` | crossfade + `blur(4px)` + scale 0.8↔1, overlapping (AnimatePresence `popLayout`) | copy→check, eye↔eye-off and similar |
+| `state.overlap` | old and new content overlap during a swap (no blank gap) | tabs, loading→content, step changes |
+| `arc` | curved path (keyframes on x/y with an offset midpoint, or motion path) | Kanban drop, fly-to-bell |
+| reduced motion | durations → fades only, no transform, no stagger, no shimmer | `useReducedMotion` + `@media (prefers-reduced-motion: reduce)` |
+
+---
+
+## 6. Phases
+
+Each phase: **audit → ask (if anything is open) → write phase notes in §9 → build → §7 gate → PR**. Keep diffs focused on the phase.
+
+### Phase 0: Finish the paused bug batch (BUG-001..017) — done in the session that wrote this plan
+Integration branch `fix/bug-batch-2026-10-18`. Merge slices A–E fixes, run suites one at a time, browser pass on the Neon TEST branch, docs for the batch, PR → main. The owner runs `db:migrate` on dev and unlocks the super-admin gate when asked. Status in §9.
+
+### Phase 1: Design system foundations (`polish/1-design-system`)
+1. Audit: list every hard-coded colour/radius/spacing/shadow/z-index/duration/font size in `client/src` (grep), every icon import, every non-Lucide icon or emoji.
+2. Add the missing tokens (§4) to `index.css`; map Tailwind theme to them.
+3. Icon wrapper + lint rule; replace offenders.
+4. Radius-nesting helper; apply to Card/Modal/inputs-in-cards.
+5. Radix hybrid: install `@radix-ui/react-dialog`, `-popover`, `-dropdown-menu`, `-tooltip` (exact versions, bun). Swap the internals of `Modal`, `Select`, `AccountMenu`, `NotificationBell` panel, row menus, `TitleTooltips`. Same names, props, labels and keyboard behaviour. Run their existing tests unchanged; a test that must change → ask.
+6. Token check script + docs (design.md §2/§6, rules.md new rule "22 — Tokens only").
+
+### Phase 2: Motion system (`polish/2-motion`)
+1. Build `lib/motion.ts` presets + CSS vars (§5) + a `useReducedMotion` wrapper.
+2. Apply: Button press scale + success pulse; Switch knob stretch; popovers/menus/tooltips from the trigger at 0.95, 200 ms in / 160 ms out; Modal/sheet entrance and shorter exit; list/table row stagger 30 ms; icon crossfade + blur (copy buttons, show-password, bell, theme of state icons); overlapping state swaps; arc on the Kanban drop (keep dnd-kit behaviour and the optimistic update exactly as is).
+3. Replace scattered `duration:` values (grep) with presets.
+4. Docs: design.md motion section + rules.md rule "23 — Motion presets only".
+
+### Phase 3: States, skeleton map, error isolation (`polish/3-states`)
+1. **Skeleton map first:** add §8 table rows for every route in `App.tsx` (all roles + public + system): screen → sections → data hook → skeleton shape (rows/cards/KPI/chart/kanban columns/form) → empty state → error state. Owner doesn't need to approve the map unless a choice is unclear.
+2. Skeleton kit from tokens: `SkeletonRow`, `SkeletonCard`, `SkeletonTable`, `SkeletonKpi`, `SkeletonChart`, `SkeletonKanban`, `SkeletonForm`; shimmer off under reduced motion; **smart timing** hook (`useDelayedLoading`: show after 200 ms, keep at least 400 ms).
+3. Each section gets its own query + `StateWrapper` + `ErrorBoundary` (Rule 1/2/13); one failing call never blanks the page. Retry = `refetch`.
+4. Offline banner (`navigator.onLine` + events), refetch on reconnect (React Query `onlineManager`), read retry with backoff (QueryClient default `retry: 2`, exponential), `mutations: { retry: 0 }`.
+5. Form drafts: `useFormDraft(key)` in `sessionStorage`/`localStorage` with try/catch; restore banner "Restored your unsaved changes · Discard"; exclude password/code/token fields; clear on success.
+6. Button loading state inside the button everywhere (Rule 16).
+7. Test with the MSW/fake-server latency + failure switches (Rule 13).
+
+### Phase 4: Forms, OTP and auth port (`polish/4-forms-auth`)
+1. Port the 8 auth screens from `bug/New Design/*.html` per `design-spec.md` (and fold in BUG-001/004/006/014/015/016/017 fixes already merged in Phase 0; don't regress them). **Same routes, same API calls, same validation, same Turnstile, same lens gate secrecy.** Any wording change in `design-spec.md` needs owner approval (it lists them).
+2. New `OtpInput`: auto-submit on the 6th digit (no double submit), high-contrast boxes (meets WCAG AA on the dark milky glass), digit pop-in, active box glow, checking wave, success pulse + check, error shake + clear + refocus + tries left, expired/locked state with resend + countdown, **Paste button** (Clipboard API, only fills on 6 digits, hidden when the API is missing), keep `one-time-code`. Same props contract so all 4 callers still work.
+3. App-wide form pass: BUG-001 rules on every form (list them in §9 first); jump to the first error + count; live server checks on blur only where an existing endpoint answers safely (e.g. signup email check must not leak whether an account exists, rules.md B7/B17). If one needs a new endpoint, ask first.
+4. Character counters only where a real limit exists (Rule 7.3).
+5. **Signup welcoming-words loader** (inspired by osmo.supply/resource/welcoming-words-loader; HireLens-native): when the signup page opens, a short loader cycles welcome words, then reveals the page. Before building, open the reference with the MCP browser and note how it works (timing, easing, what reveals what), then ask the owner: which pages (`/signup` only, or the three wizards too), every visit or first visit per session, which words (languages? HireLens voice), length (aim at 1.5 s total or less so it never feels slow, Rule 10), skip on click/Esc, and **no loader at all under reduced motion** (instant page). It must never block the form, delay Turnstile or hide an error; the focus order starts after it ends.
+
+### Phase 5: Copy and visual clean-up audit (`polish/5-copy`), APPROVAL REQUIRED
+1. For every screen in scope (including landing and the 21 emails), write the before → after table in §9: filler badges to delete, redundant labels to drop, italics to remove, headline rewrites (plain, task-first), spacing/grouping fixes, optical-alignment fixes.
+2. **Stop. Send the table to the owner** (AskUserQuestion per group, or ask them to review the section). Apply only approved rows.
+3. Emails: tokens, wording, icon and spacing consistency only; re-run the email preview (`server/email-preview`) and the email link test.
+
+### Phase 6: Power features (`polish/6-power`)
+1. **Shortcuts:** one registry (`lib/shortcuts.ts`) that never fires while typing in inputs (except `Esc` and `Ctrl+Enter`), skips when a modal owns focus, and doesn't clash with Ctrl+K or browser keys. `G`+letter per role from `navConfig`; `?` sheet (Modal) listing all; `Ctrl/⌘+Enter` submits the open form; `Esc` closes; `/` focuses page search. Hints shown in tooltips and in the palette.
+2. **Applicants / Kanban filtering:** stage, AI score range, exam result, applied date, skills; state in the URL (`useSearchParams`); live "Showing X of Y"; empty-results state with "Clear filters" (Rule 4). Filtering is client-side unless data is paged; if server-side filtering is needed, ask first. Filtering never changes the pipeline rules or card moves.
+3. **Optimistic updates (safe actions only)** with roll-back + error toast; list each converted action in §9 before building.
+4. **Undo toasts** for removals/archives using the existing `useUndoable` (5 s, saved after the window). Don't change its timing.
+5. **Prefetch + warm data:** prefetch lazy route chunks and the main query on link hover/focus (debounced ~100 ms; skip on touch/slow network via `navigator.connection.saveData`); sensible `staleTime` + `placeholderData: keepPreviousData` so revisits show data at once.
+
+### Phase 7: Mobile (`polish/7-mobile`)
+1. Plan the device pass: list every route × (375, 768).
+2. Fix overflow, tap targets ≥ 44 px, type sizes, sticky headers.
+3. `DataTable` → stacked cards below 640 px (same data, same actions).
+4. Kanban on phone: stage tabs/swipe, one column visible, "Move to…" bottom sheet using the same `shared/pipeline.ts` checks as drag.
+5. Bottom sheets for Modal/menus below 640 px (the same Radix components, a different layout).
+
+### Phase 8: 404 + system screens + emails consistency (`polish/8-system`)
+1. **New 404:** HireLens-native design **inspired by osmo.supply/no-access** (open it with the MCP browser first and note what makes it work: layout, type, motion, tone; build our own, never copy). Glass, logo gradient, lens motif, headline + one line + actions visible at once: "Go to your dashboard" (role-aware; "Home" for guests), "Browse jobs", search (palette for signed-in users). Light motion via presets; reduced-motion safe. Delete the old owl files after the new page works (ask before deleting assets in `public/`).
+2. System screens: crash (ErrorBoundary), chunk-load error, offline, loading gate, email web view: tokens, motion, copy (approved in Phase 5).
+
+### Phase 9: Landing + public pages from the references (`polish/9-landing-public`), MAP FIRST, THEN ASK
+Runs after Phase 8, before link previews. Covers items 43-47 of section 1. **Landing layout work here overrides the earlier "rules pass only" for exactly these sections.**
+1. **Map with the MCP browser first (short, planned):** write the visit checklist in section 9 (one line per page: what to look at), then open each reference from section 3 in the visible isolated Chrome (never headless) and note, per page: structure, spacing and type scale, motion (what animates, duration, easing, trigger: scroll/hover/load), interactions, images/depth/layering, responsive behaviour at 375, and what makes it feel premium. Also open our own landing section and the satori-studio testimonials **side by side** and write a **gap list** (what ours lacks: e.g. depth, parallax, card stacking, drag/scroll behaviour, images, hover states, spacing). Write the findings into the section 9 phase notes. Don't copy their code, text or assets. Keep MCP use to this one planned pass.
+2. **Opening statement section ("HireLens replaces the spreadsheet..."):** keep the word-by-word fade exactly as is (same text, same scroll trigger, same timing; the owner loves it). Add richness around it so it matches the rest of the landing. Ideas to **propose** to the owner, not decide: a visual of the spreadsheet + email thread + group chat turning into one pipeline, layered depth, a subtle moving background, a scroll-linked illustration. Check performance (no jank) and reduced motion (static text, no movement).
+3. **Role-stories section:** apply the gap list vs the satori-studio testimonials (card depth, imagery, readable quote length, scroll/drag behaviour, hover, focus, keyboard access, snap points, mobile). Keep the existing role stories and product-screen images; same links.
+4. **"Pick your side" cards (Join as candidate / recruiter / company):** rework visually (hierarchy, role colours, one clear primary action each, a one-line "what happens next" such as the existing 6-digit code and the approval note). Same three destinations (`/signup/candidate` and the recruiter and company signup routes). Any wording change goes through the Phase 5 style approval (before -> after list).
+5. **New public User stories page** (route and name: ask the owner after mapping; propose `/stories`): inspired by details.so eladiodieste. Content: expanded role stories (candidate, recruiter, company admin, super-admin) with real product screens + **clearly labelled example testimonials** (rule in section 3). Add it to the public nav/footer links, `sitemap.xml`, `robots.txt` (indexable like the other 7), `usePageMeta` title/description, and Phase 10's link-preview list. Lazy-loaded like the other pages; passes Lighthouse a11y.
+6. **Contact page redesign** (inspired by details.so realevate): keep the **form's behaviour and fields exactly as today** (same validation, same endpoint, same Turnstile/limits if present; read `pages/public/ContactPage.tsx` and its server route first). Visual and layout upgrade only unless the owner approves a change. List what you would change and ask.
+7. **After the map, STOP and ask the owner everything still open** with AskUserQuestion (batches of up to 4, recommended first, previews where useful): which richness ideas for the opening section, how far the role-stories rework goes, stories-page route/length/number of examples, contact layout, anything unclear. Record the answers in section 3 before building.
+8. Build section by section; save before/after screenshots in the phase notes; run the test gate (section 7); each section must behave at 1440 / 768 / 375 and with reduced motion.
+
+### Phase 10: Link previews for the public pages (`polish/10-previews`)
+The list is the 7 pages decided earlier **plus the new User stories page from Phase 9** (8 pages). Phase 9 must be merged first.
+1. At build time (`scripts/vercel-build.mjs` or a client post-build script) write one HTML file per public route (`/`, `/jobs`, `/about`, `/help`, `/contact`, `/privacy`, `/terms` and the new stories page, using the real paths from `App.tsx`), each a copy of `dist/index.html` with its own `<title>`, `description`, `og:title`, `og:description`, `og:url`, `twitter:*`, and the canonical URL. Keep `og-image.png`.
+2. Make the Vercel routes serve those files for exact paths before the SPA fallback; all other paths unchanged. Keep `robots.txt`/`sitemap.xml` in step. The live origin is in `index.html`, `robots.txt` and `sitemap.xml`; change them together.
+3. Check with `curl -A "WhatsApp/2.23" <url>` for each page on the Preview deploy. Note: apps cache previews (WhatsApp/LinkedIn); test with a `?v=2` query or the LinkedIn Post Inspector.
+
+### Phase 11: App-wide final check (`polish/11-final`)
+1. Full green bar on `main` + all phases merged.
+2. One planned browser pass: every role, every route, at 1440/768/375, reduced motion on and off, keyboard-only run of the main flows (login, apply, move a card, approve).
+3. Lighthouse on landing, jobs, a dashboard, Kanban: a11y and perf not lower than the Phase 1 baseline (record the baseline in §9 at Phase 1 start; for the landing and public pages also compare with the Phase 9 numbers).
+4. Update docs (design.md, rules.md, pages-and-dataflow.md if anything visible changed) and close the §1 checklist.
+
+---
+
+## 7. Test gate (every phase, before its PR)
+
+Run **one at a time**:
+1. `cd client && bun run typecheck && bun run lint && bun run test && bun run build` (the build includes the bundle check).
+2. `cd server && bun test` (only if the server or `shared/` changed; Neon **test** branch only, never dev or prod).
+3. Lighthouse (Chrome DevTools MCP `lighthouse_audit`) on the pages the phase touched; compare with the baseline.
+4. **One browser pass** with the Chrome DevTools MCP (visible window, never headless, `--isolated`; bring the page to front or call `document.getAnimations().forEach(a=>a.finish())` before screenshots; use `emulate` for viewports, not `resize_page`). **Write the checklist first in §9**, then run it once. Fix the product, not the check. Don't re-run to "make it pass".
+5. A test changed? Say why in the PR. A test that checked behaviour must not be loosened; ask first.
+6. PR body: what changed, the screens touched, the §1 items closed, test results (pass counts), anything skipped and why.
+
+## 8. Skeleton map (filled in Phase 3)
+
+| Route | Role | Section | Data hook | Skeleton | Empty state | Error state |
+|---|---|---|---|---|---|---|
+| _to fill: one row per section of every route in App.tsx_ | | | | | | |
+
+## 9. Progress and phase notes
+
+| Phase | Branch | Status | PR | Notes |
+|---|---|---|---|---|
+| 0 Bug batch | fix/bug-batch-2026-10-18 | PR open, waiting for the owner to merge + run dev migrations | | see Phase 0 notes below; server suite done, see notes |
+| 1 Design system | polish/1-design-system | not started | | |
+| 2 Motion | polish/2-motion | not started | | |
+| 3 States | polish/3-states | not started | | |
+| 4 Forms + auth | polish/4-forms-auth | not started | | |
+| 5 Copy (approval) | polish/5-copy | not started | | |
+| 6 Power features | polish/6-power | not started | | |
+| 7 Mobile | polish/7-mobile | not started | | |
+| 8 System + 404 | polish/8-system | not started | | |
+| 9 Landing + public pages (map, ask, build) | polish/9-landing-public | not started | | |
+| 10 Link previews | polish/10-previews | not started | | |
+| 11 Final check | polish/11-final | not started | | |
+
+### Phase notes
+
+**Phase 0 (paused 2026-11-08):** worktree `..\wt-integrate`, branch `fix/bug-batch-2026-10-18`. Done: merged the 3 WIP fix commits (fix/auth-ui, fix/verify-approval, fix/uploads) with no conflicts; client typecheck clean; lint 0 errors, 7 warnings (RHF `watch()`, not yet confirmed older than the batch); client suite 504/506 before the fix, then fixed the 2 failures (tests only: `visibilitychange` must go on `window`; reload simulated without React cleanups) and `authFlows.test.tsx` passed 18/18 five times in a row. Test fix committed locally, not pushed. **UPDATE (same day):** full client suite 506/506, build + bundle check pass, server suite 853/854 then the 1 failure (a stale phone-message regex in server/test/uploads.test.ts after BUG-011) fixed and committed (e85b519); that file 32/32. Local commits on the integration branch: e5ffbf4, e85b519 (not pushed). **Browser pass done 2026-11-08 on the TEST branch** (BUG-001, 003 blur, 005, 010, 014, 015, 016 checked; BUG-008 Alt+click and BUG-009/012 candidate-side checks left to the owner). Batch docs written (architecture.md, signup-and-approval-flow.md). **Still left (older list):** browser pass on TEST (owner unlocks the super-admin gate), docs for the batch, dev migrations AFTER the pass (`migrate deploy`), push + PR, tell the owner Phase 0 is finished. Older list follows: re-run the full client suite once; `bun run build`; server suite on the Neon TEST branch (one at a time, never completed on this branch); browser pass on TEST per BROWSER-PASS.md in the old session scratchpad (owner unlocks the super-admin gate by hand for BUG-005/007; confirm BUG-008 Alt+click; BUG-015 label height at 375); docs for the batch on `fix/docs-batch` (wt-docs, not started); the flake patch for aiQualityUi (findByLabelText needs waitFor) was never sent; then push + PR `fix/bug-batch-2026-10-18` → main (include this plan file). Owner runs `db:migrate` on dev for 20261018120000_user_name_parts and 20261018130000_b7_request_status_ticket (applied to TEST only).
+_(Each phase writes here: audit findings, questions asked + answers, browser-pass checklist, Lighthouse numbers, what's left.)_
+
+---
+
+## 10. What the owner may be asked for (and how)
+
+- **Approvals:** copy before → after tables (Phase 5), any `design-spec.md` wording change (Phase 4), any test that must change, any new endpoint, deleting old assets.
+- **Database:** if a phase needs a migration (none planned), the owner runs `cd server && bun run db:migrate` on dev (it's interactive). Production migrates on deploy.
+- **Super-admin gate:** for browser checks of super-admin screens, the session asks; the owner unlocks the hidden gate by hand in the MCP browser window, then says "done".
+- **Merging:** the owner merges each phase PR on GitHub; the next phase starts from the updated `main`.
+- **Live checks:** link previews (Phase 10). After the Preview deploy, the owner pastes a page link into WhatsApp/LinkedIn and confirms the card.

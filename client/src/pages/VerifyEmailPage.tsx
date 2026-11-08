@@ -15,16 +15,32 @@
 // is still in this tab's memory and the field stays hidden; from the email link
 // or after a reload the field is shown.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { CheckCircle2, Hourglass, Lock, Mail } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { CheckCircle2, Hourglass, Lock, Mail, XCircle } from "lucide-react";
 import AuthLayout from "../features/auth/AuthLayout";
 import { OTP_LENGTH, OtpInput } from "../features/auth/OtpInput";
+import {
+  forgetApproval,
+  heldApprovalDecision,
+  heldApprovalTicket,
+  holdApprovalDecision,
+  holdApprovalTicket,
+  type ApprovalDecision,
+} from "../features/auth/approvalTicket";
 import { forgetSignupPassword, heldSignupPassword } from "../features/auth/signupPassword";
 import { humanCheckMessage, useTurnstile } from "../features/auth/Turnstile";
 import { humanizeError } from "../components/ui/humanizeError";
-import { sendVerificationCode, verifyEmail, type VerifyOutcome } from "../lib/api";
+import { qk } from "../hooks/queryKeys";
+import { getRequestStatus, sendVerificationCode, verifyEmail, type VerifyOutcome } from "../lib/api";
 import { HOME_FOR_ROLE, useSessionStore } from "../stores/sessionStore";
+
+/** Poll while the tab is visible (owner decision, BUG-007: shorter than the
+ *  60 s notification interval since the user is actively watching this screen). */
+const STATUS_POLL_MS = 20_000;
+/** Give up after this long so an abandoned tab doesn't poll forever. */
+const STATUS_POLL_LIMIT_MS = 60 * 60_000;
 
 interface VerifyState {
   email?: string;
@@ -51,10 +67,82 @@ export default function VerifyEmailPage() {
   const codeRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // BUG-017: the address "Wrong email?" just moved away from, shown as a hint.
+  const [wrongEmailHint, setWrongEmailHint] = useState<string | null>(null);
   const [wait, setWait] = useState(state.resendIn ?? (state.reason === "login" ? 60 : 0));
-  const [done, setDone] = useState<Extract<VerifyOutcome, { outcome: "awaiting-approval" }> | null>(null);
+  const [done, setDone] = useState<Extract<VerifyOutcome, { outcome: "awaiting-approval" }> | null>(() => {
+    // BUG-007: a reload lands here with no router state — sessionStorage is
+    // what lets the "awaiting approval" screen survive it.
+    const held = heldApprovalTicket();
+    return held
+      ? { outcome: "awaiting-approval", ticket: held.ticket, companyName: held.companyName, reviewer: held.reviewer }
+      : null;
+  });
+  // Captured once, the first time there's something to wait on (a fresh
+  // mount after a reload counts this as "now", not as whenever the request
+  // first became pending — that's fine, it only bounds an abandoned tab).
+  const [startedWaitingAt] = useState(() => Date.now());
+  // BUG-007 follow-up: the server's ticket only answers a decided request
+  // ONCE (its hash is cleared on that read), so the client keeps its own copy
+  // — otherwise a reload during the approved hand-off, or any reload after a
+  // rejected result nobody has acted on yet, would lose the decision for
+  // good and fall back to a blank "Check your email" screen.
+  const [storedDecision] = useState<ApprovalDecision | null>(() => heldApprovalDecision());
   // Asking for a code makes HireLens send an email, so it needs the check too.
   const human = useTurnstile();
+
+  const statusQuery = useQuery({
+    queryKey: qk.requestStatus(done?.ticket ?? ""),
+    queryFn: () => getRequestStatus(done!.ticket),
+    enabled: Boolean(done) && !storedDecision,
+    refetchInterval: (query) => {
+      if (query.state.data && query.state.data.status !== "pending") return false;
+      return Date.now() - startedWaitingAt < STATUS_POLL_LIMIT_MS ? STATUS_POLL_MS : false;
+    },
+    refetchOnWindowFocus: true,
+    refetchOnMount: "always",
+  });
+
+  // Derived, not copied into state during render: once the server has
+  // decided, the live query result and the stored copy agree, so either one
+  // read now is the same answer. `storedDecision` only exists so a reload
+  // can see it too — see the effect below, which just persists it.
+  const liveData = statusQuery.data;
+  const liveDecision = useMemo<ApprovalDecision | null>(
+    () => (liveData && liveData.status !== "pending" && done ? { status: liveData.status, companyName: liveData.companyName, email } : null),
+    [liveData, done, email]
+  );
+  const decided = storedDecision ?? liveDecision;
+  const decision = decided?.status ?? null;
+
+  // The query result only ever moves forward (pending → decided, never
+  // back), so the moment it decides, persist it — a reload a moment later
+  // must still find it, even if the browser closes before the next render.
+  // (Not driving `decision` from this: `decided` above already reads the
+  // live result directly, so the screen updates the instant the query
+  // resolves, not one render later once this effect has run.)
+  useEffect(() => {
+    if (liveDecision) holdApprovalDecision(liveDecision);
+  }, [liveDecision]);
+
+  // Approved: show the brief success state, then hand off to login. Only now
+  // has the person actually left this screen, so only now is it forgotten.
+  useEffect(() => {
+    if (decision !== "approved") return;
+    const t = window.setTimeout(() => {
+      forgetApproval();
+      navigate("/login", { state: { email, notice: "You're approved! Log in to continue." } });
+    }, 3000);
+    return () => window.clearTimeout(t);
+  }, [decision, navigate, email]);
+
+  // Rejected: forgotten once they click away from this screen, or if they
+  // close/navigate the tab some other way (unmount) — never while it's still
+  // the thing on screen, so a reload keeps showing the same outcome.
+  useEffect(() => {
+    if (decision !== "rejected") return;
+    return () => forgetApproval();
+  }, [decision]);
 
   useEffect(() => {
     if (wait <= 0) return;
@@ -85,6 +173,7 @@ export default function VerifyEmailPage() {
         signIn(result.user);
         navigate(state.from ?? HOME_FOR_ROLE[result.user.role], { replace: true });
       } else {
+        holdApprovalTicket({ ticket: result.ticket, email, companyName: result.companyName, reviewer: result.reviewer });
         setDone(result);
       }
     } catch (err) {
@@ -128,6 +217,40 @@ export default function VerifyEmailPage() {
   };
 
   if (done) {
+    // BUG-007: approved/rejected replace the "awaiting" copy once the poll (or
+    // a focus refetch, or the on-mount check) catches the decision.
+    if (decision === "approved") {
+      return (
+        <AuthLayout title="You're approved" description="Taking you to log in…" documentTitle="Approved — HireLens">
+          <div className="flex flex-col items-center gap-4 text-center">
+            <CheckCircle2 className="h-10 w-10 text-emerald-400" />
+            <p className="text-sm leading-relaxed text-neutral-300">
+              <strong className="text-white">{decided!.companyName}</strong> was approved. Taking you to log in…
+            </p>
+          </div>
+        </AuthLayout>
+      );
+    }
+    if (decision === "rejected") {
+      return (
+        <AuthLayout title="Not approved" description="Your request was not approved." documentTitle="Not approved — HireLens">
+          <div className="flex flex-col items-center gap-4 text-center">
+            <XCircle className="h-10 w-10 text-rose-400" />
+            <p className="text-sm leading-relaxed text-neutral-300">
+              <strong className="text-white">{decided!.companyName}</strong>'s request was not approved. You can sign up
+              again with corrected details, or contact support if you think this is a mistake.
+            </p>
+            <Link
+              to="/signup"
+              onClick={() => forgetApproval()}
+              className="mt-2 text-xs font-bold uppercase tracking-widest text-cyan-400 hover:underline"
+            >
+              Sign up again
+            </Link>
+          </div>
+        </AuthLayout>
+      );
+    }
     return (
       <AuthLayout
         title="Email verified"
@@ -150,8 +273,8 @@ export default function VerifyEmailPage() {
               </>
             )}
           </p>
-          <p className="flex items-center gap-1.5 text-xs text-neutral-400">
-            <Hourglass className="h-3.5 w-3.5" /> Unreviewed requests expire after a few days — you can sign up again after that.
+          <p className="flex items-start gap-1.5 text-xs text-neutral-400">
+            <Hourglass className="mt-0.5 h-3.5 w-3.5 shrink-0" /> Unreviewed requests expire after a few days — you can sign up again after that.
           </p>
           <Link to="/" className="mt-2 text-xs font-bold uppercase tracking-widest text-cyan-400 hover:underline">
             Back to home
@@ -192,6 +315,12 @@ export default function VerifyEmailPage() {
                   className="w-full rounded-xl border border-white/10 bg-slate-950/40 py-2.5 pl-11 pr-4 text-sm text-neutral-100 outline-none focus:border-blue-500"
                 />
               </span>
+              {wrongEmailHint && (
+                <span className="text-[11px] font-normal text-neutral-500">
+                  Moved away from <span className="text-neutral-400">{wrongEmailHint}</span>. There's no way to edit a signup's
+                  email — if that one had a typo, <Link to="/signup" className="text-cyan-400 hover:underline">sign up again</Link>.
+                </span>
+              )}
             </label>
             <button
               type="submit"
@@ -238,7 +367,18 @@ export default function VerifyEmailPage() {
               {busy ? "Checking…" : "Verify email"}
             </button>
             <div className="flex items-center justify-between text-xs text-neutral-400">
-              <button type="button" onClick={() => setEmailConfirmed(false)} className="hover:text-white">
+              <button
+                type="button"
+                onClick={() => {
+                  // BUG-017: the field starts blank, not re-filled with the
+                  // address they're trying to get away from; the old one is
+                  // shown as a hint instead so it isn't simply forgotten.
+                  setWrongEmailHint(email);
+                  setEmail("");
+                  setEmailConfirmed(false);
+                }}
+                className="hover:text-white"
+              >
                 Wrong email?
               </button>
               <button
@@ -255,7 +395,21 @@ export default function VerifyEmailPage() {
 
         {human.widget}
 
-        {notice && !error && <p className="text-left text-xs text-emerald-400">{notice}</p>}
+        {notice && !error && (
+          <div className="flex flex-col gap-1 text-left">
+            <p className="text-xs text-emerald-400">{notice}</p>
+            {/* BUG-017: a permanent next step, since the vague wording above
+               (deliberate, to avoid confirming an account exists) looks the
+               same whether or not anything was actually sent. */}
+            <p className="text-[11px] text-neutral-500">
+              Didn't get it? Check your spelling and spam folder, or{" "}
+              <Link to="/signup" className="text-cyan-400 hover:underline">
+                sign up again
+              </Link>{" "}
+              if the signup email had a typo.
+            </p>
+          </div>
+        )}
         {error && (
           <p role="alert" className="rounded-xl border border-rose-500/20 bg-rose-500/10 px-4 py-3 text-left text-xs text-rose-400">
             ⚠ {error}

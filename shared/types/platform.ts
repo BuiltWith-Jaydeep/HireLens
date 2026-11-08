@@ -29,6 +29,7 @@ export type AuditAction =
   | "user.setup-completed"
   | "user.password-reset"
   | "user.password-changed"
+  | "user.details-updated"
   | "jobs.reassigned"
   | "job.published"
   | "job.close-requested"

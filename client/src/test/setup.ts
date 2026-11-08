@@ -20,6 +20,20 @@ class NoResizeObserver {
 globalThis.ResizeObserver ??= NoResizeObserver as unknown as typeof ResizeObserver;
 Element.prototype.scrollIntoView ??= () => {};
 
+// The auth pages' animated canvas background pauses itself once off-screen —
+// jsdom has no IntersectionObserver either. This only matters once the
+// canvas shim below makes `getContext` succeed (jsdom's real one returns
+// null, which those pages already treat as "skip the animation").
+class NoIntersectionObserver {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+  takeRecords() {
+    return [];
+  }
+}
+globalThis.IntersectionObserver ??= NoIntersectionObserver as unknown as typeof IntersectionObserver;
+
 // MSW 3's name for v2's `onUnhandledRequest`.
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 
@@ -27,6 +41,9 @@ beforeEach(() => {
   resetDb();
   setFakeSession(null);
   setFakeGatePassphrase(null);
+  // The signup wizards persist their in-progress state to sessionStorage
+  // (survive-a-refresh) — jsdom keeps it across tests otherwise.
+  sessionStorage.clear();
 });
 
 afterEach(() => {

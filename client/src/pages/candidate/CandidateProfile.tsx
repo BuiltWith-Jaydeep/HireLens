@@ -26,7 +26,6 @@ import {
   ConfirmModal,
   Avatar,
   PageHeader,
-  Progress,
   Section,
   Skeleton,
   SelectField,
@@ -47,6 +46,8 @@ import { FoundInResume } from "../../features/ai/FoundInResume";
 import { ResumeScoreCard } from "../../features/ai/ResumeScoreCard";
 import { ResumeActions, ResumeWarningBadge } from "../../features/upload/StoredResume";
 import { useFileUpload } from "../../features/upload/useFileUpload";
+import { useImageUpload } from "../../features/upload/useImageUpload";
+import { UploadProgress } from "../../features/upload/UploadProgress";
 import { formatFileSize, formatPhone, normalizePhone, timeAgo } from "../../lib/utils/format";
 import { EmailUpdatesSwitch } from "../../components/shared/EmailUpdatesSwitch";
 
@@ -57,8 +58,7 @@ export default function CandidateProfile() {
   const saveResume = useUpdateResume(user?.id ?? "");
   const rescore = useRescoreResume(user?.id ?? "");
   const savePhoto = useProfilePhoto(user?.id ?? "");
-  const { upload: uploadPhoto, warningModal: photoWarningModal } = useFileUpload("photo");
-  const [photoBusy, setPhotoBusy] = useState(false);
+  const photoUpload = useImageUpload("photo", { round: true });
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [scoreError, setScoreError] = useState<{
     message: string;
@@ -69,6 +69,7 @@ export default function CandidateProfile() {
   const [skillInput, setSkillInput] = useState("");
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [resumePhase, setResumePhase] = useState<"uploading" | "checking" | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const { upload, warningModal } = useFileUpload("resume");
@@ -101,9 +102,14 @@ export default function CandidateProfile() {
   const skills = watch("skills") ?? [];
   const headline = watch("headline") ?? "";
 
-  // Rule 7.4: prefill everything we already know.
+  // Rule 7.4: prefill everything we already know. The profile is fetched again
+  // after a photo or resume change; keepDirtyValues keeps what the person has
+  // typed but not saved yet (BUG batch 2026-10-18: nothing typed is lost).
+  const filled = useRef(false);
   useEffect(() => {
     if (!query.data) return;
+    const keep = filled.current;
+    filled.current = true;
     reset({
       headline: query.data.headline,
       location: query.data.location,
@@ -116,36 +122,41 @@ export default function CandidateProfile() {
       preferredLocation: query.data.preferredLocation ?? "",
       expectedSalary: query.data.expectedSalary == null ? "" : String(query.data.expectedSalary),
       workPreference: query.data.workPreference ?? "",
-    });
+    }, keep ? { keepDirtyValues: true } : undefined);
   }, [query.data, reset]);
 
-  // The photo is saved as soon as it is checked (B19, D4) — not with the form.
-  const onPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  // The photo goes through the shared crop + compress + upload flow
+  // (BUG-002) and is saved as soon as it is checked (B19, D4) — not with the form.
+  const onPhoto = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
     setPhotoError(null);
     const problem = photoProblem(file);
     if (problem) return setPhotoError(problem);
-    setPhotoBusy(true);
-    try {
-      const uploaded = await uploadPhoto(file, () => {});
-      if (uploaded) {
-        await savePhoto.mutateAsync(uploaded.key);
-        toast.success("Photo saved", "Recruiters of jobs you apply to will see it.");
-      }
-    } catch (err) {
-      const { message, action } = humanizeError(err);
-      setPhotoError(action ? `${message} ${action}` : message);
-    } finally {
-      setPhotoBusy(false);
-    }
+    photoUpload.pick(file);
   };
+
+  useEffect(() => {
+    if (!photoUpload.result) return;
+    void savePhoto
+      .mutateAsync(photoUpload.result.uploaded.key)
+      .then(() => toast.success("Photo saved", "Recruiters of jobs you apply to will see it."))
+      .catch((err: unknown) => {
+        const { message, action } = humanizeError(err);
+        setPhotoError(action ? `${message} ${action}` : message);
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [photoUpload.result]);
+  useEffect(() => {
+    if (photoUpload.error) setPhotoError(photoUpload.error);
+  }, [photoUpload.error]);
 
   const onRemovePhoto = async () => {
     setPhotoError(null);
     try {
       await savePhoto.mutateAsync(null);
+      photoUpload.reset();
       toast.success("Photo removed");
     } catch (err) {
       const { message, action } = humanizeError(err);
@@ -181,6 +192,8 @@ export default function CandidateProfile() {
         expectedSalary: values.expectedSalary ? Number(values.expectedSalary) : null,
         workPreference: values.workPreference || null,
       });
+      // What was saved is the new starting point, so later refetches may update every field again.
+      reset(values);
       toast.success("Profile saved", "Your details are up to date.");
     } catch (err) {
       const { message, action } = humanizeError(err);
@@ -207,19 +220,25 @@ export default function CandidateProfile() {
   const uploadNewResume = async (file: File) => {
     setScoreError(null);
     setUploading(true);
+    setResumePhase("uploading");
     setProgress(0);
     let uploaded: Awaited<ReturnType<typeof upload>>;
     try {
-      uploaded = await upload(file, setProgress);
+      uploaded = await upload(file, (p) => {
+        setProgress(p);
+        if (p >= 99) setResumePhase("checking");
+      });
     } catch (err) {
       // Refused by the server's checks (not a PDF, damaged, password…): say why, inline.
       const { message, action } = humanizeError(err);
       setFileError(`${message} ${action ?? ""}`.trim());
       setUploading(false);
+      setResumePhase(null);
       setProgress(0);
       return;
     }
     setUploading(false);
+    setResumePhase(null);
     setProgress(0);
     if (!uploaded) return; // they chose another file at the warning
     try {
@@ -289,7 +308,7 @@ export default function CandidateProfile() {
                     label="Full name"
                     value={user?.name ?? ""}
                     readOnly
-                    hint="Managed by your account"
+                    hint="Change it on the Account page"
                     className="cursor-not-allowed opacity-70"
                   />
                   <TextField
@@ -306,6 +325,7 @@ export default function CandidateProfile() {
                   placeholder="e.g. Frontend Developer · React & TypeScript"
                   error={errors.headline?.message}
                   hint="One line that describes what you do."
+                  spellCheck
                   {...register("headline")}
                 />
 
@@ -339,6 +359,8 @@ export default function CandidateProfile() {
                       id="skill-input"
                       value={skillInput}
                       onChange={(e) => setSkillInput(e.target.value)}
+                      // A skill typed but not added is added on leaving the box, never lost.
+                      onBlur={addSkill}
                       onKeyDown={(e) => {
                         if (e.key === "Enter") {
                           e.preventDefault();
@@ -488,17 +510,30 @@ export default function CandidateProfile() {
                       type="file"
                       accept={LOGO_TYPES.join(",")}
                       className="hidden"
-                      onChange={(e) => void onPhoto(e)}
+                      onChange={onPhoto}
                     />
-                    <Button variant="secondary" size="sm" loading={photoBusy} onClick={() => document.getElementById("profile-photo")?.click()}>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      loading={photoUpload.isUploading || savePhoto.isPending}
+                      onClick={() => document.getElementById("profile-photo")?.click()}
+                    >
                       {profile.photoKey ? "Replace photo" : "Upload photo"}
                     </Button>
                     {profile.photoKey && (
-                      <Button variant="ghost" size="sm" loading={savePhoto.isPending && !photoBusy} onClick={() => void onRemovePhoto()}>
+                      <Button variant="ghost" size="sm" loading={savePhoto.isPending && !photoUpload.isUploading} onClick={() => void onRemovePhoto()}>
                         Remove
                       </Button>
                     )}
                   </div>
+                  {photoUpload.phase && (
+                    <UploadProgress
+                      phase={photoUpload.phase}
+                      percent={photoUpload.percent}
+                      fileName={photoUpload.result?.uploaded.fileName ?? "photo"}
+                      thumbnailUrl={photoUpload.result?.thumbnailUrl}
+                    />
+                  )}
                   <p className="text-xs text-[var(--ink-muted)]">PNG, JPG or WebP, up to 1 MB.</p>
                   {photoError && (
                     <p role="alert" className="text-xs text-[var(--danger)]">
@@ -553,8 +588,8 @@ export default function CandidateProfile() {
 
                 {profile.resume && !uploading && <ResumeActions resume={profile.resume} />}
 
-                {uploading && (
-                  <Progress value={progress} label={progress < 100 ? "Uploading resume" : "Checking your file"} />
+                {uploading && resumePhase && (
+                  <UploadProgress phase={resumePhase} percent={progress} fileName={pendingResume?.name ?? "resume"} />
                 )}
 
                 {(profile.resume || saveResume.isPending || scoreError) && (
@@ -622,7 +657,8 @@ export default function CandidateProfile() {
         cancelLabel="Keep current"
       />
       {warningModal}
-      {photoWarningModal}
+      {photoUpload.warningModal}
+      {photoUpload.cropModal}
     </div>
   );
 }

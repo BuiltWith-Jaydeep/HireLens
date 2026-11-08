@@ -6,6 +6,7 @@
 import { z } from "zod";
 import { COMPANY_SIZES } from "../types/company.js";
 import { MAX_EXPECTED_SALARY } from "../types/user.js";
+import { INDUSTRY_MESSAGE, JOB_TITLE_MESSAGE, LABEL_MESSAGE, PLACE_MESSAGE, hasLetter, isLabel, isPlace, isTitle } from "./fieldRules.js";
 import { PERSON_NAME_MESSAGE, isPersonName } from "./names.js";
 import { uploadKey } from "./upload.js";
 
@@ -70,7 +71,7 @@ export const candidateDetailsShape = {
     .refine((v) => v === "" || isPersonName(v), PERSON_NAME_MESSAGE)
     .nullish(),
   experienceLevel: z.enum(["fresher", "1-2", "3-5", "5+"], { error: "Choose your experience." }).nullish(),
-  preferredLocation: line(120, "Enter where you'd like to work.").nullish(),
+  preferredLocation: line(120, "Enter where you'd like to work.").refine(isPlace, PLACE_MESSAGE).nullish(),
   expectedSalary: z
     .number({ error: "Enter the salary as a number of rupees a year." })
     .int("Enter whole rupees.")
@@ -87,9 +88,10 @@ export const candidateSignupSchema = z.object({
   email,
   mobile,
   password,
-  location: required(120, "Current location is required."),
-  jobTitle: line(120, "Enter your job title.").optional(),
-  skills: z.array(required(40, "Add at least one skill.")).min(1, "Add at least one skill.").max(20, "Keep it to 20 skills."),
+  // The profile's own limits (location 60, headline 80), so a signup can always be saved there later.
+  location: required(60, "Current location is required.").refine(isPlace, PLACE_MESSAGE),
+  jobTitle: line(80, "Enter your job title.").refine(isTitle, JOB_TITLE_MESSAGE).optional(),
+  skills: z.array(required(40, "Add at least one skill.").refine(isLabel, LABEL_MESSAGE)).min(1, "Add at least one skill.").max(20, "Keep it to 20 skills."),
   linkedIn: optionalUrl,
   portfolio: optionalUrl,
   /** A checked upload (POST /api/uploads/confirm) made on the signup page. */
@@ -102,13 +104,13 @@ export const candidateSignupSchema = z.object({
 export type CandidateSignupBody = z.infer<typeof candidateSignupSchema>;
 
 const companyDetails = z.object({
-  name: line(120, "Enter the company's name."),
+  name: line(120, "Enter the company's name.").refine(isLabel, LABEL_MESSAGE),
   website: line(300, "Enter the company's website."),
   linkedInUrl: line(300, "Enter the LinkedIn link."),
   industryId: line(80, "Pick the company's industry."),
-  industryOther: line(80, "Type the company's industry.").nullish(),
+  industryOther: line(80, "Type the company's industry.").refine(hasLetter, INDUSTRY_MESSAGE).nullish(),
   size: z.enum(COMPANY_SIZES, { error: "Pick the company size." }),
-  hqCity: required(120, "Enter the city."),
+  hqCity: required(120, "Enter the city.").refine(isPlace, PLACE_MESSAGE),
   about: z
     .string()
     .trim()
@@ -149,4 +151,10 @@ export const verifyEmailSchema = z.object({
     .string({ error: "Enter your password." })
     .min(1, "Enter your password.")
     .max(200, "That password is too long."),
+});
+
+/** POST /api/auth/request-status (BUG-007). An unknown or malformed ticket is
+ *  refused the same way as a real-but-decided one: "pending". */
+export const requestStatusSchema = z.object({
+  ticket: z.string({ error: "Missing ticket." }).max(200, "Missing ticket."),
 });

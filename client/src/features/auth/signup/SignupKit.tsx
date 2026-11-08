@@ -164,11 +164,14 @@ export function TermsLabel() {
 }
 
 /** The full-screen "working on it" overlay while a signup is submitted. */
-export function SubmittingOverlay({ message }: { message: string }) {
+export function SubmittingOverlay({ message, subLabel }: { message: string; subLabel?: string }) {
   return (
-    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/85 backdrop-blur-md">
-      <div className="h-10 w-10 animate-spin rounded-full border-4 border-cyan-500 border-t-transparent shadow-[0_0_15px_rgba(6,182,212,0.4)]" />
-      <p className="mt-4 text-xs font-bold uppercase tracking-widest text-cyan-400 animate-pulse">{message}</p>
+    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-gradient-to-br from-[#022c22] via-[#0b1329] to-[#042f2e]/95 pointer-events-auto">
+      <div className="flex flex-col items-center gap-4 rounded-[32px] border border-white/15 bg-slate-900/80 backdrop-blur-[24px] px-10 py-10 shadow-[0_25px_60px_rgba(0,0,0,0.45)] max-w-[88vw]">
+        <div className="h-10 w-10 animate-spin rounded-full border-4 border-cyan-500 border-t-transparent shadow-[0_0_15px_rgba(6,182,212,0.4)]" />
+        <p className="text-xs font-bold uppercase tracking-widest text-cyan-400 animate-pulse text-center">{message}</p>
+        {subLabel ? <p className="text-[11px] text-slate-400 text-center max-w-xs">{subLabel}</p> : null}
+      </div>
     </div>
   );
 }

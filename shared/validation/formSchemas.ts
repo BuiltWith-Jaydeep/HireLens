@@ -4,6 +4,8 @@
 
 import { z } from "zod";
 import { MAX_EXPECTED_SALARY, NOTE_MAX_LENGTH } from "../types/index.js";
+import { ADMIN_DESIGNATIONS } from "../types/company.js";
+import { DESIGNATION_MESSAGE, JOB_TITLE_MESSAGE, LABEL_MESSAGE, MOBILE_MESSAGE, PLACE_MESSAGE, indianMobile, isLabel, isMobileOrEmpty, isPlace, isTitle } from "./fieldRules.js";
 import { PERSON_NAME_MESSAGE, isPersonName } from "./names.js";
 import { candidateDetailsShape } from "./signup.js";
 
@@ -35,12 +37,9 @@ export const createRecruiterSchema = z.object({
     .trim()
     .min(1, "Enter a work email address.")
     .email("That doesn't look like a valid email address."),
-  designation: z.string().trim().max(60, "Keep the designation under 60 characters."),
-  // Forgiving (Rule 7.6): dashes, spaces, +91 are fine — 10+ digits needed.
-  phone: z
-    .string()
-    .trim()
-    .refine((v) => v === "" || v.replace(/\D/g, "").length >= 10, "Enter a 10-digit mobile number."),
+  designation: z.string().trim().max(60, "Keep the designation under 60 characters.").refine(isTitle, DESIGNATION_MESSAGE),
+  // Forgiving (Rule 7.6): dashes, spaces, +91 are fine — an Indian mobile is needed.
+  phone: z.string().trim().refine(isMobileOrEmpty, MOBILE_MESSAGE),
 });
 export type CreateRecruiterValues = z.infer<typeof createRecruiterSchema>;
 
@@ -50,19 +49,17 @@ export const profileSchema = z.object({
     .string()
     .trim()
     .max(80, "Keep your headline under 80 characters.")
+    .refine(isTitle, JOB_TITLE_MESSAGE)
     .optional()
     .or(z.literal("")),
-  location: z.string().trim().max(60, "That location looks too long.").optional().or(z.literal("")),
+  location: z.string().trim().max(60, "That location looks too long.").refine(isPlace, PLACE_MESSAGE).optional().or(z.literal("")),
   phone: z
     .string()
     .trim()
-    .refine(
-      (v) => v === "" || v.replace(/\D/g, "").length >= 10,
-      "Enter a 10-digit mobile number."
-    )
+    .refine(isMobileOrEmpty, MOBILE_MESSAGE)
     .optional()
     .or(z.literal("")),
-  skills: z.array(z.string()).max(20, "You can list up to 20 skills."),
+  skills: z.array(z.string().refine(isLabel, LABEL_MESSAGE)).max(20, "You can list up to 20 skills."),
   linkedIn: z
     .string()
     .trim()
@@ -83,7 +80,7 @@ export const profileSchema = z.object({
     .refine((v) => v === "" || isPersonName(v), PERSON_NAME_MESSAGE)
     .optional(),
   experienceLevel: z.enum(["fresher", "1-2", "3-5", "5+"]).or(z.literal("")).optional(),
-  preferredLocation: z.string().trim().max(120, "That location looks too long.").optional(),
+  preferredLocation: z.string().trim().max(120, "That location looks too long.").refine(isPlace, PLACE_MESSAGE).optional(),
   expectedSalary: z
     .string()
     .trim()
@@ -103,7 +100,7 @@ export const profileInputSchema = profileSchema
   .extend({
     ...candidateDetailsShape,
     skills: z
-      .array(z.string().trim().min(1, "A skill can't be empty.").max(40, "Keep each skill under 40 characters."))
+      .array(z.string().trim().min(1, "A skill can't be empty.").max(40, "Keep each skill under 40 characters.").refine(isLabel, LABEL_MESSAGE))
       .max(20, "You can list up to 20 skills."),
   })
   .superRefine((value, ctx) => {
@@ -130,3 +127,30 @@ export const applySchema = z.object({
     .or(z.literal("")),
 });
 export type ApplyFormValues = z.infer<typeof applySchema>;
+
+const ownName = (missing: string) =>
+  z
+    .string({ error: missing })
+    .trim()
+    .min(1, missing)
+    .max(80, "That name looks too long.")
+    .refine(isPersonName, PERSON_NAME_MESSAGE)
+    .refine((v) => !CONTROL_CHARS.test(v), "That contains characters we can't accept.");
+
+/** PATCH /api/me/name — a candidate fixes their own first name and surname
+ *  (Account page). The middle name stays on the profile. */
+export const candidateNameSchema = z.object({
+  firstName: ownName("Enter your first name."),
+  surname: ownName("Enter your surname."),
+});
+export type CandidateNameValues = z.infer<typeof candidateNameSchema>;
+
+/** PATCH /api/me/details — a company admin's own name, mobile and designation
+ *  (Account page). Recruiters' details stay with their admin (S12). */
+export const adminDetailsSchema = z.object({
+  name: ownName("Enter your full name.").refine((v) => v.length >= 2, "Enter your full name."),
+  phone: z.string({ error: MOBILE_MESSAGE }).trim().max(20, MOBILE_MESSAGE).refine((v) => indianMobile(v) !== null, MOBILE_MESSAGE),
+  // "" = not given (an admin without one can still fix their name and mobile).
+  designation: z.enum(ADMIN_DESIGNATIONS, { error: "Pick your designation." }).or(z.literal("")),
+});
+export type AdminDetailsValues = z.infer<typeof adminDetailsSchema>;

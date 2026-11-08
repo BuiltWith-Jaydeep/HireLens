@@ -14,12 +14,21 @@ import VerifyEmailPage from "../../pages/VerifyEmailPage";
 import Recruiters from "../../pages/admin/Recruiters";
 import { renderApp } from "../../test/render";
 import { latestCode } from "../../test/fixtures";
-import { registerCandidate } from "../../lib/api";
+import * as api from "../../lib/api";
+import { registerCandidate, registerCompany } from "../../lib/api";
 import { forgetSignupPassword, holdSignupPassword } from "./signupPassword";
 import { useSessionStore } from "../../stores/sessionStore";
 import { COMPANY_SIZE_LABEL, COMPANY_SIZES } from "@shared/types";
+import { withActor } from "../../test/withActor";
+import { heldApprovalDecision, heldApprovalTicket } from "./approvalTicket";
 
-afterEach(() => vi.unstubAllEnvs());
+const approveCompanyRequest = withActor(api.approveCompanyRequest);
+const getCompanyRequests = withActor(api.getCompanyRequests);
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  sessionStorage.clear();
+});
 
 /** Trace a circle of radius r around the gate's logo with pointer moves. */
 async function drawLoop(r = 60) {
@@ -140,6 +149,92 @@ describe("verify-email page", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(/code or password isn't right/);
     // The password field comes back so both can be checked.
     expect(screen.getByLabelText(/Your password/)).toBeInTheDocument();
+  });
+
+  // BUG-007 follow-up (review): the server's ticket only answers a decided
+  // request ONCE — its hash is cleared on that read. A reload right after
+  // must not lose the decision, so the client keeps its own copy too.
+  describe("a decision survives a reload", () => {
+    // A real reload tears the page down WITHOUT running React's cleanups (the
+    // "forget when they leave" effect), and keeps only sessionStorage. RTL's
+    // unmount() runs those cleanups, so put back what a reload would have kept.
+    function unmountLikeReload(view: { unmount: () => void }) {
+      const kept = Object.entries(sessionStorage);
+      view.unmount();
+      sessionStorage.clear();
+      for (const [k, v] of kept) sessionStorage.setItem(k, v);
+    }
+
+    async function awaitingCompany() {
+      await registerCompany({
+        fullName: "Kiran Shah",
+        email: "kiran@loomcraft.in",
+        mobile: "9812312312",
+        password: "Loom#2026",
+        designation: "Founder",
+        company: {
+          name: "Loomcraft Textiles",
+          website: "https://loomcraft.in",
+          linkedInUrl: "https://www.linkedin.com/company/loomcraft",
+          industryId: "textiles-crafts",
+          size: "11-50",
+          hqCity: "Surat",
+          about: "Loomcraft weaves and sells handloom textiles across India.",
+        },
+      });
+      const view = renderApp(<VerifyEmailPage />, {
+        route: "/verify-email?email=kiran@loomcraft.in",
+        path: "/verify-email",
+        extraPaths: ["/login"],
+      });
+      await userEvent.type(screen.getByLabelText(/Your password/), "Loom#2026");
+      await userEvent.type(screen.getByLabelText("Digit 1"), await latestCode("kiran@loomcraft.in"));
+      expect(await screen.findByText("Your company is in the review queue.")).toBeInTheDocument();
+      return view;
+    }
+
+    it("approved: a reload during the hand-off still shows 'You're approved', not a blank screen", async () => {
+      const view = await awaitingCompany();
+      const req = (await getCompanyRequests("u-super-1")).find((r) => r.applicant.email === "kiran@loomcraft.in")!;
+      await approveCompanyRequest("u-super-1", req.id);
+      // The real page's trigger for this (besides the 20s poll) is coming back
+      // to the tab (TanStack Query listens for visibilitychange) — simulate that
+      // instead of waiting out the interval.
+      act(() => {
+        window.dispatchEvent(new Event("visibilitychange"));
+      });
+
+      await waitFor(() => expect(screen.getByRole("heading", { name: /You're approved/i })).toBeInTheDocument(), { timeout: 5000 });
+      expect(heldApprovalDecision()).toMatchObject({ status: "approved", companyName: "Loomcraft Textiles" });
+
+      // Reload: a fresh mount, fresh query cache — only sessionStorage survives.
+      unmountLikeReload(view);
+      renderApp(<VerifyEmailPage />, { route: "/verify-email", path: "/verify-email", extraPaths: ["/login"] });
+      expect(screen.getByText(/You're approved/i)).toBeInTheDocument();
+      expect(screen.queryByText(/Enter the email you signed up with/)).toBeNull();
+    });
+
+    it("rejected: a reload keeps showing the outcome until the person leaves", async () => {
+      const view = await awaitingCompany();
+      const req = (await getCompanyRequests("u-super-1")).find((r) => r.applicant.email === "kiran@loomcraft.in")!;
+      await withActor(api.rejectCompanyRequest)("u-super-1", req.id, "Could not verify the company.");
+      act(() => {
+        window.dispatchEvent(new Event("visibilitychange"));
+      });
+
+      await waitFor(() => expect(screen.getByRole("heading", { name: /not approved/i })).toBeInTheDocument(), { timeout: 5000 });
+      expect(heldApprovalDecision()).toMatchObject({ status: "rejected", companyName: "Loomcraft Textiles" });
+
+      unmountLikeReload(view);
+      renderApp(<VerifyEmailPage />, { route: "/verify-email", path: "/verify-email", extraPaths: ["/signup"] });
+      expect(screen.getByRole("heading", { name: /not approved/i })).toBeInTheDocument();
+
+      // Only forgotten once they actually leave (here: the "Sign up again" link).
+      expect(heldApprovalTicket()).not.toBeNull();
+      await userEvent.click(screen.getByRole("link", { name: /Sign up again/i }));
+      expect(heldApprovalDecision()).toBeNull();
+      expect(heldApprovalTicket()).toBeNull();
+    });
   });
 });
 
