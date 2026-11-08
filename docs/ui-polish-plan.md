@@ -6,6 +6,10 @@
 > then write the answer into §3 before continuing.
 > Written 2026-11-08. Companion docs: [rules.md](rules.md), [design.md](design.md),
 > [architecture.md](architecture.md), [pages-and-dataflow.md](pages-and-dataflow.md).
+>
+> **Delete this file when it has done its job.** Once Phase 11 (final check) is merged and every row of §9 says
+> done, the last session removes `docs/ui-polish-plan.md` in its own small PR (owner's instruction, 2026-11-08),
+> after moving anything still worth keeping into `design.md` / `rules.md`.
 
 ---
 
@@ -316,7 +320,7 @@ Run **one at a time**:
 
 | Phase | Branch | Status | PR | Notes |
 |---|---|---|---|---|
-| 0 Bug batch | fix/bug-batch-2026-10-18 | PR open, waiting for the owner to merge + run dev migrations | | see Phase 0 notes below; server suite done, see notes |
+| 0 Bug batch | fix/bug-batch-2026-10-18 | **DONE 2026-11-08** (merged, live, prod migrated) | #31 | see "Phase 0 done" note below; branch deleted on GitHub |
 | 1 Design system | polish/1-design-system | not started | | |
 | 2 Motion | polish/2-motion | not started | | |
 | 3 States | polish/3-states | not started | | |
@@ -331,7 +335,9 @@ Run **one at a time**:
 
 ### Phase notes
 
-**Phase 0 (paused 2026-11-08):** worktree `..\wt-integrate`, branch `fix/bug-batch-2026-10-18`. Done: merged the 3 WIP fix commits (fix/auth-ui, fix/verify-approval, fix/uploads) with no conflicts; client typecheck clean; lint 0 errors, 7 warnings (RHF `watch()`, not yet confirmed older than the batch); client suite 504/506 before the fix, then fixed the 2 failures (tests only: `visibilitychange` must go on `window`; reload simulated without React cleanups) and `authFlows.test.tsx` passed 18/18 five times in a row. Test fix committed locally, not pushed. **UPDATE (same day):** full client suite 506/506, build + bundle check pass, server suite 853/854 then the 1 failure (a stale phone-message regex in server/test/uploads.test.ts after BUG-011) fixed and committed (e85b519); that file 32/32. Local commits on the integration branch: e5ffbf4, e85b519 (not pushed). **Browser pass done 2026-11-08 on the TEST branch** (BUG-001, 003 blur, 005, 010, 014, 015, 016 checked; BUG-008 Alt+click and BUG-009/012 candidate-side checks left to the owner). Batch docs written (architecture.md, signup-and-approval-flow.md). **Still left (older list):** browser pass on TEST (owner unlocks the super-admin gate), docs for the batch, dev migrations AFTER the pass (`migrate deploy`), push + PR, tell the owner Phase 0 is finished. Older list follows: re-run the full client suite once; `bun run build`; server suite on the Neon TEST branch (one at a time, never completed on this branch); browser pass on TEST per BROWSER-PASS.md in the old session scratchpad (owner unlocks the super-admin gate by hand for BUG-005/007; confirm BUG-008 Alt+click; BUG-015 label height at 375); docs for the batch on `fix/docs-batch` (wt-docs, not started); the flake patch for aiQualityUi (findByLabelText needs waitFor) was never sent; then push + PR `fix/bug-batch-2026-10-18` → main (include this plan file). Owner runs `db:migrate` on dev for 20261018120000_user_name_parts and 20261018130000_b7_request_status_ticket (applied to TEST only).
+**Phase 0 done (2026-11-08):** PR #31 merged. Vercel marked the deploy "Checks Failed" (a platform alias step, not our code) and left it STAGED; it was promoted by hand and the live site `hire-lens-wheat.vercel.app` serves the merged code. The two migrations (`user_name_parts`, `request_status_ticket`) were applied to the production Neon branch by hand and recorded in `_prisma_migrations`. Live check passed: candidate signup, real email, code, login, name stored as typed; `POST /api/auth/request-status` answers on live; the hidden gate opens the super-admin. Production's super-admin row was deleted for a test and restored (no password, gate only; placeholder name "Super Admin"; the 8 global templates re-inserted). Still owner hand-checks from the PR: BUG-008 (Alt+click Back to home), 009, 012, 006, 013. Housekeeping: `.gitignore` now excludes `.agents/`, `.codex/`, `__pycache__/` and local helper scripts.
+
+**Phase 0 history (paused 2026-11-08, kept for reference):** worktree `..\wt-integrate`, branch `fix/bug-batch-2026-10-18`. Done: merged the 3 WIP fix commits (fix/auth-ui, fix/verify-approval, fix/uploads) with no conflicts; client typecheck clean; lint 0 errors, 7 warnings (RHF `watch()`, not yet confirmed older than the batch); client suite 504/506 before the fix, then fixed the 2 failures (tests only: `visibilitychange` must go on `window`; reload simulated without React cleanups) and `authFlows.test.tsx` passed 18/18 five times in a row. Test fix committed locally, not pushed. **UPDATE (same day):** full client suite 506/506, build + bundle check pass, server suite 853/854 then the 1 failure (a stale phone-message regex in server/test/uploads.test.ts after BUG-011) fixed and committed (e85b519); that file 32/32. Local commits on the integration branch: e5ffbf4, e85b519 (not pushed). **Browser pass done 2026-11-08 on the TEST branch** (BUG-001, 003 blur, 005, 010, 014, 015, 016 checked; BUG-008 Alt+click and BUG-009/012 candidate-side checks left to the owner). Batch docs written (architecture.md, signup-and-approval-flow.md). **Still left (older list):** browser pass on TEST (owner unlocks the super-admin gate), docs for the batch, dev migrations AFTER the pass (`migrate deploy`), push + PR, tell the owner Phase 0 is finished. Older list follows: re-run the full client suite once; `bun run build`; server suite on the Neon TEST branch (one at a time, never completed on this branch); browser pass on TEST per BROWSER-PASS.md in the old session scratchpad (owner unlocks the super-admin gate by hand for BUG-005/007; confirm BUG-008 Alt+click; BUG-015 label height at 375); docs for the batch on `fix/docs-batch` (wt-docs, not started); the flake patch for aiQualityUi (findByLabelText needs waitFor) was never sent; then push + PR `fix/bug-batch-2026-10-18` → main (include this plan file). Owner runs `db:migrate` on dev for 20261018120000_user_name_parts and 20261018130000_b7_request_status_ticket (applied to TEST only).
 _(Each phase writes here: audit findings, questions asked + answers, browser-pass checklist, Lighthouse numbers, what's left.)_
 
 ---
@@ -339,7 +345,7 @@ _(Each phase writes here: audit findings, questions asked + answers, browser-pas
 ## 10. What the owner may be asked for (and how)
 
 - **Approvals:** copy before → after tables (Phase 5), any `design-spec.md` wording change (Phase 4), any test that must change, any new endpoint, deleting old assets.
-- **Database:** if a phase needs a migration (none planned), the owner runs `cd server && bun run db:migrate` on dev (it's interactive). Production migrates on deploy.
+- **Database:** if a phase needs a migration (none planned), the owner runs `cd server && bun run db:migrate` on dev (it's interactive). **Production does NOT migrate on deploy** (`scripts/vercel-build.mjs` has no migration step): a phase with a migration must apply it to the production Neon branch by hand after the merge, and say so in the PR.
 - **Super-admin gate:** for browser checks of super-admin screens, the session asks; the owner unlocks the hidden gate by hand in the MCP browser window, then says "done".
 - **Merging:** the owner merges each phase PR on GitHub; the next phase starts from the updated `main`.
 - **Live checks:** link previews (Phase 10). After the Preview deploy, the owner pastes a page link into WhatsApp/LinkedIn and confirms the card.
