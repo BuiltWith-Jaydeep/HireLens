@@ -348,6 +348,8 @@ const PUBLIC = new Set([
   "POST /api/auth/verify-email",
   "POST /api/auth/forgot-password",
   "POST /api/auth/reset-password",
+  // BUG-007: a waiting signup polls its approval status with a one-time ticket (rate-limited, no session).
+  "POST /api/auth/request-status",
   "POST /api/auth/superadmin",
   "GET /api/lookups/signup",
   // Not public: their own secret (CRON_SECRET), and a 404 without it.
