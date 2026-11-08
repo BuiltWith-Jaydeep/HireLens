@@ -15,13 +15,20 @@
 // is still in this tab's memory and the field stays hidden; from the email link
 // or after a reload the field is shown.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, Hourglass, Lock, Mail, XCircle } from "lucide-react";
 import AuthLayout from "../features/auth/AuthLayout";
 import { OTP_LENGTH, OtpInput } from "../features/auth/OtpInput";
-import { forgetApprovalTicket, heldApprovalTicket, holdApprovalTicket } from "../features/auth/approvalTicket";
+import {
+  forgetApproval,
+  heldApprovalDecision,
+  heldApprovalTicket,
+  holdApprovalDecision,
+  holdApprovalTicket,
+  type ApprovalDecision,
+} from "../features/auth/approvalTicket";
 import { forgetSignupPassword, heldSignupPassword } from "../features/auth/signupPassword";
 import { humanCheckMessage, useTurnstile } from "../features/auth/Turnstile";
 import { humanizeError } from "../components/ui/humanizeError";
@@ -75,13 +82,19 @@ export default function VerifyEmailPage() {
   // mount after a reload counts this as "now", not as whenever the request
   // first became pending — that's fine, it only bounds an abandoned tab).
   const [startedWaitingAt] = useState(() => Date.now());
+  // BUG-007 follow-up: the server's ticket only answers a decided request
+  // ONCE (its hash is cleared on that read), so the client keeps its own copy
+  // — otherwise a reload during the approved hand-off, or any reload after a
+  // rejected result nobody has acted on yet, would lose the decision for
+  // good and fall back to a blank "Check your email" screen.
+  const [storedDecision] = useState<ApprovalDecision | null>(() => heldApprovalDecision());
   // Asking for a code makes HireLens send an email, so it needs the check too.
   const human = useTurnstile();
 
   const statusQuery = useQuery({
     queryKey: qk.requestStatus(done?.ticket ?? ""),
     queryFn: () => getRequestStatus(done!.ticket),
-    enabled: Boolean(done),
+    enabled: Boolean(done) && !storedDecision,
     refetchInterval: (query) => {
       if (query.state.data && query.state.data.status !== "pending") return false;
       return Date.now() - startedWaitingAt < STATUS_POLL_LIMIT_MS ? STATUS_POLL_MS : false;
@@ -89,24 +102,46 @@ export default function VerifyEmailPage() {
     refetchOnWindowFocus: true,
     refetchOnMount: "always",
   });
-  // Derived, not stored: once the server has decided, the answer only ever
-  // moves forward (never back to "pending"), so there's nothing to hold in
-  // state — the query result already is the source of truth.
-  const decision = statusQuery.data?.status !== "pending" ? statusQuery.data?.status ?? null : null;
 
-  // Approved: show the brief success state, then hand off to login.
+  // Derived, not copied into state during render: once the server has
+  // decided, the live query result and the stored copy agree, so either one
+  // read now is the same answer. `storedDecision` only exists so a reload
+  // can see it too — see the effect below, which just persists it.
+  const liveData = statusQuery.data;
+  const liveDecision = useMemo<ApprovalDecision | null>(
+    () => (liveData && liveData.status !== "pending" && done ? { status: liveData.status, companyName: liveData.companyName, email } : null),
+    [liveData, done, email]
+  );
+  const decided = storedDecision ?? liveDecision;
+  const decision = decided?.status ?? null;
+
+  // The query result only ever moves forward (pending → decided, never
+  // back), so the moment it decides, persist it — a reload a moment later
+  // must still find it, even if the browser closes before the next render.
+  // (Not driving `decision` from this: `decided` above already reads the
+  // live result directly, so the screen updates the instant the query
+  // resolves, not one render later once this effect has run.)
+  useEffect(() => {
+    if (liveDecision) holdApprovalDecision(liveDecision);
+  }, [liveDecision]);
+
+  // Approved: show the brief success state, then hand off to login. Only now
+  // has the person actually left this screen, so only now is it forgotten.
   useEffect(() => {
     if (decision !== "approved") return;
-    forgetApprovalTicket();
-    const t = window.setTimeout(
-      () => navigate("/login", { state: { email, notice: "You're approved! Log in to continue." } }),
-      3000
-    );
+    const t = window.setTimeout(() => {
+      forgetApproval();
+      navigate("/login", { state: { email, notice: "You're approved! Log in to continue." } });
+    }, 3000);
     return () => window.clearTimeout(t);
   }, [decision, navigate, email]);
 
+  // Rejected: forgotten once they click away from this screen, or if they
+  // close/navigate the tab some other way (unmount) — never while it's still
+  // the thing on screen, so a reload keeps showing the same outcome.
   useEffect(() => {
-    if (decision === "rejected") forgetApprovalTicket();
+    if (decision !== "rejected") return;
+    return () => forgetApproval();
   }, [decision]);
 
   useEffect(() => {
@@ -190,7 +225,7 @@ export default function VerifyEmailPage() {
           <div className="flex flex-col items-center gap-4 text-center">
             <CheckCircle2 className="h-10 w-10 text-emerald-400" />
             <p className="text-sm leading-relaxed text-neutral-300">
-              <strong className="text-white">{done.companyName}</strong> was approved. Taking you to log in…
+              <strong className="text-white">{decided!.companyName}</strong> was approved. Taking you to log in…
             </p>
           </div>
         </AuthLayout>
@@ -202,10 +237,14 @@ export default function VerifyEmailPage() {
           <div className="flex flex-col items-center gap-4 text-center">
             <XCircle className="h-10 w-10 text-rose-400" />
             <p className="text-sm leading-relaxed text-neutral-300">
-              <strong className="text-white">{done.companyName}</strong>'s request was not approved. You can sign up again with
-              corrected details, or contact support if you think this is a mistake.
+              <strong className="text-white">{decided!.companyName}</strong>'s request was not approved. You can sign up
+              again with corrected details, or contact support if you think this is a mistake.
             </p>
-            <Link to="/signup" className="mt-2 text-xs font-bold uppercase tracking-widest text-cyan-400 hover:underline">
+            <Link
+              to="/signup"
+              onClick={() => forgetApproval()}
+              className="mt-2 text-xs font-bold uppercase tracking-widest text-cyan-400 hover:underline"
+            >
               Sign up again
             </Link>
           </div>
