@@ -312,7 +312,7 @@ describe("GET / PATCH /api/me/profile", () => {
     const cases: [Record<string, unknown>, RegExp][] = [
       [{ ...base, headline: "h".repeat(81) }, /headline under 80/],
       [{ ...base, location: "l".repeat(61) }, /location looks too long/],
-      [{ ...base, phone: "12345" }, /10-digit mobile/],
+      [{ ...base, phone: "12345" }, /10-digit Indian mobile/],
       [{ ...base, skills: Array.from({ length: 21 }, (_, i) => `s${i}`) }, /up to 20 skills/],
       [{ ...base, skills: ["s".repeat(41)] }, /under 40 characters/],
       [{ ...base, skills: [" "] }, /can't be empty/],
