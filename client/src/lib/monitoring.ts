@@ -72,6 +72,8 @@ export function startMonitoring(): void {
         },
         // No click trail (it can name what was clicked); page changes and API calls stay, scrubbed.
         integrations: [Sentry.breadcrumbsIntegration({ dom: false })],
+        // Vercel's own feedback toolbar (/_next-live/…) is not our code (NODE-EXPRESS-3, 2026-11-02).
+        denyUrls: [/\/_next-live\//],
         // A page whose code was replaced by a deploy reloads itself: not a bug.
         beforeSend: (event, hint) => (isChunkLoadError(hint.originalException) ? null : scrubEvent(event)),
         beforeBreadcrumb: scrubBreadcrumb,
