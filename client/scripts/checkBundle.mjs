@@ -24,9 +24,20 @@ for (const file of files(dist)) {
   for (const word of FORBIDDEN) if (text.includes(word)) found.push(`  "${word}" in ${file}`);
 }
 
+// Chrome ignores -webkit-backdrop-filter. The CSS minifier drops the unprefixed line when it comes
+// BEFORE the prefixed one, which silently removed every frosted-glass blur from the production build
+// (found in UI polish Phase 1). Write the prefixed line first; this check fails if a rule has only the prefixed one.
+for (const file of files(dist).filter((f) => f.endsWith(".css"))) {
+  for (const rule of readFileSync(file, "utf8").split("}")) {
+    if (rule.includes("-webkit-backdrop-filter:") && !/(^|[^-])backdrop-filter:/.test(rule)) {
+      found.push(`  a rule with -webkit-backdrop-filter but no backdrop-filter in ${file}: ${rule.slice(-100).trim()}`);
+    }
+  }
+}
+
 if (found.length) {
   console.error(
-    `\nBundle check failed — demo or test code is in the app bundle:\n${found.join("\n")}\n\n` +
+    `\nBundle check failed:\n${found.join("\n")}\n\n` +
       "Some app file imports from shared/demo/ or src/test/. Find it with:\n" +
       '  grep -rnE "shared/demo|/test/" src --include=*.ts --include=*.tsx | grep -v -E "\\.test\\.|src/test/"\n'
   );
