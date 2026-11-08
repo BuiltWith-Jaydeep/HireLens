@@ -1,0 +1,41 @@
+name: Bug report
+description: Something in HireLens does not work as it should
+labels: [bug]
+body:
+  - type: input
+    id: where
+    attributes:
+      label: Page or URL
+      placeholder: /jobs, /recruiter/pipeline, ...
+    validations:
+      required: true
+  - type: dropdown
+    id: role
+    attributes:
+      label: Logged in as
+      options: [Not logged in, Candidate, Recruiter, Company admin, Super admin]
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. ...\n2. ...\n3. ..."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs actual
+    validations:
+      required: true
+  - type: dropdown
+    id: env
+    attributes:
+      label: Where
+      options: [Live site, Vercel preview, Local dev]
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshot, browser, console error
+      description: Never paste passwords, tokens or real candidate data.
