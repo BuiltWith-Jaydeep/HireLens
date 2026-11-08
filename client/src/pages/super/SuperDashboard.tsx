@@ -36,7 +36,7 @@ export default function SuperDashboard() {
                   tone="warning"
                   action={
                     <Link to="/super/email" className="inline-flex items-center gap-1.5 text-sm font-semibold no-underline" style={{ color: "var(--role)" }}>
-                      Open email settings <ArrowRightIcon size={15} />
+                      Open email settings <ArrowRightIcon size={16} />
                     </Link>
                   }
                 >
@@ -47,14 +47,14 @@ export default function SuperDashboard() {
               {waiting > 0 && (
                 <Card className="flex flex-wrap items-center justify-between gap-3">
                   <p className="flex items-center gap-2 text-sm text-[var(--ink)]">
-                    <InboxIcon size={18} />
+                    <InboxIcon size={20} />
                     <span>
                       <strong>{o.pendingCompanyRequests}</strong> new compan{o.pendingCompanyRequests === 1 ? "y" : "ies"} and{" "}
                       <strong>{o.pendingChangeRequests}</strong> detail change{o.pendingChangeRequests === 1 ? "" : "s"} are waiting for you.
                     </span>
                   </p>
                   <Link to="/super/requests" className="inline-flex items-center gap-1.5 text-sm font-semibold no-underline" style={{ color: "var(--role)" }}>
-                    Review requests <ArrowRightIcon size={15} />
+                    Review requests <ArrowRightIcon size={16} />
                   </Link>
                 </Card>
               )}

@@ -40,7 +40,7 @@ export default function SuperTemplates() {
         title="Pipeline templates"
         description="Starting points every company can pick when posting a job. Companies can still change every stage."
         action={
-          <Button leftIcon={<PlusIcon size={15} />} onClick={() => setEditing("new")}>
+          <Button leftIcon={<PlusIcon size={16} />} onClick={() => setEditing("new")}>
             New template
           </Button>
         }
@@ -72,11 +72,11 @@ export default function SuperTemplates() {
                 <PipelinePreview stages={pipelineFromTemplate(t)} />
                 {t.examStages?.length ? <p className="text-xs text-[var(--ink-muted)]">Exam stages: {t.examStages.join(", ")}</p> : null}
                 <div className="flex justify-end gap-2">
-                  <Button size="sm" variant="ghost" leftIcon={<PencilIcon size={14} />} onClick={() => setEditing(t)}>
+                  <Button size="sm" variant="ghost" leftIcon={<PencilIcon size={16} />} onClick={() => setEditing(t)}>
                     Edit
                   </Button>
                   {!t.isDefault && (
-                    <Button size="sm" variant="ghost" leftIcon={<TrashIcon size={14} />} onClick={() => setDeleting(t)}>
+                    <Button size="sm" variant="ghost" leftIcon={<TrashIcon size={16} />} onClick={() => setDeleting(t)}>
                       Delete
                     </Button>
                   )}

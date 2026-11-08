@@ -79,7 +79,7 @@ export function SkeletonTiles({ count = 3 }: { count?: number }) {
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {Array.from({ length: count }).map((_, i) => (
         <div key={i} className="glass flex items-center gap-4 p-5">
-          <Skeleton className="h-11 w-11 shrink-0 rounded-xl" />
+          <Skeleton className="h-11 w-11 shrink-0 r-md" />
           <div className="flex-1">
             <Skeleton className="h-3.5 w-24" />
             <Skeleton className="mt-2 h-6 w-16" />

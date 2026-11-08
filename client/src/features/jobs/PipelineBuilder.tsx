@@ -217,7 +217,7 @@ export function PipelineBuilder({
                 aria-pressed={selected}
                 onClick={() => pickTemplate(t.id)}
                 className={cn(
-                  "glass-subtle flex flex-col gap-1 rounded-xl p-3 text-left transition-all hover:bg-white/60",
+                  "glass-subtle flex flex-col gap-1 r-md p-3 text-left transition-all hover:bg-wash-3",
                   selected && "ring-2"
                 )}
                 style={
@@ -232,7 +232,7 @@ export function PipelineBuilder({
                   </span>
                   {selected && (
                     <span style={{ color: "var(--role)" }} aria-hidden>
-                      <CheckIcon size={15} />
+                      <CheckIcon size={16} />
                     </span>
                   )}
                 </span>
@@ -240,7 +240,7 @@ export function PipelineBuilder({
                   {t.stages.length} stages · {t.description}
                 </span>
                 {t.scope === "company" && (
-                  <span className="text-[11px] font-medium" style={{ color: "var(--role)" }}>
+                  <span className="text-micro font-medium" style={{ color: "var(--role)" }}>
                     Your company's template
                   </span>
                 )}
@@ -333,7 +333,7 @@ export function PipelineBuilder({
             type="button"
             variant="secondary"
             size="sm"
-            leftIcon={<PlusIcon size={15} />}
+            leftIcon={<PlusIcon size={16} />}
             onClick={add}
             disabled={full}
           >
@@ -356,7 +356,7 @@ export function PipelineBuilder({
       </div>
 
       {/* ---- Live preview ---- */}
-      <div className="glass-subtle rounded-xl p-3">
+      <div className="glass-subtle r-md p-3">
         <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
           Board preview
         </p>
@@ -405,7 +405,7 @@ export function PipelinePreview({ stages }: { stages: PipelineStage[] }) {
               }}
               title={isExam(s) ? `${s.name} (exam stage)` : s.name}
             >
-              {isExam(s) && <ExamIcon size={11} aria-label="Exam" className="-mt-0.5 mr-1 inline" />}
+              {isExam(s) && <ExamIcon size={16} aria-label="Exam" className="-mt-0.5 mr-1 inline" />}
               {s.name.trim() || "Untitled stage"}
             </span>
             {i < list.length - 1 && (
@@ -427,7 +427,7 @@ function StagePosition({ index, total }: { index: number; total: number }) {
   const color = stageColor({ kind, position: index });
   return (
     <span
-      className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-xs font-bold tabular-nums"
+      className="grid h-7 w-7 shrink-0 place-items-center r-sm text-xs font-bold tabular-nums"
       style={{ background: `color-mix(in srgb, ${color} 16%, transparent)`, color }}
       aria-hidden
     >
@@ -439,7 +439,7 @@ function StagePosition({ index, total }: { index: number; total: number }) {
 function OccupancyTag({ count }: { count?: number }) {
   if (!count) return null;
   return (
-    <span className="shrink-0 rounded-full bg-white/70 px-2 py-0.5 text-[11px] font-medium text-[var(--ink-2)]">
+    <span className="shrink-0 rounded-full bg-wash-4 px-2 py-0.5 text-micro font-medium text-[var(--ink-2)]">
       {count} candidate{count === 1 ? "" : "s"}
     </span>
   );
@@ -465,13 +465,13 @@ function LockedRow({
 }) {
   const inputId = useId();
   return (
-    <li className="glass flex flex-col gap-1 rounded-xl p-2.5">
+    <li className="glass flex flex-col gap-1 r-md p-2.5">
       <div className="flex items-center gap-2.5">
         <span
           className="grid h-7 w-7 shrink-0 place-items-center text-[var(--ink-muted)]"
           title="This stage is locked in place"
         >
-          <LockIcon size={14} aria-hidden />
+          <LockIcon size={16} aria-hidden />
         </span>
         <StagePosition index={index} total={total} />
         {onRename ? (
@@ -553,19 +553,19 @@ function SortableRow({
         zIndex: isDragging ? 10 : undefined,
       }}
       className={cn(
-        "glass flex flex-col gap-1 rounded-xl p-2.5",
+        "glass flex flex-col gap-1 r-md p-2.5",
         isDragging && "shadow-[var(--glass-shadow-lg)]"
       )}
     >
       <div className="flex items-center gap-2.5">
         <button
           type="button"
-          className="grid h-7 w-7 shrink-0 cursor-grab touch-none place-items-center rounded-lg text-[var(--ink-muted)] hover:bg-white/60 active:cursor-grabbing"
+          className="grid h-7 w-7 shrink-0 cursor-grab touch-none place-items-center r-sm text-[var(--ink-muted)] hover:bg-wash-3 active:cursor-grabbing"
           aria-label={`Drag to reorder ${stage.name || "stage"}`}
           {...attributes}
           {...listeners}
         >
-          <GripIcon size={15} />
+          <GripIcon size={16} />
         </button>
         <StagePosition index={index} total={total} />
         <label htmlFor={inputId} className="sr-only">
@@ -590,23 +590,23 @@ function SortableRow({
           disabled={locked}
           onClick={() => onType(!exam)}
           className={cn(
-            "inline-flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed",
-            exam ? "text-white" : "text-[var(--ink-muted)] hover:bg-white/60 hover:text-[var(--ink)]"
+            "inline-flex h-8 shrink-0 items-center gap-1 r-sm px-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed",
+            exam ? "text-ink-invert" : "text-[var(--ink-muted)] hover:bg-wash-3 hover:text-[var(--ink)]"
           )}
           style={exam ? { background: "var(--role)" } : undefined}
         >
-          <ExamIcon size={14} aria-hidden />
+          <ExamIcon size={16} aria-hidden />
           Exam
         </button>
         <div className="flex shrink-0 items-center">
           <IconButton label="Move up" onClick={onUp} disabled={!canUp}>
-            <ArrowUpIcon size={15} />
+            <ArrowUpIcon size={16} />
           </IconButton>
           <IconButton label="Move down" onClick={onDown} disabled={!canDown}>
-            <ArrowDownIcon size={15} />
+            <ArrowDownIcon size={16} />
           </IconButton>
           <IconButton label={`Remove ${stage.name || "stage"}`} onClick={onRemove} danger disabled={locked}>
-            <TrashIcon size={15} />
+            <TrashIcon size={16} />
           </IconButton>
         </div>
       </div>
@@ -651,10 +651,10 @@ function IconButton({
       onClick={onClick}
       disabled={disabled}
       className={cn(
-        "grid h-8 w-8 place-items-center rounded-lg text-[var(--ink-muted)] transition-colors disabled:cursor-not-allowed disabled:opacity-35",
+        "grid h-8 w-8 place-items-center r-sm text-[var(--ink-muted)] transition-colors disabled:cursor-not-allowed disabled:opacity-35",
         danger
           ? "hover:bg-[var(--danger-soft)] hover:text-[var(--danger)]"
-          : "hover:bg-white/60 hover:text-[var(--ink)]"
+          : "hover:bg-wash-3 hover:text-[var(--ink)]"
       )}
     >
       {children}

@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { z } from "zod";
 import AuthLayout from "./AuthLayout";
-import { Eye, EyeOff, Mail, Lock } from "lucide-react";
+import { EyeIcon as Eye, EyeOffIcon as EyeOff, MailIcon as Mail, LockIcon as Lock } from "../../components/ui/icons";
 import { HOME_FOR_ROLE, useSessionStore } from "../../stores/sessionStore";
 import { ApiError, signInWithPassword } from "../../lib/api";
 import { humanizeError } from "../../components/ui/humanizeError";

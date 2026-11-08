@@ -142,7 +142,7 @@ function ListCard({ spec, values }: { spec: (typeof LISTS)[number]; values: stri
           />
         </div>
         <div className="sm:pt-[1.625rem]">
-          <Button type="submit" leftIcon={<PlusIcon size={15} />} loading={add.isPending}>
+          <Button type="submit" leftIcon={<PlusIcon size={16} />} loading={add.isPending}>
             Add
           </Button>
         </div>
@@ -154,7 +154,7 @@ function ListCard({ spec, values }: { spec: (typeof LISTS)[number]; values: stri
           {shown.map((v) => (
             <li
               key={v}
-              className="flex items-center rounded-full border border-[var(--glass-border-soft)] bg-white/50 pl-3 text-sm text-[var(--ink)]"
+              className="flex items-center rounded-full border border-[var(--glass-border-soft)] bg-wash-2 pl-3 text-sm text-[var(--ink)]"
             >
               {v}
               <button
@@ -162,9 +162,9 @@ function ListCard({ spec, values }: { spec: (typeof LISTS)[number]; values: stri
                 onClick={() => setRemoving(v)}
                 aria-label={`Remove ${v}`}
                 title={`Remove ${v}`}
-                className="grid h-8 w-8 place-items-center rounded-full text-[var(--ink-muted)] transition-colors hover:bg-white/70 hover:text-[var(--danger)]"
+                className="grid h-8 w-8 place-items-center rounded-full text-[var(--ink-muted)] transition-colors hover:bg-wash-4 hover:text-[var(--danger)]"
               >
-                <XIcon size={14} />
+                <XIcon size={16} />
               </button>
             </li>
           ))}

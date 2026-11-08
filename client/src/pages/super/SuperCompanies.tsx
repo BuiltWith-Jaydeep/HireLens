@@ -73,7 +73,7 @@ export default function SuperCompanies() {
       <PageHeader title="Companies" description="Every company on HireLens. You manage companies — each company manages its own people and hiring." />
       <Card className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative flex-1">
-          <SearchIcon size={17} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ink-muted)]" />
+          <SearchIcon size={16} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ink-muted)]" />
           <input
             type="search"
             value={q}
@@ -120,7 +120,7 @@ export default function SuperCompanies() {
               <Card key={c.id} className="flex flex-col gap-3">
                 <div className="flex items-start gap-3">
                   {c.logoUrl ? (
-                    <img src={c.logoUrl} alt="" className="h-10 w-10 rounded-xl object-cover" />
+                    <img src={c.logoUrl} alt="" className="h-10 w-10 r-md object-cover" />
                   ) : (
                     <Avatar name={c.name} />
                   )}

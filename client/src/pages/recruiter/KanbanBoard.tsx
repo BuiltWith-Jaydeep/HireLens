@@ -87,7 +87,7 @@ export default function KanbanBoard() {
           job.data && job.data.status !== "closed" ? (
             <Button
               variant="secondary"
-              leftIcon={<PencilIcon size={15} />}
+              leftIcon={<PencilIcon size={16} />}
               onClick={() => navigate(`/recruiter/jobs/${job.data.id}/edit`)}
             >
               Edit job & pipeline
@@ -203,12 +203,12 @@ function Board({ job, apps: storedApps, examResults }: { job: Job; apps: Applica
   // What Ctrl+K offers on this page (B13a) — nothing that needs a confirm.
   usePageActions([
     ...(job.status === "draft" || job.status === "published"
-      ? [{ id: "edit-job", label: "Edit this job", icon: <PencilIcon size={18} />, keywords: "pipeline stages", run: () => navigate(`/recruiter/jobs/${job.id}/edit`) }]
+      ? [{ id: "edit-job", label: "Edit this job", icon: <PencilIcon size={20} />, keywords: "pipeline stages", run: () => navigate(`/recruiter/jobs/${job.id}/edit`) }]
       : []),
     ...(job.status === "published"
       ? [
-          { id: "view-posting", label: "View public posting", icon: <EyeIcon size={18} />, keywords: "job board candidate view", run: () => navigate(`/jobs/${job.id}`) },
-          { id: "copy-link", label: "Copy job link", icon: <CopyIcon size={18} />, keywords: "share url", run: () => copyJobLink(job.id) },
+          { id: "view-posting", label: "View public posting", icon: <EyeIcon size={20} />, keywords: "job board candidate view", run: () => navigate(`/jobs/${job.id}`) },
+          { id: "copy-link", label: "Copy job link", icon: <CopyIcon size={20} />, keywords: "share url", run: () => copyJobLink(job.id) },
         ]
       : []),
   ]);

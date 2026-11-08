@@ -133,7 +133,7 @@ export function DataTable<T>({
                 tabIndex={onRowClick ? 0 : undefined}
                 className={cn(
                   "border-b border-[var(--glass-border-soft)] last:border-0 transition-colors",
-                  onRowClick && "cursor-pointer hover:bg-white/45"
+                  onRowClick && "cursor-pointer hover:bg-wash-1"
                 )}
               >
                 {columns.map((c) => (

@@ -223,14 +223,14 @@ function Usage({ u }: { u: EmailUsage }) {
               <li key={d.day} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1" title={`${d.label}: ${d.sent} sent, ${d.failed} failed`}>
                 <span className="text-xs font-semibold tabular-nums text-[var(--ink)]">{d.sent}</span>
                 {d.failed > 0 && (
-                  <span className="w-full max-w-12 rounded-t-lg" style={{ height: `${Math.max(2, (d.failed / peak) * 100)}%`, background: "var(--danger)" }} aria-hidden />
+                  <span className="w-full max-w-12 r-t-sm" style={{ height: `${Math.max(2, (d.failed / peak) * 100)}%`, background: "var(--danger)" }} aria-hidden />
                 )}
                 <span
-                  className={d.failed > 0 ? "w-full max-w-12" : "w-full max-w-12 rounded-t-lg"}
+                  className={d.failed > 0 ? "w-full max-w-12" : "w-full max-w-12 r-t-sm"}
                   style={{ height: `${Math.max(2, (d.sent / peak) * 100)}%`, background: "var(--role)", opacity: 0.7 }}
                   aria-hidden
                 />
-                <span className="truncate text-[11px] text-[var(--ink-muted)]">{d.label}</span>
+                <span className="truncate text-micro text-[var(--ink-muted)]">{d.label}</span>
               </li>
             ))}
           </ul>
@@ -260,7 +260,7 @@ function Usage({ u }: { u: EmailUsage }) {
         title="Emails that were not sent"
         description={`The newest of the last 7 days. A failed email is tried again by itself — with the next email that goes out and once a day — up to ${u.maxTries} times within 24 hours. A code is never sent again: it expires in minutes.`}
         action={
-          <Button variant="secondary" leftIcon={<UndoIcon size={15} />} loading={retry.isPending} disabled={u.day.waiting === 0} onClick={() => void onRetry()}>
+          <Button variant="secondary" leftIcon={<UndoIcon size={16} />} loading={retry.isPending} disabled={u.day.waiting === 0} onClick={() => void onRetry()}>
             Retry now
           </Button>
         }
@@ -296,7 +296,7 @@ function Notice({ children }: { children: string }) {
   return (
     <Card className="flex items-start gap-3" role="status">
       <span className="mt-0.5 shrink-0" style={{ color: "var(--warning)" }}>
-        <WarningIcon size={18} aria-hidden />
+        <WarningIcon size={20} aria-hidden />
       </span>
       <p className="text-sm text-[var(--ink)]">{children}</p>
     </Card>

@@ -62,7 +62,7 @@ function useSessionCheck(userId: string | undefined) {
 function SessionLoading() {
   return (
     <div role="status" aria-label="Loading" className="grid min-h-screen place-items-center">
-      <span className="h-6 w-6 animate-spin rounded-full border-2 border-slate-300 border-t-slate-600" aria-hidden />
+      <span className="h-6 w-6 animate-spin rounded-full border-2 border-dark-ink-2 border-t-dark-ink-3" aria-hidden />
     </div>
   );
 }

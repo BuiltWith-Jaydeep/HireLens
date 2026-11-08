@@ -64,8 +64,8 @@ export default function AdminJobDetail() {
   usePageActions(
     published && id
       ? [
-          { id: "view-posting", label: "View public posting", icon: <EyeIcon size={18} />, keywords: "job board candidate view", run: () => navigate(`/jobs/${id}`) },
-          { id: "copy-link", label: "Copy job link", icon: <CopyIcon size={18} />, keywords: "share url", run: () => copyJobLink(id) },
+          { id: "view-posting", label: "View public posting", icon: <EyeIcon size={20} />, keywords: "job board candidate view", run: () => navigate(`/jobs/${id}`) },
+          { id: "copy-link", label: "Copy job link", icon: <CopyIcon size={20} />, keywords: "share url", run: () => copyJobLink(id) },
         ]
       : []
   );

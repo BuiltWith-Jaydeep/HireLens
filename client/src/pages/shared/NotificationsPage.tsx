@@ -62,7 +62,7 @@ export default function NotificationsPage() {
   // Ctrl+K offers it too (B13a) — through this page's own handler, so the Undo stays.
   usePageActions(
     unread > 0
-      ? [{ id: "mark-all-read", label: "Mark all read", icon: <CheckIcon size={18} />, keywords: "notifications clear", run: markAllWithUndo }]
+      ? [{ id: "mark-all-read", label: "Mark all read", icon: <CheckIcon size={20} />, keywords: "notifications clear", run: markAllWithUndo }]
       : []
   );
 
@@ -144,14 +144,14 @@ function NotificationRow({
       style={!n.read ? { borderLeftColor: "var(--role)" } : undefined}
     >
       <span
-        className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-lg"
+        className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center r-sm"
         style={{
-          background: n.read ? "rgba(255,255,255,0.5)" : "var(--role-soft)",
+          background: n.read ? "var(--wash-2)" : "var(--role-soft)",
           color: n.read ? "var(--ink-muted)" : "var(--role)",
         }}
         aria-hidden
       >
-        <BellIcon size={17} />
+        <BellIcon size={16} />
       </span>
 
       <div className="min-w-0 flex-1">

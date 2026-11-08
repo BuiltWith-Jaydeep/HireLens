@@ -22,7 +22,7 @@ const HEADLINE: Record<EmailView["kind"], { eyebrow: string; title: string; text
   },
 };
 
-const SHADES = ["var(--role)", "#22d3ee", "#34d399", "#fbbf24", "#94a3b8"];
+const SHADES = ["var(--role)", "var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)"];
 
 export default function EmailViewPage() {
   const { token } = useParams();
@@ -87,7 +87,7 @@ export default function EmailViewPage() {
                 {data.meter.value} of {data.meter.of}
               </span>
             </div>
-            <div className="mt-3 h-3 overflow-hidden rounded-full bg-black/10">
+            <div className="mt-3 h-3 overflow-hidden rounded-full bg-shade-2">
               <motion.div
                 className="h-full rounded-full"
                 style={{ background: "var(--role)" }}
@@ -104,7 +104,7 @@ export default function EmailViewPage() {
         <motion.div {...rise(2)}>
           <Card>
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--ink-muted)]">{data.split.title}</p>
-            <div className="mt-3 flex h-4 overflow-hidden rounded-full bg-black/10">
+            <div className="mt-3 flex h-4 overflow-hidden rounded-full bg-shade-2">
               {data.split.parts
                 .filter((p) => p.value > 0)
                 .map((p, i) => (
@@ -122,7 +122,7 @@ export default function EmailViewPage() {
               {data.split.parts.map((p, i) => (
                 <li key={p.label} className="flex items-center justify-between gap-3 text-sm text-[var(--ink)]">
                   <span className="flex items-center gap-2">
-                    <span className="h-2.5 w-2.5 rounded-sm" style={{ background: SHADES[i % SHADES.length] }} aria-hidden />
+                    <span className="h-2.5 w-2.5 r-xs" style={{ background: SHADES[i % SHADES.length] }} aria-hidden />
                     {p.label}
                   </span>
                   <span className="font-bold">{p.value}</span>
@@ -137,7 +137,7 @@ export default function EmailViewPage() {
         <motion.div {...rise(3)}>
           <Card>
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--ink-muted)]">{data.table.title}</p>
-            <ul className="mt-2 divide-y divide-black/10">
+            <ul className="mt-2 divide-y divide-shade-2">
               {data.table.rows.map((r) => (
                 <li key={r.label} className="flex items-center justify-between py-2.5 text-sm text-[var(--ink)]">
                   <span>{r.label}</span>

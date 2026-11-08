@@ -60,7 +60,7 @@ export default function SuperIndustries() {
           <div className="flex-1">
             <TextField label="New industry" placeholder="e.g. Pet care" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
           </div>
-          <Button type="submit" leftIcon={<PlusIcon size={15} />} disabled={name.trim().length < 2} loading={add.isPending}>
+          <Button type="submit" leftIcon={<PlusIcon size={16} />} disabled={name.trim().length < 2} loading={add.isPending}>
             Add industry
           </Button>
         </form>

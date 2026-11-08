@@ -1,0 +1,351 @@
+/* ============================================================================
+   HireLens — design tokens that are the same on every page (docs/design.md §2/§5)
+   ----------------------------------------------------------------------------
+   Radius, type, z-index layers, elevation, and the 4-pt spacing scale. The glass
+   colours stay in glass.css (scoped to `.hl-app`); the dark landing / site / intro
+   palette is in dark.css.
+
+   NAMING NOTE: radius tokens are `--r-*`, NOT `--radius-*`. Tailwind v4 owns
+   `--radius-sm/md/lg/xl` (rounded-lg = 8px …); redefining them would silently
+   change every `rounded-*` class, including on the landing page.
+
+   Rule 22 — tokens only: components never write a raw colour, radius, shadow,
+   global z-index or text size. `bun run lint` runs scripts/checkTokens.mjs.
+   ========================================================================== */
+
+:root {
+  /* --- Spacing: 4-pt scale (Tailwind's spacing steps 1, 2, 3, 4, 5, 6, 8, 10, 12, 16).
+         Group related items closer than unrelated ones. Half steps (p-1.5, gap-2.5 …)
+         are off the scale; Phase 5 removes them screen by screen. --- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* --- Radius. Nested radius = outer − padding (see .r-inner below). --- */
+  --r-xs: 4px;
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 16px;
+  --r-xl: 24px;
+  --r-2xl: 32px;
+
+  /* --- Elevation for solid (non-glass) surfaces. Glass uses --glass-shadow(-lg). --- */
+  --elev-1: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+  --elev-2: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  --elev-3: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  --elev-4: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+  --elev-5: 0 25px 50px -12px rgb(0 0 0 / 0.25);
+  --elev-inset: inset 0 2px 4px 0 rgb(0 0 0 / 0.05);
+
+  /* --- Global stacking layers. Inside one component, z-0 / z-10 / z-20 are fine;
+         anything that must sit above the page uses one of these. --- */
+  --z-sticky: 30;
+  --z-sidebar: 40;
+  --z-menu: 50;
+  --z-palette: 90;
+  --z-modal: 100;
+  --z-toast: 200;
+  --z-popover: 300;
+  --z-tooltip: 400;
+}
+
+/* Type scale. micro / small / body / base / h3 / h2 / h1 / display.
+   Existing Tailwind sizes ARE this scale: text-xs = small, text-sm = body,
+   text-base, text-lg = h3, text-xl = h2, text-3xl = h1, text-5xl = display. */
+@theme {
+  --text-micro: 0.6875rem; /* 11px: badges, counters, kbd */
+  --text-micro--line-height: 1rem;
+  --text-small: 0.75rem; /* 12px */
+  --text-small--line-height: 1rem;
+  --text-body: 0.875rem; /* 14px */
+  --text-body--line-height: 1.25rem;
+  --text-h3: 1.125rem; /* 18px */
+  --text-h3--line-height: 1.75rem;
+  --text-h2: 1.25rem; /* 20px */
+  --text-h2--line-height: 1.75rem;
+  --text-h1: 1.875rem; /* 30px */
+  --text-h1--line-height: 2.25rem;
+  --text-display: 3rem; /* 48px */
+  --text-display--line-height: 1;
+}
+
+/* Radius utilities (same pixels as Tailwind's rounded-lg/xl/2xl/3xl they replace). */
+@utility r-xs { border-radius: var(--r-xs); }
+@utility r-sm { border-radius: var(--r-sm); }
+@utility r-md { border-radius: var(--r-md); }
+@utility r-lg { border-radius: var(--r-lg); }
+@utility r-xl { border-radius: var(--r-xl); }
+@utility r-2xl { border-radius: var(--r-2xl); }
+@utility r-t-sm { border-top-left-radius: var(--r-sm); border-top-right-radius: var(--r-sm); }
+@utility r-t-md { border-top-left-radius: var(--r-md); border-top-right-radius: var(--r-md); }
+@utility r-t-lg { border-top-left-radius: var(--r-lg); border-top-right-radius: var(--r-lg); }
+@utility r-b-xs { border-bottom-left-radius: var(--r-xs); border-bottom-right-radius: var(--r-xs); }
+@utility r-b-lg { border-bottom-left-radius: var(--r-lg); border-bottom-right-radius: var(--r-lg); }
+
+/* Nested radius: a child inside a padded parent gets  outer − padding  (never
+   larger than the parent's). Set --r-outer (a radius) and --pad (the parent's
+   padding) on the parent, then put `r-inner` on the child. */
+@utility r-inner { border-radius: max(0px, calc(var(--r-outer, var(--r-lg)) - var(--pad, 0px))); }
+
+/* Elevation and layers as utilities. */
+@utility elev-1 { box-shadow: var(--elev-1); }
+@utility elev-2 { box-shadow: var(--elev-2); }
+@utility elev-3 { box-shadow: var(--elev-3); }
+@utility elev-4 { box-shadow: var(--elev-4); }
+@utility elev-5 { box-shadow: var(--elev-5); }
+@utility elev-inset { box-shadow: var(--elev-inset); }
+@utility z-sticky { z-index: var(--z-sticky); }
+@utility z-sidebar { z-index: var(--z-sidebar); }
+@utility z-menu { z-index: var(--z-menu); }
+@utility z-palette { z-index: var(--z-palette); }
+@utility z-modal { z-index: var(--z-modal); }
+@utility z-toast { z-index: var(--z-toast); }
+@utility z-popover { z-index: var(--z-popover); }
+@utility z-tooltip { z-index: var(--z-tooltip); }
+
+/* ============================================================================
+   Colour tokens that work on every page (inside or outside `.hl-app`)
+   ----------------------------------------------------------------------------
+   The glass palette (ink, role accents, status colours) lives in glass.css under
+   `.hl-app`. These are the overlays and the dark-page palette that components on
+   the dark pages (signup, intro, landing) and the shared UI both need.
+   ========================================================================== */
+:root {
+  /* White washes on glass: hover rows, tracks, ghost buttons. */
+  --wash-1: rgba(255, 255, 255, 0.4);
+  --wash-2: rgba(255, 255, 255, 0.5);
+  --wash-3: rgba(255, 255, 255, 0.6);
+  --wash-4: rgba(255, 255, 255, 0.7);
+  /* Black tints: a quiet chip or track on a light surface, and scrims. */
+  --shade-1: rgba(0, 0, 0, 0.05);
+  --shade-2: rgba(0, 0, 0, 0.1);
+  --shade-3: rgba(0, 0, 0, 0.8);
+  --scrim: rgba(0, 0, 0, 0.25);
+
+  --surface-solid: #fff;
+  --ink-invert: #fff;
+  /* A menu panel inside the blurred top bar: nearly opaque, so the page can't show through. */
+  --glass-bg-menu: rgba(255, 255, 255, 0.97);
+  --switch-off: rgba(15, 23, 42, 0.18);
+  --chart-tooltip-bg: rgba(255, 255, 255, 0.92);
+  --chart-cursor: rgba(99, 102, 241, 0.06);
+
+  /* Dark pages (signup wizards, intro, error shell, hand-off). */
+  --dark-void: #050816;
+  --dark-night: #0a0a0a;
+  --dark-surface: #0f172a;
+  --dark-surface-90: rgba(15, 23, 42, 0.9);
+  --dark-surface-95: rgba(15, 23, 42, 0.95);
+  --dark-ink: #f1f5f9;
+  --dark-ink-2: #cbd5e1;
+  --dark-muted: #94a3b8;
+  --dark-accent: #67e8f9;
+  --dark-warm: #fbbf24;
+  --dark-line: rgba(255, 255, 255, 0.1);
+  --dark-line-strong: rgba(255, 255, 255, 0.15);
+  --dark-fill: rgba(255, 255, 255, 0.04);
+  --dark-fill-hover: rgba(255, 255, 255, 0.1);
+}
+
+@theme inline {
+  --color-wash-1: var(--wash-1);
+  --color-wash-2: var(--wash-2);
+  --color-wash-3: var(--wash-3);
+  --color-wash-4: var(--wash-4);
+  --color-shade-1: var(--shade-1);
+  --color-shade-2: var(--shade-2);
+  --color-shade-3: var(--shade-3);
+  --color-scrim: var(--scrim);
+  --color-surface-solid: var(--surface-solid);
+  --color-ink-invert: var(--ink-invert);
+  --color-glass-menu: var(--glass-bg-menu);
+  --color-switch-off: var(--switch-off);
+  --color-dark-void: var(--dark-void);
+  --color-dark-night: var(--dark-night);
+  --color-dark-surface: var(--dark-surface);
+  --color-dark-surface-90: var(--dark-surface-90);
+  --color-dark-surface-95: var(--dark-surface-95);
+  --color-dark-ink: var(--dark-ink);
+  --color-dark-ink-2: var(--dark-ink-2);
+  --color-dark-muted: var(--dark-muted);
+  --color-dark-accent: var(--dark-accent);
+  --color-dark-warm: var(--dark-warm);
+  --color-dark-line: var(--dark-line);
+  --color-dark-line-strong: var(--dark-line-strong);
+  --color-dark-fill: var(--dark-fill);
+  --color-dark-fill-hover: var(--dark-fill-hover);
+}
+
+:root {
+  --dark-deep: #020617;
+  --dark-ink-3: #475569;
+  --dark-shadow: 0 40px 120px rgba(15, 23, 42, 0.6);
+  /* Avatar initials: the hue comes from the name, saturation/lightness from here. */
+  --avatar-bg-s: 70%;
+  --avatar-bg-l: 92%;
+  --avatar-fg-s: 55%;
+  --avatar-fg-l: 34%;
+  /* Chart series colours beyond the role accent (the public email web view). */
+  --chart-1: #22d3ee;
+  --chart-2: #34d399;
+  --chart-3: #fbbf24;
+  --chart-4: #94a3b8;
+}
+@theme inline {
+  --color-dark-deep: var(--dark-deep);
+  --color-dark-ink-3: var(--dark-ink-3);
+}
+
+/* Value-named palette for the dark landing / site / intro / marketing CSS and the glass controls.
+   Generated in Phase 1 (hex and rgba literals hoisted into tokens, nothing changed visually).
+   Phase 9 renames the landing ones by role. */
+:root {
+  --c-00121f: #00121f;
+  --c-00f9ff: #00f9ff;
+  --c-03120d: #03120d;
+  --c-0a0a0a: #0a0a0a;
+  --c-14805a: #14805a;
+  --c-1b1e1f: #1b1e1f;
+  --c-1c1f20: #1c1f20;
+  --c-1e2233: #1e2233;
+  --c-22b07d: #22b07d;
+  --c-22d3ee: #22d3ee;
+  --c-2a2e30: #2a2e30;
+  --c-2c3032: #2c3032;
+  --c-2da8b8: #2da8b8;
+  --c-38bdf8: #38bdf8;
+  --c-454b4e: #454b4e;
+  --c-4a5069: #4a5069;
+  --c-4f46e5: #4f46e5;
+  --c-67e8f9: #67e8f9;
+  --c-6b7189: #6b7189;
+  --c-6d3fe0: #6d3fe0;
+  --c-6f777c: #6f777c;
+  --c-7d858a: #7d858a;
+  --c-7dd3fc: #7dd3fc;
+  --c-8b5cf6: #8b5cf6;
+  --c-9a6a0a: #9a6a0a;
+  --c-aab2b7: #aab2b7;
+  --c-b4bcc1: #b4bcc1;
+  --c-black: #000;
+  --c-black-a45: rgba(0, 0, 0, 0.45);
+  --c-black-a5: rgba(0, 0, 0, 0.5);
+  --c-black-a62: rgba(0, 0, 0, 0.62);
+  --c-c3cace: #c3cace;
+  --c-cffafe: #cffafe;
+  --c-e0a83b: #e0a83b;
+  --c-e0f7fa: #e0f7fa;
+  --c-e3e7e8: #e3e7e8;
+  --c-e5e5e5: #e5e5e5;
+  --c-e879f9: #e879f9;
+  --c-e9f6ff: #e9f6ff;
+  --c-eeeeee: #eeeeee;
+  --c-eef2ff: #eef2ff;
+  --c-f5e9ff: #f5e9ff;
+  --c-f97362: #f97362;
+  --c-fafafa: #fafafa;
+  --c-rgb-10-10-10-a7: rgba(10, 10, 10, 0.7);
+  --c-rgb-10-10-10-a72: rgba(10, 10, 10, 0.72);
+  --c-rgb-10-10-10-a82: rgba(10, 10, 10, 0.82);
+  --c-rgb-103-232-249-a7: rgba(103, 232, 249, 0.7);
+  --c-rgb-139-144-166-a55: rgba(139, 144, 166, 0.55);
+  --c-rgb-139-144-166-a6: rgba(139, 144, 166, 0.6);
+  --c-rgb-139-92-246-a14: rgba(139, 92, 246, 0.14);
+  --c-rgb-139-92-246-a4: rgba(139, 92, 246, 0.4);
+  --c-rgb-217-70-239-a09: rgba(217, 70, 239, 0.09);
+  --c-rgb-217-70-239-a26: rgba(217, 70, 239, 0.26);
+  --c-rgb-224-168-59-a2: rgba(224, 168, 59, 0.2);
+  --c-rgb-236-254-255-a55: rgba(236, 254, 255, 0.55);
+  --c-rgb-24-26-32-a88: rgba(24, 26, 32, 0.88);
+  --c-rgb-30-34-51-a100: rgba(30, 34, 51, 0.1);
+  --c-rgb-31-38-135-a08: rgba(31, 38, 135, 0.08);
+  --c-rgb-31-38-135-a18: rgba(31, 38, 135, 0.18);
+  --c-rgb-31-38-135-a22: rgba(31, 38, 135, 0.22);
+  --c-rgb-34-176-125-a16: rgba(34, 176, 125, 0.16);
+  --c-rgb-34-211-238-a08: rgba(34, 211, 238, 0.08);
+  --c-rgb-34-211-238-a22: rgba(34, 211, 238, 0.22);
+  --c-rgb-34-211-238-a28: rgba(34, 211, 238, 0.28);
+  --c-rgb-34-211-238-a55: rgba(34, 211, 238, 0.55);
+  --c-rgb-38-42-44-a86: rgba(38, 42, 44, 0.86);
+  --c-rgb-38-42-44-a975: rgba(38, 42, 44, 0.975);
+  --c-rgb-56-189-248-a0: rgba(56, 189, 248, 0);
+  --c-rgb-6-182-212-a12: rgba(6, 182, 212, 0.12);
+  --c-rgb-6-182-212-a34: rgba(6, 182, 212, 0.34);
+  --c-rgb-79-70-229-a9: rgba(79, 70, 229, 0.9);
+  --c-rgb-99-102-241-a14: rgba(99, 102, 241, 0.14);
+  --c-rgb-99-102-241-a75: rgba(99, 102, 241, 0.75);
+  --c-white: #fff;
+  --c-white-a04: rgba(255, 255, 255, 0.04);
+  --c-white-a07: rgba(255, 255, 255, 0.07);
+  --c-white-a08: rgba(255, 255, 255, 0.08);
+  --c-white-a09: rgba(255, 255, 255, 0.09);
+  --c-white-a100: rgba(255, 255, 255, 0.1);
+  --c-white-a11: rgba(255, 255, 255, 0.11);
+  --c-white-a12: rgba(255, 255, 255, 0.12);
+  --c-white-a14: rgba(255, 255, 255, 0.14);
+  --c-white-a15: rgba(255, 255, 255, 0.15);
+  --c-white-a16: rgba(255, 255, 255, 0.16);
+  --c-white-a18: rgba(255, 255, 255, 0.18);
+  --c-white-a2: rgba(255, 255, 255, 0.2);
+  --c-white-a24: rgba(255, 255, 255, 0.24);
+  --c-white-a28: rgba(255, 255, 255, 0.28);
+  --c-white-a42: rgba(255, 255, 255, 0.42);
+  --c-white-a45: rgba(255, 255, 255, 0.45);
+  --c-white-a55: rgba(255, 255, 255, 0.55);
+  --c-white-a7: rgba(255, 255, 255, 0.7);
+  --c-white-a78: rgba(255, 255, 255, 0.78);
+  --c-white-a85: rgba(255, 255, 255, 0.85);
+  --c-white-a92: rgba(255, 255, 255, 0.92);
+  --c-white-a94: rgba(255, 255, 255, 0.94);
+}
+
+:root {
+  --r-full: 999px;
+  --z-site-nav: 60;
+  --z-site-fx: 90;
+  --z-intro: 100;
+  --shadow-ui-card: 0 4px 14px rgba(31, 38, 135, 0.08);
+  --shadow-ui-lift: 0 12px 26px rgba(31, 38, 135, 0.22);
+  --shadow-site-menu: 0 0 0 1px var(--site-line), 0 12px 40px rgba(0, 0, 0, 0.45);
+  --shadow-intro-glass: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 12px 40px rgba(31, 38, 135, 0.18), 0 30px 80px rgba(0, 0, 0, 0.45);
+}
+
+:root {
+  /* Focus rings (inputs, selects). */
+  --ring-role: 0 0 0 3px var(--role-soft);
+  --ring-danger: 0 0 0 3px var(--danger-soft);
+  --glow-cyan: 0 0 15px rgba(6, 182, 212, 0.15);
+
+  /* Dark intro screen: neutrals and cyans (the same values as Tailwind's palette it used). */
+  --dark-n100: #f5f5f5;
+  --dark-n300: #d4d4d4;
+  --dark-n400: #a3a3a3;
+  --dark-n500: #737373;
+  --dark-n700: #404040;
+  --dark-n800: #262626;
+  --dark-cyan100: #cffafe;
+  --dark-cyan200: #a5f3fc;
+  --dark-cyan400: #22d3ee;
+  --dark-cyan500: #06b6d4;
+  --dark-cyan950: #083344;
+}
+@theme inline {
+  --color-dark-n100: var(--dark-n100);
+  --color-dark-n300: var(--dark-n300);
+  --color-dark-n400: var(--dark-n400);
+  --color-dark-n500: var(--dark-n500);
+  --color-dark-n700: var(--dark-n700);
+  --color-dark-n800: var(--dark-n800);
+  --color-dark-cyan100: var(--dark-cyan100);
+  --color-dark-cyan200: var(--dark-cyan200);
+  --color-dark-cyan400: var(--dark-cyan400);
+  --color-dark-cyan500: var(--dark-cyan500);
+  --color-dark-cyan950: var(--dark-cyan950);
+}

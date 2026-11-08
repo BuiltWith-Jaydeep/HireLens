@@ -75,9 +75,9 @@ export function ListEditor({
                 type="button"
                 aria-label={`Remove item ${i + 1}`}
                 onClick={() => remove(i)}
-                className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-[var(--ink-muted)] transition-colors hover:bg-[var(--danger-soft)] hover:text-[var(--danger)]"
+                className="grid h-8 w-8 shrink-0 place-items-center r-sm text-[var(--ink-muted)] transition-colors hover:bg-[var(--danger-soft)] hover:text-[var(--danger)]"
               >
-                <XIcon size={15} />
+                <XIcon size={16} />
               </button>
             </li>
           ))}
@@ -107,7 +107,7 @@ export function ListEditor({
           variant="secondary"
           onClick={add}
           disabled={!draft.trim() || full}
-          leftIcon={<PlusIcon size={15} />}
+          leftIcon={<PlusIcon size={16} />}
         >
           Add
         </Button>

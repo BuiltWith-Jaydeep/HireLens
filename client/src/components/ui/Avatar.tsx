@@ -32,7 +32,7 @@ export function Avatar({ name, src, size = "md", className }: AvatarProps) {
         src={src}
         alt=""
         className={cn(
-          "shrink-0 rounded-full object-cover ring-1 ring-white/60",
+          "shrink-0 rounded-full object-cover ring-1 ring-wash-3",
           SIZES[size],
           className
         )}
@@ -44,13 +44,13 @@ export function Avatar({ name, src, size = "md", className }: AvatarProps) {
     <span
       aria-hidden
       className={cn(
-        "grid shrink-0 place-items-center rounded-full font-semibold ring-1 ring-white/60",
+        "grid shrink-0 place-items-center rounded-full font-semibold ring-1 ring-wash-3",
         SIZES[size],
         className
       )}
       style={{
-        background: `hsl(${hue} 70% 92%)`,
-        color: `hsl(${hue} 55% 34%)`,
+        background: `hsl(${hue} var(--avatar-bg-s) var(--avatar-bg-l))`,
+        color: `hsl(${hue} var(--avatar-fg-s) var(--avatar-fg-l))`,
       }}
     >
       {initials(name)}

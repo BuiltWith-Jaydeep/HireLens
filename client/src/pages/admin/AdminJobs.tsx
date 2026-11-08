@@ -92,7 +92,7 @@ export default function AdminJobs() {
         <div className="flex flex-col items-start gap-1">
           <JobStatusBadge status={j.status} size="sm" />
           {j.status === "closing" && j.closeRequestedAt && (
-            <span className="text-[11px] text-[var(--ink-muted)]">requested {timeAgo(j.closeRequestedAt)}</span>
+            <span className="text-micro text-[var(--ink-muted)]">requested {timeAgo(j.closeRequestedAt)}</span>
           )}
         </div>
       ),
@@ -136,14 +136,14 @@ export default function AdminJobs() {
                 aria-selected={active}
                 onClick={() => setStatus(s)}
                 className={
-                  "inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors " +
-                  (active ? "text-white shadow-sm" : "bg-white/50 text-[var(--ink-2)] hover:bg-white/80")
+                  "inline-flex shrink-0 items-center gap-1.5 r-sm px-3 py-1.5 text-xs font-semibold transition-colors " +
+                  (active ? "text-ink-invert elev-1" : "bg-wash-2 text-[var(--ink-2)] hover:bg-surface-solid/80")
                 }
                 style={active ? { background: "var(--role)" } : undefined}
               >
                 {s === "all" ? "All" : s === "closing" ? "Awaiting close" : JOB_STATUS_LABEL[s]}
                 {count(s) !== null && (
-                  <span className={"rounded-full px-1.5 text-[10px] tabular-nums " + (active ? "bg-white/25" : "bg-black/5")}>
+                  <span className={"rounded-full px-1.5 text-micro tabular-nums " + (active ? "bg-surface-solid/25" : "bg-shade-1")}>
                     {count(s)}
                   </span>
                 )}
@@ -154,7 +154,7 @@ export default function AdminJobs() {
         <div className="flex flex-col gap-3 sm:flex-row">
           <div className="relative flex-1">
             <SearchIcon
-              size={17}
+              size={16}
               aria-hidden
               className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ink-muted)]"
             />

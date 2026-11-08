@@ -77,7 +77,7 @@ export function StageColumn({
     >
       {/* Column header, tinted with the stage color */}
       <div
-        className="flex items-center justify-between gap-2 rounded-t-xl px-3 py-2.5"
+        className="flex items-center justify-between gap-2 r-t-md px-3 py-2.5"
         style={{ background: `color-mix(in srgb, ${color} 14%, transparent)` }}
       >
         <span className="flex min-w-0 items-center gap-2">
@@ -87,20 +87,20 @@ export function StageColumn({
           </span>
           {exam && (
             <span
-              className="inline-flex shrink-0 items-center gap-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--ink-muted)]"
+              className="inline-flex shrink-0 items-center gap-0.5 text-micro font-semibold uppercase tracking-wide text-[var(--ink-muted)]"
               title="Exam stage"
             >
-              <ExamIcon size={11} aria-hidden /> Exam
+              <ExamIcon size={16} aria-hidden /> Exam
             </span>
           )}
           {stage.kind === "final" && (
-            <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
+            <span className="shrink-0 text-micro font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
               Final
             </span>
           )}
           {stage.kind === "withdrawn" && (
             <span className="shrink-0 text-[var(--ink-muted)]" title="Set by candidates only">
-              <LockIcon size={12} aria-hidden />
+              <LockIcon size={16} aria-hidden />
             </span>
           )}
         </span>
@@ -119,7 +119,7 @@ export function StageColumn({
         <SortableContext items={apps.map((a) => a.id)} strategy={verticalListSortingStrategy}>
           {apps.length === 0 ? (
             // Rule 3: an empty column explains itself, never blank.
-            <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-[var(--glass-border-soft)] px-3 py-8 text-center">
+            <div className="flex flex-1 items-center justify-center r-sm border border-dashed border-[var(--glass-border-soft)] px-3 py-8 text-center">
               <p className="text-xs text-[var(--ink-muted)]">
                 {filtered && total > 0
                   ? "No candidates in this score range"

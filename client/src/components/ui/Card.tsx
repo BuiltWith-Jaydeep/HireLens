@@ -136,7 +136,7 @@ export function StatTile({ label, value, hint, icon, tone, to, onClick }: StatTi
     <>
       {icon && (
         <span
-          className="grid h-11 w-11 shrink-0 place-items-center rounded-xl"
+          className="grid h-11 w-11 shrink-0 place-items-center r-md"
           style={{
             background: tone ? `${tone}22` : "var(--role-soft)",
             color: tone ?? "var(--role)",
@@ -172,7 +172,7 @@ export function StatTile({ label, value, hint, icon, tone, to, onClick }: StatTi
       />
     </Card>
   );
-  const cls = "group block h-full rounded-2xl text-left no-underline";
+  const cls = "group block h-full r-lg text-left no-underline";
   return to ? (
     <Link to={to} className={cls}>
       {inner}

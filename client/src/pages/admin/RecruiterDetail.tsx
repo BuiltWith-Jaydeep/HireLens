@@ -163,9 +163,9 @@ function Detail({ r }: { r: RecruiterSummary }) {
         </div>
 
         <dl className="grid gap-3 text-sm sm:grid-cols-3">
-          <Info icon={<MailIcon size={15} />} label="Email" value={r.email} />
-          <Info icon={<PhoneIcon size={15} />} label="Mobile" value={r.phone ? formatPhone(r.phone) : "Not provided"} />
-          <Info icon={<BuildingIcon size={15} />} label="Company" value={r.company ?? "Not provided"} />
+          <Info icon={<MailIcon size={16} />} label="Email" value={r.email} />
+          <Info icon={<PhoneIcon size={16} />} label="Mobile" value={r.phone ? formatPhone(r.phone) : "Not provided"} />
+          <Info icon={<BuildingIcon size={16} />} label="Company" value={r.company ?? "Not provided"} />
         </dl>
 
         {r.status === "invited" && (
@@ -175,20 +175,20 @@ function Detail({ r }: { r: RecruiterSummary }) {
         )}
 
         <div className="flex flex-wrap gap-2 border-t border-[var(--glass-border-soft)] pt-4">
-          <Button variant="secondary" leftIcon={<PencilIcon size={15} />} onClick={() => setDialog("edit")}>
+          <Button variant="secondary" leftIcon={<PencilIcon size={16} />} onClick={() => setDialog("edit")}>
             Edit details
           </Button>
-          <Button variant="secondary" leftIcon={<KeyIcon size={15} />} onClick={() => setDialog("reset")}>
+          <Button variant="secondary" leftIcon={<KeyIcon size={16} />} onClick={() => setDialog("reset")}>
             Reset password
           </Button>
           <Button
             variant="secondary"
-            leftIcon={disabled ? <UserCheckIcon size={15} /> : <BanIcon size={15} />}
+            leftIcon={disabled ? <UserCheckIcon size={16} /> : <BanIcon size={16} />}
             onClick={() => setDialog("status")}
           >
             {disabled ? "Enable account" : "Disable account"}
           </Button>
-          <Button variant="ghost" leftIcon={<TrashIcon size={15} />} onClick={() => setDialog("delete")}>
+          <Button variant="ghost" leftIcon={<TrashIcon size={16} />} onClick={() => setDialog("delete")}>
             Delete
           </Button>
         </div>
@@ -303,7 +303,7 @@ function Detail({ r }: { r: RecruiterSummary }) {
 
 function Info({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
   return (
-    <div className="glass-subtle flex min-w-0 items-start gap-2.5 rounded-xl p-3">
+    <div className="glass-subtle flex min-w-0 items-start gap-2.5 r-md p-3">
       <span className="mt-0.5 shrink-0" style={{ color: "var(--role)" }} aria-hidden>
         {icon}
       </span>

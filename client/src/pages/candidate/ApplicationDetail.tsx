@@ -129,7 +129,7 @@ export default function ApplicationDetail() {
                         {app.jobTitle}
                       </h1>
                       <p className="mt-1 inline-flex items-center gap-1.5 text-sm text-[var(--ink-2)]">
-                        <BuildingIcon size={15} aria-hidden />
+                        <BuildingIcon size={16} aria-hidden />
                         {app.company}
                       </p>
                     </div>
@@ -178,11 +178,11 @@ export default function ApplicationDetail() {
                             {/* Rail */}
                             <div className="flex flex-col items-center">
                               <span
-                                className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-white"
+                                className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-ink-invert"
                                 style={{ background: color }}
                                 aria-hidden
                               >
-                                <CheckIcon size={15} />
+                                <CheckIcon size={16} />
                               </span>
                               {!isLast && (
                                 <span
@@ -219,11 +219,11 @@ export default function ApplicationDetail() {
                   {app.resume ? (
                     <div className="flex items-center gap-3">
                       <span
-                        className="grid h-10 w-10 shrink-0 place-items-center rounded-lg"
+                        className="grid h-10 w-10 shrink-0 place-items-center r-sm"
                         style={{ background: "var(--role-soft)", color: "var(--role)" }}
                         aria-hidden
                       >
-                        <FileTextIcon size={18} />
+                        <FileTextIcon size={20} />
                       </span>
                       <div className="min-w-0">
                         <p className="truncate text-sm font-medium text-[var(--ink)]">
@@ -358,7 +358,7 @@ function Stepper({ job, app }: { job: Job; app: Application }) {
                   current && "ring-2"
                 )}
                 style={{
-                  background: done ? `color-mix(in srgb, ${color} 18%, transparent)` : "rgba(255,255,255,0.5)",
+                  background: done ? `color-mix(in srgb, ${color} 18%, transparent)` : "var(--wash-2)",
                   color: done ? color : "var(--ink-muted)",
                   ...(current ? ({ "--tw-ring-color": color } as React.CSSProperties) : {}),
                 }}

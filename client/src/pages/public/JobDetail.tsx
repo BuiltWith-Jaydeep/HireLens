@@ -113,15 +113,15 @@ export default function JobDetail() {
 
                     <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-[var(--ink-2)]">
                       <span className="inline-flex items-center gap-1.5">
-                        <BuildingIcon size={15} aria-hidden />
+                        <BuildingIcon size={16} aria-hidden />
                         {job.company}
                       </span>
                       <span className="inline-flex items-center gap-1.5">
-                        <MapPinIcon size={15} aria-hidden />
+                        <MapPinIcon size={16} aria-hidden />
                         {job.location}
                       </span>
                       <span className="inline-flex items-center gap-1.5">
-                        <ClockIcon size={15} aria-hidden />
+                        <ClockIcon size={16} aria-hidden />
                         Posted {timeAgo(job.createdAt)}
                       </span>
                     </div>
@@ -208,7 +208,7 @@ export default function JobDetail() {
               </div>
 
               {/* ---- Mobile/tablet sticky apply bar ---- */}
-              <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--glass-border-soft)] bg-white/85 p-4 backdrop-blur-[16px] lg:hidden">
+              <div className="fixed inset-x-0 bottom-0 z-sticky border-t border-[var(--glass-border-soft)] bg-surface-solid/85 p-4 backdrop-blur-[16px] lg:hidden">
                 <div className="mx-auto flex w-full max-w-[1400px] items-center gap-4">
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold text-[var(--ink)]">

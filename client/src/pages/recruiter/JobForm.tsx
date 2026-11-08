@@ -615,7 +615,7 @@ function JobFormBody({
                 {...register("vacancies", { valueAsNumber: true })}
               />
               <div
-                className="glass-subtle flex items-start gap-2.5 self-start rounded-xl p-3 text-xs text-[var(--ink-2)] sm:mt-7"
+                className="glass-subtle flex items-start gap-2.5 self-start r-md p-3 text-xs text-[var(--ink-2)] sm:mt-7"
                 role={belowConfirmed ? "alert" : undefined}
               >
                 <span
@@ -623,7 +623,7 @@ function JobFormBody({
                   style={{ color: belowConfirmed ? "var(--warning)" : "var(--role)" }}
                   aria-hidden
                 >
-                  {belowConfirmed ? <WarningIcon size={15} /> : <InfoIcon size={15} />}
+                  {belowConfirmed ? <WarningIcon size={16} /> : <InfoIcon size={16} />}
                 </span>
                 <p>
                   {belowConfirmed
@@ -719,7 +719,7 @@ function JobFormBody({
       </div>
 
       {/* ---- Mobile / tablet sticky action bar ---- */}
-      <div className="fixed inset-x-0 bottom-16 z-30 border-t border-[var(--glass-border-soft)] bg-white/85 p-3 backdrop-blur-[16px] md:bottom-0 md:pl-[88px] lg:hidden">
+      <div className="fixed inset-x-0 bottom-16 z-sticky border-t border-[var(--glass-border-soft)] bg-surface-solid/85 p-3 backdrop-blur-[16px] md:bottom-0 md:pl-[88px] lg:hidden">
         <div className="mx-auto flex max-w-3xl items-center gap-2">
           <p className="min-w-0 flex-1 truncate text-xs text-[var(--ink-2)]">
             {canPublish ? "Ready to save" : `${remaining} item${remaining === 1 ? "" : "s"} left`}
@@ -773,7 +773,7 @@ function FormSection({
     <Card className="flex flex-col gap-4">
       <header className="flex items-start gap-3">
         <span
-          className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-xl text-sm font-bold")}
+          className={cn("grid h-8 w-8 shrink-0 place-items-center r-md text-sm font-bold")}
           style={{ background: "var(--role-soft)", color: "var(--role)" }}
           aria-hidden
         >

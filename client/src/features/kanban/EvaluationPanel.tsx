@@ -149,7 +149,7 @@ export function EvaluationPanel({
           />
           <div className="min-w-0 flex-1">
             <p className="flex flex-wrap items-center gap-2 text-sm text-[var(--ink-2)]">
-              <MailIcon size={14} aria-hidden />
+              <MailIcon size={16} aria-hidden />
               {app.candidateEmail}
             </p>
             <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -182,7 +182,7 @@ export function EvaluationPanel({
         {/* ---- AI match score (recruiter/admin only) ---- */}
         <section>
           <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-[var(--ink)]">
-            <SparklesIcon size={15} aria-hidden style={{ color: "var(--role)" }} />
+            <SparklesIcon size={16} aria-hidden style={{ color: "var(--role)" }} />
             AI job match
           </h3>
           <div className="glass-subtle flex flex-col gap-2 p-4">
@@ -212,7 +212,7 @@ export function EvaluationPanel({
                 <AiPoints title="Gaps for this job" points={app.aiGaps ?? []} tone="var(--warning)" />
               </div>
             ) : null}
-            <p className="text-[11px] text-[var(--ink-muted)]">
+            <p className="text-micro text-[var(--ink-muted)]">
               AI can be wrong. It informs your decision — it never moves or rejects anyone.
             </p>
           </div>
@@ -226,11 +226,11 @@ export function EvaluationPanel({
           {app.resume ? (
             <div className="glass-subtle flex flex-wrap items-center gap-3 p-4">
               <span
-                className="grid h-11 w-11 shrink-0 place-items-center rounded-xl"
+                className="grid h-11 w-11 shrink-0 place-items-center r-md"
                 style={{ background: "var(--role-soft)", color: "var(--role)" }}
                 aria-hidden
               >
-                <FileTextIcon size={19} />
+                <FileTextIcon size={20} />
               </span>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium text-[var(--ink)]">
@@ -516,7 +516,7 @@ function StageActions({
       ) : canDecline ? (
         <>
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="ghost" leftIcon={<XIcon size={15} />} onClick={() => onMove(DECLINED_STAGE_ID)}>
+            <Button size="sm" variant="ghost" leftIcon={<XIcon size={16} />} onClick={() => onMove(DECLINED_STAGE_ID)}>
               Mark offer declined
             </Button>
           </div>
@@ -529,17 +529,17 @@ function StageActions({
         <>
           <div className="flex flex-wrap gap-2">
             {back && (
-              <Button size="sm" variant="secondary" leftIcon={<ArrowLeftIcon size={15} />} onClick={() => onMove(back.id)}>
+              <Button size="sm" variant="secondary" leftIcon={<ArrowLeftIcon size={16} />} onClick={() => onMove(back.id)}>
                 Back to {back.name}
               </Button>
             )}
             {forward && (
-              <Button size="sm" rightIcon={<ArrowRightIcon size={15} />} onClick={() => onMove(forward.id)}>
+              <Button size="sm" rightIcon={<ArrowRightIcon size={16} />} onClick={() => onMove(forward.id)}>
                 {forward.kind === "final" ? `Confirm — ${forward.name}` : `Forward to ${forward.name}`}
               </Button>
             )}
             {canReject && (
-              <Button size="sm" variant="ghost" leftIcon={<XIcon size={15} />} onClick={() => onMove(REJECTED_STAGE_ID)}>
+              <Button size="sm" variant="ghost" leftIcon={<XIcon size={16} />} onClick={() => onMove(REJECTED_STAGE_ID)}>
                 Reject
               </Button>
             )}

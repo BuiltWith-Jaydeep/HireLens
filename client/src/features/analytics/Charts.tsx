@@ -27,7 +27,7 @@ const AXIS = {
 /** Shared tooltip styling so every chart reads the same. */
 const TOOLTIP_STYLE = {
   contentStyle: {
-    background: "rgba(255,255,255,0.92)",
+    background: "var(--chart-tooltip-bg)",
     border: "1px solid var(--glass-border)",
     borderRadius: "0.75rem",
     boxShadow: "var(--glass-shadow)",
@@ -35,7 +35,7 @@ const TOOLTIP_STYLE = {
     color: "var(--ink)",
   },
   labelStyle: { color: "var(--ink)", fontWeight: 600 },
-  cursor: { fill: "rgba(99,102,241,0.06)" },
+  cursor: { fill: "var(--chart-cursor)" },
 };
 
 /** Applications per stage/bucket — each bar in its own color. */

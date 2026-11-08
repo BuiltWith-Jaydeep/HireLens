@@ -7,32 +7,25 @@ import { createPortal } from "react-dom";
 import { useUiStore, type Toast as ToastModel } from "../../stores/uiStore";
 import { useSessionStore } from "../../stores/sessionStore";
 import { cn } from "../../lib/utils";
+import { AlertIcon, CheckIcon, InfoIcon, XIcon } from "./icons";
 
 const TONE: Record<ToastModel["kind"], { color: string; icon: ReactElement }> = {
   success: {
     color: "var(--success)",
     icon: (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M20 6 9 17l-5-5" />
-      </svg>
+      <CheckIcon size={20} />
     ),
   },
   error: {
     color: "var(--danger)",
     icon: (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-        <circle cx="12" cy="12" r="9" />
-        <path d="M12 8v5M12 16.5v.01" />
-      </svg>
+      <AlertIcon size={20} />
     ),
   },
   info: {
     color: "var(--info)",
     icon: (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-        <circle cx="12" cy="12" r="9" />
-        <path d="M12 16v-5M12 7.5v.01" />
-      </svg>
+      <InfoIcon size={20} />
     ),
   },
 };
@@ -60,7 +53,7 @@ function ToastItem({ toast }: { toast: ToastModel }) {
     <div
       role="status"
       aria-live="polite"
-      className="hl-pop glass-strong pointer-events-auto flex w-full items-start gap-3 border-l-4 p-4 shadow-lg"
+      className="hl-pop glass-strong pointer-events-auto flex w-full items-start gap-3 border-l-4 p-4 elev-3"
       style={{ borderLeftColor: tone.color }}
     >
       <span className="mt-0.5 shrink-0" style={{ color: tone.color }} aria-hidden>
@@ -94,11 +87,9 @@ function ToastItem({ toast }: { toast: ToastModel }) {
         type="button"
         onClick={() => dismiss(toast.id)}
         aria-label="Dismiss notification"
-        className="-m-1 grid h-7 w-7 shrink-0 place-items-center rounded-md text-[var(--ink-muted)] transition-colors hover:bg-white/60 hover:text-[var(--ink)]"
+        className="-m-1 grid h-7 w-7 shrink-0 place-items-center r-sm text-[var(--ink-muted)] transition-colors hover:bg-wash-3 hover:text-[var(--ink)]"
       >
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-          <path d="M18 6 6 18M6 6l12 12" />
-        </svg>
+        <XIcon size={16} />
       </button>
     </div>
   );
@@ -113,10 +104,11 @@ export function Toaster() {
   return createPortal(
     <div
       className={cn(
-        "hl-app pointer-events-none fixed inset-x-0 bottom-0 z-[200] flex flex-col items-center gap-2 p-4 sm:inset-x-auto sm:right-0 sm:top-0 sm:bottom-auto sm:max-w-sm sm:items-end",
+        "hl-app pointer-events-none fixed inset-x-0 bottom-0 z-toast flex flex-col items-center gap-2 p-4 sm:inset-x-auto sm:right-0 sm:top-0 sm:bottom-auto sm:max-w-sm sm:items-end",
         role && `role-${role}`
       )}
       style={{ background: "transparent" }}
+      data-hl-popup=""
     >
       {toasts.map((t) => (
         <ToastItem key={t.id} toast={t} />

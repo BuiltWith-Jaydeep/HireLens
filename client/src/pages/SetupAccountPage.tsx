@@ -5,7 +5,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Eye, EyeOff, Lock } from "lucide-react";
+import { EyeIcon as Eye, EyeOffIcon as EyeOff, LockIcon as Lock } from "../components/ui/icons";
 import AuthLayout from "../features/auth/AuthLayout";
 import { OTP_LENGTH, OtpInput } from "../features/auth/OtpInput";
 import { humanizeError } from "../components/ui/humanizeError";

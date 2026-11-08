@@ -61,9 +61,9 @@ export function ExamImportHistory({ job, canRemove = false }: ExamImportHistoryP
   return (
     <section className="glass flex flex-col gap-3 p-4" aria-label="Exam imports">
       <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--ink)]">
-        <ExamIcon size={15} aria-hidden style={{ color: "var(--role)" }} />
+        <ExamIcon size={16} aria-hidden style={{ color: "var(--role)" }} />
         Exam imports
-        <span className="rounded-full bg-black/5 px-1.5 text-xs tabular-nums text-[var(--ink-2)]">{imports.data.length}</span>
+        <span className="rounded-full bg-shade-1 px-1.5 text-xs tabular-nums text-[var(--ink-2)]">{imports.data.length}</span>
       </h2>
       <ul className="flex flex-col">
         {imports.data.map((batch) => {
@@ -93,7 +93,7 @@ export function ExamImportHistory({ job, canRemove = false }: ExamImportHistoryP
               </div>
               <div className="flex items-center gap-2">
                 {batch.fileKey ? (
-                  <Button size="sm" variant="secondary" leftIcon={<DownloadIcon size={14} />} onClick={() => download(batch)} aria-label={`Download ${batch.fileName}`}>
+                  <Button size="sm" variant="secondary" leftIcon={<DownloadIcon size={16} />} onClick={() => download(batch)} aria-label={`Download ${batch.fileName}`}>
                     Download
                   </Button>
                 ) : (
@@ -102,7 +102,7 @@ export function ExamImportHistory({ job, canRemove = false }: ExamImportHistoryP
                   </span>
                 )}
                 {canRemove && (
-                  <Button size="sm" variant="secondary" leftIcon={<TrashIcon size={14} />} onClick={() => setRemoving(batch)} aria-label={`Remove the import of ${batch.fileName}`}>
+                  <Button size="sm" variant="secondary" leftIcon={<TrashIcon size={16} />} onClick={() => setRemoving(batch)} aria-label={`Remove the import of ${batch.fileName}`}>
                     Remove
                   </Button>
                 )}

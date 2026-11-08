@@ -22,7 +22,7 @@ export function Progress({ value, label, className }: ProgressProps) {
         </div>
       )}
       <div
-        className="h-2 w-full overflow-hidden rounded-full bg-white/50"
+        className="h-2 w-full overflow-hidden rounded-full bg-wash-2"
         role="progressbar"
         aria-valuenow={pct}
         aria-valuemin={0}

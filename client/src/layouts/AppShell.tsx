@@ -89,8 +89,8 @@ export function AppShell({ role }: AppShellProps) {
       {/* ---------------------------------------------- desktop / tablet nav */}
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-[var(--glass-border-soft)] md:flex",
-          "bg-white/45 backdrop-blur-[16px]",
+          "fixed inset-y-0 left-0 z-sidebar hidden flex-col border-r border-[var(--glass-border-soft)] md:flex",
+          "bg-wash-1 backdrop-blur-[16px]",
           "md:w-[72px] lg:w-[260px]"
         )}
       >
@@ -117,7 +117,7 @@ export function AppShell({ role }: AppShellProps) {
         </nav>
 
         <div className="border-t border-[var(--glass-border-soft)] p-2 lg:p-3">
-          <div className="flex items-center gap-2.5 rounded-xl p-2">
+          <div className="flex items-center gap-2.5 r-md p-2">
             <Avatar name={user?.name ?? "User"} size="sm" />
             <div className="hidden min-w-0 flex-1 lg:block">
               <p className="truncate text-sm font-medium text-[var(--ink)]">
@@ -134,7 +134,7 @@ export function AppShell({ role }: AppShellProps) {
               aria-busy={signingOut}
               aria-label="Sign out"
               title="Sign out"
-              className="hidden h-8 w-8 shrink-0 place-items-center rounded-lg text-[var(--ink-muted)] transition-colors hover:bg-white/70 hover:text-[var(--danger)] disabled:opacity-55 lg:grid"
+              className="hidden h-8 w-8 shrink-0 place-items-center r-sm text-[var(--ink-muted)] transition-colors hover:bg-wash-4 hover:text-[var(--danger)] disabled:opacity-55 lg:grid"
             >
               <LogOutIcon size={16} />
             </button>
@@ -144,9 +144,9 @@ export function AppShell({ role }: AppShellProps) {
 
       {/* ------------------------------------------------------ mobile drawer */}
       {drawerOpen && (
-        <div className="fixed inset-0 z-50 md:hidden">
+        <div className="fixed inset-0 z-menu md:hidden">
           <div
-            className="absolute inset-0 bg-black/25 backdrop-blur-sm"
+            className="absolute inset-0 bg-scrim backdrop-blur-sm"
             onClick={() => setDrawerOpen(false)}
             aria-hidden
           />
@@ -167,9 +167,9 @@ export function AppShell({ role }: AppShellProps) {
                 type="button"
                 onClick={() => setDrawerOpen(false)}
                 aria-label="Close menu"
-                className="grid h-9 w-9 place-items-center rounded-lg text-[var(--ink-2)] hover:bg-white/60"
+                className="grid h-9 w-9 place-items-center r-sm text-[var(--ink-2)] hover:bg-wash-3"
               >
-                <XIcon size={18} />
+                <XIcon size={20} />
               </button>
             </div>
 
@@ -211,12 +211,12 @@ export function AppShell({ role }: AppShellProps) {
 
       {/* -------------------------------------------------------- main column */}
       <div className="flex min-h-screen flex-col md:pl-[72px] lg:pl-[260px]">
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-[var(--glass-border-soft)] bg-white/55 px-4 backdrop-blur-[16px] sm:px-6">
+        <header className="sticky top-0 z-sticky flex h-16 items-center gap-2 border-b border-[var(--glass-border-soft)] bg-wash-3 px-4 backdrop-blur-[16px] sm:px-6">
           <button
             type="button"
             onClick={() => setDrawerOpen(true)}
             aria-label="Open menu"
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-[var(--ink-2)] transition-colors hover:bg-white/60 md:hidden"
+            className="grid h-10 w-10 shrink-0 place-items-center r-md text-[var(--ink-2)] transition-colors hover:bg-wash-3 md:hidden"
           >
             <MenuIcon size={20} />
           </button>
@@ -265,7 +265,7 @@ export function AppShell({ role }: AppShellProps) {
       {/* ---------------------------------------------------- mobile tab bar */}
       <nav
         aria-label="Primary"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--glass-border-soft)] bg-white/80 backdrop-blur-[16px] md:hidden"
+        className="fixed inset-x-0 bottom-0 z-sticky border-t border-[var(--glass-border-soft)] bg-surface-solid/80 backdrop-blur-[16px] md:hidden"
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       >
         <ul className="grid grid-cols-4">
@@ -276,7 +276,7 @@ export function AppShell({ role }: AppShellProps) {
                 end={item.end}
                 className={({ isActive }) =>
                   cn(
-                    "relative flex min-h-[3.5rem] flex-col items-center justify-center gap-1 px-1 py-2 text-[11px] font-medium transition-colors",
+                    "relative flex min-h-[3.5rem] flex-col items-center justify-center gap-1 px-1 py-2 text-micro font-medium transition-colors",
                     isActive ? "text-[var(--role)]" : "text-[var(--ink-muted)]"
                   )
                 }
@@ -285,7 +285,7 @@ export function AppShell({ role }: AppShellProps) {
                   {item.icon}
                   {item.badge === "notifications" && unread > 0 && (
                     <span
-                      className="absolute -right-1.5 -top-1 grid h-3.5 min-w-3.5 place-items-center rounded-full px-0.5 text-[9px] font-bold text-white"
+                      className="absolute -right-1.5 -top-1 grid h-3.5 min-w-3.5 place-items-center rounded-full px-0.5 text-micro font-bold text-ink-invert"
                       style={{ background: "var(--danger)" }}
                     >
                       {unread > 9 ? "9+" : unread}
@@ -321,12 +321,12 @@ function SidebarLink({
       title={item.label}
       className={({ isActive }) =>
         cn(
-          "flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
+          "flex min-h-11 items-center gap-3 r-md px-3 py-2.5 text-sm font-medium transition-colors",
           "md:justify-center lg:justify-start",
           forceLabel && "justify-start",
           isActive
             ? "text-[var(--role)]"
-            : "text-[var(--ink-2)] hover:bg-white/55 hover:text-[var(--ink)]"
+            : "text-[var(--ink-2)] hover:bg-wash-3 hover:text-[var(--ink)]"
         )
       }
       style={({ isActive }) =>
@@ -337,7 +337,7 @@ function SidebarLink({
         {item.icon}
         {item.badge === "notifications" && unread > 0 && (
           <span
-            className="absolute -right-1.5 -top-1 grid h-3.5 min-w-3.5 place-items-center rounded-full px-0.5 text-[9px] font-bold text-white lg:hidden"
+            className="absolute -right-1.5 -top-1 grid h-3.5 min-w-3.5 place-items-center rounded-full px-0.5 text-micro font-bold text-ink-invert lg:hidden"
             style={{ background: "var(--danger)" }}
           >
             {unread > 9 ? "9+" : unread}
@@ -357,7 +357,7 @@ function SidebarLink({
       {item.badge === "notifications" && unread > 0 && (
         <span
           className={cn(
-            "shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-bold text-white tabular-nums",
+            "shrink-0 rounded-full px-1.5 py-0.5 text-micro font-bold text-ink-invert tabular-nums",
             forceLabel ? "block" : "hidden lg:block"
           )}
           style={{ background: "var(--danger)" }}
@@ -372,7 +372,7 @@ function SidebarLink({
 function BrandMark() {
   return (
     <span
-      className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-sm font-black text-white"
+      className="grid h-8 w-8 shrink-0 place-items-center r-sm text-sm font-black text-ink-invert"
       style={{ background: "var(--role)" }}
       aria-hidden
     >

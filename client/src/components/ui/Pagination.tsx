@@ -17,7 +17,7 @@ interface PaginationProps {
 }
 
 const cell =
-  "grid h-11 min-w-11 place-items-center rounded-xl px-3 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50";
+  "grid h-11 min-w-11 place-items-center r-md px-3 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50";
 
 export function Pagination({ page, pageCount, onChange, label, className }: PaginationProps) {
   if (pageCount <= 1) return null;
@@ -25,7 +25,7 @@ export function Pagination({ page, pageCount, onChange, label, className }: Pagi
     <nav aria-label={label} className={cn("flex flex-wrap items-center justify-center gap-1.5", className)}>
       <button
         type="button"
-        className={cn(cell, "glass text-[var(--ink)] hover:bg-white/70")}
+        className={cn(cell, "glass text-[var(--ink)] hover:bg-wash-4")}
         onClick={() => onChange(page - 1)}
         disabled={page <= 1}
       >
@@ -43,7 +43,7 @@ export function Pagination({ page, pageCount, onChange, label, className }: Pagi
             aria-label={`Page ${p}`}
             aria-current={p === page ? "page" : undefined}
             onClick={() => onChange(p)}
-            className={cn(cell, p === page ? "text-white shadow-sm" : "glass text-[var(--ink)] hover:bg-white/70")}
+            className={cn(cell, p === page ? "text-ink-invert elev-1" : "glass text-[var(--ink)] hover:bg-wash-4")}
             style={p === page ? { background: "var(--role)" } : undefined}
           >
             {p}
@@ -52,7 +52,7 @@ export function Pagination({ page, pageCount, onChange, label, className }: Pagi
       )}
       <button
         type="button"
-        className={cn(cell, "glass text-[var(--ink)] hover:bg-white/70")}
+        className={cn(cell, "glass text-[var(--ink)] hover:bg-wash-4")}
         onClick={() => onChange(page + 1)}
         disabled={page >= pageCount}
       >

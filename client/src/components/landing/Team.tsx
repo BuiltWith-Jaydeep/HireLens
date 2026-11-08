@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { ArrowLeftIcon, ArrowRightIcon } from "../ui/icons";
 import { createPortraitEngine, type PortraitEngine } from "./teamPortrait";
 
 const TEAM = [
@@ -110,9 +111,7 @@ export default function Team() {
           <canvas ref={canvasRef} className="lp-team-canvas" aria-hidden />
         )}
         <span ref={cursorRef} className="lp-team-cursor" data-side={side} aria-hidden>
-          <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" strokeWidth="1.4">
-            <path d="M4 12h16M14 6l6 6-6 6" />
-          </svg>
+          <ArrowRightIcon size={24} />
         </span>
         <span className="lp-team-marks" aria-hidden />
 
@@ -134,10 +133,10 @@ export default function Team() {
 
         <div className="lp-team-controls" onClick={(e) => e.stopPropagation()}>
           <button type="button" onClick={() => step(-1)} aria-label="Previous team member">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M20 12H4M10 6l-6 6 6 6" /></svg>
+            <ArrowLeftIcon size={20} />
           </button>
           <button type="button" onClick={() => step(1)} aria-label="Next team member">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M4 12h16M14 6l6 6-6 6" /></svg>
+            <ArrowRightIcon size={20} />
           </button>
         </div>
       </div>

@@ -132,7 +132,7 @@ export default function PublicJobList() {
           }}
         >
           <SearchIcon
-            size={17}
+            size={16}
             aria-hidden
             className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ink-muted)]"
           />
@@ -187,7 +187,7 @@ export default function PublicJobList() {
       {/* A quiet line, only for someone who can use it (design: no new control). */}
       {signedIn && query.trim().length >= SMART_Q_MIN && (
         <p className="-mt-3 inline-flex items-center gap-1.5 text-xs text-[var(--ink-muted)]" role="status">
-          <SparklesIcon size={13} aria-hidden />
+          <SparklesIcon size={16} aria-hidden />
           {data?.smart === "used" && (data.related?.length ?? 0) > 0
             ? "Also showing roles that match what you meant."
             : data?.smart === "used"
@@ -248,7 +248,7 @@ export default function PublicJobList() {
               {jobs.some((job) => related.has(job.id)) && (
                 <>
                   <h2 className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--ink-2)]">
-                    <SparklesIcon size={15} aria-hidden />
+                    <SparklesIcon size={16} aria-hidden />
                     Related to what you meant
                   </h2>
                   <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">

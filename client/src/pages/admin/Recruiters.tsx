@@ -66,11 +66,11 @@ export default function Recruiters() {
         }
       />
 
-      <div role="tablist" aria-label="Recruiter views" className="flex gap-1 self-start rounded-xl border border-[var(--glass-border-soft)] bg-white/50 p-1">
+      <div role="tablist" aria-label="Recruiter views" className="flex gap-1 self-start r-md border border-[var(--glass-border-soft)] bg-wash-2 p-1">
         {(
           [
-            ["team", "Team", <UsersIcon key="i" size={15} />],
-            ["requests", `Access requests${pending ? ` (${pending})` : ""}`, <InboxIcon key="i" size={15} />],
+            ["team", "Team", <UsersIcon key="i" size={16} />],
+            ["requests", `Access requests${pending ? ` (${pending})` : ""}`, <InboxIcon key="i" size={16} />],
           ] as const
         ).map(([id, label, icon]) => (
           <button
@@ -80,8 +80,8 @@ export default function Recruiters() {
             aria-selected={tab === id}
             onClick={() => setParams(id === "team" ? {} : { tab: id }, { replace: true })}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
-              tab === id ? "bg-[var(--role)] text-white shadow-sm" : "text-[var(--ink-2)] hover:bg-white/70"
+              "inline-flex items-center gap-1.5 r-sm px-3 py-1.5 text-sm font-medium transition-colors",
+              tab === id ? "bg-[var(--role)] text-ink-invert elev-1" : "text-[var(--ink-2)] hover:bg-wash-4"
             )}
           >
             {icon}
@@ -173,7 +173,7 @@ function TeamTab({ onCreate }: { onCreate: () => void }) {
       <Card className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative flex-1">
           <SearchIcon
-            size={17}
+            size={16}
             aria-hidden
             className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ink-muted)]"
           />
@@ -284,8 +284,8 @@ function RecruiterCard({ r, onOpen }: { r: RecruiterSummary; onOpen: () => void 
 
 function Stat({ label, value, tone }: { label: string; value: number; tone?: string }) {
   return (
-    <div className="glass-subtle flex flex-col-reverse rounded-xl px-2 py-2">
-      <dt className="text-[11px] text-[var(--ink-muted)]">{label}</dt>
+    <div className="glass-subtle flex flex-col-reverse r-md px-2 py-2">
+      <dt className="text-micro text-[var(--ink-muted)]">{label}</dt>
       <dd className="text-lg font-bold tabular-nums" style={{ color: tone ?? "var(--ink)" }}>
         {value}
       </dd>

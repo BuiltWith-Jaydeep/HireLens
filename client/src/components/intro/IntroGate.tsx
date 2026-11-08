@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { ChevronsRight, Volume2, VolumeX } from "lucide-react";
+import { ChevronsRightIcon as ChevronsRight, VolumeOnIcon as Volume2, VolumeOffIcon as VolumeX } from "../ui/icons";
 import { createIntroSound, type IntroCue, type IntroSound } from "./introSound";
 import "./intro.css";
 
@@ -309,6 +309,7 @@ export default function IntroGate({ onReveal, onFinish }: IntroGateProps) {
           <div className="intro-grid" />
           <div className="intro-orb intro-orb--cyan" />
           <div className="intro-orb intro-orb--fuchsia" />
+          {/* token-ok: intro artwork */}
           <svg className="intro-traces" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
             {[TRACES.slice(0, 6), TRACES.slice(6)].map((set, s) => (
               <g key={s} className={s ? "intro-trace-set--desktop" : undefined}>
@@ -333,6 +334,7 @@ export default function IntroGate({ onReveal, onFinish }: IntroGateProps) {
           <div className="intro-panel">
             <div className="intro-glass" />
             <div className="intro-mark">
+              {/* token-ok: intro artwork (the mark) */}
               <svg viewBox="0 0 580 200">
                 <g className="intro-ring-g">
                   <circle className="intro-ring" cx={290} cy={100} r={150} pathLength={1} transform="rotate(-90 290 100)" />
@@ -398,12 +400,15 @@ export default function IntroGate({ onReveal, onFinish }: IntroGateProps) {
       </div>
 
       {/* Dark sheet with "100%" cut out: the page shows through the digits as they grow */}
+      {/* token-ok: intro mask artwork */}
       <svg className="intro-reveal" aria-hidden="true">
         <defs>
           <mask id="intro-reveal-hole" maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%">
+            {/* token-ok: mask must be pure white */}
             <rect width="100%" height="100%" fill="#fff" />
             <g className="intro-reveal-zoom">
               <g ref={revealPivotRef}>
+                {/* token-ok: mask must be pure black */}
                 <text ref={revealTextRef} fill="#000">
                   100<tspan fontSize="14" dx="2">%</tspan>
                 </text>
@@ -411,6 +416,7 @@ export default function IntroGate({ onReveal, onFinish }: IntroGateProps) {
             </g>
           </mask>
         </defs>
+        {/* token-ok: sheet colour = --dark-night */}
         <rect width="100%" height="100%" fill="#0a0a0a" mask="url(#intro-reveal-hole)" />
       </svg>
 
@@ -424,25 +430,26 @@ export default function IntroGate({ onReveal, onFinish }: IntroGateProps) {
               onClick={toggleSound}
               aria-pressed={soundOn}
               aria-label={soundOn ? "Mute intro sound" : "Play intro sound"}
-              className="h-10 w-10 grid place-items-center rounded-full border border-neutral-800 bg-neutral-950/60 text-neutral-300 hover:text-white hover:border-neutral-700 transition-colors backdrop-blur-sm cursor-pointer"
+              className="h-10 w-10 grid place-items-center rounded-full border border-dark-n800 bg-dark-night/60 text-dark-n300 hover:text-ink-invert hover:border-dark-n700 transition-colors backdrop-blur-sm cursor-pointer"
             >
-              {soundOn ? <Volume2 className="w-4 h-4 text-cyan-300" /> : <VolumeX className="w-4 h-4" />}
+              {soundOn ? <Volume2 className="w-4 h-4 text-dark-accent" /> : <VolumeX className="w-4 h-4" />}
             </button>
           )}
           <button
             type="button"
             onClick={() => skipRef.current()}
-            className="h-10 px-4 inline-flex items-center gap-1.5 rounded-full border border-cyan-500/30 bg-cyan-950/30 text-cyan-200 text-sm font-semibold tracking-wide hover:border-cyan-400/60 hover:text-cyan-100 transition-colors backdrop-blur-sm shadow-[0_0_15px_rgba(6,182,212,0.15)] cursor-pointer"
+            className="h-10 px-4 inline-flex items-center gap-1.5 rounded-full border border-dark-cyan500/30 bg-dark-cyan950/30 text-dark-cyan200 text-sm font-semibold tracking-wide hover:border-dark-cyan400/60 hover:text-dark-cyan100 transition-colors backdrop-blur-sm shadow-[var(--glow-cyan)] cursor-pointer"
           >
             Skip intro
             <ChevronsRight className="w-4 h-4" />
           </button>
         </div>
         <div className="absolute left-4 bottom-4 sm:left-6 sm:bottom-5 flex items-baseline gap-3 select-none" aria-hidden="true">
-          <span className="text-[11px] uppercase tracking-[0.28em] text-neutral-500">HireLens</span>
-          <span ref={countNumRef} className="intro-count intro-count-num text-[28px] leading-none font-bold text-neutral-100 tabular-nums">
+          <span className="text-micro uppercase tracking-[0.28em] text-dark-n500">HireLens</span>
+          {/* token-ok: intro counter artwork type */}
+          <span ref={countNumRef} className="intro-count intro-count-num text-[28px] leading-none font-bold text-dark-n100 tabular-nums">
             <span ref={counterRef}>000</span>
-            <span className="text-sm text-neutral-400 ml-0.5">%</span>
+            <span className="text-sm text-dark-n400 ml-0.5">%</span>
           </span>
         </div>
         <div ref={progressRef} className="intro-progress" />
