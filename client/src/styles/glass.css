@@ -140,8 +140,8 @@
   border-radius: var(--r-lg);
   border: 1px solid var(--glass-border);
   background: var(--glass-bg);
-  backdrop-filter: blur(var(--glass-blur));
   -webkit-backdrop-filter: blur(var(--glass-blur));
+  backdrop-filter: blur(var(--glass-blur));
   box-shadow: var(--glass-shadow);
 }
 
@@ -149,8 +149,8 @@
   border-radius: var(--r-lg);
   border: 1px solid var(--glass-border);
   background: var(--glass-bg-strong);
-  backdrop-filter: blur(var(--glass-blur-strong));
   -webkit-backdrop-filter: blur(var(--glass-blur-strong));
+  backdrop-filter: blur(var(--glass-blur-strong));
   box-shadow: var(--glass-shadow-lg);
 }
 
@@ -158,8 +158,8 @@
   border-radius: var(--r-md);
   border: 1px solid var(--glass-border-soft);
   background: var(--glass-bg-subtle);
-  backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
 }
 
 /* Hover lift for interactive cards (design.md §6). */
