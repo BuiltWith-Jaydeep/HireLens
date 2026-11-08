@@ -7,7 +7,7 @@
 //   <input onChange={(e) => pick(e.target.files?.[0])} />
 //   …render {cropModal} and {warningModal}; `picked` resolves once uploaded.
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Area } from "react-easy-crop";
 import { CropModal } from "./CropModal";
 import { useFileUpload } from "./useFileUpload";
@@ -32,15 +32,26 @@ export function useImageUpload(kind: UploadKind, { round }: UseImageUploadOption
   const [error, setError] = useState<string | null>(null);
   const resultRef = useRef<{ uploaded: UploadedFile; thumbnailUrl: string } | null>(null);
   const [result, setResult] = useState<{ uploaded: UploadedFile; thumbnailUrl: string } | null>(null);
+  // The one thumbnail object URL currently alive, so a new one or a reset
+  // always revokes it first instead of leaking it.
+  const thumbnailUrlRef = useRef<string | null>(null);
+
+  const revokeThumbnail = useCallback(() => {
+    if (thumbnailUrlRef.current) URL.revokeObjectURL(thumbnailUrlRef.current);
+    thumbnailUrlRef.current = null;
+  }, []);
+
+  useEffect(() => revokeThumbnail, [revokeThumbnail]);
 
   const reset = useCallback(() => {
+    revokeThumbnail();
     setCropFile(null);
     setPhase(null);
     setPercent(0);
     setError(null);
     resultRef.current = null;
     setResult(null);
-  }, []);
+  }, [revokeThumbnail]);
 
   /** Start from a freshly picked file: validation already ran at the call site. */
   const pick = useCallback((file: File) => {
@@ -71,7 +82,9 @@ export function useImageUpload(kind: UploadKind, { round }: UseImageUploadOption
           reset();
           return null;
         }
+        revokeThumbnail();
         const thumbnailUrl = URL.createObjectURL(compressed);
+        thumbnailUrlRef.current = thumbnailUrl;
         resultRef.current = { uploaded, thumbnailUrl };
         setResult(resultRef.current);
         setPhase("done");
@@ -82,7 +95,7 @@ export function useImageUpload(kind: UploadKind, { round }: UseImageUploadOption
         return null;
       }
     },
-    [reset, upload]
+    [reset, revokeThumbnail, upload]
   );
 
   const cropModal = cropFile ? (
