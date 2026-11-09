@@ -68,6 +68,8 @@ export default function LoginForm() {
   // Set when a session was ended for the user (e.g. the account no longer
   // exists after a reload, or it was disabled).
   const notice = (location.state as { notice?: string } | undefined)?.notice;
+  // A page that sends people here with good news (password changed, approved) names it.
+  const noticeTone = (location.state as { noticeTitle?: string; noticeKind?: "ok" | "info" } | undefined) ?? {};
   // BUG-007: approval redirects here with the email already known.
   const prefillEmail = (location.state as { email?: string } | undefined)?.email ?? "";
 
@@ -202,7 +204,7 @@ export default function LoginForm() {
     >
       {notice && !note ? (
         <div className="hl-stack" style={{ marginBottom: "var(--space-4)" }}>
-          <NightNote kind="info" title="You've been signed out" role="status">
+          <NightNote kind={noticeTone.noticeKind ?? "info"} title={noticeTone.noticeTitle ?? "You've been signed out"} role="status">
             {notice}
           </NightNote>
         </div>

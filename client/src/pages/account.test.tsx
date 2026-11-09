@@ -21,15 +21,15 @@ describe("forgot password", () => {
   it("email → code → new password → the login page; the new password logs in", async () => {
     const user = userEvent.setup();
     open();
-    await user.type(screen.getByLabelText("Email Address"), "Priya@Example.com");
-    await user.click(screen.getByRole("button", { name: "Send the code" }));
+    await user.type(screen.getByLabelText("Email address"), "Priya@Example.com");
+    await user.click(screen.getByRole("button", { name: "Send code" }));
 
     expect(await screen.findByRole("heading", { name: "Choose a new password" })).toBeInTheDocument();
     const code = await latestCode("priya@example.com");
     await user.type(screen.getByLabelText("Digit 1"), code);
     await user.type(screen.getByLabelText("New password"), NEW_PASSWORD);
     await user.type(screen.getByLabelText("Confirm password"), NEW_PASSWORD);
-    await user.click(screen.getByRole("button", { name: "Save the new password" }));
+    await user.click(screen.getByRole("button", { name: "Change password" }));
 
     expect(await screen.findByText("at /login")).toBeInTheDocument();
     expect((await signInWithPassword("priya@example.com", NEW_PASSWORD)).id).toBe("u-cand-1");
@@ -39,8 +39,8 @@ describe("forgot password", () => {
     const user = userEvent.setup();
     open();
     const before = outbox().length;
-    await user.type(screen.getByLabelText("Email Address"), "nobody@example.com");
-    await user.click(screen.getByRole("button", { name: "Send the code" }));
+    await user.type(screen.getByLabelText("Email address"), "nobody@example.com");
+    await user.click(screen.getByRole("button", { name: "Send code" }));
     expect(await screen.findByRole("heading", { name: "Choose a new password" })).toBeInTheDocument();
     expect(screen.getByText(/If nobody@example.com has a HireLens account/)).toBeInTheDocument();
     expect(outbox().length).toBe(before);
@@ -49,19 +49,19 @@ describe("forgot password", () => {
   it("the buttons stay clickable and say what is missing", async () => {
     const user = userEvent.setup();
     open();
-    await user.click(screen.getByRole("button", { name: "Send the code" }));
+    await user.click(screen.getByRole("button", { name: "Send code" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Enter the email address of your account.");
 
-    await user.type(screen.getByLabelText("Email Address"), "priya@example.com");
-    await user.click(screen.getByRole("button", { name: "Send the code" }));
+    await user.type(screen.getByLabelText("Email address"), "priya@example.com");
+    await user.click(screen.getByRole("button", { name: "Send code" }));
     await screen.findByRole("heading", { name: "Choose a new password" });
-    await user.click(screen.getByRole("button", { name: "Save the new password" }));
+    await user.click(screen.getByRole("button", { name: "Change password" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Enter the 6-digit code from the email.");
 
     await user.type(screen.getByLabelText("Digit 1"), "000000");
     await user.type(screen.getByLabelText("New password"), NEW_PASSWORD);
     await user.type(screen.getByLabelText("Confirm password"), NEW_PASSWORD);
-    await user.click(screen.getByRole("button", { name: "Save the new password" }));
+    await user.click(screen.getByRole("button", { name: "Change password" }));
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("That code isn't right, or it has expired."));
   });
 });

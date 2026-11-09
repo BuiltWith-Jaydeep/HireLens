@@ -179,7 +179,7 @@ export default function VerifyEmailPage() {
     if (decision !== "approved") return;
     const t = window.setTimeout(() => {
       forgetApproval();
-      navigate("/login", { state: { email, notice: "You're approved! Log in to continue." } });
+      navigate("/login", { state: { email, noticeTitle: "You're approved", noticeKind: "ok", notice: "Log in to continue." } });
     }, 3000);
     return () => window.clearTimeout(t);
   }, [decision, navigate, email]);
