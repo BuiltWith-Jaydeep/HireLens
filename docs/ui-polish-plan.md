@@ -156,6 +156,8 @@ Answers:
 - **Behaviour changes approved:** (a) "Create account" waits while the resume uploads; (b) a typed-but-not-added skill is added when the box loses focus; (c) company size and designation start empty ("Choose..."); (d) errors on blur and submit only (`mode: onTouched`).
 - **Welcome loader:** `/signup` only, once per browser session. Words: "Welcome" in 4 languages ending on "HireLens", about 280 ms each, 1.5 s at most; click / any key / Esc skips; no loader under reduced motion. The osmo.supply reference is members-only (page shows a preview video only), so the design is built from the idea, HireLens-native.
 - **Browser pass:** Neon **dev**, throwaway test accounts (emails to the owner's inbox only), rows removed afterwards. No production writes.
+- **OTP answers:** "tries left" = a client-side count of this page's wrong tries (the server never says, rules.md B17); the 6th digit **auto-submits on Verify email** (when the password is held) and **auto-advances to the new-password field** on Forgot password and Set up account.
+- **Split across chats (owner allowed, overrides the one-session rule for this phase only):** each chat in its own git worktree and sub-branch off `polish/4-forms-auth`. project-56 (this chat): OtpInput, app-wide form pass, merge, empty the checker's TEMPORARY list, full gate. project-d5: server change + recruiter and company signup screens. project-1b: night foundation, login, chooser, verify, setup, forgot, candidate signup, welcome loader. **Peers run only targeted client test files, one at a time; only project-56 runs the full client suite and the server suite (Neon test branch).** No test is skipped or loosened.
 
 ### 2026-11-09 (Phase 3 session, owner answers)
 - **Splitting pages:** split **dashboards and analytics only**. RecruiterDashboard (jobs tile + applicant tiles + job list = three sources) and RecruiterAnalytics ("One job's pipeline" is no longer nested inside the overview). Kanban, AdminJobDetail and JobForm edit keep one wrapper (they truly need job + applicants together) but **Retry refetches only the query that failed**.
@@ -561,6 +563,10 @@ Legend. Skeleton = the shape shown after the 200 ms grace period (kept 400 ms mi
 *Test gate.* client typecheck clean; lint 0 errors + the same 7 React Hook Form warnings, token check passes; tests **553/553** (539 before + 14 new in `src/test/phase3States.test.tsx`; no existing test changed); `bun run build` + bundle check pass. Server not touched, server tests not run.
 
 *Side effects on dev (2026-11-09).* One write: amit@hirelens.com's hash swapped and restored. Nothing else; the job form draft was never saved.
+
+**Phase 4 notes (2026-11-09, branch `polish/4-forms-auth`)**
+
+*Step 1, OtpInput (done, committed cc5f166).* `features/auth/OtpInput.tsx` + `otp.ts` + `styles/night.css` (`.hl-night` tokens). Digit pop, lit borders, checking wave, success pulse, error shake, Paste button (only with the Clipboard API; fills only on exactly 6 digits), `onComplete` fires once per code. Same props as before plus `status`, `message`, `showPaste`. Wired into Verify (auto-submit), Forgot and Setup (auto-advance to the password). Bug found by the new test and fixed: `maxLength=6` cut a pasted "123 456" to 5 digits (old behaviour too); a paste handler now reads the clipboard. Tests: `OtpInput.test.tsx` 7/7; the 52 auth, account and F8 tests still pass.
 
 _(Each phase writes here: audit findings, questions asked + answers, browser-pass checklist, Lighthouse numbers, what's left.)_
 

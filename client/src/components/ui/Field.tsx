@@ -10,6 +10,8 @@ import type {
   TextareaHTMLAttributes,
 } from "react";
 import { cn } from "../../lib/utils";
+import { useFieldFixed } from "../../lib/formUx";
+import { CheckIcon } from "./icons";
 import { cleanNumeric, inputModeOf, refusesKey, type NumericKind } from "../../lib/utils/numeric";
 import { Select, type SelectProps } from "./Select";
 
@@ -19,6 +21,8 @@ interface FieldShellProps {
   error?: string;
   hint?: string;
   required?: boolean;
+  /** Was wrong, is right now (FormUx): a green check beside the label. */
+  fixed?: boolean;
   /** Renders "142/200" under the control when a limit is real (Rule 7.3). */
   count?: { value: number; max: number };
   children: ReactNode;
@@ -31,6 +35,7 @@ export function FieldShell({
   error,
   hint,
   required,
+  fixed,
   count,
   children,
   className,
@@ -47,6 +52,12 @@ export function FieldShell({
         {required && (
           <span className="ml-1 text-[var(--danger)]" aria-hidden>
             *
+          </span>
+        )}
+        {fixed && !error && (
+          <span className="ml-2 inline-flex items-center align-middle text-[var(--success)]">
+            <CheckIcon size={16} aria-hidden />
+            <span className="sr-only">Fixed</span>
           </span>
         )}
       </label>
@@ -96,6 +107,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
   function TextField({ label, error, hint, count, numeric, className, id, onChange, onKeyDown, ...rest }, ref) {
     const auto = useId();
     const fieldId = id ?? auto;
+    const fixed = useFieldFixed(rest.name) && !error;
     const numberProps = numeric
       ? {
           inputMode: inputModeOf(numeric),
@@ -119,11 +131,13 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
         hint={hint}
         count={count}
         required={rest.required}
+        fixed={fixed}
       >
         <input
           ref={ref}
           id={fieldId}
           aria-invalid={error ? true : undefined}
+          data-fixed={fixed || undefined}
           className={cn("hl-input", className)}
           {...rest}
           {...numberProps}
@@ -152,6 +166,7 @@ export const TextAreaField = forwardRef<
 ) {
   const auto = useId();
   const fieldId = id ?? auto;
+  const fixed = useFieldFixed(rest.name) && !error;
   return (
     <FieldShell
       label={label}
@@ -160,11 +175,13 @@ export const TextAreaField = forwardRef<
       hint={hint}
       count={count}
       required={rest.required}
+      fixed={fixed}
     >
       <textarea
         ref={ref}
         id={fieldId}
         aria-invalid={error ? true : undefined}
+        data-fixed={fixed || undefined}
         className={cn("hl-textarea", className)}
         {...rest}
       />
@@ -187,8 +204,9 @@ interface SelectFieldProps extends Omit<SelectProps, "children" | "tone"> {
 export function SelectField({ label, error, hint, required, options, className, id, ...rest }: SelectFieldProps) {
   const auto = useId();
   const fieldId = id ?? auto;
+  const fixed = useFieldFixed((rest as { name?: string }).name) && !error;
   return (
-    <FieldShell label={label} htmlFor={fieldId} error={error} hint={hint} required={required}>
+    <FieldShell label={label} htmlFor={fieldId} error={error} hint={hint} required={required} fixed={fixed}>
       <Select id={fieldId} aria-invalid={error ? true : undefined} className={className} {...rest}>
         {options.map((o) => (
           <option key={o.value} value={o.value}>

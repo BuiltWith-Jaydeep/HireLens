@@ -111,7 +111,11 @@ export function Select({ value, onChange, children, tone = "glass", className, d
   const openList = () => {
     if (disabled) return;
     // Inside the page's `.hl-app` (so its tokens and role colour apply), else the body.
-    setPortalRoot(tone === "dark" ? document.body : (triggerRef.current?.closest<HTMLElement>(".hl-app") ?? document.body));
+    setPortalRoot(
+      tone === "dark"
+        ? (triggerRef.current?.closest<HTMLElement>(".hl-night") ?? document.body)
+        : (triggerRef.current?.closest<HTMLElement>(".hl-app") ?? document.body)
+    );
     setActive(selectedIndex >= 0 && !options[selectedIndex].disabled ? selectedIndex : firstEnabled(0, 1));
     setOpen(true);
   };
@@ -235,15 +239,15 @@ export function Select({ value, onChange, children, tone = "glass", className, d
             onBlur?.(e);
           }}
           className={cn(
-            dark ? "flex items-center justify-between gap-2 text-left" : "hl-select hl-select-btn",
+            dark ? "hl-nselect-btn" : "hl-select hl-select-btn",
             disabled && "cursor-not-allowed opacity-60",
             className
           )}
         >
-          <span className={cn("min-w-0 flex-1 truncate", dark && "block", selected?.value === "" && (dark ? "text-dark-muted" : "text-[var(--ink-muted)]"))}>
+          <span className={cn("min-w-0 flex-1 truncate", dark && "block", selected?.value === "" && (dark ? "hl-nselect-ph" : "text-[var(--ink-muted)]"))}>
             {selected ? selected.label : " "}
           </span>
-          {dark && <ChevronDownIcon size={16} aria-hidden className={cn("shrink-0 text-dark-muted transition-transform", open && "rotate-180")} />}
+          {dark && <ChevronDownIcon size={16} aria-hidden className="hl-nselect-chev" />}
         </button>
       </Popover.Anchor>
 
@@ -277,7 +281,7 @@ export function Select({ value, onChange, children, tone = "glass", className, d
               className={cn(
                 "hl-popover hl-scroll z-popover overflow-y-auto p-1.5 [--pad:0.375rem]",
                 dark
-                  ? "[--r-outer:var(--r-md)] r-md border border-dark-line-strong bg-dark-surface-95 text-ink-invert elev-5 backdrop-blur-xl"
+                  ? "hl-nselect-list"
                   : "[--r-outer:var(--r-lg)] glass-strong"
               )}
             >
@@ -300,12 +304,12 @@ export function Select({ value, onChange, children, tone = "glass", className, d
                       "flex cursor-pointer items-center gap-2 r-inner px-3 py-2 text-sm",
                       o.disabled && "cursor-not-allowed opacity-50",
                       dark
-                        ? cn("text-dark-ink", i === active && !o.disabled && "bg-dark-fill-hover", isSelected && "font-semibold text-dark-accent")
+                        ? cn("hl-nselect-opt", i === active && !o.disabled && "is-active", isSelected && "is-selected")
                         : cn("text-[var(--ink)]", i === active && !o.disabled && "bg-[var(--role-soft)]", isSelected && "font-semibold")
                     )}
                   >
                     <span className="min-w-0 flex-1 break-words">{o.label}</span>
-                    {isSelected && <CheckIcon size={16} aria-hidden className={cn("shrink-0", dark ? "text-dark-accent" : "text-[var(--role)]")} />}
+                    {isSelected && <CheckIcon size={16} aria-hidden className={cn("shrink-0", dark ? "hl-nselect-check" : "text-[var(--role)]")} />}
                   </li>
                 );
               })}

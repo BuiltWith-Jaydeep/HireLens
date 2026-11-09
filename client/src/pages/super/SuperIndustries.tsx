@@ -18,7 +18,15 @@ export default function SuperIndustries() {
   const [name, setName] = useState("");
   const [renaming, setRenaming] = useState<Industry | null>(null);
 
+  const [addError, setAddError] = useState<string | null>(null);
   const onAdd = async () => {
+    // Rule 7.1: the button stays clickable; say what is missing and go there.
+    if (name.trim().length < 2) {
+      setAddError("Enter at least 2 letters, like Pet care.");
+      document.getElementById("new-industry")?.focus();
+      return;
+    }
+    setAddError(null);
     try {
       const row = await add.mutateAsync(name);
       toast.success("Industry added", `"${row.name}" is now offered at signup.`);
@@ -58,9 +66,20 @@ export default function SuperIndustries() {
           }}
         >
           <div className="flex-1">
-            <TextField label="New industry" placeholder="e.g. Pet care" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
+            <TextField
+              id="new-industry"
+              label="New industry"
+              placeholder="e.g. Pet care"
+              value={name}
+              maxLength={60}
+              error={addError ?? undefined}
+              onChange={(e) => {
+                setName(e.target.value);
+                if (addError && e.target.value.trim().length >= 2) setAddError(null);
+              }}
+            />
           </div>
-          <Button type="submit" leftIcon={<PlusIcon size={16} />} disabled={name.trim().length < 2} loading={add.isPending}>
+          <Button type="submit" leftIcon={<PlusIcon size={16} />} loading={add.isPending}>
             Add industry
           </Button>
         </form>
@@ -108,6 +127,10 @@ function RenameModal({ industry, onClose }: { industry: Industry; onClose: () =>
   const [name, setName] = useState(industry.name);
   const [error, setError] = useState<string | null>(null);
   const save = async () => {
+    if (name.trim().length < 2) {
+      setError("Enter at least 2 letters.");
+      return;
+    }
     try {
       await update.mutateAsync({ industryId: industry.id, input: { name } });
       toast.success("Industry renamed", `Companies in it now show "${name.trim()}".`);
@@ -127,7 +150,7 @@ function RenameModal({ industry, onClose }: { industry: Industry; onClose: () =>
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={save} disabled={name.trim().length < 2 || name.trim() === industry.name} loading={update.isPending}>
+          <Button onClick={save} disabled={name.trim() === industry.name} loading={update.isPending}>
             Save
           </Button>
         </>

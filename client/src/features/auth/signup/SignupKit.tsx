@@ -5,6 +5,7 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { passwordRequirements } from "./signupHelpers";
+import { NightPage, type NightRole } from "../../../components/night/NightPage";
 
 import { usePageMeta } from "../../../hooks/usePageMeta";
 export const inputCls =
@@ -28,15 +29,13 @@ export function FieldHint({ children }: { children: ReactNode }) {
 
 /** The page frame: background glows, logo, the 3-dot stepper and the
  *  sideways-sliding row of cards. */
-export function SignupShell({ step, documentTitle, children }: { step: number; documentTitle: string; children: ReactNode }) {
+export function SignupShell({ step, documentTitle, role, children }: { step: number; documentTitle: string; role?: NightRole; children: ReactNode }) {
   const [logoError, setLogoError] = useState(false);
   usePageMeta(documentTitle);
 
   return (
-    <div className="min-h-screen w-full bg-gradient-to-br from-[#022c22] via-[#0b1329] to-[#042f2e] flex flex-col items-center justify-between py-10 px-4 overflow-hidden relative font-sans">
-      <div className="absolute top-1/4 left-1/4 -translate-x-1/2 -translate-y-1/2 w-80 h-80 rounded-full bg-teal-600/10 blur-[130px] pointer-events-none" />
-      <div className="absolute bottom-1/4 right-1/4 translate-x-1/2 translate-y-1/2 w-[35rem] h-[35rem] rounded-full bg-blue-600/10 blur-[150px] pointer-events-none" />
-
+    <NightPage role={role}>
+    <div className="min-h-screen w-full flex flex-col items-center justify-between py-10 px-4 overflow-hidden relative font-sans">
       <div className="flex flex-col items-center justify-center pt-2 pb-6 z-10">
         <Link to="/" className="flex items-center gap-3 transition hover:opacity-90">
           <img
@@ -78,6 +77,7 @@ export function SignupShell({ step, documentTitle, children }: { step: number; d
 
       <div className="pb-2 text-center z-10" />
     </div>
+    </NightPage>
   );
 }
 
@@ -166,7 +166,7 @@ export function TermsLabel() {
 /** The full-screen "working on it" overlay while a signup is submitted. */
 export function SubmittingOverlay({ message, subLabel }: { message: string; subLabel?: string }) {
   return (
-    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-gradient-to-br from-[#022c22] via-[#0b1329] to-[#042f2e]/95 pointer-events-auto">
+    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#03050a]/90 backdrop-blur-sm pointer-events-auto">
       <div className="flex flex-col items-center gap-4 rounded-[32px] border border-white/15 bg-slate-900/80 backdrop-blur-[24px] px-10 py-10 shadow-[0_25px_60px_rgba(0,0,0,0.45)] max-w-[88vw]">
         <div className="h-10 w-10 animate-spin rounded-full border-4 border-cyan-500 border-t-transparent shadow-[0_0_15px_rgba(6,182,212,0.4)]" />
         <p className="text-xs font-bold uppercase tracking-widest text-cyan-400 animate-pulse text-center">{message}</p>
