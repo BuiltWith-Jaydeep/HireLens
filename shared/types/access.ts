@@ -17,6 +17,18 @@ export type AccessRequestStatus = "unverified" | "pending" | "approved" | "rejec
 /** How a recruiter's company was found (docs: website → name → LinkedIn). */
 export type MatchedBy = "website" | "name" | "linkedin";
 
+/** What `POST /auth/recruiter-requests` answers beside the code's email: the
+ *  company the typed details matched, for the "Matched by website · Name" stamp
+ *  and the "waits until HireLens approves the company" line. Only the name,
+ *  the way it was found and whether HireLens still has to approve it — the
+ *  same facts anyone sees on the public board. */
+export interface MatchedCompanyStamp {
+  name: string;
+  by: MatchedBy;
+  /** True while HireLens has not yet approved the company. */
+  pending: boolean;
+}
+
 /** A warning shown to the reviewer. Flags never block anything by
  *  themselves — the reviewer decides (S3-style evidence, not automation). */
 export type RequestFlagCode =

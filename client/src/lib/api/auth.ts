@@ -17,7 +17,7 @@
 // httpOnly cookie the server sets — this file never sees it. The former
 // in-app bodies are only the client tests' fake server (src/test/fake-server/).
 
-import type { Company, CompanySize, ExperienceLevel, Industry, User, WorkPreference } from "@shared/types";
+import type { Company, CompanySize, ExperienceLevel, Industry, MatchedCompanyStamp, User, WorkPreference } from "@shared/types";
 import { ADMIN_DESIGNATIONS, RECRUITER_DESIGNATIONS } from "@shared/types";
 import { passwordProblem } from "@shared/validation/auth";
 import { ApiError } from "./client";
@@ -71,6 +71,11 @@ export interface SignupResult {
   email: string;
   /** Seconds before another code may be requested. */
   resendIn: number;
+}
+
+/** A recruiter signup also says which company it matched. */
+export interface RecruiterSignupResult extends SignupResult {
+  matched: MatchedCompanyStamp;
 }
 
 /** Every signup carries the Turnstile widget's token; the server checks it
@@ -159,8 +164,8 @@ export interface RecruiterSignupInput extends HumanCheck {
  * the company is approved). Matching: website → name → LinkedIn. No match:
  * refused — only a company's admin can bring a company onto HireLens.
  */
-export async function requestRecruiterAccess(input: RecruiterSignupInput): Promise<SignupResult> {
-  return http.post<SignupResult>("/auth/recruiter-requests", input, { auth: false });
+export async function requestRecruiterAccess(input: RecruiterSignupInput): Promise<RecruiterSignupResult> {
+  return http.post<RecruiterSignupResult>("/auth/recruiter-requests", input, { auth: false });
 }
 
 // ---------------------------------------------------- email verification ---
