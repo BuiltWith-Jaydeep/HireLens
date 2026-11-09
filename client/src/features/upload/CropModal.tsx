@@ -75,6 +75,7 @@ export function CropModal({ file, round, onCancel, onChooseDifferent, onCropped 
           value={zoom}
           onChange={(e) => setZoom(Number(e.target.value))}
           className="hl-range"
+          style={{ "--fill": `${((zoom - 1) / 2) * 100}%` } as React.CSSProperties}
         />
       </div>
     </Modal>

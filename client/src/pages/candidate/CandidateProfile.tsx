@@ -367,7 +367,7 @@ export default function CandidateProfile() {
                 </div>
 
                 {/* ---- Skills tag input ---- */}
-                <div className="flex flex-col gap-1.5">
+                <div className="flex flex-col gap-2">
                   <label
                     htmlFor="skill-input"
                     className="text-sm font-medium text-[var(--ink)]"
@@ -408,7 +408,7 @@ export default function CandidateProfile() {
                       {skills.map((s) => (
                         <li key={s}>
                           <span
-                            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium"
+                            className="inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-medium"
                             style={{
                               background: "var(--role-soft)",
                               color: "var(--role)",
@@ -421,7 +421,7 @@ export default function CandidateProfile() {
                               aria-label={`Remove ${s}`}
                               className="grid h-4 w-4 place-items-center rounded-full hover:bg-wash-3"
                             >
-                              <XIcon size={16} />
+                              <XIcon size={12} />
                             </button>
                           </span>
                         </li>
@@ -601,7 +601,7 @@ export default function CandidateProfile() {
                     <p className="text-sm font-medium text-[var(--ink)]">
                       No resume on file
                     </p>
-                    <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
+                    <p className="mt-1 text-xs text-[var(--ink-muted)]">
                       Upload a PDF so you can apply faster.
                     </p>
                   </div>

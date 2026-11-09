@@ -77,7 +77,7 @@ export function RequestCard({ request: r, onApprove, onReject, busy }: RequestCa
               : `${ACCESS_KIND_LABEL[r.kind]} · by ${r.applicant.name}${r.applicant.designation ? ` (${r.applicant.designation})` : ""}`}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
           {r.matchedBy && (
             <Badge size="sm" color={r.matchedBy === "website" ? "var(--success)" : "var(--warning)"}>
               {MATCHED_BY_LABEL[r.matchedBy]}
@@ -99,8 +99,8 @@ export function RequestCard({ request: r, onApprove, onReject, busy }: RequestCa
         <Detail icon={<MailIcon size={16} />} label="Email">
           {r.applicant.email}{" "}
           {r.applicant.emailVerified && (
-            <span className="inline-flex items-center gap-0.5 text-xs text-[var(--success)]">
-              <CheckCircleIcon size={16} /> verified
+            <span className="inline-flex items-center gap-1 text-xs text-[var(--success)]">
+              <CheckCircleIcon size={12} /> verified
             </span>
           )}
         </Detail>
@@ -132,7 +132,7 @@ export function RequestCard({ request: r, onApprove, onReject, busy }: RequestCa
       </dl>
 
       {r.kind === "company-registration" && r.company && (
-        <div className="glass-subtle flex flex-col gap-1.5 r-md p-3 text-sm">
+        <div className="glass-subtle flex flex-col gap-2 r-md p-3 text-sm">
           <p className="text-xs font-semibold uppercase tracking-wider text-[var(--ink-muted)]">Company profile</p>
           <p className="text-[var(--ink)]">
             {r.company.industryName} · {COMPANY_SIZE_LABEL[r.company.size as CompanySize] ?? r.company.size} · {r.company.hqCity}
@@ -143,7 +143,7 @@ export function RequestCard({ request: r, onApprove, onReject, busy }: RequestCa
       )}
 
       {r.kind === "company-change" && r.changes && (
-        <div className="glass-subtle flex flex-col gap-1.5 r-md p-3 text-sm">
+        <div className="glass-subtle flex flex-col gap-2 r-md p-3 text-sm">
           <p className="text-xs font-semibold uppercase tracking-wider text-[var(--ink-muted)]">Requested change</p>
           {Object.entries(r.changes).map(([field, change]) => (
             <p key={field} className="text-[var(--ink)]">
@@ -155,14 +155,14 @@ export function RequestCard({ request: r, onApprove, onReject, busy }: RequestCa
       )}
 
       {r.flags.length > 0 && (
-        <ul className="flex flex-col gap-1.5" aria-label="Things to check">
+        <ul className="flex flex-col gap-2" aria-label="Things to check">
           {[...warnings, ...infos].map((f, i) => (
             <li
               key={`${f.code}-${i}`}
-              className="flex items-start gap-2 r-sm px-2.5 py-1.5 text-sm"
+              className="flex items-start gap-2 r-sm px-3 py-2 text-sm"
               style={{ background: f.severity === "warning" ? "color-mix(in srgb, var(--warning) 12%, transparent)" : "color-mix(in srgb, var(--info) 10%, transparent)" }}
             >
-              <span className="mt-0.5 shrink-0" style={{ color: f.severity === "warning" ? "var(--warning)" : "var(--info)" }}>
+              <span className="mt-nudge shrink-0" style={{ color: f.severity === "warning" ? "var(--warning)" : "var(--info)" }}>
                 {f.severity === "warning" ? <WarningIcon size={16} /> : <InfoIcon size={16} />}
               </span>
               <span className="text-[var(--ink)]">{f.message}</span>

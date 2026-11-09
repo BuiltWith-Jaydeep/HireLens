@@ -35,7 +35,7 @@ export function ResumeScoreCard({ resume, analyzing, error, onRetry }: ResumeSco
     return (
       <div className="glass-subtle flex flex-col gap-2 r-md p-4" role="alert">
         <p className="flex items-start gap-2 text-sm font-medium text-[var(--ink)]">
-          <span className="mt-0.5 shrink-0" style={{ color: "var(--warning)" }}>
+          <span className="mt-nudge shrink-0" style={{ color: "var(--warning)" }}>
             <WarningIcon size={16} aria-hidden />
           </span>
           {error.message}
@@ -74,7 +74,7 @@ export function ResumeScoreCard({ resume, analyzing, error, onRetry }: ResumeSco
       <div className="flex items-center gap-3">
         <ScoreRing score={score} color={color} />
         <div className="min-w-0">
-          <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
+          <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
             <SparklesIcon size={16} aria-hidden style={{ color: "var(--role)" }} />
             AI resume score
           </p>
@@ -88,8 +88,8 @@ export function ResumeScoreCard({ resume, analyzing, error, onRetry }: ResumeSco
       </div>
       {resume.generalFeedback && resume.generalFeedback.length > 0 && (
         <div>
-          <p className="mb-1.5 text-xs font-semibold text-[var(--ink)]">How to improve it</p>
-          <ul className="flex list-disc flex-col gap-1.5 pl-4 text-xs leading-relaxed text-[var(--ink-2)]">
+          <p className="mb-2 text-xs font-semibold text-[var(--ink)]">How to improve it</p>
+          <ul className="flex list-disc flex-col gap-2 pl-4 text-xs leading-relaxed text-[var(--ink-2)]">
             {resume.generalFeedback.map((f) => (
               <li key={f}>{f}</li>
             ))}

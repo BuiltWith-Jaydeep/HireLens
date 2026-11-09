@@ -46,7 +46,7 @@ export function EmptyState({
       )}
       <h3 className="text-base font-semibold text-[var(--ink)]">{title}</h3>
       {description && (
-        <p className="mt-1.5 max-w-md text-sm text-[var(--ink-2)]">
+        <p className="mt-2 max-w-md text-sm text-[var(--ink-2)]">
           {description}
         </p>
       )}
@@ -96,7 +96,7 @@ export function NoResultsState({
       </h3>
 
       {suggestion && onSuggestionClick ? (
-        <p className="mt-1.5 text-sm text-[var(--ink-2)]">
+        <p className="mt-2 text-sm text-[var(--ink-2)]">
           Did you mean{" "}
           <button
             type="button"
@@ -109,7 +109,7 @@ export function NoResultsState({
           ?
         </p>
       ) : (
-        <p className="mt-1.5 max-w-md text-sm text-[var(--ink-2)]">
+        <p className="mt-2 max-w-md text-sm text-[var(--ink-2)]">
           Try a broader term, or clear your filters to see every open role.
         </p>
       )}
@@ -152,7 +152,7 @@ export function AchievementState({
       </span>
       <h3 className="text-base font-semibold text-[var(--ink)]">{title}</h3>
       {description && (
-        <p className="mt-1.5 max-w-md text-sm text-[var(--ink-2)]">
+        <p className="mt-2 max-w-md text-sm text-[var(--ink-2)]">
           {description}
         </p>
       )}

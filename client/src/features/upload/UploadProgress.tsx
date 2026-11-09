@@ -59,7 +59,7 @@ export function UploadProgress({ phase, percent, fileName, thumbnailUrl, classNa
             <FileTextIcon size={20} />
           </span>
         )}
-        <div className="flex min-w-0 items-center gap-1.5">
+        <div className="flex min-w-0 items-center gap-2">
           <CheckIcon size={16} style={{ color: "var(--success)" }} aria-hidden />
           <span className="truncate text-sm font-medium text-[var(--ink)]">{fileName}</span>
         </div>
@@ -68,7 +68,7 @@ export function UploadProgress({ phase, percent, fileName, thumbnailUrl, classNa
   }
 
   return (
-    <div className={className ?? "flex flex-col gap-1.5"}>
+    <div className={className ?? "flex flex-col gap-2"}>
       <div className="flex items-center justify-between text-xs">
         <span className="font-medium text-[var(--ink-2)]">{PHASE_LABEL[phase]}</span>
         <span className="tabular-nums text-[var(--ink-muted)]">{shown}%</span>

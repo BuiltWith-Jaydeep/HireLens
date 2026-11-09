@@ -50,9 +50,21 @@
   --role-superadmin: #d97706;
   --role-superadmin-soft: rgba(217, 119, 6, 0.14);
 
+  /* Solid fills under white text (buttons, unread badges): the same hues, darkened
+     just enough for 4.5:1 with white (WCAG AA, UI polish Phase 5). Only solid
+     fills use these; text, chips, borders and rings keep the role colour. */
+  --accent-fill: #6264ee;
+  --role-candidate-fill: #bd574a;
+  --role-recruiter-fill: #8558ec;
+  --role-admin-fill: #22818d;
+  --role-superadmin-fill: #b16104;
+  --danger-fill: #cb4950;
+  --success-fill: #19855e;
+
   /* Default role accent = brand accent (public pages). */
   --role: var(--accent);
   --role-soft: var(--accent-soft);
+  --role-fill: var(--accent-fill);
 
   /* --- Semantic status --- */
   --success: #22b07d;
@@ -92,18 +104,22 @@
 .hl-app.role-candidate {
   --role: var(--role-candidate);
   --role-soft: var(--role-candidate-soft);
+  --role-fill: var(--role-candidate-fill);
 }
 .hl-app.role-recruiter {
   --role: var(--role-recruiter);
   --role-soft: var(--role-recruiter-soft);
+  --role-fill: var(--role-recruiter-fill);
 }
 .hl-app.role-admin {
   --role: var(--role-admin);
   --role-soft: var(--role-admin-soft);
+  --role-fill: var(--role-admin-fill);
 }
 .hl-app.role-superadmin {
   --role: var(--role-superadmin);
   --role-soft: var(--role-superadmin-soft);
+  --role-fill: var(--role-superadmin-fill);
 }
 
 /* index.css styles bare h1/h2/code globally for the landing page. Neutralize
@@ -485,6 +501,13 @@
   font-size: 0.6875rem;
   font-weight: 600;
   color: var(--ink-2);
+}
+
+/* A card inside a Kanban column (or its skeleton) is never rounder than the column
+   (radius md): nested radius = outer - padding (UI polish Phase 5). The column's
+   12 px padding equals its radius, so the card takes the next step down, r-sm. */
+.hl-app .glass.hl-kcard {
+  border-radius: var(--r-sm);
 }
 
 /* Search by meaning on a board (B13b): matches keep full colour and get a thin

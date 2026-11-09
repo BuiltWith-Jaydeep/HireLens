@@ -47,7 +47,7 @@ export default function AdminDashboard() {
     <div className="flex flex-col gap-8">
       <PageHeader
         title={`Welcome back, ${firstName}`}
-        description={`Hiring across ${user?.company ?? "your company"} — every recruiter and job.`}
+        description={`Review close requests and follow hiring across ${user?.company ?? "your company"}.`}
         action={
           <Button onClick={() => navigate("/admin/recruiters")} leftIcon={<UserPlusIcon size={16} />}>
             Manage recruiters
@@ -100,7 +100,7 @@ export default function AdminDashboard() {
 
             <div className="grid gap-6 xl:grid-cols-2">
               <Section
-                title="Pipeline across the org"
+                title="Pipeline across the company"
                 description="Every application, grouped by progress (each job has its own stages)."
               >
                 <Card>
@@ -121,7 +121,7 @@ export default function AdminDashboard() {
               action={
                 <Link
                   to="/admin/analytics"
-                  className="inline-flex items-center gap-1.5 text-sm font-medium no-underline"
+                  className="inline-flex items-center gap-2 text-sm font-medium no-underline"
                   style={{ color: "var(--role)" }}
                 >
                   Full analytics
@@ -209,7 +209,7 @@ function AttentionSection() {
       action={
         <Link
           to="/admin/jobs?status=closing"
-          className="inline-flex items-center gap-1.5 text-sm font-medium no-underline"
+          className="inline-flex items-center gap-2 text-sm font-medium no-underline"
           style={{ color: "var(--role)" }}
         >
           All jobs
@@ -227,7 +227,7 @@ function AttentionSection() {
         loading={<SkeletonRows count={2} />}
         empty={
           <AchievementState
-            title="Nothing waiting on you 🎉"
+            title="Nothing waiting on you"
             description="No close requests, and no open job has reached its hiring target."
           />
         }

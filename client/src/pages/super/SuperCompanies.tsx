@@ -70,7 +70,7 @@ export default function SuperCompanies() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Companies" description="Every company on HireLens. You manage companies — each company manages its own people and hiring." />
+      <PageHeader title="Companies" description="Every company on HireLens. Each company runs its own people and hiring." />
       <Card className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative flex-1">
           <SearchIcon size={16} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ink-muted)]" />

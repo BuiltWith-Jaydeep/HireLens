@@ -1,6 +1,6 @@
 // The ONE place icons come from (docs/design.md §6, docs/rules.md rule 22).
 //
-// Lucide only, stroke 1.75, sizes 16 / 20 / 24 only. Each icon is the Lucide glyph
+// Lucide only, stroke 1.75, sizes 16 / 20 / 24 (plus 12 inside badges and chips only). Each icon is the Lucide glyph
 // wrapped so the stroke is fixed and the size type only accepts the three sizes —
 // a 15 or an 18 is a type error, not a review comment. Nothing outside this file
 // imports from "lucide-react" (ESLint no-restricted-imports).
@@ -87,9 +87,10 @@ import {
   ChevronsRight,
 } from "lucide-react";
 
-type IconSize = 16 | 20 | 24;
+/** 12 is for an icon inside a badge or chip only (UI polish Phase 5); everything else is 16, 20 or 24. */
+type IconSize = 12 | 16 | 20 | 24;
 export type IconProps = Omit<LucideProps, "size" | "strokeWidth" | "absoluteStrokeWidth"> & {
-  /** Only 16, 20 or 24. Omit it when a size class (h-4 w-4) sizes the icon. */
+  /** 16, 20 or 24 (12 only inside a badge or chip). Omit it when a size class (h-4 w-4) sizes the icon. */
   size?: IconSize;
 };
 

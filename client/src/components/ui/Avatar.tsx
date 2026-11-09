@@ -40,11 +40,14 @@ export function Avatar({ name, src, size = "md", className }: AvatarProps) {
     );
   }
 
+  // The initials are drawn by CSS (::before), not written as text: the avatar is decoration,
+  // and a button that holds it keeps an accessible name that matches its visible label.
   return (
     <span
       aria-hidden
+      data-initials={initials(name)}
       className={cn(
-        "grid shrink-0 place-items-center rounded-full font-semibold ring-1 ring-wash-3",
+        "grid shrink-0 place-items-center rounded-full font-semibold ring-1 ring-wash-3 before:content-[attr(data-initials)]",
         SIZES[size],
         className
       )}
@@ -52,8 +55,6 @@ export function Avatar({ name, src, size = "md", className }: AvatarProps) {
         background: `hsl(${hue} var(--avatar-bg-s) var(--avatar-bg-l))`,
         color: `hsl(${hue} var(--avatar-fg-s) var(--avatar-fg-l))`,
       }}
-    >
-      {initials(name)}
-    </span>
+    />
   );
 }

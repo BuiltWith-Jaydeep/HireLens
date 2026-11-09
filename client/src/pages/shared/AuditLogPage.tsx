@@ -76,8 +76,8 @@ export default function AuditLogPage() {
         title="Audit log"
         description={
           isSuper
-            ? "Every important action on HireLens — company reviews, approvals, account changes."
-            : "Every important action in your company — approvals, new recruiters, disabled accounts, profile changes."
+            ? "Company reviews, approvals and account changes across HireLens."
+            : "Approvals, new recruiters, disabled accounts and profile changes in your company."
         }
       />
       <Card className="flex flex-col gap-4">
@@ -168,7 +168,7 @@ export default function AuditLogPage() {
                   </time>
                   <div className="min-w-0 flex-1">
                     <p className="text-sm text-[var(--ink)]">{e.summary}</p>
-                    <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--ink-muted)]">
+                    <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[var(--ink-muted)]">
                       <span>{e.actorName}</span>
                       <Badge size="sm" color={ROLE_TONE[e.actorRole]}>
                         {e.actorRole === "system" ? "System" : ROLE_LABEL[e.actorRole]}
@@ -188,7 +188,7 @@ export default function AuditLogPage() {
 
 function FilterSelect({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex min-w-0 flex-col gap-1.5">
+    <div className="flex min-w-0 flex-col gap-2">
       <span className="text-xs font-medium text-[var(--ink-2)]">{label}</span>
       {children}
     </div>

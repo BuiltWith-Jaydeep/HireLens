@@ -14,8 +14,8 @@ export default function SuperDashboard() {
   return (
     <div className="flex flex-col gap-8">
       <PageHeader
-        title={`Welcome, ${user?.name.split(" ")[0] ?? "there"}`}
-        description="The HireLens platform at a glance. You review companies here; each company runs its own hiring."
+        title={`Welcome back, ${user?.name.split(" ")[0] ?? "there"}`}
+        description="Review new companies and keep an eye on the platform."
       />
       <StateWrapper
         isLoading={overview.isLoading}
@@ -35,7 +35,7 @@ export default function SuperDashboard() {
                 <Banner
                   tone="warning"
                   action={
-                    <Link to="/super/email" className="inline-flex items-center gap-1.5 text-sm font-semibold no-underline" style={{ color: "var(--role)" }}>
+                    <Link to="/super/email" className="inline-flex items-center gap-2 text-sm font-semibold no-underline" style={{ color: "var(--role)" }}>
                       Open email settings <ArrowRightIcon size={16} />
                     </Link>
                   }
@@ -53,7 +53,7 @@ export default function SuperDashboard() {
                       <strong>{o.pendingChangeRequests}</strong> detail change{o.pendingChangeRequests === 1 ? "" : "s"} are waiting for you.
                     </span>
                   </p>
-                  <Link to="/super/requests" className="inline-flex items-center gap-1.5 text-sm font-semibold no-underline" style={{ color: "var(--role)" }}>
+                  <Link to="/super/requests" className="inline-flex items-center gap-2 text-sm font-semibold no-underline" style={{ color: "var(--role)" }}>
                     Review requests <ArrowRightIcon size={16} />
                   </Link>
                 </Card>

@@ -79,15 +79,16 @@ export function NotificationBell() {
           <IconSwap id={unread > 0 ? "unread" : "idle"}>{unread > 0 ? <BellRingIcon size={20} /> : <BellIcon size={20} />}</IconSwap>
         </span>
         {unread > 0 && (
+          // The count is drawn by CSS: the button's name already says "N unread".
           <span
+            aria-hidden
+            data-count={unread > 9 ? "9+" : String(unread)}
             className={cn(
-              "absolute right-1.5 top-1.5 grid h-4 min-w-4 place-items-center rounded-full px-1 text-micro font-bold text-ink-invert tabular-nums",
+              "absolute right-1.5 top-1.5 grid h-4 min-w-4 place-items-center rounded-full px-1 text-micro font-bold text-ink-invert tabular-nums before:content-[attr(data-count)]",
               ringing && "hl-pulse [--pulse-color:var(--danger)]"
             )}
-            style={{ background: "var(--danger)" }}
-          >
-            {unread > 9 ? "9+" : unread}
-          </span>
+            style={{ background: "var(--danger-fill)" }}
+          />
         )}
       </button>
       </Popover.Trigger>
@@ -121,7 +122,7 @@ export function NotificationBell() {
                 {[0, 1, 2].map((i) => (
                   <div key={i}>
                     <Skeleton className="h-3.5 w-full" />
-                    <Skeleton className="mt-1.5 h-3 w-20" />
+                    <Skeleton className="mt-2 h-3 w-20" />
                   </div>
                 ))}
               </div>
@@ -137,7 +138,7 @@ export function NotificationBell() {
                 <button
                   type="button"
                   onClick={() => void refetch()}
-                  className="mt-3 r-sm px-3 py-1.5 text-sm font-medium transition-colors hover:bg-wash-3"
+                  className="mt-3 r-sm px-3 py-2 text-sm font-medium transition-colors hover:bg-wash-3"
                   style={{ color: "var(--role)" }}
                 >
                   Retry
@@ -180,7 +181,7 @@ export function NotificationBell() {
                       <span
                         aria-hidden
                         className={cn(
-                          "mt-1.5 h-2 w-2 shrink-0 rounded-full",
+                          "mt-1 h-2 w-2 shrink-0 rounded-full",
                           !n.read ? "opacity-100" : "opacity-0"
                         )}
                         style={{ background: "var(--role)" }}
@@ -189,7 +190,7 @@ export function NotificationBell() {
                         <span className="block text-sm text-[var(--ink)]">
                           {n.message}
                         </span>
-                        <span className="mt-0.5 block text-xs text-[var(--ink-muted)]">
+                        <span className="mt-1 block text-xs text-[var(--ink-muted)]">
                           {timeAgo(n.createdAt)}
                         </span>
                       </span>

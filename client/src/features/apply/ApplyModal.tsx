@@ -170,7 +170,7 @@ export function ApplyModal({ job, open, onClose }: ApplyModalProps) {
           <p className="text-base font-semibold text-[var(--ink)]">
             You've applied to {job.title}
           </p>
-          <p className="mt-1.5 text-sm text-[var(--ink-2)]">
+          <p className="mt-2 text-sm text-[var(--ink-2)]">
             Your application is now in the <strong>Applied</strong> stage. We'll
             notify you the moment a recruiter moves it forward.
           </p>
@@ -208,7 +208,7 @@ export function ApplyModal({ job, open, onClose }: ApplyModalProps) {
       <div className="flex flex-col gap-5">
         {/* ---- Resume upload ---- */}
         <div>
-          <p className="mb-1.5 text-sm font-medium text-[var(--ink)]">
+          <p className="mb-2 text-sm font-medium text-[var(--ink)]">
             Resume <span style={{ color: "var(--danger)" }}>*</span>
           </p>
 
@@ -274,7 +274,7 @@ export function ApplyModal({ job, open, onClose }: ApplyModalProps) {
               <p className="text-sm font-medium text-[var(--ink)]">
                 Drag your resume here
               </p>
-              <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
+              <p className="mt-1 text-xs text-[var(--ink-muted)]">
                 PDF only, up to 5 MB
               </p>
               <Button
@@ -327,7 +327,7 @@ export function ApplyModal({ job, open, onClose }: ApplyModalProps) {
           {fileError && (
             <p
               role="alert"
-              className="mt-1.5 text-xs"
+              className="mt-2 text-xs"
               style={{ color: "var(--danger)" }}
             >
               {fileError}
@@ -335,7 +335,7 @@ export function ApplyModal({ job, open, onClose }: ApplyModalProps) {
           )}
 
           {source === "upload" && !profileResume && !profile.isLoading && (
-            <p className="mt-1.5 text-xs text-[var(--ink-muted)]">It will also be saved to your profile for next time.</p>
+            <p className="mt-2 text-xs text-[var(--ink-muted)]">It will also be saved to your profile for next time.</p>
           )}
 
           {phase === "uploading" && source === "upload" && (

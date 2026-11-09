@@ -39,7 +39,7 @@ export function AccountMenu({ user, role, accountPath, onSignOut, signingOut }: 
 
   const accountLabel = role === "superadmin" ? "View profile" : "Account";
   const item =
-    "flex w-full cursor-pointer items-center gap-2.5 r-inner px-3 py-2.5 text-left text-sm font-medium text-[var(--ink)] no-underline outline-none transition-colors data-[highlighted]:bg-wash-3";
+    "flex w-full cursor-pointer items-center gap-3 r-inner px-3 py-3 text-left text-sm font-medium text-[var(--ink)] no-underline outline-none transition-colors data-[highlighted]:bg-wash-3";
 
   return (
     <div ref={wrap} className="hidden md:block">
@@ -47,9 +47,9 @@ export function AccountMenu({ user, role, accountPath, onSignOut, signingOut }: 
         <DropdownMenu.Trigger asChild>
           <button
             type="button"
-            aria-label="Your account menu"
+            aria-label={user?.name ? `${user.name}, account menu` : "Your account menu"}
             className={cn(
-              "flex items-center gap-2 r-md px-2 py-1.5 transition-colors hover:bg-wash-3",
+              "flex items-center gap-2 r-md px-2 py-2 transition-colors hover:bg-wash-3",
               open && "bg-wash-3"
             )}
           >
@@ -77,20 +77,20 @@ export function AccountMenu({ user, role, accountPath, onSignOut, signingOut }: 
             style={{ background: "var(--glass-bg-menu)" }}
             className="hl-popover glass-strong z-menu w-[min(18rem,calc(100vw-2rem))] overflow-hidden p-0"
           >
-            <div className="flex items-center gap-3 border-b border-[var(--glass-border-soft)] px-4 py-3.5">
+            <div className="flex items-center gap-3 border-b border-[var(--glass-border-soft)] px-4 py-4">
               <Avatar name={user?.name ?? "User"} size="md" />
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold text-[var(--ink)]">{user?.name}</p>
                 <p className="truncate text-xs text-[var(--ink-muted)]">{user?.email}</p>
                 <span
-                  className="mt-1 inline-block rounded-full px-2 py-0.5 text-micro font-semibold"
+                  className="mt-1 inline-block rounded-full px-2 py-1 text-micro font-semibold"
                   style={{ background: "var(--role-soft)", color: "var(--role)" }}
                 >
                   {ROLE_LABEL[role]}
                 </span>
               </div>
             </div>
-            <div className="p-1.5 [--pad:0.375rem] [--r-outer:var(--r-lg)]">
+            <div className="p-2 [--pad:0.375rem] [--r-outer:var(--r-lg)]">
               <DropdownMenu.Item asChild>
                 <Link to={accountPath} className={item}>
                   <UserIcon size={16} aria-hidden className="text-[var(--ink-2)]" />

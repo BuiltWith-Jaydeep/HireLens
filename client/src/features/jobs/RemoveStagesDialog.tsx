@@ -65,7 +65,7 @@ export function RemoveStagesDialog({
             <p className="text-sm text-[var(--ink)]">
               <strong>{r.name}</strong> · {r.count} candidate{r.count === 1 ? "" : "s"}
             </p>
-            <label className="flex flex-col gap-1.5 text-sm">
+            <label className="flex flex-col gap-2 text-sm">
               <span className="text-xs font-medium text-[var(--ink-2)]">Move them to</span>
               <Select
                 className="hl-select"
@@ -85,7 +85,7 @@ export function RemoveStagesDialog({
           </div>
         ))}
         <p className="flex items-start gap-2 text-xs text-[var(--ink-2)]">
-          <span className="mt-0.5 shrink-0" style={{ color: "var(--warning)" }}>
+          <span className="mt-nudge shrink-0" style={{ color: "var(--warning)" }}>
             <WarningIcon size={16} aria-hidden />
           </span>
           Moved candidates keep their history and are notified of their new

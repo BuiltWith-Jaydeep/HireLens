@@ -139,7 +139,7 @@ export default function EmailViewPage() {
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--ink-muted)]">{data.table.title}</p>
             <ul className="mt-2 divide-y divide-shade-2">
               {data.table.rows.map((r) => (
-                <li key={r.label} className="flex items-center justify-between py-2.5 text-sm text-[var(--ink)]">
+                <li key={r.label} className="flex items-center justify-between py-3 text-sm text-[var(--ink)]">
                   <span>{r.label}</span>
                   <span className="font-bold">{r.value}</span>
                 </li>

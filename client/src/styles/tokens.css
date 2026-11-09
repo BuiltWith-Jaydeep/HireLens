@@ -16,7 +16,9 @@
 :root {
   /* --- Spacing: 4-pt scale (Tailwind's spacing steps 1, 2, 3, 4, 5, 6, 8, 10, 12, 16).
          Group related items closer than unrelated ones. Half steps (p-1.5, gap-2.5 …)
-         are off the scale; Phase 5 removes them screen by screen. --- */
+         are off the scale (the token check fails on them since Phase 5). The one
+         exception is the optical nudge: 2 px that lines an icon up with the first
+         line of text next to it (`mt-nudge`). --- */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -27,6 +29,7 @@
   --space-10: 40px;
   --space-12: 48px;
   --space-16: 64px;
+  --space-nudge: 2px;
 
   /* --- Radius. Nested radius = outer − padding (see .r-inner below). --- */
   --r-xs: 4px;
@@ -77,6 +80,10 @@
 }
 
 /* Radius utilities (same pixels as Tailwind's rounded-lg/xl/2xl/3xl they replace). */
+/* Optical nudge: an icon beside text sits 2 px lower so it lines up with the first line. */
+@utility mt-nudge { margin-top: var(--space-nudge); }
+@utility mt-nudge-up { margin-top: calc(var(--space-nudge) * -1); }
+
 @utility r-xs { border-radius: var(--r-xs); }
 @utility r-sm { border-radius: var(--r-sm); }
 @utility r-md { border-radius: var(--r-md); }

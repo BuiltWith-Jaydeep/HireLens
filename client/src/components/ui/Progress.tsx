@@ -14,7 +14,7 @@ export function Progress({ value, label, className }: ProgressProps) {
   const pct = Math.min(100, Math.max(0, Math.round(value)));
 
   return (
-    <div className={cn("flex flex-col gap-1.5", className)}>
+    <div className={cn("flex flex-col gap-2", className)}>
       {label && (
         <div className="flex items-center justify-between text-xs">
           <span className="font-medium text-[var(--ink-2)]">{label}</span>

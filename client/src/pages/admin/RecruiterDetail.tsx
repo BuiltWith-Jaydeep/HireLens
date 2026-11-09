@@ -64,7 +64,7 @@ export default function RecruiterDetail() {
     <div className="flex flex-col gap-6">
       <Link
         to="/admin/recruiters"
-        className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-[var(--ink-2)] no-underline transition-colors hover:text-[var(--ink)]"
+        className="inline-flex w-fit items-center gap-2 text-sm font-medium text-[var(--ink-2)] no-underline transition-colors hover:text-[var(--ink)]"
       >
         <ArrowLeftIcon size={16} aria-hidden />
         All recruiters
@@ -158,7 +158,7 @@ function Detail({ r }: { r: RecruiterSummary }) {
             <p className="mt-1 text-sm text-[var(--ink-2)]">
               {[r.designation, r.company].filter(Boolean).join(" · ") || "Company profile not set yet"}
             </p>
-            <p className="mt-0.5 text-xs text-[var(--ink-muted)]">Recruiter since {formatDate(r.createdAt)}</p>
+            <p className="mt-1 text-xs text-[var(--ink-muted)]">Recruiter since {formatDate(r.createdAt)}</p>
           </div>
         </div>
 
@@ -303,8 +303,8 @@ function Detail({ r }: { r: RecruiterSummary }) {
 
 function Info({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
   return (
-    <div className="glass-subtle flex min-w-0 items-start gap-2.5 r-md p-3">
-      <span className="mt-0.5 shrink-0" style={{ color: "var(--role)" }} aria-hidden>
+    <div className="glass-subtle flex min-w-0 items-start gap-3 r-md p-3">
+      <span className="mt-nudge shrink-0" style={{ color: "var(--role)" }} aria-hidden>
         {icon}
       </span>
       <div className="min-w-0">

@@ -40,10 +40,10 @@ export function OfflineBanner() {
     >
       <div
         role="status"
-        className="hl-toast glass-strong pointer-events-auto flex max-w-md items-start gap-2.5 border-l-4 px-4 py-3 text-sm text-[var(--ink-2)] elev-3"
+        className="hl-toast glass-strong pointer-events-auto flex max-w-md items-start gap-3 border-l-4 px-4 py-3 text-sm text-[var(--ink-2)] elev-3"
         style={{ borderLeftColor: color }}
       >
-        <span className="mt-0.5 shrink-0" style={{ color }} aria-hidden>
+        <span className="mt-nudge shrink-0" style={{ color }} aria-hidden>
           {online ? <InfoIcon size={16} /> : <WarningIcon size={16} />}
         </span>
         <span>

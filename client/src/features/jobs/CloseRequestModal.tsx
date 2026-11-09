@@ -51,7 +51,7 @@ export function CloseRequestModal({
             still close the job.
           </p>
         )}
-        <ul className="flex list-disc flex-col gap-1.5 pl-5">
+        <ul className="flex list-disc flex-col gap-2 pl-5">
           <li>
             The job leaves the job board right away and stops accepting new
             applications.

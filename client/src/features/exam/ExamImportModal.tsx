@@ -326,15 +326,15 @@ function ImportFlow({ onClose, job, stage, apps, existing, imports = [] }: ExamI
             />
 
             {preview.mappingIssues.length > 0 && (
-              <ul className="flex flex-col gap-1.5" aria-label="Mapping problems">
+              <ul className="flex flex-col gap-2" aria-label="Mapping problems">
                 {preview.mappingIssues.map((i) => (
                   <li
                     key={i.message}
                     role={i.level === "error" ? "alert" : undefined}
-                    className="flex items-start gap-2 r-sm p-2.5 text-xs"
+                    className="flex items-start gap-2 r-sm p-3 text-xs"
                     style={{ background: i.level === "error" ? "var(--danger-soft)" : "var(--warning-soft)", color: "var(--ink)" }}
                   >
-                    <WarningIcon size={16} aria-hidden className="mt-0.5 shrink-0" style={{ color: i.level === "error" ? "var(--danger)" : "var(--warning)" }} />
+                    <WarningIcon size={16} aria-hidden className="mt-nudge shrink-0" style={{ color: i.level === "error" ? "var(--danger)" : "var(--warning)" }} />
                     {i.message}
                   </li>
                 ))}
@@ -419,7 +419,7 @@ function ExamContext({
   return (
     <dl className="grid gap-x-4 gap-y-1 r-md p-3 text-xs sm:grid-cols-2" style={{ background: "var(--role-soft)" }}>
       {facts.map(([k, v]) => (
-        <div key={k} className="flex gap-1.5">
+        <div key={k} className="flex gap-2">
           <dt className="shrink-0 text-[var(--ink-muted)]">{k}:</dt>
           <dd className="min-w-0 truncate font-medium text-[var(--ink)]" title={v}>
             {v}
@@ -527,8 +527,8 @@ function MappingEditor({
               const col = mapping[f];
               return (
                 <tr key={f} className="border-t border-[var(--glass-border-soft)]">
-                  <td className="py-1.5 pr-2 font-medium text-[var(--ink)]">{FIELD_LABEL[f]}</td>
-                  <td className="py-1.5 pr-2">
+                  <td className="py-2 pr-2 font-medium text-[var(--ink)]">{FIELD_LABEL[f]}</td>
+                  <td className="py-2 pr-2">
                     <Select
                       aria-label={`Column for ${FIELD_LABEL[f]}`}
                       className={cn("hl-select min-h-8 py-1 text-xs", conflicted.has(f) && col == null && "ring-2 ring-[var(--danger)]")}
@@ -543,7 +543,7 @@ function MappingEditor({
                       ))}
                     </Select>
                   </td>
-                  <td className="max-w-[12rem] truncate py-1.5 text-[var(--ink-2)]">{col != null ? sample[col] || "—" : ""}</td>
+                  <td className="max-w-[12rem] truncate py-2 text-[var(--ink-2)]">{col != null ? sample[col] || "—" : ""}</td>
                 </tr>
               );
             })}
@@ -572,7 +572,7 @@ function PreviewSummary({
         <ExamIcon size={16} aria-hidden style={{ color: "var(--role)" }} />
         Import preview
       </h3>
-      <div role="radiogroup" aria-label="Filter rows" className="hl-scroll flex gap-1 overflow-x-auto pb-0.5">
+      <div role="radiogroup" aria-label="Filter rows" className="hl-scroll flex gap-1 overflow-x-auto pb-1">
         {FILTERS.map((f) => {
           const n = f === "all" ? counts.detected : counts[f];
           const active = f === filter;
@@ -584,13 +584,13 @@ function PreviewSummary({
               aria-checked={active}
               onClick={() => onFilter(f)}
               className={cn(
-                "inline-flex shrink-0 items-center gap-1.5 r-sm px-2.5 py-1.5 text-xs font-semibold",
+                "inline-flex shrink-0 items-center gap-2 r-sm px-3 py-2 text-xs font-semibold",
                 active ? "text-ink-invert" : "bg-wash-2 text-[var(--ink-2)] hover:bg-surface-solid/80"
               )}
               style={active ? { background: "var(--role)" } : undefined}
             >
               {f === "all" ? "Detected" : f === "ready" ? "Matched" : STATUS_LABEL[f]}
-              <span className={cn("rounded-full px-1.5 tabular-nums", active ? "bg-surface-solid/25" : "bg-shade-1")}>{n}</span>
+              <span className={cn("rounded-full px-1 tabular-nums", active ? "bg-surface-solid/25" : "bg-shade-1")}>{n}</span>
             </button>
           );
         })}
@@ -618,13 +618,13 @@ function PreviewTable({
       <table className="w-full min-w-[40rem] text-left text-xs">
         <thead className="sticky top-0 bg-[var(--glass-bg-strong)] text-[var(--ink-muted)] backdrop-blur">
           <tr>
-            <th className="py-1.5 pr-2 font-medium">Row</th>
-            <th className="py-1.5 pr-2 font-medium">In the file</th>
-            <th className="py-1.5 pr-2 font-medium">Candidate</th>
-            <th className="py-1.5 pr-2 font-medium">Score</th>
-            <th className="py-1.5 pr-2 font-medium">Category</th>
-            <th className="py-1.5 pr-2 font-medium">Status</th>
-            <th className="py-1.5 font-medium">Action</th>
+            <th className="py-2 pr-2 font-medium">Row</th>
+            <th className="py-2 pr-2 font-medium">In the file</th>
+            <th className="py-2 pr-2 font-medium">Candidate</th>
+            <th className="py-2 pr-2 font-medium">Score</th>
+            <th className="py-2 pr-2 font-medium">Category</th>
+            <th className="py-2 pr-2 font-medium">Status</th>
+            <th className="py-2 font-medium">Action</th>
           </tr>
         </thead>
         <tbody>
@@ -666,7 +666,7 @@ function PreviewTable({
                     {STATUS_LABEL[r.status]}
                   </Badge>
                   {notes.length > 0 && (
-                    <ul className="mt-1 flex max-w-[16rem] flex-col gap-0.5 text-micro text-[var(--ink-2)]">
+                    <ul className="mt-1 flex max-w-[16rem] flex-col gap-1 text-micro text-[var(--ink-2)]">
                       {notes.map((n) => (
                         <li key={n}>{n}</li>
                       ))}

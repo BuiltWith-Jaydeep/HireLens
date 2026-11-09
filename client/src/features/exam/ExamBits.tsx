@@ -21,12 +21,12 @@ export function ExamResultLine({ result }: { result: ExamResultView | null }) {
   if (!result) {
     return (
       <span className="inline-flex items-center gap-1 text-xs text-[var(--ink-muted)]">
-        <ExamIcon size={16} aria-hidden /> Awaiting result
+        <ExamIcon size={12} aria-hidden /> Awaiting result
       </span>
     );
   }
   return (
-    <span className="flex flex-wrap items-center gap-1.5" data-testid="exam-result">
+    <span className="flex flex-wrap items-center gap-2" data-testid="exam-result">
       <Badge size="sm" color={result.absent ? "var(--ink-muted)" : "var(--role)"} title={result.attempt > 1 ? `Attempt ${result.attempt}` : undefined}>
         {formatMarks(result)}
         {result.attempt > 1 ? ` · #${result.attempt}` : ""}
@@ -61,7 +61,7 @@ export function ExamColumnSummary({
   ];
   return (
     <div className="flex flex-col gap-2 border-b border-[var(--glass-border-soft)] px-3 py-2">
-      <p className="flex flex-wrap gap-x-2 gap-y-0.5 text-micro text-[var(--ink-2)]" aria-label={`${stageName} exam summary`}>
+      <p className="flex flex-wrap gap-x-2 gap-y-1 text-micro text-[var(--ink-2)]" aria-label={`${stageName} exam summary`}>
         {items
           .filter(([k, n]) => n > 0 || k === "results" || k === "awaiting")
           .map(([k, n]) => (

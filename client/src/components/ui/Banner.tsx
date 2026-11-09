@@ -20,8 +20,8 @@ export function Banner({
       className="glass flex flex-col gap-3 p-4 text-sm text-[var(--ink-2)] sm:flex-row sm:items-center sm:justify-between"
       style={{ borderLeft: `4px solid ${color}` }}
     >
-      <div className="flex items-start gap-2.5">
-        <span className="mt-0.5 shrink-0" style={{ color }} aria-hidden>
+      <div className="flex items-start gap-3">
+        <span className="mt-nudge shrink-0" style={{ color }} aria-hidden>
           {tone === "warning" ? <WarningIcon size={16} /> : <InfoIcon size={16} />}
         </span>
         <span>{children}</span>

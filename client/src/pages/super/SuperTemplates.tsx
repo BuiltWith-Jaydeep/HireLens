@@ -175,12 +175,12 @@ function TemplateModal({ template, onClose }: { template: PipelineTemplate | nul
         <DraftNotice draft={draft} className="" />
         <TextField label="Name" required value={name} maxLength={TEMPLATE_NAME_MAX} onChange={(e) => setName(e.target.value)} />
         <TextField label="Description" value={description} maxLength={TEMPLATE_DESCRIPTION_MAX} onChange={(e) => setDescription(e.target.value)} />
-        <label className="flex flex-col gap-1.5 text-sm font-medium text-[var(--ink)]">
+        <label className="flex flex-col gap-2 text-sm font-medium text-[var(--ink)]">
           Stages ({stages.length}/{MAX_STAGES})
           <textarea className="hl-textarea font-mono text-sm" rows={Math.min(10, Math.max(4, stages.length + 1))} value={stagesText} onChange={(e) => setStagesText(e.target.value)} />
         </label>
         {middle.length > 0 && (
-          <fieldset className="flex flex-col gap-1.5">
+          <fieldset className="flex flex-col gap-2">
             <legend className="mb-1 text-sm font-medium text-[var(--ink)]">Exam stages</legend>
             {middle.map((m) => (
               <label key={m} className="flex items-center gap-2 text-sm text-[var(--ink-2)]">

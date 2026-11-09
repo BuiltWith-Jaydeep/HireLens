@@ -77,7 +77,7 @@ export function StageColumn({
     >
       {/* Column header, tinted with the stage color */}
       <div
-        className="flex items-center justify-between gap-2 r-t-md px-3 py-2.5"
+        className="flex items-center justify-between gap-2 r-t-md px-3 py-3"
         style={{ background: `color-mix(in srgb, ${color} 14%, transparent)` }}
       >
         <span className="flex min-w-0 items-center gap-2">
@@ -87,10 +87,10 @@ export function StageColumn({
           </span>
           {exam && (
             <span
-              className="inline-flex shrink-0 items-center gap-0.5 text-micro font-semibold uppercase tracking-wide text-[var(--ink-muted)]"
+              className="inline-flex shrink-0 items-center gap-1 text-micro font-semibold uppercase tracking-wide text-[var(--ink-muted)]"
               title="Exam stage"
             >
-              <ExamIcon size={16} aria-hidden /> Exam
+              <ExamIcon size={12} aria-hidden /> Exam
             </span>
           )}
           {stage.kind === "final" && (
@@ -100,12 +100,12 @@ export function StageColumn({
           )}
           {stage.kind === "withdrawn" && (
             <span className="shrink-0 text-[var(--ink-muted)]" title="Set by candidates only">
-              <LockIcon size={16} aria-hidden />
+              <LockIcon size={12} aria-hidden />
             </span>
           )}
         </span>
         <span
-          className="shrink-0 rounded-full px-2 py-0.5 text-xs font-bold tabular-nums"
+          className="shrink-0 rounded-full px-2 py-1 text-xs font-bold tabular-nums"
           style={{ background: `color-mix(in srgb, ${color} 18%, transparent)`, color }}
           title={filtered ? `${apps.length} shown of ${total}` : undefined}
         >
@@ -115,7 +115,7 @@ export function StageColumn({
 
       {exam && <ExamColumnSummary stats={exam.stats} onImport={exam.onImport} stageName={stage.name} />}
 
-      <div className="hl-scroll flex max-h-[34rem] flex-1 flex-col gap-2.5 overflow-y-auto p-2.5">
+      <div className="hl-scroll flex max-h-[34rem] flex-1 flex-col gap-3 overflow-y-auto p-3">
         <SortableContext items={apps.map((a) => a.id)} strategy={verticalListSortingStrategy}>
           {apps.length === 0 ? (
             // Rule 3: an empty column explains itself, never blank.

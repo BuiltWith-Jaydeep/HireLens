@@ -114,7 +114,7 @@ export function TempPasswordModal({ title, name, email, password, onClose }: Tem
           </p>
         )}
         <p className="flex items-start gap-2 text-xs">
-          <span className="mt-0.5 shrink-0" style={{ color: "var(--warning)" }}>
+          <span className="mt-nudge shrink-0" style={{ color: "var(--warning)" }}>
             <WarningIcon size={16} aria-hidden />
           </span>
           This is the only time it's shown — HireLens keeps no copy and never

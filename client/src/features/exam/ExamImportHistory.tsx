@@ -63,7 +63,7 @@ export function ExamImportHistory({ job, canRemove = false }: ExamImportHistoryP
       <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--ink)]">
         <ExamIcon size={16} aria-hidden style={{ color: "var(--role)" }} />
         Exam imports
-        <span className="rounded-full bg-shade-1 px-1.5 text-xs tabular-nums text-[var(--ink-2)]">{imports.data.length}</span>
+        <span className="rounded-full bg-shade-1 px-1 text-xs tabular-nums text-[var(--ink-2)]">{imports.data.length}</span>
       </h2>
       <ul className="flex flex-col">
         {imports.data.map((batch) => {
@@ -71,7 +71,7 @@ export function ExamImportHistory({ job, canRemove = false }: ExamImportHistoryP
           return (
             <li
               key={batch.id}
-              className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[var(--glass-border-soft)] py-2.5 first:border-t-0 first:pt-0"
+              className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[var(--glass-border-soft)] py-3 first:border-t-0 first:pt-0"
             >
               <div className="min-w-0 flex-1 basis-64">
                 <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-[var(--ink)]">

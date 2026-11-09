@@ -21,7 +21,7 @@ export default function SuperProfile() {
   ];
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Your profile" description="Who is signed in to the HireLens platform." />
+      <PageHeader title="Your profile" />
       <Card className="flex flex-col gap-5">
         <div className="flex items-center gap-4">
           <Avatar name={user.name} size="lg" />
@@ -34,7 +34,7 @@ export default function SuperProfile() {
           {rows.map((r) => (
             <div key={r.label} className="glass-subtle r-md px-4 py-3">
               <dt className="text-xs font-medium text-[var(--ink-muted)]">{r.label}</dt>
-              <dd className="mt-0.5 break-words text-sm font-medium text-[var(--ink)]">{r.value}</dd>
+              <dd className="mt-1 break-words text-sm font-medium text-[var(--ink)]">{r.value}</dd>
             </div>
           ))}
         </dl>

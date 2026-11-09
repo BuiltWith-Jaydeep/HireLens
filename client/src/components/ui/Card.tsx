@@ -69,7 +69,7 @@ export function Section({
               </h2>
             )}
             {description && (
-              <p className="mt-0.5 text-sm text-[var(--ink-2)]">{description}</p>
+              <p className="mt-1 text-sm text-[var(--ink-2)]">{description}</p>
             )}
           </div>
           {action && <div className="shrink-0">{action}</div>}
@@ -148,11 +148,11 @@ export function StatTile({ label, value, hint, icon, tone, to, onClick }: StatTi
       )}
       <div className="min-w-0 flex-1">
         <p className="text-sm font-medium text-[var(--ink-2)]">{label}</p>
-        <p className="mt-0.5 text-2xl font-bold tabular-nums text-[var(--ink)]">
+        <p className="mt-1 text-2xl font-bold tabular-nums text-[var(--ink)]">
           {value}
         </p>
         {hint && (
-          <p className="mt-0.5 text-xs text-[var(--ink-muted)]">{hint}</p>
+          <p className="mt-1 text-xs text-[var(--ink-muted)]">{hint}</p>
         )}
       </div>
     </>

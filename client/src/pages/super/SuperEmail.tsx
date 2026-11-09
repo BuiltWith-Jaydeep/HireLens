@@ -44,7 +44,7 @@ export default function SuperEmail() {
     <div className="flex flex-col gap-8">
       <PageHeader
         title="Email usage"
-        description="Every email HireLens sends. You see counts, the sending accounts and why an email failed — never who it was for or what it said."
+        description="Every email HireLens sends, in counts only."
       />
       <StateWrapper
         isLoading={usage.isLoading}
@@ -242,7 +242,7 @@ function Usage({ u }: { u: EmailUsage }) {
           <Card className="p-0">
             <ul className="divide-y divide-[var(--glass-border-soft)]">
               {u.byKind.map((k) => (
-                <li key={k.kind} className="flex items-center gap-3 px-4 py-2.5">
+                <li key={k.kind} className="flex items-center gap-3 px-4 py-3">
                   <span className="flex-1 text-sm capitalize text-[var(--ink-2)]">{kindLabel(k.kind)}</span>
                   <span className="text-sm tabular-nums text-[var(--ink)]">{k.sent} sent</span>
                   <span className="w-20 text-right text-sm tabular-nums" style={{ color: k.failed ? "var(--danger)" : "var(--ink-muted)" }}>
@@ -258,7 +258,7 @@ function Usage({ u }: { u: EmailUsage }) {
       <Section
         id="mail-notsent"
         title="Emails that were not sent"
-        description={`The newest of the last 7 days. A failed email is tried again by itself — with the next email that goes out and once a day — up to ${u.maxTries} times within 24 hours. A code is never sent again: it expires in minutes.`}
+        description={`The newest of the last 7 days. You see why an email failed, never who it was for or what it said. A failed email is tried again by itself — with the next email that goes out and once a day — up to ${u.maxTries} times within 24 hours. A code is never sent again: it expires in minutes.`}
         action={
           <Button variant="secondary" leftIcon={<UndoIcon size={16} />} loading={retry.isPending} disabled={u.day.waiting === 0} onClick={() => void onRetry()}>
             Retry now
@@ -271,7 +271,7 @@ function Usage({ u }: { u: EmailUsage }) {
           <Card className="p-0">
             <ul className="divide-y divide-[var(--glass-border-soft)]">
               {u.failures.map((f) => (
-                <li key={f.id} className="flex flex-wrap items-start gap-x-3 gap-y-1 px-4 py-2.5">
+                <li key={f.id} className="flex flex-wrap items-start gap-x-3 gap-y-1 px-4 py-3">
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-semibold capitalize text-[var(--ink)]">{kindLabel(f.kind)}</span>
                     <span className="block text-xs text-[var(--ink-muted)]">
@@ -295,7 +295,7 @@ function Usage({ u }: { u: EmailUsage }) {
 function Notice({ children }: { children: string }) {
   return (
     <Card className="flex items-start gap-3" role="status">
-      <span className="mt-0.5 shrink-0" style={{ color: "var(--warning)" }}>
+      <span className="mt-nudge shrink-0" style={{ color: "var(--warning)" }}>
         <WarningIcon size={20} aria-hidden />
       </span>
       <p className="text-sm text-[var(--ink)]">{children}</p>

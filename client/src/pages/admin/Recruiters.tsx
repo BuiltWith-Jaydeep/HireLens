@@ -58,7 +58,7 @@ export default function Recruiters() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Recruiters"
-        description="Your hiring team — their accounts, job load and hiring progress, and who is asking to join."
+        description="Your hiring team, their job load, and who is asking to join."
         action={
           <Button onClick={() => setCreating(true)} leftIcon={<UserPlusIcon size={16} />}>
             Create recruiter
@@ -80,7 +80,7 @@ export default function Recruiters() {
             aria-selected={tab === id}
             onClick={() => setParams(id === "team" ? {} : { tab: id }, { replace: true })}
             className={cn(
-              "hl-press inline-flex items-center gap-1.5 r-sm px-3 py-1.5 text-sm font-medium",
+              "hl-press inline-flex items-center gap-2 r-sm px-3 py-2 text-sm font-medium",
               tab === id ? "bg-[var(--role)] text-ink-invert elev-1" : "text-[var(--ink-2)] hover:bg-wash-4"
             )}
           >

@@ -28,8 +28,8 @@ export function Badge({
     <span
       title={title}
       className={cn(
-        "inline-flex max-w-full items-center gap-1.5 rounded-full font-medium whitespace-nowrap",
-        size === "sm" ? "px-2 py-0.5 text-xs" : "px-2.5 py-1 text-xs",
+        "inline-flex max-w-full items-center gap-1 rounded-full font-medium whitespace-nowrap",
+        size === "sm" ? "px-2 py-1 text-xs" : "px-3 py-1 text-xs",
         className
       )}
       style={{
@@ -94,7 +94,7 @@ export function ScoreBadge({ score }: { score: number }) {
         : "var(--danger)";
   return (
     <span
-      className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums"
+      className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold tabular-nums"
       style={{
         background: `color-mix(in srgb, ${color} 15%, transparent)`,
         color,
@@ -117,7 +117,7 @@ export function MatchScoreBadge({
   const color = scoreColor(score);
   return (
     <span
-      className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums"
+      className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold tabular-nums"
       style={{
         background: `color-mix(in srgb, ${color} 14%, transparent)`,
         color,

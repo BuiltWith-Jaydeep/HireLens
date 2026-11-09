@@ -240,7 +240,7 @@ export default function ManageJobs() {
           return (
           <div className="flex flex-col gap-4">
             {filterText && (
-              <div className="glass-subtle flex flex-wrap items-center justify-between gap-2 r-md px-4 py-2.5 text-sm text-[var(--ink)]">
+              <div className="glass-subtle flex flex-wrap items-center justify-between gap-2 r-md px-4 py-3 text-sm text-[var(--ink)]">
                 <span>
                   Showing <strong>{filterText}</strong>
                   {progressFilter && !countsKnown ? " — counting applicants…" : ` — ${rows.length} of ${all.length}`}

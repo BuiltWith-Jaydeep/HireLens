@@ -44,10 +44,10 @@ export function ExamResultsSection({
               {!attempts.length ? (
                 <p className="text-xs text-[var(--ink-muted)]">No result imported yet.</p>
               ) : (
-                <ul className="flex flex-col gap-1.5">
+                <ul className="flex flex-col gap-2">
                   {attempts.map((r, i) => (
                     <li key={r.id} className={i === 0 ? "" : "opacity-75"}>
-                      <div className="flex flex-wrap items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
                         <Badge size="sm" color={r.absent ? "var(--ink-muted)" : "var(--role)"}>
                           {formatMarks(r)}
                         </Badge>
@@ -63,7 +63,7 @@ export function ExamResultsSection({
                         </span>
                       </div>
                       {(r.correct != null || r.incorrect != null || r.rank || r.externalId) && (
-                        <p className="mt-0.5 text-xs text-[var(--ink-2)]">
+                        <p className="mt-1 text-xs text-[var(--ink-2)]">
                           {[
                             r.correct != null ? `${r.correct} correct` : null,
                             r.incorrect != null ? `${r.incorrect} incorrect` : null,

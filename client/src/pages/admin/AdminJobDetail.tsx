@@ -83,7 +83,7 @@ export default function AdminJobDetail() {
         above={
           <Link
             to="/admin/jobs"
-            className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-[var(--ink-2)] no-underline transition-colors hover:text-[var(--ink)]"
+            className="inline-flex w-fit items-center gap-2 text-sm font-medium text-[var(--ink-2)] no-underline transition-colors hover:text-[var(--ink)]"
           >
             <ArrowLeftIcon size={16} aria-hidden />
             All jobs
@@ -221,7 +221,7 @@ export default function AdminJobDetail() {
 
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex min-w-0 flex-col gap-1.5">
+    <div className="flex min-w-0 flex-col gap-2">
       <p className="text-xs font-semibold uppercase tracking-wide text-[var(--ink-muted)]">{label}</p>
       {children}
     </div>

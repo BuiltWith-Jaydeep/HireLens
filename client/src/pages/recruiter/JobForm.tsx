@@ -132,7 +132,7 @@ export default function JobForm() {
         description={
           isEdit
             ? "Update this posting and its hiring pipeline."
-            : "Describe the role, set how many people you need, and design the hiring pipeline for this job."
+            : "Describe the role, set the openings and build its hiring pipeline."
         }
         above={
           <Link
@@ -142,7 +142,7 @@ export default function JobForm() {
               e.preventDefault();
               setLeaving(true);
             }}
-            className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-[var(--ink-2)] no-underline transition-colors hover:text-[var(--ink)]"
+            className="inline-flex w-fit items-center gap-2 text-sm font-medium text-[var(--ink-2)] no-underline transition-colors hover:text-[var(--ink)]"
           >
             <ArrowLeftIcon size={16} aria-hidden />
             Manage jobs
@@ -493,7 +493,7 @@ function JobFormBody({
           <Button
             type="button"
             onClick={onPublish}
-            disabled={!canPublish || busy}
+            disabled={busy}
             loading={busy && savingAs === "published"}
             leftIcon={<SendIcon size={16} />}
             fullWidth
@@ -516,7 +516,7 @@ function JobFormBody({
         <Button
           type="button"
           onClick={onPublish}
-          disabled={!canPublish || busy}
+          disabled={busy}
           loading={busy}
           leftIcon={<SaveIcon size={16} />}
           fullWidth
@@ -651,11 +651,11 @@ function JobFormBody({
                 {...register("vacancies", { valueAsNumber: true })}
               />
               <div
-                className="glass-subtle flex items-start gap-2.5 self-start r-md p-3 text-xs text-[var(--ink-2)] sm:mt-7"
+                className="glass-subtle flex items-start gap-3 self-start r-md p-3 text-xs text-[var(--ink-2)] sm:mt-7"
                 role={belowConfirmed ? "alert" : undefined}
               >
                 <span
-                  className="mt-0.5 shrink-0"
+                  className="mt-nudge shrink-0"
                   style={{ color: belowConfirmed ? "var(--warning)" : "var(--role)" }}
                   aria-hidden
                 >
@@ -674,7 +674,7 @@ function JobFormBody({
           <FormSection
             n={4}
             title="Hiring pipeline"
-            description="The stages candidates move through for THIS job. Your Kanban board shows exactly these columns."
+            description="The stages candidates move through for this job. They become the columns of its board."
           >
             <PipelineBuilder
               value={pipeline}
@@ -709,7 +709,7 @@ function JobFormBody({
               </p>
             </div>
 
-            <ul className="flex flex-col gap-1.5" aria-label="Completion checklist">
+            <ul className="flex flex-col gap-2" aria-label="Completion checklist">
               {checklist.map((c) => (
                 <li key={c.label} className="flex items-center gap-2 text-sm">
                   <span
@@ -731,7 +731,7 @@ function JobFormBody({
             </ul>
 
             <div>
-              <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
                 Pipeline · {pipeline.length} stages
               </p>
               <PipelinePreview stages={pipeline} />
@@ -766,7 +766,7 @@ function JobFormBody({
               {job ? "Save draft" : "Draft"}
             </Button>
           )}
-          <Button type="button" size="sm" onClick={onPublish} disabled={!canPublish || busy} loading={busy}>
+          <Button type="button" size="sm" onClick={onPublish} disabled={busy} loading={busy}>
             {isDraft ? "Publish" : "Save"}
           </Button>
         </div>
@@ -818,7 +818,7 @@ function FormSection({
         </span>
         <div className="min-w-0">
           <h2 className="text-base font-semibold text-[var(--ink)]">{title}</h2>
-          <p className="mt-0.5 text-sm text-[var(--ink-2)]">{description}</p>
+          <p className="mt-1 text-sm text-[var(--ink-2)]">{description}</p>
         </div>
       </header>
       {children}

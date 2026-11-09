@@ -148,6 +148,24 @@ Answers:
 - **New public User stories page:** content = the role stories expanded (candidate, recruiter, company admin, super-admin) **plus made-up testimonials**, as the owner asked ("properly"). **Ground rule for these:** they must be **clearly labelled as examples** (an "Example story" tag and a line such as "Illustrative. Not real customers"), with invented first names only, no real people, no real company names or logos, no star ratings or metrics presented as measured. Showing invented testimonials as if real customers said them is **not** allowed (it would mislead visitors); if the owner asks for that, say so and offer the labelled version. The page's route, layout and number of stories: ask after mapping.
 - The owner asked the session to **use the MCP browser to visit each site and check how everything works**, then develop its own approach, **then ask the owner everything after mapping** (Phase 9 steps 1 and 7).
 
+### 2026-11-09 (Phase 5 session, owner answers)
+- **Spacing (214 half-steps):** snap by context: round to the nearest 4-px step, **down** inside small chips, badges, pills and table cells, **up** elsewhere. Every file listed in the table.
+- **2 px spacings** (a tie between 0 and 4): go **up to 4 px** everywhere, chips and badges included (no zero padding). The `mt-0.5` nudges that line an icon up with the first line of text **stay 2 px** as a named optical exception (`mt-nudge`, token `--space-nudge`) that the checker accepts.
+- **Landing:** Phase 5 does **nothing** on the landing. Phase 9 takes the whole landing copy/spacing pass (every section), carefully, so nothing breaks (noted in Phase 9).
+- **Dashboard headlines:** keep the greeting, unified as "Welcome back, {first name}" on all four dashboards (super-admin too); the line under it becomes task-first. Every other page gets a plain, task-first title.
+- **Page descriptions:** keep one only when it says something the title doesn't; one short line (~80 characters); privacy/policy notes move into the section they are about.
+- **Emoji:** drop the two 🎉 (the empty state already has a Lucide icon); "Congratulations!" stays only where a candidate is selected.
+- **Titles = sidebar labels** exactly ("Analytics", "Company analytics", "Account & password").
+- **Email pills:** keep the layout; reword a pill only when it repeats the headline, so it adds context.
+- **Kanban card radius** follows the nesting rule (column radius minus padding).
+- **Chip icons:** add one **12 px** icon size, used only inside badges and chips; judged by eye in the browser pass.
+- **Accessibility:** fix all four: Search / account button names, `/jobs` heading order, recruiter purple button contrast (darken slightly to reach 4.5:1), bell badge contrast (darken the red slightly).
+- **Contrast, widened (asked again after the audit found every role's button fails):** a darker **fill** shade per role plus success / danger / brand accent (`--role-fill`, `--*-fill`), used **only** for solid fills under white text (Button primary / danger / success, the unread badges). The role colour stays the same everywhere else.
+- **Delete** `client/src/App.css`. **Job form Publish stays clickable**: pressing it early shows "N fields need attention" and jumps to the first gap, like the other forms (Rule 7.1).
+- **Sliders:** bring back the role-coloured filled half.
+- **Approval:** the owner trusts the session: write the before → after table properly in §9, apply it, and the owner reviews it once at the end of the phase (in the PR). This replaces "stop and send the table" for Phase 5.
+- **Browser pass:** same as Phases 2–4 (local build, Neon dev, amit@hirelens.com with a throwaway hash restored after; ask the owner's OK at that moment).
+
 ### 2026-11-09 (Phase 4 session, owner answers)
 - **Shipping:** one branch (`polish/4-forms-auth`), one PR, built in 3 steps: (1) OtpInput + app-wide form pass, (2) auth screens port, (3) welcome loader. Notes in section 9 updated after each step.
 - **Server change approved:** `POST /api/auth/recruiter-requests` also returns the matched company's name and whether it is still pending (design-spec section 9). Tests on the Neon **test** branch only.
@@ -318,6 +336,7 @@ Integration branch `fix/bug-batch-2026-10-18`. Merge slices A–E fixes, run sui
 
 ### Phase 9: Landing + public pages from the references (`polish/9-landing-public`), MAP FIRST, THEN ASK
 Runs after Phase 8, before link previews. Covers items 43-47 of section 1. **Landing layout work here overrides the earlier "rules pass only" for exactly these sections.**
+**Also owns the whole landing copy/spacing pass** (moved from Phase 5 by the owner, 2026-11-09): filler, redundant labels, italics, headlines, half-step spacing and optical alignment on **every** landing section (hero, statement, How it works, role stories, Pick your side, Team, sign-off, nav, footer). List each change before → after in the phase notes, keep every animation, link and behaviour working, and check nothing breaks.
 1. **Map with the MCP browser first (short, planned):** write the visit checklist in section 9 (one line per page: what to look at), then open each reference from section 3 in the visible isolated Chrome (never headless) and note, per page: structure, spacing and type scale, motion (what animates, duration, easing, trigger: scroll/hover/load), interactions, images/depth/layering, responsive behaviour at 375, and what makes it feel premium. Also open our own landing section and the satori-studio testimonials **side by side** and write a **gap list** (what ours lacks: e.g. depth, parallax, card stacking, drag/scroll behaviour, images, hover states, spacing). Write the findings into the section 9 phase notes. Don't copy their code, text or assets. Keep MCP use to this one planned pass.
 2. **Opening statement section ("HireLens replaces the spreadsheet..."):** keep the word-by-word fade exactly as is (same text, same scroll trigger, same timing; the owner loves it). Add richness around it so it matches the rest of the landing. Ideas to **propose** to the owner, not decide: a visual of the spreadsheet + email thread + group chat turning into one pipeline, layered depth, a subtle moving background, a scroll-linked illustration. Check performance (no jank) and reduced motion (static text, no movement).
 3. **Role-stories section:** apply the gap list vs the satori-studio testimonials (card depth, imagery, readable quote length, scroll/drag behaviour, hover, focus, keyboard access, snap points, mobile). Keep the existing role stories and product-screen images; same links.
@@ -436,10 +455,10 @@ Legend. Skeleton = the shape shown after the 200 ms grace period (kept 400 ms mi
 |---|---|---|---|---|
 | 0 Bug batch | fix/bug-batch-2026-10-18 | **DONE 2026-11-08** (merged, live, prod migrated) | #31 | see "Phase 0 done" note below; branch deleted on GitHub |
 | 1 Design system | polish/1-design-system | **DONE 2026-11-08** (merged as fab35b0, live in production) | #40 | see "Phase 1 done" below; Phase 1 notes follow it |
-| 2 Motion | polish/2-motion | **BUILT 2026-11-09, PR open (owner merges)** | see PR | see "Phase 2 notes" in §9; browser pass done |
-| 3 States | polish/3-states | **BUILT 2026-11-09, PR open (owner merges)** | see PR | see "Phase 3 notes" in §9 |
-| 4 Forms + auth | polish/4-forms-auth | **BUILT 2026-11-09, PR open (owner merges)** | #50 | see "Phase 4 notes" in section 9; browser pass done except the robot-check-blocked signup submits |
-| 5 Copy (approval) | polish/5-copy | not started | | |
+| 2 Motion | polish/2-motion | **DONE 2026-11-09** (merged) | #47 | see "Phase 2 notes" in §9; browser pass done |
+| 3 States | polish/3-states | **DONE 2026-11-09** (merged) | #48 | see "Phase 3 notes" in §9 |
+| 4 Forms + auth | polish/4-forms-auth | **DONE 2026-11-09** (merged) | #50 | see "Phase 4 notes" in section 9; browser pass done except the robot-check-blocked signup submits |
+| 5 Copy (approval) | polish/5-copy | **BUILT 2026-11-09, PR open (owner reviews the table in the PR and merges)** | see PR | see "Phase 5 notes" in §9; gate + browser pass done |
 | 6 Power features | polish/6-power | not started | | |
 | 7 Mobile | polish/7-mobile | not started | | |
 | 8 System + 404 | polish/8-system | not started | | |
@@ -607,6 +626,90 @@ Legend. Skeleton = the shape shown after the 200 ms grace period (kept 400 ms mi
 *Peer reports*
 **project-d5 (worktree `..\wt-p4-signup`, branch `polish/4-signup`, stopped clean, tree clean).** Committed: c7b288b server stamp (`matched: { name, by, pending }`), 78ae588 merge of the foundation, d13baba **recruiter signup ported** (new kit `signup/NightWizard.tsx`, `nightForm.ts`, `signupFx.ts`, `signupNight.css`; live staff badge, matched stamp, shutter + flight, progress veil, "we'll match you by" line). **Extra server change, asked by d5 and answered by the owner ("Send the lists"):** `GET /api/lookups/signup` also returns `websiteLists { sharedHosts, secondLevelSuffixes }` for the live website-key line. **Not done:** `CompanySignupForm.tsx` untouched (needs logo drop zone on `useImageUpload` + `CropModal`, company ID card + review seal, about field 50-char minimum + counter, founded year, answers for website taken / pending / cooldown); tests `authFlows` + `auditF8` need the company wording; `pages.smoke.test.tsx` has two stale assertions on old step titles ("Step 1: You" company, "Step 1: Recruiter Credentials" recruiter) and was not run; browser pass on both screens not done. Tests run: authFlows `-t "recruiter signup"` 2 passed (16 skipped), platform.test.ts `-t "answers which company"` 1 passed; server typecheck + lint pass; **server tests (new `matched` and `websiteLists` asserts in `signup.test.ts`) NOT run.** Test wording changed for approved wording: size dropdown "Choose a size", "Company name", placeholder "e.g. Surat", linkedin placeholder without https, not-found text with curly quotes, link "Register your company". Open for the owner: it used `reportInvalid` (toast + jump) instead of the in-card "2 fields need attention: ..." box from the design; the shutter and flight are skipped under reduced motion and in jsdom. Next step: port `CompanySignupForm.tsx` onto the kit.
 **project-1b (worktree `..\wt-p4-auth`, branch `polish/4-foundation`, clean, 3 commits f5cb2f3, ceec0a9, cb4c167 on top of c09132d).** Done and committed: night foundation (`components/night/*`, `styles/night.css`), LoginForm (titled notes in `features/auth/loginNotes.ts`, dawn hand-off, gate/Turnstile/Remember Me kept), RoleSelector (three doors, CSS previews, choose-zoom, reduced motion straight through). **Not started:** VerifyEmailPage (use OtpInput + NightNote + the 3-step waiting tracker), SetupAccountPage, ForgotPasswordPage (+ `account.test.tsx` wording update), CandidateSignupForm (live card + lens focus), the `/signup` welcome loader. Until ported they keep old Tailwind markup inside the new AuthLayout card, which has no inner padding, so they look cramped. Tests (one file at a time): authFlows 18/18, LoginForm 6/6, pages.smoke 31/31. Wording changed for spec section 7 only; nothing skipped or loosened. Open for the owner: chooser previews are CSS only (the HTML's lanyard and rotating-seal SVGs were left out because inline `<svg>` and raw colours fail the token rule): confirm. checkTokens still red in the OTP block of `night.css` (mine to fix at merge).
+
+**Phase 5 notes (2026-11-09, branch `polish/5-copy`)**
+
+*Audit (start of phase).* Every route in `App.tsx` except the landing (moved to Phase 9), every shared component and the 23 email kinds. Found: **italics:** none in the app (the only `<i>`/`<em>` tags are decorative bars and ticks in the auth screens and a mini-card number; nothing to change). **Filler badges:** none on the app screens: every `Badge` carries a status, a count, a source or a warning (the "No warnings" badge on an access request was kept: it tells the approver the checks passed). **Emoji:** two 🎉 in empty-state titles. **Redundant labels:** none on form fields or filters (every visible label names its control); the redundancy was in page descriptions that repeat the title. **Headlines:** three titles differ from their sidebar label; one shouts ("THIS job"); super-admin's greeting differs from the other three. **Spacing:** 214 half-step utilities in 72 files. **Emails:** five headline pills repeat or blur the headline; two headlines are vague. Carried from earlier phases: Kanban card radius, chip icons at 16 px, four Lighthouse findings, `App.css`, the disabled Publish button, the plain sliders.
+
+*Before → after table (applied; the owner reviews it once in the PR).*
+
+| Screen | Where | Before | After |
+|---|---|---|---|
+| Candidate dashboard | page line | Here's where your applications stand today. | See where each application stands and find roles that fit your resume. |
+| | "Your applications" line | Every role you've applied to, newest first. | Newest first. |
+| | "Recommended for you" line | Open roles close to the resume on your profile. A suggestion to look at — not a score, and not a decision. | Open roles close to the resume on your profile. A suggestion, not a decision. |
+| My applications | page line | Track where every application stands. | *(removed: repeats the title)* |
+| Application detail | Timeline line | Every step your application has taken. | *(removed: repeats "Timeline")* |
+| Recruiter dashboard | page line | Your postings and the candidates moving through them. | Post jobs and move candidates through each pipeline. |
+| Post a job | page line (new job) | Describe the role, set how many people you need, and design the hiring pipeline for this job. | Describe the role, set the openings and build its hiring pipeline. |
+| | Hiring pipeline line | The stages candidates move through for THIS job. Your Kanban board shows exactly these columns. | The stages candidates move through for this job. They become the columns of its board. |
+| | Publish / Save changes | disabled until the form is complete | always clickable; early press = "N fields need attention" toast + jump to the first gap (pipeline gaps keep their own toast); nothing saved |
+| Recruiter analytics | title | Your analytics | Analytics (= sidebar) |
+| | page line | How your pipelines are performing. Only your jobs and candidates. | How your jobs and pipelines are performing. |
+| Admin dashboard | page line | Hiring across {company} — every recruiter and job. | Review close requests and follow hiring across {company}. |
+| | section title | Pipeline across the org | Pipeline across the company |
+| | empty title | Nothing waiting on you 🎉 | Nothing waiting on you |
+| Admin jobs | page line | Every job across the organisation. Review close requests and see each pipeline. | Every job in your company. Review close requests and open any pipeline. |
+| Company analytics | title | Organisation analytics | Company analytics (= sidebar) |
+| | chart lines | Every application in the organisation… / Organisation-wide volume… | Every application in the company… / Company-wide volume… |
+| Recruiters | page line | Your hiring team — their accounts, job load and hiring progress, and who is asking to join. | Your hiring team, their job load, and who is asking to join. |
+| Audit log | page line (super) | Every important action on HireLens — company reviews, approvals, account changes. | Company reviews, approvals and account changes across HireLens. |
+| | page line (admin) | Every important action in your company — approvals, new recruiters, disabled accounts, profile changes. | Approvals, new recruiters, disabled accounts and profile changes in your company. |
+| Account (cand./rec./admin) | title + line | Account / Your sign-in details and your password. | Account & password (= sidebar) / *(line removed)* |
+| Notifications | empty title | You're all caught up 🎉 | You're all caught up |
+| Super dashboard | title | Welcome, {first name} | Welcome back, {first name} (same as the other three) |
+| | page line | The HireLens platform at a glance. You review companies here; each company runs its own hiring. | Review new companies and keep an eye on the platform. |
+| Super requests | page line | Companies waiting to go live, and companies asking to change their name, website or LinkedIn. Tip: check the website and call the number on it if anything looks off. | New companies and their change requests. Check the website, and call its number if unsure. |
+| Super companies | page line | Every company on HireLens. You manage companies — each company manages its own people and hiring. | Every company on HireLens. Each company runs its own people and hiring. |
+| AI usage | page line | Resume and match scoring across the platform. You see counts and each key's last 4 characters — never a whole key, a resume or a candidate. | Resume and match scoring across the platform, in counts only. |
+| | Keys section line | In the order they are tried. A key rests… | In the order they are tried; only each key's last 4 characters are shown. A key rests… (privacy note moved here) |
+| Email usage | page line | Every email HireLens sends. You see counts, the sending accounts and why an email failed — never who it was for or what it said. | Every email HireLens sends, in counts only. |
+| | "Emails that were not sent" line | The newest of the last 7 days. A failed email… | The newest of the last 7 days. You see why an email failed, never who it was for or what it said. A failed email… (privacy note moved here) |
+| Health check | page line | Every AI key and every mail account, tested. It runs by itself once a week; you can run it whenever you like. | Every AI key and mail account, tested. It runs weekly by itself, or run it now. |
+| Super profile | page line | Who is signed in to the HireLens platform. | *(removed: repeats the title)* |
+| Public jobs | page line | Browse every published job. No account needed to look around. | No account needed to look around. |
+| Email: password reset code | pill | Reset your password | Account security |
+| Email: request received | pill | Request received | Company review |
+| Email: request expired | pill | Expired | Join request |
+| Email: access requested (admin + super) | pill / headline | Needs your review / Someone is waiting for you | Access request / A request needs your review |
+| Email: application received | pill | Application received | Job application |
+| Email: weekly health report | headline | Too few are working | Too few keys or accounts are working |
+
+Kept on purpose: the dashboard greetings (owner), every description that adds information (Profile & resume, Manage jobs, Company profile, Find candidates, Industries, Matching lists, Timers, Templates, the recruiter "Your jobs" line), "Congratulations!" (shown only when a candidate is selected), the About / Help / Contact headlines (marketing pages: Contact is redesigned in Phase 9), the email body text (already plain), the "No warnings" badge.
+
+*Visual and accessibility changes (applied).*
+- **Spacing:** 212 lines in 72 files snapped to the 4-px scale by context (6 → 8, 10 → 12, 14 → 16 px; inside chips and badges 6 → 4, 10 → 8, 14 → 12 px; every 2 px → 4 px, chips included). The 2 px icon-beside-text nudges became `mt-nudge` (new token `--space-nudge`, utility in `tokens.css`; `mt-nudge-up` for the one negative). The landing, intro, `LensGate` and the old 404 were not touched (Phase 9 / brand / Phase 8). **The token check now fails on half steps** (Rule 22), except in the landing / site / intro files where they stay warnings until Phase 9 (2 left there).
+- **12 px chip icons:** `IconSize` gains 12 (documented: badges and chips only). Applied to the 10 icons that were 11-12 px before Phase 1 and sit in a chip: request "verified" tick, resume-skill add chips, "Awaiting result", the exam mark in the pipeline preview, board-search chip sparkle and clear X, the Kanban lock (card + column), the column "Exam" label, the profile skill-remove X. The 13-14 px ones in buttons and detail rows stay 16 px. To judge by eye in the browser pass.
+- **Kanban card radius:** cards (and their skeleton) use `r-sm` (8 px, class `hl-kcard`) inside the 12 px column; the strict outer − padding sum is 0 (padding = radius), so the next step down was used, as described when asking.
+- **Contrast:** new fill shades `--accent-fill`, `--role-{candidate,recruiter,admin,superadmin}-fill`, `--danger-fill`, `--success-fill` (each ≥ 4.5:1 with white) and `--role-fill` re-pointed by each role class. Used by Button primary / danger / success and the unread badges (bell + sidebar + phone nav). Old → new: coral 2.74 → 4.54, purple 4.23 → 4.56, teal 2.84 → 4.57, amber 3.19 → 4.58, danger 3.67 → 4.56, success 2.77 → 4.61, brand 4.47 → 4.59 (:1).
+- **Names:** the account-menu button is now "{name}, account menu"; the Search button keeps the name "Search", and its key hint, the bell count and avatar initials are drawn by CSS so every button's name matches its visible label (see the browser-pass bugs below).
+- **`/jobs` heading order:** a screen-reader-only `h2` "Job results" above the cards (h1 → h2 → h3). JobCard keeps its `h3` (correct under the dashboard and job-detail sections).
+- **Sliders:** the role-coloured filled half is back (`--fill` set by the evaluation score and the crop zoom; Firefox uses `::-moz-range-progress`).
+- **`client/src/App.css`:** already gone on `main` (removed earlier); nothing to do.
+
+*Not done / left, said plainly.* The "Save draft" button stays disabled until a title is typed (only Publish was asked about). The error shells' `bg-dark-void` vs `.hl-app` (Phase 1 finding) is Phase 8's. Email layout spacing/tokens were already consistent (one generator, `layout.ts`); only wording changed.
+
+*Tests changed.* `JobForm.test.tsx`: "Publish is disabled at first" became "Publish is clickable at first; pressing it shows the N-fields toast, focuses Job title and saves nothing" (owner decision above). `CommandPalette.test.tsx`: the shortcut hint is checked on `data-key` (it is now drawn by CSS, see the browser-pass bugs). No other test changed.
+
+*Test gate (2026-11-09).* client typecheck clean; `bun run lint` 0 errors + the same 7 React Hook Form warnings; token check passes (half steps now errors); client tests **569/569**; `bun run build` + bundle check pass (the >500 kB chunk notice is the same as before). Server typecheck + lint clean; `bun run email:preview` regenerated (23 emails; `server/email-preview/` is git-ignored and was rebuilt clean, the old one still had the pre-B19 hash links). Server `bun test` on the Neon **test** branch (ep-fragrant-leaf): **854/854 pass** (3532 s).
+
+*Browser-pass checklist (written before running; one pass, Chrome DevTools MCP, visible, isolated; local API :5000 + built `dist/` on :5173 against Neon **dev**; amit@hirelens.com with a throwaway hash, original restored after; nothing saved).*
+1. `/jobs` at 1440, signed out: page line "No account needed to look around.", job cards and filter row spacing, no layout break.
+2. Recruiter dashboard: greeting + new line; primary button in the darker purple fill with white text; bell badge red; account-menu button; Search button.
+3. Manage jobs: table rows, chips and pagination spacing.
+4. Kanban board for one job: cards 8 px corners inside the 12 px column; 12 px lock / exam icons and the board-search chips look right; open a card: the score slider shows its filled half and moves.
+5. Post a job: press Publish with an empty form: toast "N fields need attention", cursor in Job title, nothing saved; leave with Discard.
+6. Analytics: title "Analytics".
+7. 375 px: dashboard and Kanban, no sideways scroll; badges not clipped.
+8. Console: no new errors or CSP reports.
+9. Lighthouse (CLI, desktop, visible Chrome) on `/jobs` and the recruiter dashboard: accessibility must not drop; the purple-contrast and button-name findings should be gone.
+Not in this pass: candidate / admin / super-admin screens (no throwaway accounts; their changes are copy, spacing and the fill shades, covered by the unit tests and the token check).
+
+*Browser pass done (2026-11-09; Chrome Beta via DevTools MCP, visible, isolated; local API :5000 + this branch's built `dist/` on :5173, Neon dev).* **Checked OK:** `/jobs` new line, outline h1 "Open roles" → h2 "Job results" → h3 cards, no sideways scroll; recruiter dashboard greeting + task line, "Post a job" fill `rgb(133, 88, 236)` (= `--role-recruiter-fill`), bell badge `rgb(203, 73, 80)` (= `--danger-fill`); Kanban: card radius 8 px in a 12 px column, 11 icons at 12 px (exam label, "Awaiting result", locks) look right, the 16 px star in the AI-match chip is not crowded; the evaluation score slider shows its filled half (`--fill` 66.7% at 7/10); Post a job: Publish not disabled, an early press shows "3 fields need attention / Start with Job title", fields turn red and the cursor lands in Job title, nothing saved; Analytics title + line; 375 px: Kanban and Analytics have no sideways scroll, badges not clipped, the Search icon button is still named "Search". Console: only the two 404s of Vercel's analytics scripts (`/_vercel/insights`, `/_vercel/speed-insights`), which do not exist locally.
+*Bugs found in the pass and fixed.* (1) The Search button's word "Search" vanished on desktop: an unlayered `.hl-app .sr-only` rule in `glass.css` beats Tailwind's `md:not-sr-only`. Fixed by keeping `aria-label="Search"` and one visible `hidden md:inline` word. (2) Lighthouse still listed "label-content-name-mismatch" (unweighted) for Search, the bell and the account menu, because axe counts `aria-hidden` text ("Ctrl K", "9+", the avatar's "AV") as visible label text. Fixed by drawing those three with CSS `content: attr(data-…)` (`Avatar` initials via `data-initials`, bell count via `data-count`, key hint via `data-key`); they look the same. `CommandPalette.test.tsx` now checks the key hint on `data-key` instead of the text content (second test change, same reason).
+*Noticed, NOT changed (pre-existing layout, for Phase 7):* on Manage jobs at a 1384 px window the table is wider than its card (horizontal scroll) and the actions column is squeezed to ~106 px, so Board / Edit / Close stack and each row is ~170 px tall. The buttons are only 2 px wider than before this phase; the squeeze was already there.
+*Lighthouse (CLI 12.8.2, desktop, visible Chrome Beta; dashboard with a session cookie from the API).* `/jobs` performance 98 / accessibility **100** / best practices 96 / SEO 100 (Phase 2: a11y 95). Recruiter dashboard 99 / **100** / 96 / 63 (Phase 3: a11y 96). Remaining items: `errors-in-console` (the local analytics 404s), `valid-source-maps`, and on the dashboard `is-crawlable` (app pages are `noindex` on purpose, so SEO 63 as in Phase 1).
+*Side effects on dev (2026-11-09).* One write: amit@hirelens.com's hash swapped for a throwaway and **restored; the script confirmed the stored value equals the original**; backup and throwaway files deleted. The evaluation dialog and the job form were left without saving. The API server on :5000 was stopped; the `vite preview` on :5173 was already running from the earlier session and was left as found.
 
 _(Each phase writes here: audit findings, questions asked + answers, browser-pass checklist, Lighthouse numbers, what's left.)_
 

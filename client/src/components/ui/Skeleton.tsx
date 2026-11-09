@@ -120,7 +120,7 @@ export function SkeletonTable({ rows = 6, columns = 4 }: { rows?: number; column
         ))}
       </div>
       {Array.from({ length: rows }).map((_, r) => (
-        <div key={r} className="flex items-center gap-4 px-4 py-3.5">
+        <div key={r} className="flex items-center gap-4 px-4 py-4">
           {Array.from({ length: columns }).map((_, c) => (
             <Skeleton key={c} className="h-4 flex-1" style={{ opacity: c === 0 ? 1 : 0.7 }} />
           ))}
@@ -154,7 +154,7 @@ export function SkeletonKanban({ columns = 4, cards = 3 }: { columns?: number; c
           <Skeleton className="mb-3 h-4 w-28" />
           <div className="flex flex-col gap-3">
             {Array.from({ length: Math.max(1, cards - (c % 2)) }).map((_, i) => (
-              <div key={i} className="glass p-3">
+              <div key={i} className="glass hl-kcard p-3">
                 <Skeleton className="h-4 w-2/3" />
                 <Skeleton className="mt-2 h-3 w-1/2" />
                 <Skeleton className="mt-3 h-5 w-16 rounded-full" />

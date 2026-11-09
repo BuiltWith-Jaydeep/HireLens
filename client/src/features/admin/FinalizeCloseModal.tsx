@@ -110,7 +110,7 @@ export function FinalizeCloseModal({ job, apps, onClose, onDone }: FinalizeClose
       <div className="flex flex-col gap-5 text-sm text-[var(--ink-2)]">
         <CapacityMeter confirmed={confirmed.length} vacancies={job.vacancies} />
 
-        <ul className="flex list-disc flex-col gap-1.5 pl-5">
+        <ul className="flex list-disc flex-col gap-2 pl-5">
           <li>
             {open.length > 0 ? (
               <>
@@ -128,11 +128,11 @@ export function FinalizeCloseModal({ job, apps, onClose, onDone }: FinalizeClose
         {exceeded && (
           <section className="flex flex-col gap-3">
             <div
-              className="flex items-start gap-2.5 r-md p-3"
+              className="flex items-start gap-3 r-md p-3"
               style={{ background: "var(--warning-soft)" }}
               role="alert"
             >
-              <span className="mt-0.5 shrink-0" style={{ color: "var(--warning)" }}>
+              <span className="mt-nudge shrink-0" style={{ color: "var(--warning)" }}>
                 <WarningIcon size={16} aria-hidden />
               </span>
               <p className="text-[var(--ink)]">
@@ -224,7 +224,7 @@ export function FinalizeCloseModal({ job, apps, onClose, onDone }: FinalizeClose
                             <span className="block truncate font-medium text-[var(--ink)]">{a.candidateName}</span>
                             <span className="block truncate text-xs text-[var(--ink-muted)]">{a.candidateEmail}</span>
                           </span>
-                          <span className="flex shrink-0 flex-wrap justify-end gap-1.5">
+                          <span className="flex shrink-0 flex-wrap justify-end gap-2">
                             <MatchScoreBadge score={a.matchScore} />
                             {a.latestScore != null && <ScoreBadge score={a.latestScore} />}
                           </span>
