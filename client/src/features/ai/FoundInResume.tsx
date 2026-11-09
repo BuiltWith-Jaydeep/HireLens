@@ -67,9 +67,9 @@ export function FoundInResume({ found, headline, skills, onHeadline, onSkills }:
                   disabled={full}
                   onClick={() => onSkills([...skills, s])}
                   aria-label={`Add ${s}`}
-                  className="inline-flex min-h-[2rem] items-center gap-1.5 rounded-full border border-dashed border-[var(--glass-border-soft)] bg-wash-2 px-3 py-1 text-xs font-medium text-[var(--ink-2)] transition-colors hover:border-[var(--role)] hover:text-[var(--role)] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex min-h-[2rem] items-center gap-1 rounded-full border border-dashed border-[var(--glass-border-soft)] bg-wash-2 px-3 py-1 text-xs font-medium text-[var(--ink-2)] transition-colors hover:border-[var(--role)] hover:text-[var(--role)] disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  <PlusIcon size={16} aria-hidden /> {s}
+                  <PlusIcon size={12} aria-hidden /> {s}
                 </button>
               </li>
             ))}

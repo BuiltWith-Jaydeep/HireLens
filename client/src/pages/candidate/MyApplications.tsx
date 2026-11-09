@@ -114,13 +114,10 @@ export default function MyApplications() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
-        title="My applications"
-        description="Track where every application stands."
-      />
+      <PageHeader title="My applications" />
 
       <Card className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <label className="flex flex-1 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
+        <label className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
           <span className="text-sm font-medium text-[var(--ink)] sm:shrink-0">
             Progress
           </span>
@@ -138,7 +135,7 @@ export default function MyApplications() {
           </Select>
         </label>
 
-        <label className="flex flex-1 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
+        <label className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
           <span className="text-sm font-medium text-[var(--ink)] sm:shrink-0">
             Sort by
           </span>

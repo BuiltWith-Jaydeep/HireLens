@@ -22,7 +22,7 @@ const cell =
 export function Pagination({ page, pageCount, onChange, label, className }: PaginationProps) {
   if (pageCount <= 1) return null;
   return (
-    <nav aria-label={label} className={cn("flex flex-wrap items-center justify-center gap-1.5", className)}>
+    <nav aria-label={label} className={cn("flex flex-wrap items-center justify-center gap-2", className)}>
       <button
         type="button"
         className={cn(cell, "glass text-[var(--ink)] hover:bg-wash-4")}

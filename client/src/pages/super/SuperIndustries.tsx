@@ -99,7 +99,7 @@ export default function SuperIndustries() {
               {rows.map((row) => {
                 const i = { ...row, active: undo.valueOf(row.id) ?? row.active };
                 return (
-                <li key={i.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
+                <li key={i.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
                   <span className="flex-1 text-sm text-[var(--ink)]">{i.name}</span>
                   <Badge size="sm" color={i.active ? "var(--success)" : "var(--ink-muted)"}>
                     {i.active ? "Offered" : "Hidden"}

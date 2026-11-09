@@ -160,7 +160,7 @@ function CompanyBody({ company: c }: { company: CompanyView }) {
 
       {c.pendingChange && (
         <Banner tone="info">
-          <span className="inline-flex items-center gap-1.5">
+          <span className="inline-flex items-center gap-2">
             <HourglassIcon size={16} />
             Waiting for HireLens to approve your change:{" "}
             {Object.entries(c.pendingChange)

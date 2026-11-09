@@ -17,7 +17,7 @@ export default function SuperRequests() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Requests"
-        description="Companies waiting to go live, and companies asking to change their name, website or LinkedIn. Tip: check the website and call the number on it if anything looks off."
+        description="New companies and their change requests. Check the website, and call its number if unsure."
       />
       <StateWrapper
         isLoading={requests.isLoading}

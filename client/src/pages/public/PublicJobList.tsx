@@ -115,7 +115,7 @@ export default function PublicJobList() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Open roles"
-        description="Browse every published job. No account needed to look around."
+        description="No account needed to look around."
       />
 
       {/* ---- Filter row (its own section — Rule 1) ---- */}
@@ -186,7 +186,7 @@ export default function PublicJobList() {
 
       {/* A quiet line, only for someone who can use it (design: no new control). */}
       {signedIn && query.trim().length >= SMART_Q_MIN && (
-        <p className="-mt-3 inline-flex items-center gap-1.5 text-xs text-[var(--ink-muted)]" role="status">
+        <p className="-mt-3 inline-flex items-center gap-2 text-xs text-[var(--ink-muted)]" role="status">
           <SparklesIcon size={16} aria-hidden />
           {data?.smart === "used" && (data.related?.length ?? 0) > 0
             ? "Also showing roles that match what you meant."
@@ -233,6 +233,8 @@ export default function PublicJobList() {
           const first = (page - 1) * (data?.pageSize ?? jobs.length) + 1;
           return (
             <div className="flex flex-col gap-4">
+              {/* Each job card's title is an h3; this keeps the outline h1 → h2 → h3. */}
+              <h2 className="sr-only">Job results</h2>
               <p className="text-sm text-[var(--ink-2)]">
                 {total} {total === 1 ? "role" : "roles"}
                 {hasFilters ? " match your filters" : " open"}
@@ -247,7 +249,7 @@ export default function PublicJobList() {
               </div>
               {jobs.some((job) => related.has(job.id)) && (
                 <>
-                  <h2 className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--ink-2)]">
+                  <h2 className="mt-2 inline-flex items-center gap-2 text-sm font-semibold text-[var(--ink-2)]">
                     <SparklesIcon size={16} aria-hidden />
                     Related to what you meant
                   </h2>

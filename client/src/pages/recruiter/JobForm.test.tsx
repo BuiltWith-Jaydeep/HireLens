@@ -29,7 +29,14 @@ describe("Post a job — with its own pipeline", () => {
     newForm();
     // The form appears once the pipeline templates have loaded.
     const publish = (await screen.findAllByRole("button", { name: /Publish job/ }))[0];
-    expect(publish).toBeDisabled();
+    // Never disabled (Rule 7.1, UI polish Phase 5): pressing it early says what is missing
+    // and takes the recruiter to the first gap, and nothing is saved.
+    expect(publish).toBeEnabled();
+    const before = (await getRecruiterJobs("u-rec-1")).length;
+    await userEvent.click(publish);
+    expect(await screen.findByText(/fields? needs? attention/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Job title/)).toHaveFocus();
+    expect(await getRecruiterJobs("u-rec-1")).toHaveLength(before);
 
     await fillRequired();
     await userEvent.clear(screen.getByLabelText(/Vacancies/));

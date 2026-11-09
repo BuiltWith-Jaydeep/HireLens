@@ -43,7 +43,7 @@ export default function RecruiterDashboard() {
     <div className="flex flex-col gap-8">
       <PageHeader
         title={`Welcome back, ${firstName}`}
-        description="Your postings and the candidates moving through them."
+        description="Post jobs and move candidates through each pipeline."
         action={
           <Button
             onClick={() => navigate("/recruiter/jobs/new")}
@@ -102,7 +102,7 @@ export default function RecruiterDashboard() {
           jobs.data && jobs.data.length > 0 ? (
             <Link
               to="/recruiter/jobs"
-              className="inline-flex items-center gap-1.5 text-sm font-medium no-underline"
+              className="inline-flex items-center gap-2 text-sm font-medium no-underline"
               style={{ color: "var(--role)" }}
             >
               Manage all

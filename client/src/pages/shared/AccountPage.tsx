@@ -84,7 +84,7 @@ export default function AccountPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Account" description="Your sign-in details and your password." />
+      <PageHeader title="Account & password" />
 
       <Card>
         <h2 className="text-base font-semibold text-[var(--ink)]">Signed in as</h2>

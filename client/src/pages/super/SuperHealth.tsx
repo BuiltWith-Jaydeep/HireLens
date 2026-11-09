@@ -45,7 +45,7 @@ export default function SuperHealth() {
     <div className="flex flex-col gap-8">
       <PageHeader
         title="Health check"
-        description="Every AI key and every mail account, tested. It runs by itself once a week; you can run it whenever you like."
+        description="Every AI key and mail account, tested. It runs weekly by itself, or run it now."
         action={
           <Button leftIcon={<ActivityIcon size={16} />} loading={run.isPending} onClick={() => void onRun()}>
             Run check now
@@ -80,7 +80,7 @@ function Result({ s, report }: { s: HealthStatus; report: HealthReport }) {
     <>
       {(report.shortage.ai || report.shortage.mail) && (
         <Card className="flex items-start gap-3" role="status">
-          <span className="mt-0.5 shrink-0" style={{ color: "var(--danger)" }}>
+          <span className="mt-nudge shrink-0" style={{ color: "var(--danger)" }}>
             <WarningIcon size={20} aria-hidden />
           </span>
           <p className="text-sm text-[var(--ink)]">
@@ -112,7 +112,7 @@ function Result({ s, report }: { s: HealthStatus; report: HealthReport }) {
           <Card className="p-0">
             <ul className="divide-y divide-[var(--glass-border-soft)]">
               {report.ai.map((k, i) => (
-                <li key={k.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
+                <li key={k.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
                   <span className="w-14 text-sm font-semibold tabular-nums text-[var(--ink)]">Key {i + 1}</span>
                   <span className="min-w-0 flex-1 text-sm text-[var(--ink-2)]">
                     {PROVIDER_LABEL[k.provider]} · ends in <span className="font-mono">{k.last4}</span>
@@ -138,7 +138,7 @@ function Result({ s, report }: { s: HealthStatus; report: HealthReport }) {
           <Card className="p-0">
             <ul className="divide-y divide-[var(--glass-border-soft)]">
               {report.mail.map((m) => (
-                <li key={m.address} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
+                <li key={m.address} className="flex flex-wrap items-center gap-3 px-4 py-3">
                   <span className="min-w-0 flex-1 text-sm text-[var(--ink-2)]">
                     <span className="block truncate font-semibold text-[var(--ink)]">{m.address}</span>
                     <span className="block text-xs text-[var(--ink-muted)]">{m.detail}</span>

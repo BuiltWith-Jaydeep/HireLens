@@ -48,8 +48,8 @@ export default function RecruiterAnalytics() {
   return (
     <div className="flex flex-col gap-8">
       <PageHeader
-        title="Your analytics"
-        description="How your pipelines are performing. Only your jobs and candidates."
+        title="Analytics"
+        description="How your jobs and pipelines are performing."
       />
 
       <StateWrapper
@@ -170,7 +170,7 @@ function JobPipelineSection({ recruiterId }: { recruiterId: string }) {
       action={
         jobs.data && jobs.data.length > 0 ? (
           <Select
-            className="hl-select min-h-9 py-1.5 text-sm sm:w-64"
+            className="hl-select min-h-9 py-2 text-sm sm:w-64"
             value={jobId}
             onChange={(e) => setPicked(e.target.value)}
             aria-label="Choose a job"

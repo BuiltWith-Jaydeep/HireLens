@@ -32,13 +32,13 @@ export function ScoreFilterBar({ apps, band, onBand, sort, onSort }: ScoreFilter
   return (
     <div className="glass flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0">
-        <p id="score-band-label" className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
+        <p id="score-band-label" className="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
           AI match score
         </p>
         <div
           role="radiogroup"
           aria-labelledby="score-band-label"
-          className="hl-scroll -mx-1 flex gap-1 overflow-x-auto px-1 pb-0.5"
+          className="hl-scroll -mx-1 flex gap-1 overflow-x-auto px-1 pb-1"
         >
           {BANDS.map((b) => {
             const active = b === band;
@@ -50,7 +50,7 @@ export function ScoreFilterBar({ apps, band, onBand, sort, onSort }: ScoreFilter
                 aria-checked={active}
                 onClick={() => onBand(b)}
                 className={cn(
-                  "hl-press inline-flex shrink-0 items-center gap-1.5 r-sm px-2.5 py-1.5 text-xs font-semibold",
+                  "hl-press inline-flex shrink-0 items-center gap-2 r-sm px-3 py-2 text-xs font-semibold",
                   active
                     ? "text-ink-invert elev-1"
                     : "bg-wash-2 text-[var(--ink-2)] hover:bg-surface-solid/80 hover:text-[var(--ink)]"
@@ -60,7 +60,7 @@ export function ScoreFilterBar({ apps, band, onBand, sort, onSort }: ScoreFilter
                 {SCORE_BAND_LABEL[b]}
                 <span
                   className={cn(
-                    "rounded-full px-1.5 text-micro tabular-nums",
+                    "rounded-full px-1 text-micro tabular-nums",
                     active ? "bg-surface-solid/25" : "bg-shade-1"
                   )}
                 >
@@ -77,7 +77,7 @@ export function ScoreFilterBar({ apps, band, onBand, sort, onSort }: ScoreFilter
           Sort cards
         </span>
         <Select
-          className="hl-select min-h-9 py-1.5 text-sm sm:w-44"
+          className="hl-select min-h-9 py-2 text-sm sm:w-44"
           value={sort}
           onChange={(e) => onSort(e.target.value as CardSort)}
         >

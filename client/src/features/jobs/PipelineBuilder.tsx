@@ -391,21 +391,21 @@ export function PipelineBuilder({
 export function PipelinePreview({ stages }: { stages: PipelineStage[] }) {
   const list = sorted(stages);
   return (
-    <ol className="flex flex-wrap items-center gap-1.5" aria-label="Pipeline preview">
+    <ol className="flex flex-wrap items-center gap-2" aria-label="Pipeline preview">
       {list.map((s, i) => {
         const kind = i === 0 ? "applied" : i === list.length - 1 ? "final" : "active";
         const color = stageColor({ kind, position: i });
         return (
-          <li key={s.id} className="flex items-center gap-1.5">
+          <li key={s.id} className="flex items-center gap-2">
             <span
-              className="max-w-[10rem] truncate rounded-full px-2 py-0.5 text-xs font-medium"
+              className="max-w-[10rem] truncate rounded-full px-2 py-1 text-xs font-medium"
               style={{
                 background: `color-mix(in srgb, ${color} 15%, transparent)`,
                 color,
               }}
               title={isExam(s) ? `${s.name} (exam stage)` : s.name}
             >
-              {isExam(s) && <ExamIcon size={16} aria-label="Exam" className="-mt-0.5 mr-1 inline" />}
+              {isExam(s) && <ExamIcon size={12} aria-label="Exam" className="mr-1 inline" />}
               {s.name.trim() || "Untitled stage"}
             </span>
             {i < list.length - 1 && (
@@ -439,7 +439,7 @@ function StagePosition({ index, total }: { index: number; total: number }) {
 function OccupancyTag({ count }: { count?: number }) {
   if (!count) return null;
   return (
-    <span className="shrink-0 rounded-full bg-wash-4 px-2 py-0.5 text-micro font-medium text-[var(--ink-2)]">
+    <span className="shrink-0 rounded-full bg-wash-4 px-2 py-1 text-micro font-medium text-[var(--ink-2)]">
       {count} candidate{count === 1 ? "" : "s"}
     </span>
   );
@@ -465,8 +465,8 @@ function LockedRow({
 }) {
   const inputId = useId();
   return (
-    <li className="glass flex flex-col gap-1 r-md p-2.5">
-      <div className="flex items-center gap-2.5">
+    <li className="glass flex flex-col gap-1 r-md p-3">
+      <div className="flex items-center gap-3">
         <span
           className="grid h-7 w-7 shrink-0 place-items-center text-[var(--ink-muted)]"
           title="This stage is locked in place"
@@ -485,7 +485,7 @@ function LockedRow({
               maxLength={STAGE_NAME_MAX + 5}
               onChange={(e) => onRename(e.target.value)}
               aria-invalid={error ? true : undefined}
-              className="hl-input min-h-9 flex-1 py-1.5 text-sm"
+              className="hl-input min-h-9 flex-1 py-2 text-sm"
             />
           </>
         ) : (
@@ -553,11 +553,11 @@ function SortableRow({
         zIndex: isDragging ? 10 : undefined,
       }}
       className={cn(
-        "glass flex flex-col gap-1 r-md p-2.5",
+        "glass flex flex-col gap-1 r-md p-3",
         isDragging && "shadow-[var(--glass-shadow-lg)]"
       )}
     >
-      <div className="flex items-center gap-2.5">
+      <div className="flex items-center gap-3">
         <button
           type="button"
           className="grid h-7 w-7 shrink-0 cursor-grab touch-none place-items-center r-sm text-[var(--ink-muted)] hover:bg-wash-3 active:cursor-grabbing"
@@ -578,7 +578,7 @@ function SortableRow({
           maxLength={STAGE_NAME_MAX + 5}
           onChange={(e) => onRename(e.target.value)}
           aria-invalid={error ? true : undefined}
-          className="hl-input min-h-9 min-w-0 flex-1 py-1.5 text-sm"
+          className="hl-input min-h-9 min-w-0 flex-1 py-2 text-sm"
           autoFocus={!stage.name}
         />
         <OccupancyTag count={count} />

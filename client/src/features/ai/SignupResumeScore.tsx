@@ -9,7 +9,7 @@ export function SignupResumeScore({ file }: { file: File | undefined }) {
   if (!file) return null;
   return (
     <div className="mt-2 r-md border border-dark-line bg-dark-fill p-3 text-left font-normal">
-      <p className="mb-1.5 flex items-center gap-1.5 text-micro font-semibold uppercase tracking-wider text-dark-ink-2">
+      <p className="mb-1 flex items-center gap-1 text-micro font-semibold uppercase tracking-wider text-dark-ink-2">
         <Sparkles className="h-3.5 w-3.5 text-dark-warm" aria-hidden />
         AI resume check
       </p>

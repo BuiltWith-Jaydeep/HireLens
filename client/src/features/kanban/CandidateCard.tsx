@@ -51,26 +51,26 @@ export function CandidateCard({ app, onOpen, isDragging, readOnly, exam }: Candi
       data-pulse-id={`app:${app.id}`}
       data-search={look ?? undefined}
       className={cn(
-        "glass flex flex-col gap-2.5 p-3",
+        "glass hl-kcard flex flex-col gap-3 p-3",
         isDragging && "shadow-[var(--glass-shadow-lg)]",
         look === "match" && "hl-card-match",
         look === "dim" && "hl-card-dim"
       )}
     >
-      <div className="flex items-start gap-2.5">
+      <div className="flex items-start gap-3">
         {readOnly ? (
           <span
-            className="-ml-1 mt-0.5 grid h-[23px] w-[23px] place-items-center text-[var(--ink-muted)] opacity-60"
+            className="-ml-1 mt-nudge grid h-[23px] w-[23px] place-items-center text-[var(--ink-muted)] opacity-60"
             title="This card can't be moved"
           >
-            <LockIcon size={16} aria-hidden />
+            <LockIcon size={12} aria-hidden />
           </span>
         ) : (
           // Drag handle — separate from the click target so opening the panel
           // and dragging never fight each other.
           <button
             type="button"
-            className="-ml-1 mt-0.5 cursor-grab touch-none rounded p-1 text-[var(--ink-muted)] transition-colors hover:bg-wash-3 hover:text-[var(--ink-2)] active:cursor-grabbing"
+            className="-ml-1 mt-nudge cursor-grab touch-none rounded p-1 text-[var(--ink-muted)] transition-colors hover:bg-wash-3 hover:text-[var(--ink-2)] active:cursor-grabbing"
             aria-label={`Drag ${app.candidateName}`}
             {...attributes}
             {...listeners}
@@ -93,7 +93,7 @@ export function CandidateCard({ app, onOpen, isDragging, readOnly, exam }: Candi
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-1.5 pl-6">
+      <div className="flex flex-wrap items-center gap-2 pl-6">
         <MatchScoreBadge score={app.matchScore} />
         {app.latestScore != null ? (
           <ScoreBadge score={app.latestScore} />

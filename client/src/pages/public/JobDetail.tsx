@@ -61,7 +61,7 @@ export default function JobDetail() {
     <div className="flex flex-col gap-6">
       <Link
         to="/jobs"
-        className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-[var(--ink-2)] no-underline transition-colors hover:text-[var(--ink)]"
+        className="inline-flex w-fit items-center gap-2 text-sm font-medium text-[var(--ink-2)] no-underline transition-colors hover:text-[var(--ink)]"
       >
         <ArrowLeftIcon size={16} aria-hidden />
         All open roles
@@ -112,15 +112,15 @@ export default function JobDetail() {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-[var(--ink-2)]">
-                      <span className="inline-flex items-center gap-1.5">
+                      <span className="inline-flex items-center gap-2">
                         <BuildingIcon size={16} aria-hidden />
                         {job.company}
                       </span>
-                      <span className="inline-flex items-center gap-1.5">
+                      <span className="inline-flex items-center gap-2">
                         <MapPinIcon size={16} aria-hidden />
                         {job.location}
                       </span>
-                      <span className="inline-flex items-center gap-1.5">
+                      <span className="inline-flex items-center gap-2">
                         <ClockIcon size={16} aria-hidden />
                         Posted {timeAgo(job.createdAt)}
                       </span>
@@ -145,11 +145,11 @@ export default function JobDetail() {
                         {job.responsibilities.map((r) => (
                           <li
                             key={r}
-                            className="flex gap-2.5 text-sm text-[var(--ink-2)]"
+                            className="flex gap-3 text-sm text-[var(--ink-2)]"
                           >
                             <span
                               aria-hidden
-                              className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full"
+                              className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full"
                               style={{ background: "var(--role)" }}
                             />
                             {r}
@@ -168,11 +168,11 @@ export default function JobDetail() {
                         {job.requirements.map((r) => (
                           <li
                             key={r}
-                            className="flex gap-2.5 text-sm text-[var(--ink-2)]"
+                            className="flex gap-3 text-sm text-[var(--ink-2)]"
                           >
                             <span
                               aria-hidden
-                              className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full"
+                              className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full"
                               style={{ background: "var(--role)" }}
                             />
                             {r}

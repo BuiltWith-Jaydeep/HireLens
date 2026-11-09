@@ -98,7 +98,7 @@ export default function NotificationsPage() {
         loading={<SkeletonRows count={4} />}
         empty={
           <AchievementState
-            title="You're all caught up 🎉"
+            title="You're all caught up"
             description="No new notifications. We'll let you know the moment something changes."
           />
         }
@@ -144,7 +144,7 @@ function NotificationRow({
       style={!n.read ? { borderLeftColor: "var(--role)" } : undefined}
     >
       <span
-        className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center r-sm"
+        className="mt-nudge grid h-9 w-9 shrink-0 place-items-center r-sm"
         style={{
           background: n.read ? "var(--wash-2)" : "var(--role-soft)",
           color: n.read ? "var(--ink-muted)" : "var(--role)",
@@ -163,7 +163,7 @@ function NotificationRow({
         >
           {n.message}
         </p>
-        <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
+        <p className="mt-1 text-xs text-[var(--ink-muted)]">
           <span className="font-medium text-[var(--ink-2)]">{NOTIFICATION_KIND_LABEL[n.kind]}</span>
           {" · "}
           {timeAgo(n.createdAt)}

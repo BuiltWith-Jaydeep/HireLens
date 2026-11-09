@@ -121,7 +121,7 @@ export default function AdminJobs() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Jobs"
-        description="Every job across the organisation. Review close requests and see each pipeline."
+        description="Every job in your company. Review close requests and open any pipeline."
       />
 
       <Card className="flex flex-col gap-3">
@@ -136,14 +136,14 @@ export default function AdminJobs() {
                 aria-selected={active}
                 onClick={() => setStatus(s)}
                 className={
-                  "hl-press inline-flex shrink-0 items-center gap-1.5 r-sm px-3 py-1.5 text-xs font-semibold " +
+                  "hl-press inline-flex shrink-0 items-center gap-2 r-sm px-3 py-2 text-xs font-semibold " +
                   (active ? "text-ink-invert elev-1" : "bg-wash-2 text-[var(--ink-2)] hover:bg-surface-solid/80")
                 }
                 style={active ? { background: "var(--role)" } : undefined}
               >
                 {s === "all" ? "All" : s === "closing" ? "Awaiting close" : JOB_STATUS_LABEL[s]}
                 {count(s) !== null && (
-                  <span className={"rounded-full px-1.5 text-micro tabular-nums " + (active ? "bg-surface-solid/25" : "bg-shade-1")}>
+                  <span className={"rounded-full px-1 text-micro tabular-nums " + (active ? "bg-surface-solid/25" : "bg-shade-1")}>
                     {count(s)}
                   </span>
                 )}

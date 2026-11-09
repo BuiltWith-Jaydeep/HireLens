@@ -47,13 +47,13 @@ export function ListEditor({
   };
 
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-2">
       <label htmlFor={inputId} className="text-sm font-medium text-[var(--ink)]">
         {label}
       </label>
 
       {value.length > 0 && (
-        <ul className="flex flex-col gap-1.5">
+        <ul className="flex flex-col gap-2">
           {value.map((item, i) => (
             <li key={i} className="flex items-center gap-2">
               <span
@@ -69,7 +69,7 @@ export function ListEditor({
                 onChange={(e) =>
                   onChange(value.map((v, j) => (j === i ? e.target.value : v)))
                 }
-                className="hl-input min-h-9 flex-1 py-1.5 text-sm"
+                className="hl-input min-h-9 flex-1 py-2 text-sm"
               />
               <button
                 type="button"

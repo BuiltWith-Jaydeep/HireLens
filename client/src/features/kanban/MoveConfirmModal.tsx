@@ -101,11 +101,11 @@ export function MoveConfirmModal({ app, target, capacity, onCancel, onConfirm }:
         )}
         {overAfter && (
           <div
-            className="flex items-start gap-2.5 r-md p-3"
+            className="flex items-start gap-3 r-md p-3"
             style={{ background: "var(--warning-soft)" }}
             role="alert"
           >
-            <span className="mt-0.5 shrink-0" style={{ color: "var(--warning)" }}>
+            <span className="mt-nudge shrink-0" style={{ color: "var(--warning)" }}>
               <WarningIcon size={16} aria-hidden />
             </span>
             <p className="text-[var(--ink)]">

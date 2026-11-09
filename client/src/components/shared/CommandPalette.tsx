@@ -441,8 +441,10 @@ export function PaletteButton() {
       )}
     >
       <SearchIcon size={20} aria-hidden />
+      {/* The name "Search" matches the visible word. The key hint is drawn by CSS, not
+          read (aria-keyshortcuts already says it), so the name matches the visible label. */}
       <span className="hidden md:inline">Search</span>
-      <kbd className="hidden md:inline">{shortcut}</kbd>
+      <kbd aria-hidden data-key={shortcut} className="hidden before:content-[attr(data-key)] md:inline" />
     </button>
   );
 }

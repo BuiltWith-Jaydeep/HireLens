@@ -15,8 +15,9 @@
 //  - the files in TEMPORARY below — screens a later phase rewrites or deletes.
 //    Phase 4 (auth port) and Phase 8 (404) must EMPTY that list.
 //
-// Warnings (printed, do not fail): half-step spacing (Phase 5 fixes them screen
-// by screen) and motion in the MOTION_LATER files (landing, site, intro: Phase 9).
+// Warnings (printed, do not fail): motion and half-step spacing in the MOTION_LATER
+// files (landing, site, intro: Phase 9). Everywhere else both fail (Phase 5 removed
+// the half steps; the 2 px icon nudge is the `mt-nudge` token).
 
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -49,7 +50,7 @@ const MOTION_LATER = [
   /^layouts\/marketing\.css$/,
   /^pages\/public\/EmailViewPage\.tsx$/,
 ];
-const isMotionRule = (rule) => rule === "duration" || rule === "easing";
+const isMotionRule = (rule) => rule === "duration" || rule === "easing" || rule === "spacing";
 
 const PAL = "slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose";
 const COLOR_UTIL = "bg|text|border|from|to|via|ring|fill|stroke|divide|outline|decoration|placeholder|caret|accent|shadow";
@@ -72,7 +73,7 @@ const RULES = [
   ["z-index", "global zIndex (use a --z-* layer)", /zIndex:\s*([3-9]\d|[1-9]\d{2,})\b/, "error"],
   ["type", "arbitrary text size (use the type scale)", /\btext-\[\d+(\.\d+)?(px|rem)\]/, "error"],
   ["icon", "inline <svg> (use an icon from components/ui/icons.tsx)", /<svg\b/, "error"],
-  ["spacing", "half-step spacing (Phase 5)", /(?<![\w-])-?(p|px|py|pt|pb|pl|pr|ps|pe|m|mx|my|mt|mb|ml|mr|ms|me|gap|gap-x|gap-y|space-x|space-y)-(0\.5|1\.5|2\.5|3\.5)(?![\w.-])/, "warn"],
+  ["spacing", "half-step spacing (use the 4-px scale; mt-nudge for a 2 px icon nudge)", /(?<![\w-])-?(p|px|py|pt|pb|pl|pr|ps|pe|m|mx|my|mt|mb|ml|mr|ms|me|gap|gap-x|gap-y|space-x|space-y)-(0\.5|1\.5|2\.5|3\.5)(?![\w.-])/, "error"],
   // Motion presets only (Phase 2, rules.md Rule 23): a duration or an easing curve is a token.
   ["duration", "raw duration (use --dur-* or Tailwind duration-(--dur-*))", /(?<![\w-])duration-\d+|\bduration:\s*[0-9.]+|(transition|animation)(-duration|-delay)?:[^;]*\b\d+(\.\d+)?m?s\b/, "error"],
   ["duration", "raw duration in CSS (use a --dur-* token)", /\b\d+(\.\d+)?(ms|s)\b/, "error", "css"],
@@ -131,7 +132,7 @@ for (const file of walk(src)) {
       if (only === "css" && !css) continue;
       if (only === "ts" && css) continue;
       if (re.test(line)) {
-        // Motion in files a later phase rewrites is a warning, not a failure.
+        // Motion and spacing in files a later phase rewrites are warnings, not failures.
         const sev = isMotionRule(rule) && MOTION_LATER.some((r) => r.test(rel)) ? "warn" : severity;
         hits.push({ rel, line: i + 1, rule, message, severity: sev, text: raw.trim().slice(0, 110) });
       }

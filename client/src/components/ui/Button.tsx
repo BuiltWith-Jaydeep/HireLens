@@ -22,8 +22,8 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const SIZES: Record<Size, string> = {
   // min-h keeps every control a comfortable touch target on mobile.
-  sm: "text-sm px-3 py-1.5 min-h-9 gap-1.5",
-  md: "text-sm px-4 py-2.5 min-h-11 gap-2",
+  sm: "text-sm px-3 py-2 min-h-9 gap-2",
+  md: "text-sm px-4 py-3 min-h-11 gap-2",
   lg: "text-base px-5 py-3 min-h-12 gap-2",
 };
 
@@ -92,9 +92,9 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
           className
         )}
         style={{
-          ...(variant === "primary" ? { background: "var(--role)" } : null),
-          ...(variant === "danger" ? { background: "var(--danger)" } : null),
-          ...(variant === "success" ? { background: "var(--success)" } : null),
+          ...(variant === "primary" ? { background: "var(--role-fill)" } : null),
+          ...(variant === "danger" ? { background: "var(--danger-fill)" } : null),
+          ...(variant === "success" ? { background: "var(--success-fill)" } : null),
           ...style,
         }}
         {...rest}

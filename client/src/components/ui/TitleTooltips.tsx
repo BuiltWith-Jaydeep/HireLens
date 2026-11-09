@@ -124,7 +124,7 @@ export function TitleTooltips() {
               side="bottom"
               sideOffset={8}
               collisionPadding={16}
-              className="hl-popover glass-strong max-w-[18rem] r-sm px-2.5 py-1.5 text-xs font-medium text-[var(--ink)]"
+              className="hl-popover glass-strong max-w-[18rem] r-sm px-3 py-2 text-xs font-medium text-[var(--ink)]"
             >
               {tip.text}
             </Tooltip.Content>

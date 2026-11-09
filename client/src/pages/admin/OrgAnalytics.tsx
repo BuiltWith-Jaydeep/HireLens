@@ -78,7 +78,7 @@ export default function OrgAnalytics() {
   return (
     <div className="flex flex-col gap-8">
       <PageHeader
-        title="Organisation analytics"
+        title="Company analytics"
         description="Hiring performance across every recruiter and job."
       />
 
@@ -136,7 +136,7 @@ export default function OrgAnalytics() {
             <div className="grid gap-6 xl:grid-cols-2">
               <Section
                 title="Pipeline distribution"
-                description="Every application in the organisation, grouped by progress."
+                description="Every application in the company, grouped by progress."
               >
                 <Card>
                   <StageBarChart data={bucketBars(a.bucketCounts)} />
@@ -145,7 +145,7 @@ export default function OrgAnalytics() {
 
               <Section
                 title="Applications over time"
-                description="Organisation-wide volume, last three weeks."
+                description="Company-wide volume, last three weeks."
               >
                 <Card>
                   <TrendChart data={a.trend} />

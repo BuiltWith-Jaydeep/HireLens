@@ -23,11 +23,11 @@ export function JobCard({ job }: { job: PublicJob }) {
       </div>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-[var(--ink-2)]">
-        <span className="inline-flex items-center gap-1.5">
+        <span className="inline-flex items-center gap-2">
           <BuildingIcon size={16} aria-hidden />
           {job.company}
         </span>
-        <span className="inline-flex items-center gap-1.5">
+        <span className="inline-flex items-center gap-2">
           <MapPinIcon size={16} aria-hidden />
           {job.location}
         </span>

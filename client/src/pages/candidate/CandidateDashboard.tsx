@@ -43,7 +43,7 @@ export default function CandidateDashboard() {
     <div className="flex flex-col gap-8">
       <PageHeader
         title={`Welcome back, ${firstName}`}
-        description="Here's where your applications stand today."
+        description="See where each application stands and find roles that fit your resume."
         action={
           <Button onClick={() => navigate("/jobs")} leftIcon={<BriefcaseIcon size={16} />}>
             Browse jobs
@@ -69,12 +69,12 @@ export default function CandidateDashboard() {
       {/* ---- Recent applications (own state) ---- */}
       <Section
         title="Your applications"
-        description="Every role you've applied to, newest first."
+        description="Newest first."
         action={
           apps.data && apps.data.length > 0 ? (
             <Link
               to="/app/applications"
-              className="inline-flex items-center gap-1.5 text-sm font-medium no-underline"
+              className="inline-flex items-center gap-2 text-sm font-medium no-underline"
               style={{ color: "var(--role)" }}
             >
               View all
@@ -112,7 +112,7 @@ export default function CandidateDashboard() {
       {/* ---- Recommended for you (own state — B13b). Jobs only: never a score. ---- */}
       <Section
         title="Recommended for you"
-        description="Open roles close to the resume on your profile. A suggestion to look at — not a score, and not a decision."
+        description="Open roles close to the resume on your profile. A suggestion, not a decision."
       >
         <StateWrapper
           isLoading={recommended.isLoading}

@@ -53,7 +53,8 @@ describe("command palette", () => {
     const user = userEvent.setup();
     shell("admin");
     const button = screen.getByRole("button", { name: "Search" });
-    expect(button).toHaveTextContent(/Ctrl K|⌘K/);
+    // The key hint is drawn by CSS from data-key (kept out of the accessible name, UI polish Phase 5).
+    expect(button.querySelector("kbd")?.getAttribute("data-key")).toMatch(/Ctrl K|⌘K/);
     await user.click(button);
     const box = await palette();
     expect(options(box).join(" | ")).toContain("Add recruiter");

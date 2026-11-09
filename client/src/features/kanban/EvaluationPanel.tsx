@@ -270,7 +270,7 @@ export function EvaluationPanel({
                 <div className="basis-full">
                   <ul className="flex flex-col gap-1">
                     {similar.data!.map((other) => (
-                      <li key={other.applicationId} className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-[var(--ink-2)]">
+                      <li key={other.applicationId} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--ink-2)]">
                         <Badge color="var(--warning)" size="sm">
                           {other.kind === "same-file" ? "Same file as another applicant" : "Very similar to another applicant's resume"}
                         </Badge>
@@ -278,7 +278,7 @@ export function EvaluationPanel({
                           <button
                             type="button"
                             onClick={() => requestOpen(other.applicationId)}
-                            className="-my-1.5 rounded px-1 py-1.5 font-semibold text-[var(--role)] underline-offset-2 hover:underline"
+                            className="-my-2 rounded px-1 py-2 font-semibold text-[var(--role)] underline-offset-2 hover:underline"
                           >
                             {other.candidateName}
                           </button>
@@ -318,7 +318,7 @@ export function EvaluationPanel({
           </h3>
           <FormUx errors={errors}>
           <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-2">
               <label
                 htmlFor="score"
                 className="flex items-center justify-between text-sm font-medium text-[var(--ink)]"
@@ -338,6 +338,7 @@ export function EvaluationPanel({
                 max={10}
                 step={1}
                 className="hl-range"
+                style={{ "--fill": `${((score - 1) / 9) * 100}%` } as React.CSSProperties}
                 {...register("score", { valueAsNumber: true })}
               />
               <div className="flex justify-between text-xs text-[var(--ink-muted)]">

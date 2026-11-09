@@ -77,14 +77,14 @@ function ToastItem({ toast, leaving, onGone }: { toast: ToastModel; leaving: boo
       className="hl-toast glass-strong pointer-events-auto flex w-full items-start gap-3 border-l-4 p-4 elev-3"
       style={{ borderLeftColor: tone.color }}
     >
-      <span className="mt-0.5 shrink-0" style={{ color: tone.color }} aria-hidden>
+      <span className="mt-nudge shrink-0" style={{ color: tone.color }} aria-hidden>
         {tone.icon}
       </span>
 
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold text-[var(--ink)]">{toast.title}</p>
         {toast.description && (
-          <p className="mt-0.5 text-sm text-[var(--ink-2)]">
+          <p className="mt-1 text-sm text-[var(--ink-2)]">
             {toast.description}
           </p>
         )}

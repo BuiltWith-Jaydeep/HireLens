@@ -188,7 +188,7 @@ export default function UserManagement() {
 
       {/* Explains the access model so the rule is visible in the UI itself. */}
       <Card variant="subtle" className="flex items-start gap-3 text-sm text-[var(--ink-2)]">
-        <span className="mt-0.5 shrink-0" style={{ color: "var(--role)" }} aria-hidden>
+        <span className="mt-nudge shrink-0" style={{ color: "var(--role)" }} aria-hidden>
           <UsersIcon size={20} />
         </span>
         <p>
@@ -274,7 +274,7 @@ export default function UserManagement() {
             rowKey={(u) => u.id}
             caption="All HireLens users"
             cardTitle={(u) => (
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-3">
                 <Avatar name={u.name} size="sm" />
                 <div className="min-w-0">
                   <p className="truncate">{u.name}</p>

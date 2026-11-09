@@ -53,7 +53,7 @@ export function ExamStageConfig({ stageName, value, onChange }: ExamStageConfigP
           Exam name (optional)
           <input
             id={`${id}-name`}
-            className="hl-input min-h-9 py-1.5 text-sm"
+            className="hl-input min-h-9 py-2 text-sm"
             placeholder="e.g. Technical Aptitude Test"
             maxLength={EXAM_NAME_MAX + 5}
             value={value.examName ?? ""}
@@ -64,7 +64,7 @@ export function ExamStageConfig({ stageName, value, onChange }: ExamStageConfigP
           Who can receive results
           <Select
             id={`${id}-elig`}
-            className="hl-select min-h-9 py-1.5 text-sm"
+            className="hl-select min-h-9 py-2 text-sm"
             value={value.eligibility}
             onChange={(e) => set({ eligibility: e.target.value as ExamEligibility })}
           >
@@ -79,7 +79,7 @@ export function ExamStageConfig({ stageName, value, onChange }: ExamStageConfigP
           Maximum marks (optional)
           <NumberInput
             id={`${id}-max`}
-            className="hl-input min-h-9 py-1.5 text-sm"
+            className="hl-input min-h-9 py-2 text-sm"
             placeholder="Used when the file has no Total column"
             value={value.maxMarks}
             onValueChange={(n) => set({ maxMarks: n })}
@@ -89,7 +89,7 @@ export function ExamStageConfig({ stageName, value, onChange }: ExamStageConfigP
           Pass mark % (optional)
           <NumberInput
             id={`${id}-pass`}
-            className="hl-input min-h-9 py-1.5 text-sm"
+            className="hl-input min-h-9 py-2 text-sm"
             placeholder="Empty = use the file's Result column"
             value={value.passPercent}
             onValueChange={(n) => set({ passPercent: n })}
@@ -97,9 +97,9 @@ export function ExamStageConfig({ stageName, value, onChange }: ExamStageConfigP
         </label>
       </div>
 
-      <div className="flex flex-col gap-1.5">
+      <div className="flex flex-col gap-2">
         <p className="text-xs font-medium text-[var(--ink-2)]">Categories (from the minimum % up)</p>
-        <ul className="flex flex-col gap-1.5" aria-label={`${stageName || "Exam"} categories`}>
+        <ul className="flex flex-col gap-2" aria-label={`${stageName || "Exam"} categories`}>
           {bands.map((c) => (
             <li key={c.id} className="flex items-center gap-2">
               <label className="sr-only" htmlFor={`${id}-${c.id}-n`}>
@@ -160,7 +160,7 @@ export function ExamStageConfig({ stageName, value, onChange }: ExamStageConfigP
       </div>
 
       {issues.length > 0 && (
-        <ul role="alert" className="flex flex-col gap-0.5 text-xs" style={{ color: "var(--danger)" }}>
+        <ul role="alert" className="flex flex-col gap-1 text-xs" style={{ color: "var(--danger)" }}>
           {issues.map((m) => (
             <li key={m}>{m}</li>
           ))}

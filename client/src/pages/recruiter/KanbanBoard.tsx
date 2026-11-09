@@ -79,7 +79,7 @@ export default function KanbanBoard() {
         above={
           <Link
             to="/recruiter/jobs"
-            className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-[var(--ink-2)] no-underline transition-colors hover:text-[var(--ink)]"
+            className="inline-flex w-fit items-center gap-2 text-sm font-medium text-[var(--ink-2)] no-underline transition-colors hover:text-[var(--ink)]"
           >
             <ArrowLeftIcon size={16} aria-hidden />
             Manage jobs

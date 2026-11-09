@@ -55,7 +55,7 @@ export default function SuperAiUsage() {
     <div className="flex flex-col gap-8">
       <PageHeader
         title="AI usage"
-        description="Resume and match scoring across the platform. You see counts and each key's last 4 characters — never a whole key, a resume or a candidate."
+        description="Resume and match scoring across the platform, in counts only."
       />
       <StateWrapper
         isLoading={usage.isLoading}
@@ -258,7 +258,7 @@ function Keys({ u }: { u: AiUsage }) {
     <Section
       id="ai-keys"
       title="Keys"
-      description="In the order they are tried. A key rests after Google or Groq refuses it, then comes back by itself. The backup is asked only when no Gemini key can answer."
+      description="In the order they are tried; only each key's last 4 characters are shown. A key rests after Google or Groq refuses it, then comes back by itself. The backup is asked only when no Gemini key can answer."
     >
       {u.keys.length === 0 ? (
         <EmptyState icon={<SparklesIcon size={24} />} title="No keys" description="Add a key below, or set GEMINI_API_KEYS in the server's environment." />
@@ -266,7 +266,7 @@ function Keys({ u }: { u: AiUsage }) {
         <Card className="p-0">
           <ul className="divide-y divide-[var(--glass-border-soft)]">
             {u.keys.map((k) => (
-              <li key={k.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5">
+              <li key={k.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
                 <span className="w-14 text-sm font-semibold tabular-nums text-[var(--ink)]">Key {k.position}</span>
                 <span className="min-w-0 flex-1 text-sm text-[var(--ink-2)]">
                   {PROVIDER_LABEL[k.provider]} · {u.models[k.provider]}
@@ -389,7 +389,7 @@ function AddKeyForm({ canAdd }: { canAdd: boolean }) {
 function Notice({ tone, children }: { tone: string; children: ReactNode }) {
   return (
     <Card className="flex items-start gap-3" role="status">
-      <span className="mt-0.5 shrink-0" style={{ color: tone }}>
+      <span className="mt-nudge shrink-0" style={{ color: tone }}>
         <WarningIcon size={20} aria-hidden />
       </span>
       <p className="text-sm text-[var(--ink)]">{children}</p>

@@ -358,10 +358,17 @@
 .hl-app .hl-range:focus-visible {
   outline: none;
 }
+/* The part left of the thumb is filled with the role colour: the page sets --fill
+   (0%-100%) on the input; Firefox draws it natively with ::-moz-range-progress. */
 .hl-app .hl-range::-webkit-slider-runnable-track {
   height: 6px;
   border-radius: var(--r-full);
-  background: var(--switch-off);
+  background: linear-gradient(to right, var(--role) var(--fill, 0%), var(--switch-off) var(--fill, 0%));
+}
+.hl-app .hl-range::-moz-range-progress {
+  height: 6px;
+  border-radius: var(--r-full);
+  background: var(--role);
 }
 .hl-app .hl-range::-moz-range-track {
   height: 6px;

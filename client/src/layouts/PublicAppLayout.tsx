@@ -27,7 +27,7 @@ export function PublicAppLayout() {
       <button
         type="button"
         onClick={() => navigate(HOME_FOR_ROLE[user.role])}
-        className="flex items-center gap-2 r-sm px-1.5 py-1 transition-colors hover:bg-wash-3"
+        className="flex items-center gap-2 r-sm px-2 py-1 transition-colors hover:bg-wash-3"
       >
         <Avatar name={user.name} size="sm" />
         <span className="hidden text-sm font-medium text-[var(--ink)] sm:block">

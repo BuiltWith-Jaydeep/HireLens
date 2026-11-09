@@ -258,7 +258,7 @@ function SearchBox({ asked, onSubmit: submit }: { asked: string; onSubmit: (word
               key={example}
               type="button"
               onClick={() => submit(example)}
-              className="rounded-full border border-[var(--glass-border-soft)] bg-wash-2 px-3 py-1.5 text-xs font-medium text-[var(--ink-2)] transition-colors hover:bg-surface-solid/80 hover:text-[var(--ink)]"
+              className="rounded-full border border-[var(--glass-border-soft)] bg-wash-2 px-3 py-1 text-xs font-medium text-[var(--ink-2)] transition-colors hover:bg-surface-solid/80 hover:text-[var(--ink)]"
             >
               {example}
             </button>

@@ -82,7 +82,7 @@ export default function ApplicationDetail() {
     <div className="flex flex-col gap-6">
       <Link
         to="/app/applications"
-        className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-[var(--ink-2)] no-underline transition-colors hover:text-[var(--ink)]"
+        className="inline-flex w-fit items-center gap-2 text-sm font-medium text-[var(--ink-2)] no-underline transition-colors hover:text-[var(--ink)]"
       >
         <ArrowLeftIcon size={16} aria-hidden />
         My applications
@@ -128,7 +128,7 @@ export default function ApplicationDetail() {
                       <h1 className="text-2xl font-bold tracking-tight text-[var(--ink)]">
                         {app.jobTitle}
                       </h1>
-                      <p className="mt-1 inline-flex items-center gap-1.5 text-sm text-[var(--ink-2)]">
+                      <p className="mt-1 inline-flex items-center gap-2 text-sm text-[var(--ink-2)]">
                         <BuildingIcon size={16} aria-hidden />
                         {app.company}
                       </p>
@@ -137,8 +137,8 @@ export default function ApplicationDetail() {
                   </div>
 
                   {app.stage.kind === "rejected" && app.rejectionReason && (
-                    <div className="glass-subtle flex items-start gap-2.5 p-4 text-sm text-[var(--ink-2)]">
-                      <span className="mt-0.5 shrink-0 text-[var(--ink-muted)]" aria-hidden>
+                    <div className="glass-subtle flex items-start gap-3 p-4 text-sm text-[var(--ink-2)]">
+                      <span className="mt-nudge shrink-0 text-[var(--ink-muted)]" aria-hidden>
                         <InfoIcon size={16} />
                       </span>
                       <p>{app.rejectionReason}</p>
@@ -146,8 +146,8 @@ export default function ApplicationDetail() {
                   )}
 
                   {app.stage.kind === "declined" && app.declineReason && (
-                    <div className="glass-subtle flex items-start gap-2.5 p-4 text-sm text-[var(--ink-2)]">
-                      <span className="mt-0.5 shrink-0 text-[var(--ink-muted)]" aria-hidden>
+                    <div className="glass-subtle flex items-start gap-3 p-4 text-sm text-[var(--ink-2)]">
+                      <span className="mt-nudge shrink-0 text-[var(--ink-muted)]" aria-hidden>
                         <InfoIcon size={16} />
                       </span>
                       <p>Reason given: {app.declineReason}</p>
@@ -167,7 +167,7 @@ export default function ApplicationDetail() {
                 </Card>
 
                 {/* ---- Stage timeline ---- */}
-                <Section title="Timeline" description="Every step your application has taken.">
+                <Section title="Timeline">
                   <Card>
                     <ol className="flex flex-col">
                       {app.timeline.map((event, i) => {
@@ -198,7 +198,7 @@ export default function ApplicationDetail() {
 
                             <div className={cn("min-w-0 flex-1", !isLast && "pb-6")}>
                               <p className="text-sm font-semibold text-[var(--ink)]">{event.label}</p>
-                              <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
+                              <p className="mt-1 text-xs text-[var(--ink-muted)]">
                                 {formatDateTime(event.at)}
                               </p>
                             </div>
@@ -342,7 +342,7 @@ function Stepper({ job, app }: { job: Job; app: Application }) {
           ? `${app.stage.name} at ${stages[reached]?.name ?? "Applied"}`
           : `Stage ${app.stage.position + 1} of ${stages.length}`}
       </p>
-      <ol className="flex flex-wrap items-center gap-1.5" aria-label="Hiring stages for this job">
+      <ol className="flex flex-wrap items-center gap-2" aria-label="Hiring stages for this job">
         {stages.map((s, i) => {
           const done = visited.has(s.id) && (outcome || i <= reached);
           const current = !outcome && i === reached;
@@ -351,10 +351,10 @@ function Stepper({ job, app }: { job: Job; app: Application }) {
             position: i,
           });
           return (
-            <li key={s.id} className="flex items-center gap-1.5">
+            <li key={s.id} className="flex items-center gap-2">
               <span
                 className={cn(
-                  "max-w-[11rem] truncate rounded-full px-2.5 py-1 text-xs font-medium",
+                  "max-w-[11rem] truncate rounded-full px-2 py-1 text-xs font-medium",
                   current && "ring-2"
                 )}
                 style={{

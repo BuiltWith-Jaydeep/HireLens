@@ -96,7 +96,7 @@ export function AppShell({ role }: AppShellProps) {
           "md:w-[72px] lg:w-[260px]"
         )}
       >
-        <div className="flex h-16 items-center gap-2.5 px-4 lg:px-5">
+        <div className="flex h-16 items-center gap-3 px-4 lg:px-5">
           <BrandMark />
           <span className="hidden min-w-0 lg:block">
             <span className="block truncate text-sm font-bold text-[var(--ink)]">
@@ -119,7 +119,7 @@ export function AppShell({ role }: AppShellProps) {
         </nav>
 
         <div className="border-t border-[var(--glass-border-soft)] p-2 lg:p-3">
-          <div className="flex items-center gap-2.5 r-md p-2">
+          <div className="flex items-center gap-3 r-md p-2">
             <Avatar name={user?.name ?? "User"} size="sm" />
             <div className="hidden min-w-0 flex-1 lg:block">
               <p className="truncate text-sm font-medium text-[var(--ink)]">
@@ -159,7 +159,7 @@ export function AppShell({ role }: AppShellProps) {
             className="glass-strong absolute inset-y-0 left-0 flex w-[min(17rem,82vw)] flex-col rounded-l-none"
           >
             <div className="flex h-16 items-center justify-between gap-2 px-4">
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-3">
                 <BrandMark />
                 <span className="text-sm font-bold text-[var(--ink)]">
                   HireLens
@@ -186,7 +186,7 @@ export function AppShell({ role }: AppShellProps) {
             </nav>
 
             <div className="border-t border-[var(--glass-border-soft)] p-3">
-              <div className="mb-2 flex items-center gap-2.5 px-1">
+              <div className="mb-2 flex items-center gap-3 px-1">
                 <Avatar name={user?.name ?? "User"} size="sm" />
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium text-[var(--ink)]">
@@ -287,8 +287,8 @@ export function AppShell({ role }: AppShellProps) {
                   {item.icon}
                   {item.badge === "notifications" && unread > 0 && (
                     <span
-                      className="absolute -right-1.5 -top-1 grid h-3.5 min-w-3.5 place-items-center rounded-full px-0.5 text-micro font-bold text-ink-invert"
-                      style={{ background: "var(--danger)" }}
+                      className="absolute -right-1.5 -top-1 grid h-3.5 min-w-3.5 place-items-center rounded-full px-1 text-micro font-bold text-ink-invert"
+                      style={{ background: "var(--danger-fill)" }}
                     >
                       {unread > 9 ? "9+" : unread}
                     </span>
@@ -323,7 +323,7 @@ function SidebarLink({
       title={item.label}
       className={({ isActive }) =>
         cn(
-          "flex min-h-11 items-center gap-3 r-md px-3 py-2.5 text-sm font-medium transition-colors",
+          "flex min-h-11 items-center gap-3 r-md px-3 py-3 text-sm font-medium transition-colors",
           "md:justify-center lg:justify-start",
           forceLabel && "justify-start",
           isActive
@@ -339,8 +339,8 @@ function SidebarLink({
         {item.icon}
         {item.badge === "notifications" && unread > 0 && (
           <span
-            className="absolute -right-1.5 -top-1 grid h-3.5 min-w-3.5 place-items-center rounded-full px-0.5 text-micro font-bold text-ink-invert lg:hidden"
-            style={{ background: "var(--danger)" }}
+            className="absolute -right-1.5 -top-1 grid h-3.5 min-w-3.5 place-items-center rounded-full px-1 text-micro font-bold text-ink-invert lg:hidden"
+            style={{ background: "var(--danger-fill)" }}
           >
             {unread > 9 ? "9+" : unread}
           </span>
@@ -359,10 +359,10 @@ function SidebarLink({
       {item.badge === "notifications" && unread > 0 && (
         <span
           className={cn(
-            "shrink-0 rounded-full px-1.5 py-0.5 text-micro font-bold text-ink-invert tabular-nums",
+            "shrink-0 rounded-full px-1 py-1 text-micro font-bold text-ink-invert tabular-nums",
             forceLabel ? "block" : "hidden lg:block"
           )}
-          style={{ background: "var(--danger)" }}
+          style={{ background: "var(--danger-fill)" }}
         >
           {unread}
         </span>
