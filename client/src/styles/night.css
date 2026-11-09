@@ -1855,3 +1855,47 @@
     animation: none;
   }
 }
+
+/* ---- Password checklist (Rule 7.5) and the "match" line ---- */
+.hl-night .hl-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.hl-night .hl-checks li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--night-ink-3);
+  font-size: 12.3px;
+  transition: color var(--night-dur-ctl) ease;
+}
+.hl-night .hl-checks li i {
+  display: grid;
+  width: 16px;
+  height: 16px;
+  place-items: center;
+  border: 1.5px solid var(--night-ink-4);
+  border-radius: 50%;
+  color: var(--night-0);
+  transition:
+    background-color var(--night-dur-press) var(--night-spring),
+    border-color var(--night-dur-press) var(--night-spring);
+}
+.hl-night .hl-checks li.is-met {
+  color: var(--night-ink);
+}
+.hl-night .hl-checks li.is-met i {
+  border-color: var(--night-ok);
+  background: var(--night-ok);
+}
+.hl-night .hl-ok-line {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--night-ok);
+  font-size: 12.8px;
+}
