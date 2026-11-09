@@ -438,7 +438,7 @@ Legend. Skeleton = the shape shown after the 200 ms grace period (kept 400 ms mi
 | 1 Design system | polish/1-design-system | **DONE 2026-11-08** (merged as fab35b0, live in production) | #40 | see "Phase 1 done" below; Phase 1 notes follow it |
 | 2 Motion | polish/2-motion | **BUILT 2026-11-09, PR open (owner merges)** | see PR | see "Phase 2 notes" in §9; browser pass done |
 | 3 States | polish/3-states | **BUILT 2026-11-09, PR open (owner merges)** | see PR | see "Phase 3 notes" in §9 |
-| 4 Forms + auth | polish/4-forms-auth | **BUILT 2026-11-09, PR open (owner merges)** | | see "Phase 4 notes" in section 9 |
+| 4 Forms + auth | polish/4-forms-auth | **BUILT 2026-11-09, PR open (owner merges)** | #50 | see "Phase 4 notes" in section 9; browser pass done except the robot-check-blocked signup submits |
 | 5 Copy (approval) | polish/5-copy | not started | | |
 | 6 Power features | polish/6-power | not started | | |
 | 7 Mobile | polish/7-mobile | not started | | |
