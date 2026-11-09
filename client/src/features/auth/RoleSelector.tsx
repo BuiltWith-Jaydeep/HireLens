@@ -1,5 +1,6 @@
 import { useEffect, useState, type MouseEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { Lanyard, ReviewSeal } from "../../components/night/ChooserArt";
 import { NightGlass } from "../../components/night/NightGlass";
 import { NightPage, type NightRole } from "../../components/night/NightPage";
 import { burstNightSky } from "../../components/night/nightSkyBurst";
@@ -206,6 +207,7 @@ export default function RoleSelector() {
             <NightGlass as="li" {...doorProps("recruiter")}>
               <div className="hl-door-stage" aria-hidden="true">
                 <div className="hl-mini hl-mini--badge">
+                  <Lanyard />
                   <span className="hl-mini-co">Loomcraft Textiles</span>
                   <span className="hl-mini-av hl-mini-av--round">RK</span>
                   <b>Raj Kumar</b>
@@ -248,9 +250,7 @@ export default function RoleSelector() {
                     <dt>Admin</dt>
                     <dd>Kiran Patel</dd>
                   </dl>
-                  <span className="hl-mini-seal">
-                    <ShieldIcon size={20} aria-hidden />
-                  </span>
+                  <ReviewSeal />
                 </div>
               </div>
               <div className="hl-door-body">

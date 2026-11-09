@@ -1212,6 +1212,7 @@
   --night-dur-door: 560ms;
   --night-dur-zoom: 320ms;
   --night-dur-float: 5.5s;
+  --night-dur-turn: 20s;
   --night-dur-fill: 2.4s;
   --night-dur-chip-2: 140ms;
   --night-dur-chip-3: 280ms;
@@ -1598,19 +1599,40 @@
   font-family: var(--night-mono);
   font-size: 10.2px;
 }
-.hl-night .hl-mini-seal {
+.hl-night .hl-art-lanyard {
+  display: block;
+  width: 120px;
+  height: 60px;
+  margin: -34px 0 -6px;
+  overflow: visible;
+}
+.hl-night .hl-art-seal {
   position: absolute;
-  right: -14px;
-  bottom: -14px;
-  display: grid;
-  width: 46px;
-  height: 46px;
-  place-items: center;
-  border: 2px solid var(--night-role);
-  border-radius: 50%;
-  background: var(--night-role);
-  color: var(--night-on-role);
-  box-shadow: var(--night-glow-role);
+  right: -26px;
+  bottom: -24px;
+  width: 78px;
+  height: 78px;
+  transform: rotate(-8deg);
+}
+.hl-night .hl-art-seal svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.hl-night .hl-art-ring {
+  transform-origin: 50% 50%;
+  animation: hl-night-turn var(--night-dur-turn) linear infinite;
+}
+@keyframes hl-night-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hl-night .hl-art-ring {
+    animation: none;
+  }
 }
 
 @media (max-width: 1020px) {
