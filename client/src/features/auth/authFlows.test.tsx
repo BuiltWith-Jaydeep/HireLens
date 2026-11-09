@@ -86,17 +86,17 @@ describe("login → email code", () => {
   it("an unverified candidate is sent to the code screen", async () => {
     await registerCandidate({ firstName: "Neel", surname: "Shah", email: "neel@example.com", mobile: "9876543210", password: "Secret#123", location: "Surat", skills: ["React"] });
     login();
-    await userEvent.type(screen.getByLabelText("Email Address"), "neel@example.com");
+    await userEvent.type(screen.getByLabelText("Email address"), "neel@example.com");
     await userEvent.type(screen.getByLabelText("Password"), "Secret#123");
-    await userEvent.click(screen.getByRole("button", { name: "Log In" }));
+    await userEvent.click(screen.getByRole("button", { name: "Log in" }));
     expect(await screen.findByText("at /verify-email")).toBeInTheDocument();
   });
 
   it("a pending recruiter is told whose approval they're waiting for", async () => {
     login();
-    await userEvent.type(screen.getByLabelText("Email Address"), "nikhil@hirelens.com");
+    await userEvent.type(screen.getByLabelText("Email address"), "nikhil@hirelens.com");
     await userEvent.type(screen.getByLabelText("Password"), "Password1!");
-    await userEvent.click(screen.getByRole("button", { name: "Log In" }));
+    await userEvent.click(screen.getByRole("button", { name: "Log in" }));
     expect(await screen.findByText(/waiting for its admin's approval/)).toBeInTheDocument();
   });
 });

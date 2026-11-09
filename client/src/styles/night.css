@@ -91,6 +91,13 @@
   --night-dur-glow: 220ms;
   --night-dur-press: 260ms;
   --night-dur-lens: 900ms;
+  --night-dur-dawn: 900ms;
+  --night-inout: cubic-bezier(0.65, 0, 0.35, 1);
+  --night-day: linear-gradient(135deg, #eef2ff 0%, #f5e9ff 40%, #e9f6ff 100%);
+  --night-dawn-ink: #4a5069;
+  --night-dawn-hot: radial-gradient(closest-side at var(--dx, 50%) var(--dy, 50%), #ffffff 0%, rgba(255, 255, 255, 0.85) 18%, transparent 60%);
+  --night-dawn-ring: 0 0 40px rgba(255, 255, 255, 0.8), inset 0 0 20px rgba(255, 255, 255, 0.6);
+  --night-dawn-card: 0 0 120px rgba(255, 255, 255, 0.5);
 
   /* Shape. */
   --night-r-card: 30px;
@@ -171,6 +178,7 @@
     --night-dur-glow: 1ms;
     --night-dur-press: 1ms;
     --night-dur-lens: 1ms;
+    --night-dur-dawn: 300ms;
   }
 }
 
@@ -869,4 +877,320 @@
 }
 .hl-nselect-check {
   color: var(--night-role-hi);
+}
+
+/* ============================================================================
+   Screens: the page frame, the card, links and notes (login, chooser, verify,
+   setup, forgot, candidate signup).
+   ========================================================================== */
+
+.hl-night .hl-frame {
+  display: flex;
+  min-height: 100vh;
+  min-height: 100dvh;
+  flex-direction: column;
+  padding: var(--space-5) max(var(--space-4), env(safe-area-inset-right, 0px)) var(--space-8) max(var(--space-4), env(safe-area-inset-left, 0px));
+}
+.hl-night .hl-topbar {
+  display: flex;
+  width: 100%;
+  max-width: 1180px;
+  min-height: 52px;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin: 0 auto;
+}
+.hl-night .hl-topbar .hl-btn--quiet {
+  height: 40px;
+  font-size: 14px;
+}
+.hl-night .hl-topbar-aside {
+  color: var(--night-ink-3);
+  font-size: 13.5px;
+  text-align: right;
+}
+.hl-night .hl-center {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  padding-block: var(--space-6) var(--space-3);
+}
+.hl-night .hl-card {
+  width: min(100%, 440px);
+  max-width: 100%;
+  min-width: 0;
+  padding: 36px 34px 30px;
+}
+.hl-night .hl-card--wide {
+  width: min(100%, 520px);
+}
+.hl-night .hl-card-head {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-6);
+  text-align: center;
+}
+.hl-night .hl-brand {
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--r-md);
+}
+.hl-night .hl-brand img {
+  display: block;
+  width: auto;
+  height: 40px;
+}
+.hl-night .hl-eyebrow {
+  color: var(--night-role-hi);
+  font: 600 11.5px/1 var(--night-body);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.hl-night .hl-title {
+  font-size: clamp(26px, 5.4vw, 31px);
+  font-weight: 600;
+  line-height: 1.12;
+}
+.hl-night .hl-lede {
+  max-width: 34ch;
+  color: var(--night-ink-2);
+  font-size: 14.5px;
+  text-wrap: pretty;
+}
+.hl-night .hl-lede strong {
+  color: var(--night-ink);
+  font-weight: 600;
+}
+.hl-night .hl-foot {
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--night-w-08);
+  color: var(--night-ink-3);
+  font-size: 14px;
+  text-align: center;
+}
+.hl-night .hl-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.hl-night .hl-field-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.hl-night .hl-field-top .hl-link {
+  font-size: 13px;
+}
+.hl-night .hl-hint-line {
+  min-height: 1.2em;
+  color: var(--night-ink-3);
+  font-size: 12.8px;
+  text-align: center;
+}
+.hl-night .hl-remember-hint {
+  margin-top: calc(var(--space-2) * -1);
+  padding-left: 31px;
+  color: var(--night-ink-3);
+  font-size: 12.5px;
+}
+
+/* Links */
+.hl-night .hl-link {
+  padding: 2px 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--night-role-hi);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.hl-night .hl-link:hover {
+  text-decoration: underline;
+}
+.hl-night .hl-link--quiet {
+  color: var(--night-ink-2);
+  font-weight: 500;
+}
+.hl-night .hl-link--quiet:hover {
+  color: var(--night-ink);
+}
+
+/* Notes: what happened, why, and what to do next (Rule 9) */
+.hl-night .hl-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 13px 15px;
+  border: 1px solid var(--night-w-12);
+  border-radius: var(--r-lg);
+  background: var(--night-w-05);
+  color: var(--night-ink);
+  font-size: 13.6px;
+  line-height: 1.5;
+  animation: hl-night-msg var(--night-dur-msg) var(--night-out);
+}
+.hl-night .hl-note > svg {
+  flex: none;
+  margin-top: 1.5px;
+}
+.hl-night .hl-note-body {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+.hl-night .hl-note-title {
+  font-weight: 650;
+}
+.hl-night .hl-note-text {
+  color: var(--night-ink-2);
+  text-wrap: pretty;
+}
+.hl-night .hl-note-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin-top: var(--space-1);
+}
+.hl-night .hl-note--bad {
+  border-color: var(--night-bad-line);
+  background: var(--night-bad-soft);
+}
+.hl-night .hl-note--bad > svg {
+  color: var(--night-bad);
+}
+.hl-night .hl-note--warn {
+  border-color: var(--night-warn);
+  background: var(--night-warn-soft);
+}
+.hl-night .hl-note--warn > svg {
+  color: var(--night-warn);
+}
+.hl-night .hl-note--ok {
+  border-color: var(--night-ok);
+  background: var(--night-ok-soft);
+}
+.hl-night .hl-note--ok > svg {
+  color: var(--night-ok);
+}
+.hl-night .hl-note--info {
+  border-color: var(--night-info);
+  background: var(--night-info-soft);
+}
+.hl-night .hl-note--info > svg {
+  color: var(--night-info);
+}
+
+@media (max-width: 480px) {
+  .hl-night .hl-card {
+    padding: 30px 22px 24px;
+    border-radius: var(--r-xl);
+  }
+  .hl-night .hl-topbar-aside .hl-long {
+    display: none;
+  }
+}
+@media (max-height: 950px) {
+  .hl-night .hl-center {
+    padding-block: var(--space-3) var(--space-2);
+  }
+  .hl-night .hl-card {
+    padding-top: 28px;
+  }
+  .hl-night .hl-card-head {
+    margin-bottom: var(--space-5);
+  }
+}
+
+/* ---- The dawn hand-off: light opens from the card, the night becomes the dashboard's sky ---- */
+.hl-night .hl-dawn {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-palette);
+  pointer-events: none;
+}
+.hl-night .hl-dawn-light {
+  position: absolute;
+  inset: 0;
+  background:
+    var(--night-dawn-hot),
+    var(--night-day);
+  clip-path: circle(0px at var(--dx, 50%) var(--dy, 50%));
+  transition: clip-path var(--night-dur-dawn) var(--night-inout);
+}
+.hl-night .hl-dawn.is-on .hl-dawn-light {
+  clip-path: circle(150vmax at var(--dx, 50%) var(--dy, 50%));
+}
+.hl-night .hl-dawn-ring {
+  position: absolute;
+  top: var(--dy, 50%);
+  left: var(--dx, 50%);
+  width: 40px;
+  height: 40px;
+  margin: -20px 0 0 -20px;
+  border: 2px solid var(--night-white);
+  border-radius: 50%;
+  box-shadow: var(--night-dawn-ring);
+  opacity: 0;
+}
+.hl-night .hl-dawn.is-on .hl-dawn-ring {
+  animation: hl-night-ring var(--night-dur-dawn) var(--night-out) forwards;
+}
+@keyframes hl-night-ring {
+  0% {
+    opacity: 1;
+    transform: scale(0.4);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(14);
+  }
+}
+.hl-night .hl-dawn-label {
+  position: absolute;
+  bottom: 14vh;
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--night-dawn-ink);
+  font: 600 14px/1 var(--night-body);
+  letter-spacing: 0.02em;
+  opacity: 0;
+  transition: opacity var(--dur-slow) ease var(--dur-slow);
+}
+.hl-night .hl-dawn.is-on .hl-dawn-label {
+  opacity: 1;
+}
+.hl-night .hl-glass.is-dawning {
+  animation: hl-night-dawncard var(--night-dur-enter) var(--night-out) forwards;
+}
+@keyframes hl-night-dawncard {
+  to {
+    background: var(--night-w-24);
+    box-shadow: var(--night-dawn-card);
+    transform: scale(1.02);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Dawn becomes a short cross-fade: no circle, no ring, no card scale. */
+  .hl-night .hl-dawn-light {
+    clip-path: none;
+    opacity: 0;
+    transition: opacity var(--night-dur-dawn) ease;
+  }
+  .hl-night .hl-dawn.is-on .hl-dawn-light {
+    opacity: 1;
+  }
+  .hl-night .hl-dawn-ring {
+    display: none;
+  }
+  .hl-night .hl-glass.is-dawning {
+    animation: none;
+  }
 }
