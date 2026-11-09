@@ -2,9 +2,11 @@ import { useRef, type HTMLAttributes } from "react";
 import { cn } from "../../lib/utils";
 import { useGlassLight } from "./useGlassLight";
 
+type Props = HTMLAttributes<HTMLElement> & { as?: "div" | "li" | "section" | "article" };
+
 /** A milky glass surface whose rim catches the pointer's light. Must sit inside `.hl-night`. */
-export function NightGlass({ className, ...rest }: HTMLAttributes<HTMLDivElement>) {
-  const ref = useRef<HTMLDivElement>(null);
+export function NightGlass({ as: Tag = "div", className, ...rest }: Props) {
+  const ref = useRef<HTMLElement>(null);
   useGlassLight(ref);
-  return <div ref={ref} className={cn("hl-glass", className)} {...rest} />;
+  return <Tag ref={ref as never} className={cn("hl-glass", className)} {...rest} />;
 }
