@@ -189,7 +189,7 @@ describe("verify-email page", () => {
       });
       await userEvent.type(screen.getByLabelText(/Your password/), "Loom#2026");
       await userEvent.type(screen.getByLabelText("Digit 1"), await latestCode("kiran@loomcraft.in"));
-      expect(await screen.findByText("Your company is in the review queue.")).toBeInTheDocument();
+      expect(await screen.findByText(/is in the review queue./)).toBeInTheDocument();
       return view;
     }
 

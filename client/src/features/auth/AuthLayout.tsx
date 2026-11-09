@@ -8,7 +8,7 @@ import { NightPage, type NightRole } from "../../components/night/NightPage";
 import { usePageMeta } from "../../hooks/usePageMeta";
 interface AuthLayoutProps {
   title: string;
-  description: string;
+  description: ReactNode;
   children: ReactNode;
   brandText?: string;
   documentTitle?: string;
@@ -21,9 +21,12 @@ interface AuthLayoutProps {
   /** Under the card's content, after a rule. */
   footer?: ReactNode;
   wide?: boolean;
+  /** An icon badge above the title (a halo), and a small caps line above the title. */
+  halo?: ReactNode;
+  eyebrow?: string;
 }
 
-export default function AuthLayout({ title, description, children, brandText, documentTitle, logoGate, role, topAside, footer, wide }: AuthLayoutProps) {
+export default function AuthLayout({ title, description, children, brandText, documentTitle, logoGate, role, topAside, footer, wide, halo, eyebrow }: AuthLayoutProps) {
   const [logoError, setLogoError] = useState(false);
 
   // Force document theme class to dark for static global theme consistency
@@ -69,6 +72,8 @@ export default function AuthLayout({ title, description, children, brandText, do
                     {logoError && <span className="hl-eyebrow">{brandText || "HIRELENS"}</span>}
                   </Link>
                 )}
+                {halo}
+                {eyebrow ? <p className="hl-eyebrow">{eyebrow}</p> : null}
                 <h1 className="hl-title" id="hl-title">
                   {title}
                 </h1>

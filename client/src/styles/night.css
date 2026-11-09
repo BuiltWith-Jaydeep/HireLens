@@ -1682,3 +1682,176 @@
     animation: none;
   }
 }
+
+/* ============================================================================
+   Verify email / set up / forgot: halo, link rows, fine print, the waiting tracker.
+   ========================================================================== */
+.hl-night {
+  --night-halo-bg: radial-gradient(circle at 30% 20%, rgba(255, 255, 255, 0.18), transparent 60%);
+  --night-halo-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 0 0 1px var(--night-role-ring), 0 14px 34px -12px var(--night-role-glow);
+  --night-halo-ok-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 0 0 1px var(--night-ok), 0 14px 34px -12px var(--night-ok-soft);
+  --night-ok-glow: 0 0 14px var(--night-ok-soft);
+  --night-lens-glow: 0 0 10px var(--night-lens);
+}
+.hl-night .hl-halo {
+  display: grid;
+  width: 64px;
+  height: 64px;
+  place-items: center;
+  border-radius: var(--r-xl);
+  background:
+    var(--night-halo-bg),
+    var(--night-role-soft);
+  box-shadow: var(--night-halo-shadow);
+  color: var(--night-role-hi);
+}
+.hl-night .hl-halo--ok {
+  background:
+    var(--night-halo-bg),
+    var(--night-ok-soft);
+  box-shadow: var(--night-halo-ok-shadow);
+  color: var(--night-ok);
+}
+.hl-night .hl-row-links {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: 13.5px;
+}
+.hl-night .hl-row-links .hl-link:disabled {
+  color: var(--night-ink-3);
+  text-decoration: none;
+  cursor: not-allowed;
+}
+.hl-night .hl-fine {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  color: var(--night-ink-3);
+  font-size: 13px;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.hl-night .hl-fine > svg {
+  flex: none;
+  margin-top: 2px;
+}
+.hl-night .hl-was {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.hl-night .hl-wait {
+  display: grid;
+  gap: var(--space-5);
+}
+.hl-night .hl-panel {
+  padding: var(--space-4);
+  border: 1px solid var(--night-w-08);
+  border-radius: var(--r-lg);
+  background: var(--night-w-03);
+}
+.hl-night .hl-tracker {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+.hl-night .hl-tracker li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 28px 1fr;
+  gap: var(--space-3);
+  padding-bottom: var(--space-5);
+}
+.hl-night .hl-tracker li:last-child {
+  padding-bottom: 0;
+}
+.hl-night .hl-tracker li::before {
+  content: "";
+  position: absolute;
+  top: 32px;
+  bottom: 4px;
+  left: 13px;
+  width: 2px;
+  border-radius: var(--r-sm);
+  background: var(--night-w-08);
+}
+.hl-night .hl-tracker li:last-child::before {
+  display: none;
+}
+.hl-night .hl-tracker li.is-done::before {
+  background: var(--night-ok);
+}
+.hl-night .hl-tracker .hl-dot {
+  position: relative;
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border: 1.5px solid var(--night-w-16);
+  border-radius: 50%;
+  color: var(--night-ink-4);
+}
+.hl-night .hl-tracker .is-done .hl-dot {
+  border-color: var(--night-ok);
+  background: var(--night-ok);
+  box-shadow: var(--night-ok-glow);
+  color: var(--night-0);
+}
+.hl-night .hl-tracker .is-now .hl-dot {
+  border-color: var(--night-lens-soft);
+  background: var(--night-lens-soft);
+}
+.hl-night .hl-tracker .is-now .hl-dot::after {
+  content: "";
+  position: absolute;
+  inset: -1.5px;
+  border: 2px solid transparent;
+  border-top-color: var(--night-lens);
+  border-radius: 50%;
+  animation: hl-night-spin var(--dur-loop-spin) linear infinite;
+}
+.hl-night .hl-tracker .hl-dot i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--night-lens);
+  box-shadow: var(--night-lens-glow);
+}
+.hl-night .hl-tracker .is-todo .hl-dot i {
+  width: 6px;
+  height: 6px;
+  background: var(--night-w-16);
+  box-shadow: none;
+}
+.hl-night .hl-tracker b {
+  display: block;
+  padding-top: 4px;
+  color: var(--night-ink);
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.hl-night .hl-tracker .is-todo b {
+  color: var(--night-ink-2);
+}
+.hl-night .hl-tracker small {
+  display: block;
+  margin-top: 2px;
+  color: var(--night-ink-3);
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.hl-night .hl-tracker .is-now small {
+  color: var(--night-ink-2);
+}
+@media (prefers-reduced-motion: reduce) {
+  .hl-night .hl-tracker .is-now .hl-dot::after {
+    animation: none;
+  }
+}
