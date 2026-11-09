@@ -46,7 +46,7 @@ import {
   ErrorBoundary,
   JobStatusBadge,
   PageHeader,
-  Skeleton,
+  SkeletonKanban,
   StateWrapper,
   humanizeError,
 } from "../../components/ui";
@@ -120,21 +120,11 @@ export default function KanbanBoard() {
           }
           isEmpty={() => false}
           onRetry={() => {
-            job.refetch();
-            apps.refetch();
-            results.refetch();
+            if (job.isError) void job.refetch();
+            if (apps.isError) void apps.refetch();
+            if (results.isError) void results.refetch();
           }}
-          loading={
-            <div className="hl-scroll flex gap-4 overflow-x-auto pb-2">
-              {[0, 1, 2, 3, 4].map((s) => (
-                <div key={s} className="glass-subtle flex w-[17rem] shrink-0 flex-col gap-2.5 p-2.5">
-                  <Skeleton className="h-8 w-full" />
-                  <Skeleton className="h-20 w-full" />
-                  <Skeleton className="h-20 w-full" />
-                </div>
-              ))}
-            </div>
-          }
+          loading={<SkeletonKanban columns={5} cards={2} />}
           empty={null}
         >
           {({ job: j, apps: rows, results: examRows }) => <Board job={j} apps={rows} examResults={examRows} />}

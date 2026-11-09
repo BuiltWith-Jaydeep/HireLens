@@ -8,6 +8,7 @@
 
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
+import { useFormDraft } from "../../hooks/useFormDraft";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useAddEvaluation, useCandidateDetails, useEvaluations, useSimilarResumes } from "../../hooks/useEvaluations";
 import { EXPERIENCE_LEVELS, WORK_PREFERENCES, type CandidateDetails } from "@shared/types";
@@ -24,6 +25,7 @@ import {
   StageBadge,
   TextAreaField,
   ConfirmModal,
+  DraftNotice,
   humanizeError,
 } from "../../components/ui";
 import {
@@ -101,6 +103,17 @@ export function EvaluationPanel({
     if (app) reset({ score: 7, note: "" });
   }, [app?.id, app, reset]);
 
+  // (After the reset above, so a restored draft is not wiped by it.)
+  // A typed note survives a failed save, a reload or a closed tab, one draft per candidate.
+  const draft = useFormDraft({
+    key: `evaluation:${app?.id ?? "none"}`,
+    value: { score, note },
+    dirty: note.trim() !== "",
+    ready: open && !!app,
+    apply: (d) => reset({ score: d.score, note: d.note }, { keepDefaultValues: true }),
+    reset: () => reset({ score: 7, note: "" }),
+  });
+
   const onSubmit = handleSubmit(async (values) => {
     if (!app) return;
     try {
@@ -113,6 +126,7 @@ export function EvaluationPanel({
         "Evaluation saved",
         `${app.candidateName} scored ${values.score}/10.`
       );
+      draft.clear();
       reset({ score: 7, note: "" });
     } catch (err) {
       const { message, action } = humanizeError(err);
@@ -334,6 +348,7 @@ export function EvaluationPanel({
               )}
             </div>
 
+            <DraftNotice draft={draft} className="" />
             <TextAreaField
               label="Note"
               required
@@ -421,6 +436,7 @@ export function EvaluationPanel({
         onClose={() => setConfirmClose(false)}
         onConfirm={() => {
           setConfirmClose(false);
+          draft.clear();
           reset({ score: 7, note: "" });
           onClose();
         }}

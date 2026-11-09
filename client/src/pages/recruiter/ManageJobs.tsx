@@ -21,7 +21,7 @@ import {
   JobStatusBadge,
   PageHeader,
   Skeleton,
-  SkeletonRows,
+  SkeletonTable,
   StateWrapper,
   humanizeError,
   type Column,
@@ -213,7 +213,7 @@ export default function ManageJobs() {
         error={jobs.error}
         data={jobs.data}
         onRetry={() => jobs.refetch()}
-        loading={<SkeletonRows count={5} />}
+        loading={<SkeletonTable rows={5} />}
         empty={
           <EmptyState
             icon={<BriefcaseIcon size={24} />}

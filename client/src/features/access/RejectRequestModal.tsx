@@ -3,7 +3,8 @@
 // asks first (rules.md: never lose typed work silently).
 
 import { useState } from "react";
-import { Button, ConfirmModal, Modal, TextAreaField, humanizeError } from "../../components/ui";
+import { Button, ConfirmModal, DraftNotice, Modal, TextAreaField, humanizeError } from "../../components/ui";
+import { useTextDraft } from "../../hooks/useFormDraft";
 
 export const REJECT_REASON_MIN = 5;
 export const REJECT_REASON_MAX = 300;
@@ -27,6 +28,7 @@ export function RejectRequestModal({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [discarding, setDiscarding] = useState(false);
+  const draft = useTextDraft(`reject-request:${name}`, reason, setReason);
   const length = reason.trim().length;
   const valid = length >= REJECT_REASON_MIN && length <= REJECT_REASON_MAX;
 
@@ -38,6 +40,7 @@ export function RejectRequestModal({
     setError(null);
     try {
       await onReject(reason.trim());
+      draft.clear();
     } catch (err) {
       const { message, action } = humanizeError(err);
       setError(action ? `${message} ${action}` : message);
@@ -64,6 +67,7 @@ export function RejectRequestModal({
           </>
         }
       >
+        <DraftNotice draft={draft} className="mb-3" />
         <TextAreaField
           label="Reason (sent to them)"
           required
@@ -86,6 +90,7 @@ export function RejectRequestModal({
         onClose={() => setDiscarding(false)}
         onConfirm={() => {
           setDiscarding(false);
+          draft.clear();
           onClose();
         }}
         title="Discard the reason?"

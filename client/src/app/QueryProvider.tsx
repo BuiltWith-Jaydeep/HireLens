@@ -1,14 +1,17 @@
 // TanStack Query client + provider.
 //
 // Defaults: no refetch on window focus (the screens that need fresh numbers
-// ask for it themselves), one retry so a failure shows quickly instead of
-// spinning for ages (rules.md Rule 10: show the error as soon as you can).
+// ask for it themselves). Reads retry twice with a short backoff (1 s, 2 s) so a
+// network blip heals itself, but never on a 4xx (a 403/404/validation answer is
+// final, so it shows at once: rules.md Rule 10). Writes never retry and never
+// wait in a queue: offline they fail at once with a message (Phase 3).
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { getSession } from "../lib/api";
+import { readRetry, readRetryDelay } from "../lib/queryRetry";
 import { setSessionEndedHandler } from "../lib/api/http";
 import { useSessionStore } from "../stores/sessionStore";
 import { ServerUnreachable } from "./ServerUnreachable";
@@ -23,12 +26,15 @@ export function QueryProvider({ children }: { children: ReactNode }) {
       new QueryClient({
         defaultOptions: {
           queries: {
-            retry: 1,
+            retry: readRetry,
+            retryDelay: readRetryDelay,
             refetchOnWindowFocus: false,
+            refetchOnReconnect: true,
             staleTime: 30_000,
           },
           mutations: {
             retry: 0,
+            networkMode: "always",
           },
         },
       })

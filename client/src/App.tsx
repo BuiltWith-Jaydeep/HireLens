@@ -24,7 +24,7 @@ const EmailViewPage = lazy(() => import("./pages/public/EmailViewPage"));
 // skeleton (the <Suspense> around each layout's <Outlet />); a layout that is
 // itself still loading shows the quiet full-page fallback below.
 import { QueryProvider } from "./app/QueryProvider";
-import { ErrorBoundary, Toaster } from "./components/ui";
+import { ErrorBoundary, OfflineBanner, Toaster } from "./components/ui";
 import { TitleTooltips } from "./components/ui/TitleTooltips";
 import { RoleRoute } from "./routes/RoleRoute";
 const PublicAppLayout = lazy(() => import("./layouts/PublicAppLayout").then((m) => ({ default: m.PublicAppLayout })));
@@ -226,6 +226,7 @@ export default function App() {
 
       {/* Global toast host (rules.md Rule 6). */}
       <Toaster />
+      <OfflineBanner />
       <TitleTooltips />
     </QueryProvider>
   );

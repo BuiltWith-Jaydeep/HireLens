@@ -10,6 +10,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
+import { useFormDraft } from "../../hooks/useFormDraft";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   useProfile,
@@ -24,6 +25,7 @@ import {
   Button,
   Card,
   ConfirmModal,
+  DraftNotice,
   Avatar,
   PageHeader,
   Section,
@@ -79,6 +81,7 @@ export default function CandidateProfile() {
     handleSubmit,
     reset,
     setValue,
+    getValues,
     watch,
     formState: { errors, isDirty, isValid },
   } = useForm<ProfileFormValues>({
@@ -124,6 +127,18 @@ export default function CandidateProfile() {
       workPreference: query.data.workPreference ?? "",
     }, keep ? { keepDirtyValues: true } : undefined);
   }, [query.data, reset]);
+
+  // Typed work survives a failed save, a reload or a closed tab (Phase 3). Looked for once the
+  // server's values are in the form, then laid over them.
+  const formValues = watch();
+  const draft = useFormDraft({
+    key: "profile",
+    value: formValues,
+    dirty: isDirty,
+    ready: !!query.data,
+    apply: (d) => reset({ ...getValues(), ...d }, { keepDefaultValues: true }),
+    reset: () => reset(),
+  });
 
   // The photo goes through the shared crop + compress + upload flow
   // (BUG-002) and is saved as soon as it is checked (B19, D4) — not with the form.
@@ -194,6 +209,7 @@ export default function CandidateProfile() {
       });
       // What was saved is the new starting point, so later refetches may update every field again.
       reset(values);
+      draft.clear();
       toast.success("Profile saved", "Your details are up to date.");
     } catch (err) {
       const { message, action } = humanizeError(err);
@@ -302,6 +318,7 @@ export default function CandidateProfile() {
           <div className="grid gap-6 lg:grid-cols-[1fr_20rem] lg:items-start">
             {/* ---- Details form ---- */}
             <form onSubmit={onSubmit} noValidate>
+              <DraftNotice draft={draft} />
               <Card className="flex flex-col gap-4">
                 <div className="grid gap-4 sm:grid-cols-2">
                   <TextField

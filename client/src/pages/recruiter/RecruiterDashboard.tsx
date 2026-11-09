@@ -1,8 +1,8 @@
 // Recruiter Dashboard — 🧑‍💼 (pages-and-dataflow.md §10).
 //
-// Two independent sections (Rule 1): summary tiles from the applications
-// query, and the job list with per-job applicant counts. Either can fail
-// without blanking the other.
+// Three independent sources (Rule 1): the jobs request fills the Open jobs
+// tile and the job list, the applications request fills the applicant tiles and the
+// per-job counts. Any of them can fail without blanking the others.
 
 import { Link, useNavigate } from "react-router-dom";
 import { useRecruiterJobs } from "../../hooks/useJobs";
@@ -16,7 +16,7 @@ import {
   PageHeader,
   Section,
   SkeletonRows,
-  SkeletonTiles,
+  SkeletonKpi,
   StatTile,
   StateWrapper,
 } from "../../components/ui";
@@ -54,27 +54,45 @@ export default function RecruiterDashboard() {
         }
       />
 
-      {/* ---- Summary tiles ---- */}
-      <StateWrapper
-        isLoading={apps.isLoading || jobs.isLoading}
-        // Either request failing is an error: with only apps.isError a failed
-        // jobs request left the tiles on their skeleton for ever (audit CL-006).
-        isError={apps.isError || jobs.isError}
-        error={apps.error ?? jobs.error}
-        data={apps.data && jobs.data ? { apps: apps.data, jobs: jobs.data } : undefined}
-        isEmpty={() => false}
-        onRetry={() => {
-          apps.refetch();
-          jobs.refetch();
-        }}
-        compactError
-        loading={<SkeletonTiles count={4} />}
-        empty={null}
-      >
-        {({ apps: rows, jobs: jobRows }) => (
-          <SummaryTiles apps={rows} jobs={jobRows} />
-        )}
-      </StateWrapper>
+      {/* ---- Summary tiles: each source owns its tiles (Rule 1). The jobs request fills
+           "Open jobs"; the applications request fills the three applicant tiles. ---- */}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StateWrapper
+          isLoading={jobs.isLoading}
+          isError={jobs.isError}
+          error={jobs.error}
+          data={jobs.data}
+          isEmpty={() => false}
+          onRetry={() => jobs.refetch()}
+          compactError
+          area="the job tiles"
+          loading={<SkeletonKpi />}
+          empty={null}
+        >
+          {(jobRows) => <OpenJobsTile jobs={jobRows} />}
+        </StateWrapper>
+        <StateWrapper
+          isLoading={apps.isLoading}
+          isError={apps.isError}
+          error={apps.error}
+          data={apps.data}
+          isEmpty={() => false}
+          onRetry={() => apps.refetch()}
+          compactError
+          errorClassName="sm:col-span-1 xl:col-span-3"
+          area="the applicant tiles"
+          loading={
+            <>
+              <SkeletonKpi />
+              <SkeletonKpi />
+              <SkeletonKpi />
+            </>
+          }
+          empty={null}
+        >
+          {(rows) => <ApplicantTiles apps={rows} />}
+        </StateWrapper>
+      </div>
 
       {/* ---- Their jobs ---- */}
       <Section
@@ -132,21 +150,26 @@ export default function RecruiterDashboard() {
   );
 }
 
-function SummaryTiles({ apps, jobs }: { apps: Application[]; jobs: Job[] }) {
+function OpenJobsTile({ jobs }: { jobs: Job[] }) {
   const openJobs = jobs.filter((j) => j.status === "published").length;
+  return (
+    <StatTile
+      label="Open jobs"
+      value={openJobs}
+      hint={`${jobs.length} total posted`}
+      icon={<BriefcaseIcon size={20} />}
+      to="/recruiter/jobs?status=published"
+    />
+  );
+}
+
+function ApplicantTiles({ apps }: { apps: Application[] }) {
   const newApplicants = apps.filter((a) => a.stage.kind === "applied").length;
   const inProgress = apps.filter((a) => a.stage.kind === "active").length;
   const confirmed = apps.filter((a) => a.stage.kind === "final").length;
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      <StatTile
-        label="Open jobs"
-        value={openJobs}
-        hint={`${jobs.length} total posted`}
-        icon={<BriefcaseIcon size={20} />}
-        to="/recruiter/jobs?status=published"
-      />
+    <>
       <StatTile
         label="New applicants"
         value={newApplicants}
@@ -171,7 +194,7 @@ function SummaryTiles({ apps, jobs }: { apps: Application[]; jobs: Job[] }) {
         tone="var(--stage-hired)"
         to="/recruiter/jobs?progress=final"
       />
-    </div>
+    </>
   );
 }
 

@@ -3,7 +3,8 @@
 // PipelineTemplate table; the job itself is unaffected.
 
 import { useState } from "react";
-import { Button, Modal, TextAreaField, TextField, humanizeError } from "../../components/ui";
+import { Button, DraftNotice, Modal, TextAreaField, TextField, humanizeError } from "../../components/ui";
+import { useFormDraft } from "../../hooks/useFormDraft";
 import { useCreateTemplate } from "../../hooks/usePlatform";
 import { TEMPLATE_DESCRIPTION_MAX, TEMPLATE_NAME_MAX } from "../../lib/api";
 import { isExam, sorted } from "@shared/pipeline";
@@ -16,6 +17,23 @@ export function SaveTemplateModal({ pipeline, onClose }: { pipeline: PipelineSta
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const draft = useFormDraft({
+    key: "save-template",
+    value: { name, description },
+    dirty: name.trim() !== "" || description.trim() !== "",
+    apply: (d) => {
+      setName(d.name);
+      setDescription(d.description);
+    },
+    reset: () => {
+      setName("");
+      setDescription("");
+    },
+  });
+  const close = () => {
+    draft.clear();
+    onClose();
+  };
 
   const valid = name.trim().length >= 2 && name.trim().length <= TEMPLATE_NAME_MAX && description.length <= TEMPLATE_DESCRIPTION_MAX;
 
@@ -30,7 +48,7 @@ export function SaveTemplateModal({ pipeline, onClose }: { pipeline: PipelineSta
         examStages: stages.filter(isExam).map((s) => s.name.trim()),
       });
       toast.success("Template saved", `"${t.name}" is now in your company's templates.`);
-      onClose();
+      close();
     } catch (err) {
       const { message, action } = humanizeError(err);
       setError(action ? `${message} ${action}` : message);
@@ -40,12 +58,12 @@ export function SaveTemplateModal({ pipeline, onClose }: { pipeline: PipelineSta
   return (
     <Modal
       open
-      onClose={onClose}
+      onClose={close}
       title="Save as a company template"
       description="Everyone at your company can start a job from it. Exam settings aren't copied — each job sets its own."
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" onClick={close}>
             Cancel
           </Button>
           <Button onClick={save} disabled={!valid} loading={create.isPending}>
@@ -55,6 +73,7 @@ export function SaveTemplateModal({ pipeline, onClose }: { pipeline: PipelineSta
       }
     >
       <div className="flex flex-col gap-4">
+        <DraftNotice draft={draft} className="" />
         <PipelinePreview stages={pipeline} />
         <TextField
           label="Template name"

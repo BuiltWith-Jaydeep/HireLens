@@ -221,6 +221,8 @@ Build a shared `<StateWrapper>` that takes the query's `isLoading / isError / da
 - **Mock API must simulate latency and failures** during the frontend phase so all four states are actually built and testable before a real backend exists.
 - Later (backend): the API returns **safe, human-readable error messages** with proper HTTP status codes — never raw DB errors — and the frontend maps status → message + action.
 
+**Phase 3 additions (2026-11-09).** Skeleton timing: none under ~200 ms (an invisible skeleton keeps the space), at least ~400 ms once shown (`useDelayedLoading`, built into `StateWrapper`). `StateWrapper` also isolates render crashes per section. Reads retry twice (1 s, 2 s) and never on a 4xx; writes never retry and never queue offline. A long form or note keeps a local draft (`useFormDraft`, never passwords/codes/tokens, cleared on success and on sign-out) shown with "Restored your unsaved changes · Discard".
+
 ## Rule 14 — Fitts's law (make targets easy to hit)
 
 **Larger targets, and targets closer to where the finger or cursor already is, are faster and easier to select.** That is why navigation sits at the bottom on a phone — it's where the thumb already rests.

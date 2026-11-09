@@ -20,7 +20,8 @@ import { qk } from "../../hooks/queryKeys";
 import { useSessionStore } from "../../stores/sessionStore";
 import { toast } from "../../stores/uiStore";
 import { humanizeError } from "../../components/ui";
-import { Button, ConfirmModal, Modal, Progress, TextAreaField } from "../../components/ui";
+import { Button, ConfirmModal, DraftNotice, Modal, Progress, TextAreaField } from "../../components/ui";
+import { useTextDraft } from "../../hooks/useFormDraft";
 import { CheckIcon, FileTextIcon, UploadIcon, XIcon } from "../../components/ui/icons";
 import { formatFileSize } from "../../lib/utils/format";
 import { RESUME_ACCEPT, validateResume } from "../../lib/api";
@@ -64,7 +65,11 @@ export function ApplyModal({ job, open, onClose }: ApplyModalProps) {
   const resumeReady = source === "profile" ? !profile.isLoading : Boolean(file) && !fileError;
   const canSubmit = resumeReady && !noteTooLong;
 
+  // A typed cover note survives a reload or a closed tab; closing the dialog on purpose forgets it.
+  const draft = useTextDraft(`apply-note:${job.id}`, coverNote, setCoverNote, open);
+
   const reset = () => {
+    draft.clear();
     setFile(null);
     setFileError(null);
     setCoverNote("");
@@ -343,6 +348,7 @@ export function ApplyModal({ job, open, onClose }: ApplyModalProps) {
         </div>
 
         {/* ---- Optional cover note ---- */}
+        <DraftNotice draft={draft} className="" />
         <TextAreaField
           label="Cover note (optional)"
           value={coverNote}

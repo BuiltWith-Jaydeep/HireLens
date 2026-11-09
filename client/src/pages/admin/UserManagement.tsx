@@ -23,7 +23,7 @@ import {
   EmptyState,
   NoResultsState,
   PageHeader,
-  SkeletonRows,
+  SkeletonTable,
   StateWrapper,
   type Column,
 } from "../../components/ui";
@@ -246,7 +246,7 @@ export default function UserManagement() {
         error={users.error}
         data={view}
         onRetry={() => users.refetch()}
-        loading={<SkeletonRows count={6} />}
+        loading={<SkeletonTable rows={6} />}
         empty={
           hasFilter ? (
             <NoResultsState

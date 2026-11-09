@@ -204,7 +204,7 @@ function Usage({ u }: { u: EmailUsage }) {
                     <Badge size="sm" color={a.paused ? "var(--ink-muted)" : "var(--success)"}>
                       {a.paused ? "Paused" : "Sending"}
                     </Badge>
-                    <Button size="sm" variant="ghost" disabled={pause.isPending} aria-label={`${a.paused ? "Resume" : "Pause"} ${a.address}`} onClick={() => void onPause(a.address, !a.paused)}>
+                    <Button size="sm" variant="ghost" disabled={pause.isPending} loading={pause.isPending && pause.variables?.address === a.address} aria-label={`${a.paused ? "Resume" : "Pause"} ${a.address}`} onClick={() => void onPause(a.address, !a.paused)}>
                       {a.paused ? "Resume" : "Pause"}
                     </Button>
                   </div>

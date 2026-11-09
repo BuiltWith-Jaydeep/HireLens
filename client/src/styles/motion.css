@@ -271,6 +271,18 @@
   animation: hl-fade-in var(--dur-base) var(--ease-out) backwards;
 }
 
+/* A skeleton that is still inside its 200 ms grace period keeps its space but cannot be seen
+   (visibility is inherited through display: contents); then it fades in. */
+.hl-app .hl-skel-gate {
+  display: contents;
+}
+.hl-app .hl-skel-gate[data-phase="reserve"] {
+  visibility: hidden;
+}
+.hl-app .hl-skel-gate[data-phase="show"] > * {
+  animation: hl-fade-in var(--dur-base) var(--ease-out) backwards;
+}
+
 /* Pressed: buttons, cards that open something, chips. */
 .hl-app .hl-press {
   transition-property: transform, background-color, color, border-color, box-shadow, filter, opacity;
