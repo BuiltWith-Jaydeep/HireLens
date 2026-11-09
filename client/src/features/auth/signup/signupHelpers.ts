@@ -22,27 +22,6 @@ export function industryOptions(industries: Industry[] | undefined) {
   ];
 }
 
-/**
- * Rules 7.1 / 15: Continue and Register are never greyed out. When one is
- * pressed with something missing, the errors appear next to their fields and
- * this takes the person to the first one (scroll + focus), so nobody has to
- * hunt for it. Pass it as the second argument of react-hook-form's
- * handleSubmit — it reads the form from the submit event.
- */
-export function jumpToFirstError(_errors?: unknown, event?: { target?: unknown }) {
-  const form = event?.target instanceof HTMLElement ? event.target : null;
-  // The errors are drawn after this failed validation: look one frame later.
-  window.requestAnimationFrame(() => {
-    const message = form?.querySelector<HTMLElement>("[data-field-error]");
-    if (!message) return;
-    const field = message
-      .closest("label, div")
-      ?.querySelector<HTMLElement>("input:not([type=hidden]):not([type=file]), select, [role=combobox], textarea");
-    (field ?? message).scrollIntoView?.({ block: "center", behavior: "smooth" });
-    field?.focus({ preventScroll: true });
-  });
-}
-
 /** The candidate wizard's other details as the API takes them (B19, D4): the
  *  wizard holds the choices by their labels and the salary as typed digits. */
 export function wizardDetails(form: {

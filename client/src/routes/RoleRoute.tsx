@@ -97,17 +97,3 @@ export function RoleRoute({ role, children }: RoleRouteProps) {
 
   return <>{children}</>;
 }
-
-/** Requires any signed-in user, regardless of role. */
-export function ProtectedRoute({ children }: { children: ReactNode }) {
-  const user = useSessionStore((s) => s.user);
-  const hydrated = useSessionStore((s) => s.hydrated);
-  const endedNotice = useSessionStore((s) => s.endedNotice);
-  const location = useLocation();
-
-  if (!hydrated) return <SessionLoading />;
-  if (!user) {
-    return <Navigate to="/login" replace state={{ from: location.pathname, notice: endedNotice ?? undefined }} />;
-  }
-  return <>{children}</>;
-}

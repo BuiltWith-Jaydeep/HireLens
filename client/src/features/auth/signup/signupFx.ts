@@ -140,10 +140,3 @@ export async function capture(host: HTMLElement, card: HTMLElement, target: () =
   const to = target();
   if (to) await flyTo(card, to.x, to.y);
 }
-
-/** Puts a card back after a flight (a retry, or a signup that was refused). */
-export function landBack(node: HTMLElement): void {
-  node.getAnimations?.().forEach((a) => a.cancel());
-  node.style.opacity = "";
-  node.classList.remove("is-captured");
-}

@@ -1,7 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeftIcon } from "../../components/ui/icons";
-import { AuthThemeContext } from "./authTheme";
 import { NightGlass } from "../../components/night/NightGlass";
 import { NightPage, type NightRole } from "../../components/night/NightPage";
 
@@ -37,13 +36,7 @@ export default function AuthLayout({ title, description, children, brandText, do
 
   usePageMeta(documentTitle ?? "HireLens");
 
-  const staticThemeContextValue = {
-    theme: "dark" as const,
-    toggleTheme: () => {},
-  };
-
   return (
-    <AuthThemeContext.Provider value={staticThemeContextValue}>
       <NightPage role={role}>
         <div className="hl-frame">
           <header className="hl-topbar">
@@ -85,6 +78,5 @@ export default function AuthLayout({ title, description, children, brandText, do
           </main>
         </div>
       </NightPage>
-    </AuthThemeContext.Provider>
   );
 }
