@@ -15,6 +15,7 @@ import {
   ADMIN_DESIGNATIONS,
   OTHER_INDUSTRY_ID,
   RECRUITER_DESIGNATIONS,
+  type MatchedCompanyStamp,
   type MatchingLookups,
 } from "@shared/types/index.js";
 import { passwordProblem } from "@shared/validation/auth.js";
@@ -41,6 +42,11 @@ export interface SignupResult {
   email: string;
   /** Seconds before another code may be requested. */
   resendIn: number;
+}
+
+/** A recruiter signup also says which company it matched (design-spec §9). */
+export interface RecruiterSignupResult extends SignupResult {
+  matched: MatchedCompanyStamp;
 }
 
 const bad = (message: string, action: string) => new HttpError(400, message, action);
@@ -303,7 +309,7 @@ async function isOwnUnverifiedSignup(company: { adminUserId: string | null; stat
   return (await latestSignupRequest(admin.id))?.status === "unverified";
 }
 
-const matchable = { id: true, name: true, website: true, domainKey: true, nameKey: true, linkedInKey: true } as const;
+const matchable = { id: true, name: true, status: true, website: true, domainKey: true, nameKey: true, linkedInKey: true } as const;
 
 // -------------------------------------------------------- company signup ---
 
@@ -465,7 +471,7 @@ export async function registerCompany(input: CompanySignupBody, ip: string): Pro
  * bring a company onto HireLens. What they typed about the company is used
  * only to FIND it, and is shown to the admin; it never changes the company.
  */
-export async function requestRecruiterAccess(input: RecruiterSignupBody, ip: string): Promise<SignupResult> {
+export async function requestRecruiterAccess(input: RecruiterSignupBody, ip: string): Promise<RecruiterSignupResult> {
   const details = input.company;
   await assertCompanyDetails(details, { strictAbout: false });
   if (!(RECRUITER_DESIGNATIONS as readonly string[]).includes(input.designation)) {
@@ -575,5 +581,5 @@ export async function requestRecruiterAccess(input: RecruiterSignupBody, ip: str
     emailTaken(err);
   }
   await removeFiles(doomed);
-  return finish(user);
+  return { ...(await finish(user)), matched: { name: company.name, by: match.by, pending: company.status === "pending" } };
 }

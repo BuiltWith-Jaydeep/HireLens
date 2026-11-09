@@ -16,6 +16,7 @@ import type {
   CompanyDetailsInput,
   CompanySignupInput,
   RecruiterSignupInput,
+  RecruiterSignupResult,
   SignupOptions,
   SignupResult,
   VerifyOutcome,
@@ -372,7 +373,7 @@ export async function fakeRegisterCompany(input: CompanySignupInput): Promise<Si
  * match: refused — only a company's admin can bring a company onto
  * HireLens. Disabled and rejected companies can't be joined.
  */
-export async function fakeRequestRecruiterAccess(input: RecruiterSignupInput): Promise<SignupResult> {
+export async function fakeRequestRecruiterAccess(input: RecruiterSignupInput): Promise<RecruiterSignupResult> {
   sweepExpired();
 
   const email = input.email.trim().toLowerCase();
@@ -468,7 +469,10 @@ export async function fakeRequestRecruiterAccess(input: RecruiterSignupInput): P
     summary: `Asked to join ${company.name} as a recruiter (${email}).`,
   });
   issueCode(user, "verify-email");
-  return signupResult(user);
+  return {
+    ...signupResult(user),
+    matched: { name: company.name, by: match.by, pending: company.status === "pending" },
+  };
 }
 
 // ---------------------------------------------------- email verification ---
@@ -591,5 +595,6 @@ export async function fakeGetSignupOptions(): Promise<SignupOptions> {
     companySizes: COMPANY_SIZES,
     adminDesignations: ADMIN_DESIGNATIONS,
     recruiterDesignations: RECRUITER_DESIGNATIONS,
+    websiteLists: { sharedHosts: [...db.lookups.sharedHosts], secondLevelSuffixes: [...db.lookups.secondLevelSuffixes] },
   });
 }

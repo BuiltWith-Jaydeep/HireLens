@@ -14,13 +14,11 @@
 import type { ExamSource } from "@shared/types";
 import type { ExtractedSheet } from "@shared/exam/preview";
 import { cleanRows } from "@shared/exam/textTable";
-import { MAX_EXAM_BYTES, examFileProblem } from "@shared/validation/upload";
+import { examFileProblem } from "@shared/validation/upload";
 import { ApiError } from "../api/client";
 import { readExamPdf } from "../api/exams";
 import { uploadExamFile } from "../api/upload";
 
-export const MAX_EXAM_FILE_BYTES = MAX_EXAM_BYTES;
-export const ACCEPTED_EXAM_EXT = [".xlsx", ".xls", ".csv", ".pdf"];
 export const ACCEPTED_EXAM_ACCEPT = ".xlsx,.xls,.csv,.pdf,application/pdf,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
 export class ExamFileError extends Error {

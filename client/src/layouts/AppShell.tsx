@@ -25,6 +25,7 @@ import { Avatar, Button, ErrorBoundary, SkeletonRows, SkeletonTiles } from "../c
 import { LogOutIcon, MenuIcon, XIcon } from "../components/ui/icons";
 import { ROLE_LABEL, type Role } from "@shared/types";
 import { cn } from "../lib/utils";
+import { ArrivalBloom } from "../components/ui/ArrivalBloom";
 
 interface AppShellProps {
   role: Role;
@@ -86,6 +87,7 @@ export function AppShell({ role }: AppShellProps) {
 
   return (
     <div className={cn("hl-app min-h-screen", `role-${role}`)}>
+      <ArrivalBloom />
       {/* ---------------------------------------------- desktop / tablet nav */}
       <aside
         className={cn(

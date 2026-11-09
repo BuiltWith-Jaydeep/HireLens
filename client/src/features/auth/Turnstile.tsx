@@ -209,42 +209,36 @@ export function useTurnstile({ enabled = true, bare = false }: Options = {}): Hu
     <div
       data-testid="human-check"
       data-status={status}
-      className={`relative flex h-[76px] items-center justify-center overflow-hidden rounded-xl border px-4 transition-colors duration-300 ${
-        status === "failed"
-          ? "border-rose-500/30 bg-rose-500/5"
-          : status === "passed"
-            ? "border-emerald-500/25 bg-emerald-500/5"
-            : "border-white/10 bg-slate-950/30"
-      }`}
+      className="hl-human"
     >
       {/* Cloudflare draws here — and only when it wants a click. */}
-      <div ref={holder} className={status === "click" ? "flex justify-center" : "pointer-events-none absolute opacity-0"} />
+      <div ref={holder} className={status === "click" ? "hl-human-holder" : "hl-human-holder is-hidden"} />
       {status !== "click" && (
-        <div role="status" aria-live="polite" className="flex w-full items-center justify-center gap-3 text-xs">
+        <div role="status" aria-live="polite" className="hl-human-row">
           {status === "checking" && (
-            <span aria-hidden className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-white/15 border-t-cyan-400" />
+            <span aria-hidden className="hl-human-spin" />
           )}
           {status === "passed" && (
-            <span aria-hidden className="grid h-4 w-4 shrink-0 place-items-center rounded-full bg-emerald-500 text-[10px] font-bold text-slate-950">
+            <span aria-hidden className="hl-human-ok">
               ✓
             </span>
           )}
           {status === "failed" && (
-            <span aria-hidden className="shrink-0 text-rose-400">
+            <span aria-hidden className="hl-human-warn">
               ⚠
             </span>
           )}
-          <span className={status === "failed" ? "text-left text-rose-300" : status === "passed" ? "text-emerald-300" : "text-neutral-300"}>
+          <span className="hl-human-line">
             {line}
             {status === "failed" && (
-              <span className="block text-[11px] text-neutral-400">Turn off any ad or script blocker, check your connection, then retry.</span>
+              <span className="hl-human-sub">Turn off any ad or script blocker, check your connection, then retry.</span>
             )}
           </span>
           {status === "failed" && (
             <button
               type="button"
               onClick={reset}
-              className="ml-auto shrink-0 rounded-lg border border-white/15 px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-white transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-400 active:scale-95"
+              className="hl-human-retry"
             >
               Retry
             </button>
@@ -257,7 +251,7 @@ export function useTurnstile({ enabled = true, bare = false }: Options = {}): Hu
   const ready = !active || token !== undefined;
   const note =
     ready || bare ? null : (
-      <p className="text-left text-[11px] text-neutral-400">
+      <p className="hl-human-note">
         {status === "failed" ? HUMAN_CHECK_FAILED : status === "click" ? "Tick the box above, then press the button." : "The “not a robot” check above is still running — one moment."}
       </p>
     );

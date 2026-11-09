@@ -86,17 +86,17 @@ describe("login → email code", () => {
   it("an unverified candidate is sent to the code screen", async () => {
     await registerCandidate({ firstName: "Neel", surname: "Shah", email: "neel@example.com", mobile: "9876543210", password: "Secret#123", location: "Surat", skills: ["React"] });
     login();
-    await userEvent.type(screen.getByLabelText("Email Address"), "neel@example.com");
+    await userEvent.type(screen.getByLabelText("Email address"), "neel@example.com");
     await userEvent.type(screen.getByLabelText("Password"), "Secret#123");
-    await userEvent.click(screen.getByRole("button", { name: "Log In" }));
+    await userEvent.click(screen.getByRole("button", { name: "Log in" }));
     expect(await screen.findByText("at /verify-email")).toBeInTheDocument();
   });
 
   it("a pending recruiter is told whose approval they're waiting for", async () => {
     login();
-    await userEvent.type(screen.getByLabelText("Email Address"), "nikhil@hirelens.com");
+    await userEvent.type(screen.getByLabelText("Email address"), "nikhil@hirelens.com");
     await userEvent.type(screen.getByLabelText("Password"), "Password1!");
-    await userEvent.click(screen.getByRole("button", { name: "Log In" }));
+    await userEvent.click(screen.getByRole("button", { name: "Log in" }));
     expect(await screen.findByText(/waiting for its admin's approval/)).toBeInTheDocument();
   });
 });
@@ -189,7 +189,7 @@ describe("verify-email page", () => {
       });
       await userEvent.type(screen.getByLabelText(/Your password/), "Loom#2026");
       await userEvent.type(screen.getByLabelText("Digit 1"), await latestCode("kiran@loomcraft.in"));
-      expect(await screen.findByText("Your company is in the review queue.")).toBeInTheDocument();
+      expect(await screen.findByText(/is in the review queue./)).toBeInTheDocument();
       return view;
     }
 
@@ -255,22 +255,25 @@ describe("recruiter signup wizard", () => {
     await userEvent.type(screen.getAllByRole("textbox")[0], "Joseph D'Souza");
     expect(screen.queryByText(/Use letters, spaces/)).toBeNull();
     const sizes = (await optionsOf((await screen.findAllByRole("combobox", { hidden: true }))[0]!)).map((o) => o.text);
-    expect(sizes).toEqual(COMPANY_SIZES.map((s) => COMPANY_SIZE_LABEL[s]));
+    // Nothing is preselected: the list opens on "Choose a size", then the six bands.
+    expect(sizes).toEqual(["Choose a size", ...COMPANY_SIZES.map((s) => COMPANY_SIZE_LABEL[s])]);
   });
 
   it("explains that the company must be registered by its admin first", async () => {
     open();
     await step1("Pooja Kulkarni", "pooja@nowhere.in");
-    await userEvent.type(await screen.findByRole("textbox", { name: "Company Name" }), "Nowhere Ltd");
+    await userEvent.type(await screen.findByRole("textbox", { name: "Company name" }), "Nowhere Ltd");
+    await choose(await comboShowing(/Choose a size/), "11-50");
+    await choose(await comboShowing(/Choose your designation/), "Recruiter");
     await choose(await comboShowing(/Choose an industry/), "retail-fashion");
-    await userEvent.type(screen.getByPlaceholderText("e.g. Pune"), "Pune");
+    await userEvent.type(screen.getByPlaceholderText("e.g. Surat"), "Pune");
     await userEvent.click(screen.getByRole("button", { name: "Continue" }));
     await userEvent.type(screen.getByPlaceholderText("yourcompany.com"), "nowhere.in");
-    await userEvent.type(screen.getByPlaceholderText("https://www.linkedin.com/company/…"), "https://www.linkedin.com/in/pooja");
+    await userEvent.type(screen.getByPlaceholderText("linkedin.com/company/…"), "https://www.linkedin.com/in/pooja");
     await userEvent.click(screen.getByRole("checkbox"));
     await userEvent.click(screen.getByRole("button", { name: "Send request" }));
-    expect(await screen.findByText(/couldn't find "Nowhere Ltd" on HireLens/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Register a company/ })).toBeInTheDocument();
+    expect(await screen.findByText(/We couldn't find “Nowhere Ltd” on HireLens/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Register your company/ })).toBeInTheDocument();
   });
 });
 
@@ -280,23 +283,25 @@ describe("company signup wizard", () => {
     await userEvent.type(screen.getAllByRole("textbox")[0], "Kiran D'Costa");
     await userEvent.type(screen.getByPlaceholderText("you@yourcompany.com"), "kiran@loomcraft.in");
     await userEvent.type(screen.getByPlaceholderText("9876543210"), "9812312312");
+    await choose(await comboShowing(/Choose your designation/), "Founder");
     await userEvent.type(screen.getByPlaceholderText("••••••••"), "Loom#2026");
     await userEvent.click(screen.getByRole("button", { name: "Continue" }));
 
-    const companyName = await screen.findByRole("textbox", { name: "Company Name" });
+    const companyName = await screen.findByRole("textbox", { name: "Company name" });
     await userEvent.type(companyName, "Loomcraft Textiles");
     await choose(await comboShowing(/Choose an industry/), "textiles-crafts");
-    await userEvent.type(screen.getByPlaceholderText("e.g. Pune"), "Surat");
+    await choose(await comboShowing(/Choose a size/), "51-200");
+    await userEvent.type(screen.getByPlaceholderText("e.g. Surat"), "Surat");
     await userEvent.click(screen.getByRole("button", { name: "Continue" }));
 
     await userEvent.type(screen.getByPlaceholderText("yourcompany.com"), "loomcraft.in");
-    await userEvent.type(screen.getByPlaceholderText("https://www.linkedin.com/company/…"), "https://www.linkedin.com/company/loomcraft");
+    await userEvent.type(screen.getByPlaceholderText("linkedin.com/company/…"), "https://www.linkedin.com/company/loomcraft");
     await userEvent.type(
       screen.getByPlaceholderText(/What does the company do/),
       "Loomcraft weaves and prints cotton fabric for boutique labels across India."
     );
     await userEvent.click(screen.getByRole("checkbox"));
-    await userEvent.click(screen.getByRole("button", { name: "Register" }));
+    await userEvent.click(screen.getByRole("button", { name: "Register company" }));
     expect(await screen.findByText("at /verify-email")).toBeInTheDocument();
     await latestCode("kiran@loomcraft.in");
   });
@@ -306,18 +311,20 @@ describe("company signup wizard", () => {
     await userEvent.type(screen.getAllByRole("textbox")[0], "Someone Else");
     await userEvent.type(screen.getByPlaceholderText("you@yourcompany.com"), "someone@hirelens.com");
     await userEvent.type(screen.getByPlaceholderText("9876543210"), "9812312312");
+    await choose(await comboShowing(/Choose your designation/), "Founder");
     await userEvent.type(screen.getByPlaceholderText("••••••••"), "Loom#2026");
     await userEvent.click(screen.getByRole("button", { name: "Continue" }));
-    const companyName = await screen.findByRole("textbox", { name: "Company Name" });
+    const companyName = await screen.findByRole("textbox", { name: "Company name" });
     await userEvent.type(companyName, "HireLens");
     await choose(await comboShowing(/Choose an industry/), "it-software");
-    await userEvent.type(screen.getByPlaceholderText("e.g. Pune"), "Bengaluru");
+    await choose(await comboShowing(/Choose a size/), "11-50");
+    await userEvent.type(screen.getByPlaceholderText("e.g. Surat"), "Bengaluru");
     await userEvent.click(screen.getByRole("button", { name: "Continue" }));
     await userEvent.type(screen.getByPlaceholderText("yourcompany.com"), "www.hirelens.com");
-    await userEvent.type(screen.getByPlaceholderText("https://www.linkedin.com/company/…"), "https://www.linkedin.com/company/hl");
+    await userEvent.type(screen.getByPlaceholderText("linkedin.com/company/…"), "https://www.linkedin.com/company/hl");
     await userEvent.type(screen.getByPlaceholderText(/What does the company do/), "A company description that is certainly longer than fifty characters.");
     await userEvent.click(screen.getByRole("checkbox"));
-    await userEvent.click(screen.getByRole("button", { name: "Register" }));
+    await userEvent.click(screen.getByRole("button", { name: "Register company" }));
     expect(await screen.findByText(/already on HireLens — each company has exactly one admin/)).toBeInTheDocument();
   });
 });

@@ -15,6 +15,8 @@ import {
 } from "@shared/validation/formSchemas";
 import { formatPhone, normalizePhone } from "../../lib/utils/format";
 import type { User } from "@shared/types";
+import { FormUx } from "../../components/ui/FormUx";
+import { FORM_MODE, reportInvalid } from "../../lib/formUx";
 
 interface RecruiterFormModalProps {
   /** Omit to create a new recruiter. */
@@ -34,10 +36,10 @@ export function RecruiterFormModal({ recruiter, onClose, onCreated }: RecruiterF
     register,
     handleSubmit,
     setError,
-    formState: { errors, isValid, isDirty },
+    formState: { errors, isDirty },
   } = useForm<CreateRecruiterValues>({
     resolver: zodResolver(createRecruiterSchema),
-    mode: "onChange",
+    ...FORM_MODE,
     defaultValues: {
       name: recruiter?.name ?? "",
       email: recruiter?.email ?? "",
@@ -71,7 +73,7 @@ export function RecruiterFormModal({ recruiter, onClose, onCreated }: RecruiterF
         toast.error(message, action);
       }
     }
-  });
+  }, reportInvalid);
 
   const busy = create.isPending || update.isPending;
 
@@ -90,12 +92,13 @@ export function RecruiterFormModal({ recruiter, onClose, onCreated }: RecruiterF
           <Button variant="secondary" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
-          <Button onClick={onSubmit} disabled={!isValid || (isEdit && !isDirty)} loading={busy}>
+          <Button onClick={onSubmit} disabled={isEdit && !isDirty} loading={busy}>
             {isEdit ? "Save changes" : "Create account"}
           </Button>
         </>
       }
     >
+      <FormUx errors={errors}>
       <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
         <TextField
           label="Full name"
@@ -137,6 +140,7 @@ export function RecruiterFormModal({ recruiter, onClose, onCreated }: RecruiterF
           </p>
         )}
       </form>
+      </FormUx>
     </Modal>
   );
 }

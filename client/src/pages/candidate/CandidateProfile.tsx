@@ -52,6 +52,8 @@ import { useImageUpload } from "../../features/upload/useImageUpload";
 import { UploadProgress } from "../../features/upload/UploadProgress";
 import { formatFileSize, formatPhone, normalizePhone, timeAgo } from "../../lib/utils/format";
 import { EmailUpdatesSwitch } from "../../components/shared/EmailUpdatesSwitch";
+import { FormUx } from "../../components/ui/FormUx";
+import { FORM_MODE, reportInvalid } from "../../lib/formUx";
 
 export default function CandidateProfile() {
   const user = useSessionStore((s) => s.user);
@@ -83,10 +85,10 @@ export default function CandidateProfile() {
     setValue,
     getValues,
     watch,
-    formState: { errors, isDirty, isValid },
+    formState: { errors, isDirty },
   } = useForm<ProfileFormValues>({
     resolver: zodResolver(profileSchema),
-    mode: "onChange", // Rule 7.2: validate live, not at submit
+    ...FORM_MODE, // BUG-001: errors on leaving a field or on submit, then live
     defaultValues: {
       headline: "",
       location: "",
@@ -215,7 +217,7 @@ export default function CandidateProfile() {
       const { message, action } = humanizeError(err);
       toast.error(message, action);
     }
-  });
+  }, reportInvalid);
 
   // Replacing a resume overwrites the one on file and its AI score, so it
   // asks first (the first upload doesn't).
@@ -317,6 +319,7 @@ export default function CandidateProfile() {
         {(profile) => (
           <div className="grid gap-6 lg:grid-cols-[1fr_20rem] lg:items-start">
             {/* ---- Details form ---- */}
+            <FormUx errors={errors}>
             <form onSubmit={onSubmit} noValidate>
               <DraftNotice draft={draft} />
               <Card className="flex flex-col gap-4">
@@ -499,7 +502,7 @@ export default function CandidateProfile() {
                   <Button
                     type="submit"
                     loading={save.isPending}
-                    disabled={!isDirty || !isValid}
+                    disabled={!isDirty}
                   >
                     Save changes
                   </Button>
@@ -507,13 +510,14 @@ export default function CandidateProfile() {
                   <p className="text-xs text-[var(--ink-muted)]">
                     {!isDirty
                       ? "No changes to save yet."
-                      : !isValid
+                      : Object.keys(errors).length > 0
                         ? "Fix the highlighted fields to save."
                         : "Ready to save."}
                   </p>
                 </div>
               </Card>
             </form>
+            </FormUx>
 
             <div className="flex flex-col gap-6">
             {/* ---- Profile photo (B19, D4): saved as soon as it is checked ---- */}

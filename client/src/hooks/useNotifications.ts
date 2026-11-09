@@ -36,12 +36,6 @@ export function useNotifications(userId: string | undefined) {
   });
 }
 
-/** Unread count for the navbar bell badge. */
-export function useUnreadCount(userId: string | undefined) {
-  const { data } = useNotifications(userId);
-  return data?.filter((n) => !n.read).length ?? 0;
-}
-
 export function useMarkNotificationRead(userId: string) {
   const qc = useQueryClient();
   return useMutation({

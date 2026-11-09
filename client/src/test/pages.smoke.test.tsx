@@ -80,9 +80,9 @@ const cases: [string, DemoRole | User | null, string, string, () => ReactElement
   ["terms", null, "/terms", "/terms", () => <TermsPage />, /Governing law and contact/],
   ["privacy", null, "/privacy", "/privacy", () => <PrivacyPage />, /Digital Personal Data Protection Act/],
   ["role selector", null, "/signup", "/signup", () => <RoleSelector />, /I run a company/],
-  ["company signup", null, "/signup/company", "/signup/company", () => <CompanySignupForm />, /Step 1: You/],
-  ["recruiter signup", null, "/signup/recruiter", "/signup/recruiter", () => <RecruiterSignupForm />, /Step 1: Recruiter Credentials/],
-  ["verify email", null, "/verify-email", "/verify-email", () => <VerifyEmailPage />, /Check your email/],
+  ["company signup", null, "/signup/company", "/signup/company", () => <CompanySignupForm />, /About you/],
+  ["recruiter signup", null, "/signup/recruiter", "/signup/recruiter", () => <RecruiterSignupForm />, /About you/],
+  ["verify email", null, "/verify-email", "/verify-email", () => <VerifyEmailPage />, /Check your inbox/],
 ];
 
 describe("every page renders for its role", () => {
