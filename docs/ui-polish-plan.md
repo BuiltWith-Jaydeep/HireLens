@@ -437,7 +437,7 @@ Legend. Skeleton = the shape shown after the 200 ms grace period (kept 400 ms mi
 | 1 Design system | polish/1-design-system | **DONE 2026-11-08** (merged as fab35b0, live in production) | #40 | see "Phase 1 done" below; Phase 1 notes follow it |
 | 2 Motion | polish/2-motion | **BUILT 2026-11-09, PR open (owner merges)** | see PR | see "Phase 2 notes" in §9; browser pass done |
 | 3 States | polish/3-states | **BUILT 2026-11-09, PR open (owner merges)** | see PR | see "Phase 3 notes" in §9 |
-| 4 Forms + auth | polish/4-forms-auth | **IN PROGRESS 2026-11-09** (step 1 of 3 started) | | see "Phase 4 notes" in section 9 |
+| 4 Forms + auth | polish/4-forms-auth | **PAUSED 2026-11-09** (step 1 done; step 2 in two worktrees; step 3 not started) | | see "Phase 4 notes" in section 9 |
 | 5 Copy (approval) | polish/5-copy | not started | | |
 | 6 Power features | polish/6-power | not started | | |
 | 7 Mobile | polish/7-mobile | not started | | |
@@ -567,6 +567,30 @@ Legend. Skeleton = the shape shown after the 200 ms grace period (kept 400 ms mi
 **Phase 4 notes (2026-11-09, branch `polish/4-forms-auth`)**
 
 *Step 1, OtpInput (done, committed cc5f166).* `features/auth/OtpInput.tsx` + `otp.ts` + `styles/night.css` (`.hl-night` tokens). Digit pop, lit borders, checking wave, success pulse, error shake, Paste button (only with the Clipboard API; fills only on exactly 6 digits), `onComplete` fires once per code. Same props as before plus `status`, `message`, `showPaste`. Wired into Verify (auto-submit), Forgot and Setup (auto-advance to the password). Bug found by the new test and fixed: `maxLength=6` cut a pasted "123 456" to 5 digits (old behaviour too); a paste handler now reads the clipboard. Tests: `OtpInput.test.tsx` 7/7; the 52 auth, account and F8 tests still pass.
+
+*Step 1b, form rules (done, committed c09132d).* `lib/formUx.ts` (`FORM_MODE` = errors on blur then live, `reportInvalid` = "N fields need attention" + jump to the first, `errorNames`) and `components/ui/FormUx.tsx` (a field that was wrong and is right turns green, found by `name`); `Field.tsx` shows the check. Applied to JobForm, CandidateProfile, EvaluationPanel, RecruiterFormModal (mode onTouched, `!isValid` no longer disables submit; "nothing changed yet" stays disabled with its reason) and SuperIndustries add/rename (now clickable with an inline message). Tests: `FormUx.test.tsx` 4/4; JobForm 7/7, candidateViews 6/6, adminFlows 5/5, KanbanBoard 10/10, pages.smoke 31/31, auth + account + F8 52/52 (before the peers' changes). Typecheck clean, lint 0 errors. Not moved onto FormUx: AccountPage and SuperSettings (they already show errors on save and re-check live).
+
+*PAUSED 2026-11-09 (usage limit). Where everything is.*
+- `polish/4-forms-auth` (main folder): steps 1 and 1b committed (cc5f166, c09132d + docs). Nothing pushed, no PR.
+- Worktree `..\wt-p4-signup`, branch `polish/4-signup` (project-d5): server change DONE and committed c7b288b: `POST /api/auth/recruiter-requests` returns `matched: { name, by, pending }` (`shared/types/access.ts`, `server/src/services/signup.ts`, client API + fake server, new asserts in `server/test/signup.test.ts`). **Server suite NOT run yet** (it wipes the Neon test branch; only the main session runs it). Recruiter + company signup ports: started or not, see the peer report below.
+- Worktree `..\wt-p4-auth`, branch `polish/4-foundation` (project-1b): night foundation (`components/night/*`, `styles/night.css`, AuthLayout/SignupShell role prop, glass Select) + LoginForm ported (authFlows 18/18, LoginForm 6/6). Left: RoleSelector, Verify, Setup, Forgot, candidate signup, welcome loader.
+- **Peer reports on stopping** (filled in when they answer): see "Peer reports" below.
+
+*To resume (exact next steps).*
+1. Read the peer reports below; check `git -C <worktree> log -3` and `git status` in both worktrees. If a peer finished nothing more, continue its list in a fresh chat inside the same worktree.
+2. Merge `polish/4-foundation` then `polish/4-signup` into `polish/4-forms-auth` (expect conflicts in `styles/night.css`, `AuthLayout.tsx`, `SignupKit.tsx`, tests).
+3. Tokenize the 5 offenders in the OTP block of `night.css` (box-shadow literals; `animation-delay: calc(var(--i) * 90ms)` and `0ms`), then empty `TEMPORARY` in `client/scripts/checkTokens.mjs` and fix what it reports.
+4. Dashboard arrival bloom (design-spec section 9: role layout reads the one-time `hl-dawn-arrival` sessionStorage flag): not built, touches `AppShell`; ASK the owner first (see questions).
+5. Full gate, one at a time: client typecheck, lint, full `bun run test`, `bun run build`; server `bun test` ONCE on the Neon **test** branch (print the branch name, never dev/prod); Lighthouse; one browser pass on Neon dev (throwaway accounts, rows removed after); write results here; open the PR (owner merges).
+
+*Open questions for the owner (ask with AskUserQuestion when resuming; nothing assumed).*
+- Arrival bloom on the dashboards: build it now (touches AppShell) or leave the dawn on the auth side only?
+- Fonts: the design uses Outfit, Plus Jakarta Sans and JetBrains Mono. The app loads none of the mono one; load them (adds weight, check the bundle budget) or keep system fallbacks?
+- Login notes: project-1b used "match the server's sentences" (server text kept as the body); confirm that is what you want.
+- Any question the peers listed below.
+
+*Peer reports*
+(pending: the two peers were told to commit WIP and report; paste their messages here on resume)
 
 _(Each phase writes here: audit findings, questions asked + answers, browser-pass checklist, Lighthouse numbers, what's left.)_
 
