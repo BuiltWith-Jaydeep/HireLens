@@ -78,6 +78,8 @@ import {
   type PipelineTemplate,
   type StageMoves,
 } from "@shared/types";
+import { FormUx } from "../../components/ui/FormUx";
+import { FORM_MODE, reportInvalid } from "../../lib/formUx";
 
 const TYPE_OPTIONS = (Object.keys(JOB_TYPE_LABEL) as JobType[]).map((t) => ({
   value: t,
@@ -289,7 +291,7 @@ function JobFormBody({
     formState: { errors, isDirty },
   } = useForm<JobFormValues>({
     resolver: zodResolver(jobSchema),
-    mode: "onChange",
+    ...FORM_MODE,
     defaultValues: {
       title: job?.title ?? "",
       // Display only: the API sets the job's company from the recruiter's
@@ -451,7 +453,7 @@ function JobFormBody({
 
   const onPublish = handleSubmit(
     (v) => submit(toInput(v, "published")),
-    () => toast.error("Some details still need attention", "Check the highlighted fields.")
+    reportInvalid
   );
 
   const onSaveDraft = async () => {
@@ -537,6 +539,7 @@ function JobFormBody({
   return (
     <>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
+        <FormUx errors={errors}>
         <form onSubmit={(e) => e.preventDefault()} noValidate className="flex min-w-0 flex-col gap-6">
           <DraftNotice draft={draft} className="" />
           {/* ---- 1. Basics ---- */}
@@ -687,6 +690,7 @@ function JobFormBody({
             />
           </FormSection>
         </form>
+        </FormUx>
 
         {/* ---- Summary rail ---- */}
         <aside className="flex flex-col gap-4 lg:sticky lg:top-20" aria-label="Job summary">

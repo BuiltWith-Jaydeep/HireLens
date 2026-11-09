@@ -46,6 +46,8 @@ import type { Application, ExamResult, Job } from "@shared/types";
 import { ExamResultsSection } from "../exam/ExamResultsSection";
 import { ResumeActions, ResumeWarningBadge } from "../upload/StoredResume";
 import { DECLINED_STAGE_ID, NOTE_MAX_LENGTH, REJECTED_STAGE_ID } from "@shared/types";
+import { FormUx } from "../../components/ui/FormUx";
+import { FORM_MODE, reportInvalid } from "../../lib/formUx";
 
 interface EvaluationPanelProps {
   app: Application | null;
@@ -88,10 +90,10 @@ export function EvaluationPanel({
     handleSubmit,
     reset,
     watch,
-    formState: { errors, isValid },
+    formState: { errors },
   } = useForm<EvaluationFormValues>({
     resolver: zodResolver(evaluationSchema),
-    mode: "onChange",
+    ...FORM_MODE,
     defaultValues: { score: 7, note: "" },
   });
 
@@ -132,7 +134,7 @@ export function EvaluationPanel({
       const { message, action } = humanizeError(err);
       toast.error(message, action);
     }
-  });
+  }, reportInvalid);
 
   // A typed-but-unsaved note is lost on close, so ask first.
   const [confirmClose, setConfirmClose] = useState(false);
@@ -314,6 +316,7 @@ export function EvaluationPanel({
           <h3 className="mb-3 text-sm font-semibold text-[var(--ink)]">
             Add an evaluation
           </h3>
+          <FormUx errors={errors}>
           <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
             <div className="flex flex-col gap-1.5">
               <label
@@ -363,18 +366,13 @@ export function EvaluationPanel({
             <div className="flex flex-wrap items-center gap-3">
               <Button
                 type="submit"
-                disabled={!isValid}
                 loading={addEvaluation.isPending}
               >
                 Save evaluation
               </Button>
-              {!isValid && (
-                <p className="text-xs text-[var(--ink-muted)]">
-                  Add a note of at least 10 characters to save.
-                </p>
-              )}
             </div>
           </form>
+          </FormUx>
         </section>
         )}
 
