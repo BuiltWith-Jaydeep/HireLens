@@ -7,7 +7,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { EyeIcon as Eye, EyeOffIcon as EyeOff, LockIcon as Lock } from "../components/ui/icons";
 import AuthLayout from "../features/auth/AuthLayout";
-import { OTP_LENGTH, OtpInput } from "../features/auth/OtpInput";
+import { OtpInput } from "../features/auth/OtpInput";
+import { OTP_LENGTH, useOtpFlow } from "../features/auth/otp";
 import { humanizeError } from "../components/ui/humanizeError";
 import { completeAccountSetup, passwordProblem, resendSetupCode } from "../lib/api";
 import { HOME_FOR_ROLE, useSessionStore } from "../stores/sessionStore";
@@ -25,6 +26,7 @@ export default function SetupAccountPage() {
   const signIn = useSessionStore((s) => s.signIn);
 
   const [code, setCode] = useState("");
+  const otp = useOtpFlow();
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [show, setShow] = useState(false);
@@ -83,13 +85,16 @@ export default function SetupAccountPage() {
     }
     setBusy(true);
     setError(null);
+    otp.checking();
     try {
       const user = await completeAccountSetup({ ticket, code, password });
+      otp.ok();
       signIn(user);
       navigate(HOME_FOR_ROLE[user.role], { replace: true });
     } catch (err) {
       const { message, action } = humanizeError(err);
       setError(action ? `${message} ${action}` : message);
+      otp.fail();
     } finally {
       setBusy(false);
     }
@@ -103,6 +108,7 @@ export default function SetupAccountPage() {
     try {
       const { resendIn } = await resendSetupCode(ticket);
       setWait(resendIn);
+      otp.fresh();
     } catch (err) {
       const { message, action } = humanizeError(err);
       setError(action ? `${message} ${action}` : message);
@@ -125,7 +131,18 @@ export default function SetupAccountPage() {
         }}
       >
         <div ref={codeRef}>
-          <OtpInput value={code} onChange={setCode} disabled={busy} />
+          <OtpInput
+            value={code}
+            onChange={(c) => {
+              setCode(c);
+              otp.clear();
+            }}
+            // The code is one of several fields here: the 6th digit moves on to the new password.
+            onComplete={() => document.getElementById("setup-password")?.focus()}
+            disabled={busy}
+            status={otp.status}
+            message={otp.message}
+          />
         </div>
         <div className="flex justify-end text-xs">
           <button

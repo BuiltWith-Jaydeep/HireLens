@@ -1,0 +1,215 @@
+/* ============================================================================
+   HireLens — "Night glass" tokens and the one-time-code boxes (Phase 4)
+   ----------------------------------------------------------------------------
+   The auth screens are the dusk between the night landing and the day app
+   (bug/New Design/design-spec.md). Everything here is scoped to `.hl-night`, so
+   the light app tokens are untouched. Durations and easings come from
+   motion.css; values written once as `--night-*` below are the only literals.
+   ========================================================================== */
+
+.hl-night,
+.hl-otp-root {
+  --night-0: #03050a;
+  --night-1: #060a13;
+  --night-2: #0b1120;
+  --night-ink: #eef3f9;
+  --night-ink-2: #b9c3d0;
+  --night-ink-3: #8592a3;
+  --night-ink-4: #5d6878;
+  --night-well: rgba(3, 6, 13, 0.62);
+  --night-edge: rgba(226, 232, 240, 0.42);
+  --night-edge-soft: rgba(226, 232, 240, 0.18);
+  --night-ok: #3ee0a1;
+  --night-ok-soft: rgba(62, 224, 161, 0.14);
+  --night-warn: #f6c35b;
+  --night-bad: #ff7a8a;
+  --night-bad-soft: rgba(255, 122, 138, 0.14);
+  --night-info: #7cc4ff;
+  --night-lens: #00c9cf;
+  --night-lens-soft: rgba(0, 201, 207, 0.22);
+}
+
+/* ----------------------------------------------------------------------------
+   OtpInput — six boxes. data-status: idle | checking | success | error
+   -------------------------------------------------------------------------- */
+
+.hl-otp {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.hl-otp-box {
+  width: 44px;
+  height: 52px;
+  border: 1px solid var(--night-edge);
+  border-radius: var(--r-md);
+  background: var(--night-well);
+  color: var(--night-ink);
+  font-size: 22px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  caret-color: var(--night-lens);
+  outline: none;
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out);
+}
+
+.hl-otp-box:focus {
+  border-color: var(--night-lens);
+  box-shadow: 0 0 0 4px var(--night-lens-soft);
+}
+
+.hl-otp-box:disabled {
+  opacity: 0.6;
+}
+
+/* A filled box lights its border so the progress reads at a glance. */
+.hl-otp-box[data-filled="true"] {
+  border-color: var(--night-ink-2);
+  animation: hl-otp-pop var(--dur-fast) var(--ease-out);
+}
+
+.hl-otp[data-status="checking"] .hl-otp-box {
+  border-color: var(--night-lens);
+  animation: hl-otp-wave var(--dur-loop-shimmer) var(--ease-in-out) infinite;
+  animation-delay: calc(var(--i) * 90ms);
+}
+
+.hl-otp[data-status="success"] .hl-otp-box {
+  border-color: var(--night-ok);
+  background: var(--night-ok-soft);
+  color: var(--night-ok);
+  animation: hl-otp-ok var(--dur-pulse) var(--ease-out);
+}
+
+.hl-otp[data-status="error"] .hl-otp-box {
+  border-color: var(--night-bad);
+  background: var(--night-bad-soft);
+}
+
+.hl-otp[data-status="error"] {
+  animation: hl-otp-shake var(--dur-slow) var(--ease-in-out);
+}
+
+@keyframes hl-otp-pop {
+  from {
+    transform: scale(0.82);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes hl-otp-wave {
+  0%,
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  50% {
+    transform: translateY(-3px);
+    opacity: 0.7;
+  }
+}
+
+@keyframes hl-otp-ok {
+  0% {
+    box-shadow: 0 0 0 0 var(--night-ok-soft);
+  }
+  100% {
+    box-shadow: 0 0 0 10px transparent;
+  }
+}
+
+@keyframes hl-otp-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-6px);
+  }
+  40% {
+    transform: translateX(5px);
+  }
+  60% {
+    transform: translateX(-3px);
+  }
+  80% {
+    transform: translateX(2px);
+  }
+}
+
+/* Paste button + the line under the boxes. */
+.hl-otp-tools {
+  display: flex;
+  min-height: 24px;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  color: var(--night-ink-3);
+  font-size: var(--text-xs, 12px);
+}
+
+.hl-otp-paste {
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--night-edge-soft);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--night-ink-2);
+  font-weight: 600;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+
+.hl-otp-paste:hover {
+  border-color: var(--night-edge);
+  background: var(--night-edge-soft);
+}
+
+.hl-otp-msg[data-tone="bad"] {
+  color: var(--night-bad);
+}
+
+.hl-otp-msg[data-tone="ok"] {
+  color: var(--night-ok);
+}
+
+@media (max-width: 380px) {
+  .hl-otp-box {
+    width: 38px;
+    height: 48px;
+  }
+}
+
+/* Reduced motion: colour only. The checking state still shows it is busy (opacity). */
+@media (prefers-reduced-motion: reduce) {
+  .hl-otp-box[data-filled="true"],
+  .hl-otp[data-status="success"] .hl-otp-box,
+  .hl-otp[data-status="error"] {
+    animation: none;
+  }
+  .hl-otp[data-status="checking"] .hl-otp-box {
+    animation: hl-otp-busy var(--dur-loop-shimmer) var(--ease-in-out) infinite;
+    animation-delay: 0ms;
+  }
+  @keyframes hl-otp-busy {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.55;
+    }
+  }
+}

@@ -13,7 +13,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { EyeIcon as Eye, EyeOffIcon as EyeOff, LockIcon as Lock, MailIcon as Mail } from "../components/ui/icons";
 import AuthLayout from "../features/auth/AuthLayout";
-import { OTP_LENGTH, OtpInput } from "../features/auth/OtpInput";
+import { OtpInput } from "../features/auth/OtpInput";
+import { OTP_LENGTH, useOtpFlow } from "../features/auth/otp";
 import { humanCheckMessage, useTurnstile } from "../features/auth/Turnstile";
 import { humanizeError } from "../components/ui/humanizeError";
 import { passwordProblem, requestPasswordReset, resetPassword } from "../lib/api";
@@ -41,6 +42,7 @@ export default function ForgotPasswordPage() {
   const [step, setStep] = useState<"email" | "code">("email");
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
+  const otp = useOtpFlow();
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [show, setShow] = useState(false);
@@ -114,10 +116,13 @@ export default function ForgotPasswordPage() {
     }
     setBusy(true);
     try {
+      otp.checking();
       await resetPassword({ email: address, code, password, turnstileToken: human.token });
+      otp.ok();
       navigate("/login", { replace: true, state: { notice: "Your password was changed. Log in with the new one." } });
     } catch (err) {
       setError(said(err));
+      otp.fail();
       setBusy(false);
       // A token works once: the next try needs a new one.
       human.reset();
@@ -168,7 +173,18 @@ export default function ForgotPasswordPage() {
             </label>
           ) : (
             <>
-              <OtpInput value={code} onChange={setCode} disabled={busy} />
+              <OtpInput
+                value={code}
+                onChange={(c) => {
+                  setCode(c);
+                  otp.clear();
+                }}
+                // The code is one of several fields here: the 6th digit moves on to the new password.
+                onComplete={() => passwordRef.current?.focus()}
+                disabled={busy}
+                status={otp.status}
+                message={otp.message}
+              />
               <div className="flex items-center justify-between gap-3 text-xs">
                 <button
                   type="button"

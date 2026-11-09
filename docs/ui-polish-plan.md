@@ -148,6 +148,15 @@ Answers:
 - **New public User stories page:** content = the role stories expanded (candidate, recruiter, company admin, super-admin) **plus made-up testimonials**, as the owner asked ("properly"). **Ground rule for these:** they must be **clearly labelled as examples** (an "Example story" tag and a line such as "Illustrative. Not real customers"), with invented first names only, no real people, no real company names or logos, no star ratings or metrics presented as measured. Showing invented testimonials as if real customers said them is **not** allowed (it would mislead visitors); if the owner asks for that, say so and offer the labelled version. The page's route, layout and number of stories: ask after mapping.
 - The owner asked the session to **use the MCP browser to visit each site and check how everything works**, then develop its own approach, **then ask the owner everything after mapping** (Phase 9 steps 1 and 7).
 
+### 2026-11-09 (Phase 4 session, owner answers)
+- **Shipping:** one branch (`polish/4-forms-auth`), one PR, built in 3 steps: (1) OtpInput + app-wide form pass, (2) auth screens port, (3) welcome loader. Notes in section 9 updated after each step.
+- **Server change approved:** `POST /api/auth/recruiter-requests` also returns the matched company's name and whether it is still pending (design-spec section 9). Tests on the Neon **test** branch only.
+- **Wording:** every change in design-spec section 7 is approved as written. Anything the spec does not cover is asked. Tests that check old wording are updated and listed in the PR.
+- **Live server checks on blur:** skipped, no new endpoint (an "email already used" check would reveal whether an account exists). Forms still get blur/submit validation, jump to first error and the error count.
+- **Behaviour changes approved:** (a) "Create account" waits while the resume uploads; (b) a typed-but-not-added skill is added when the box loses focus; (c) company size and designation start empty ("Choose..."); (d) errors on blur and submit only (`mode: onTouched`).
+- **Welcome loader:** `/signup` only, once per browser session. Words: "Welcome" in 4 languages ending on "HireLens", about 280 ms each, 1.5 s at most; click / any key / Esc skips; no loader under reduced motion. The osmo.supply reference is members-only (page shows a preview video only), so the design is built from the idea, HireLens-native.
+- **Browser pass:** Neon **dev**, throwaway test accounts (emails to the owner's inbox only), rows removed afterwards. No production writes.
+
 ### 2026-11-09 (Phase 3 session, owner answers)
 - **Splitting pages:** split **dashboards and analytics only**. RecruiterDashboard (jobs tile + applicant tiles + job list = three sources) and RecruiterAnalytics ("One job's pipeline" is no longer nested inside the overview). Kanban, AdminJobDetail and JobForm edit keep one wrapper (they truly need job + applicants together) but **Retry refetches only the query that failed**.
 - **Drafts:** Job form (new + edit), Candidate profile, and notes/messages (apply cover note, Kanban evaluation note, move-confirm reason, reject-request reason, save-template name/description, super-admin template). Not the company profile or the contact form. **Storage: localStorage**, per user, 7 days; wiped on a deliberate sign-out.
@@ -426,7 +435,7 @@ Legend. Skeleton = the shape shown after the 200 ms grace period (kept 400 ms mi
 | 1 Design system | polish/1-design-system | **DONE 2026-11-08** (merged as fab35b0, live in production) | #40 | see "Phase 1 done" below; Phase 1 notes follow it |
 | 2 Motion | polish/2-motion | **BUILT 2026-11-09, PR open (owner merges)** | see PR | see "Phase 2 notes" in §9; browser pass done |
 | 3 States | polish/3-states | **BUILT 2026-11-09, PR open (owner merges)** | see PR | see "Phase 3 notes" in §9 |
-| 4 Forms + auth | polish/4-forms-auth | not started | | |
+| 4 Forms + auth | polish/4-forms-auth | **IN PROGRESS 2026-11-09** (step 1 of 3 started) | | see "Phase 4 notes" in section 9 |
 | 5 Copy (approval) | polish/5-copy | not started | | |
 | 6 Power features | polish/6-power | not started | | |
 | 7 Mobile | polish/7-mobile | not started | | |

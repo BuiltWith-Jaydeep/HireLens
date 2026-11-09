@@ -20,7 +20,8 @@ import { Link, useLocation, useNavigate, useSearchParams } from "react-router-do
 import { useQuery } from "@tanstack/react-query";
 import { CheckCircleIcon as CheckCircle2, HourglassIcon as Hourglass, LockIcon as Lock, MailIcon as Mail, XCircleIcon as XCircle } from "../components/ui/icons";
 import AuthLayout from "../features/auth/AuthLayout";
-import { OTP_LENGTH, OtpInput } from "../features/auth/OtpInput";
+import { OtpInput } from "../features/auth/OtpInput";
+import { OTP_LENGTH, useOtpFlow } from "../features/auth/otp";
 import {
   forgetApproval,
   heldApprovalDecision,
@@ -65,6 +66,7 @@ export default function VerifyEmailPage() {
   const [busy, setBusy] = useState(false);
   const [sending, setSending] = useState(false);
   const codeRef = useRef<HTMLDivElement>(null);
+  const otp = useOtpFlow();
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   // BUG-017: the address "Wrong email?" just moved away from, shown as a hint.
@@ -166,8 +168,10 @@ export default function VerifyEmailPage() {
     }
     setBusy(true);
     setError(null);
+    otp.checking();
     try {
       const result = await verifyEmail(email, value, password);
+      otp.ok();
       forgetSignupPassword();
       if (result.outcome === "signed-in") {
         signIn(result.user);
@@ -180,6 +184,7 @@ export default function VerifyEmailPage() {
       const { message, action } = humanizeError(err);
       setError(action ? `${message} ${action}` : message);
       setCode("");
+      otp.fail();
       // The answer never says which one was wrong: let them check both.
       setShowPassword(true);
     } finally {
@@ -205,6 +210,7 @@ export default function VerifyEmailPage() {
     try {
       const { resendIn } = await sendVerificationCode(email, human.token);
       setWait(resendIn);
+      otp.fresh();
       setEmailConfirmed(true);
       setNotice(`If ${email} is waiting for verification, a new code is on its way.`);
     } catch (err) {
@@ -333,7 +339,19 @@ export default function VerifyEmailPage() {
         ) : (
           <>
             <div ref={codeRef}>
-              <OtpInput value={code} onChange={setCode} onComplete={(c) => password && void verify(c)} disabled={busy} />
+              <OtpInput
+                value={code}
+                onChange={(c) => {
+                  setCode(c);
+                  otp.clear();
+                }}
+                // Auto-submit on the 6th digit when the password is already held; otherwise
+                // the cursor moves to the password field, the only thing still missing.
+                onComplete={(c) => (password ? void verify(c) : document.getElementById("verify-password")?.focus())}
+                disabled={busy}
+                status={otp.status}
+                message={otp.message}
+              />
             </div>
             {showPassword && (
               <label className="flex flex-col gap-1.5 text-left text-xs font-semibold text-neutral-300" htmlFor="verify-password">
