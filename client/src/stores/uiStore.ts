@@ -3,6 +3,7 @@
 
 import type { ReactNode } from "react";
 import { create } from "zustand";
+import { signalOutcome } from "../lib/pulse";
 
 export type ToastKind = "success" | "error" | "info";
 
@@ -78,16 +79,20 @@ export const useUiStore = create<UiState>((set) => ({
 
 /** Convenience helpers so components don't repeat the store call shape. */
 export const toast = {
-  success: (title: string, description?: string) =>
-    useUiStore.getState().pushToast({ kind: "success", title, description }),
-  error: (title: string, description?: string, action?: { label: string; onAction: () => void }) =>
-    useUiStore.getState().pushToast({
+  success: (title: string, description?: string) => {
+    signalOutcome("success");
+    return useUiStore.getState().pushToast({ kind: "success", title, description });
+  },
+  error: (title: string, description?: string, action?: { label: string; onAction: () => void }) => {
+    signalOutcome("error");
+    return useUiStore.getState().pushToast({
       kind: "error",
       title,
       description,
       actionLabel: action?.label,
       onAction: action?.onAction,
-    }),
+    });
+  },
   info: (title: string, description?: string) =>
     useUiStore.getState().pushToast({ kind: "info", title, description }),
   /** "Done — Undo" toast. `onUndo` runs only if the user clicks Undo within

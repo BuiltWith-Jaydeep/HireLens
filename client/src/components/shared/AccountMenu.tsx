@@ -75,7 +75,7 @@ export function AccountMenu({ user, role, accountPath, onSignOut, signingOut }: 
             // Nearly opaque: a blurred panel inside the blurred top bar can't blur
             // the page behind the bar, so a see-through one shows the page through it.
             style={{ background: "var(--glass-bg-menu)" }}
-            className="hl-pop glass-strong z-menu w-[min(18rem,calc(100vw-2rem))] overflow-hidden p-0"
+            className="hl-popover glass-strong z-menu w-[min(18rem,calc(100vw-2rem))] overflow-hidden p-0"
           >
             <div className="flex items-center gap-3 border-b border-[var(--glass-border-soft)] px-4 py-3.5">
               <Avatar name={user?.name ?? "User"} size="md" />

@@ -28,10 +28,8 @@ export function Switch({
       style={{ background: checked ? "var(--role)" : "var(--switch-off)" }}
       {...aria}
     >
-      <span
-        className="absolute top-0.5 h-[1.375rem] w-[1.375rem] rounded-full bg-surface-solid elev-1 transition-[left]"
-        style={{ left: checked ? "1.4rem" : "0.125rem" }}
-      />
+      {/* The knob slides on a transform and stretches 12% while pressed (motion.css .hl-knob). */}
+      <span aria-hidden className="hl-knob absolute left-[0.125rem] top-0.5 h-[1.375rem] rounded-full bg-surface-solid elev-1" />
     </button>
   );
 }

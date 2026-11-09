@@ -3,7 +3,7 @@
 > The visual language for HireLens. **Glassmorphism only. ONE fixed theme — no
 > dark/light toggle.** Built on Tailwind + shadcn/ui, with shadcn's tokens
 > overridden to a glass look. Companion to [rules.md](rules.md) (glass styling is
-> required on every page). **Last updated:** 2026-11-08 (UI polish Phase 1: tokens only — radius, type, spacing, elevation, layers, overlays, icons, Radix behind Modal / Select / menus / tooltips) · 2026-10-11 (the site's own dropdown, tooltip, scrollbar, KPI tile, bell and account menu in §6) · 2026-10-04 (B13a + B13b: the command palette and the search components in §6) · 2026-10-02 (file paths after the move to `shared/`; four role accents) · 2026-09-27
+> required on every page). **Last updated:** 2026-11-09 (UI polish Phase 2: the motion system, §7) · 2026-11-08 (UI polish Phase 1: tokens only — radius, type, spacing, elevation, layers, overlays, icons, Radix behind Modal / Select / menus / tooltips) · 2026-10-11 (the site's own dropdown, tooltip, scrollbar, KPI tile, bell and account menu in §6) · 2026-10-04 (B13a + B13b: the command palette and the search components in §6) · 2026-10-02 (file paths after the move to `shared/`; four role accents) · 2026-09-27
 
 ---
 
@@ -220,14 +220,14 @@ As a Tailwind utility (add to `index.css` `@layer components`):
 | **Skeletons** | Translucent shimmer blocks matching the glass surface (not solid grey) |
 | **Banner** | Inline glass strip with a status-colored edge — capacity reached, job closing, closed (read-only) |
 | **Score badge / ring** | Match score pill on Kanban cards; ring + verdict + tips on the resume score card |
-| **Command palette** (B13a, `components/shared/CommandPalette.tsx`) | Ctrl+K / ⌘K, or the top bar's search button (it shows the shortcut; an icon on a phone). `.glass-strong` panel over the page, **dimmed and blurred — the page stays visible**. A typing row, then groups with small uppercase headings (Recent · Pages · Actions · Jobs). A row: icon · name with the typed letters in bold · a quiet hint on the right (the job's place and status badge, "You are here", "On this page"). The chosen row is filled with `--role-soft` and its icon takes `--role`. A footer strip with the keys (`↑ ↓` move · `Enter` open · `Esc` close). While jobs load: three skeleton rows in the Jobs group only; nothing found: one line. Motion: fade + slight scale, 160 ms, none under `prefers-reduced-motion`. Phone: a full-width sheet from the top, rows at least 44 px, no key strip. Focus goes into the box and back to where it was. |
+| **Command palette** (B13a, `components/shared/CommandPalette.tsx`) | Ctrl+K / ⌘K, or the top bar's search button (it shows the shortcut; an icon on a phone). `.glass-strong` panel over the page, **dimmed and blurred — the page stays visible**. A typing row, then groups with small uppercase headings (Recent · Pages · Actions · Jobs). A row: icon · name with the typed letters in bold · a quiet hint on the right (the job's place and status badge, "You are here", "On this page"). The chosen row is filled with `--role-soft` and its icon takes `--role`. A footer strip with the keys (`↑ ↓` move · `Enter` open · `Esc` close). While jobs load: three skeleton rows in the Jobs group only; nothing found: one line. Motion: drops from the top edge, 300 ms in / 240 ms out; rows arrive 30 ms apart while it opens; a fade under `prefers-reduced-motion` (§7). Phone: a full-width sheet from the top, rows at least 44 px, no key strip. Focus goes into the box and back to where it was. |
 | **Board search** (B13b, `features/kanban/BoardSearch.tsx`) | One glass strip above the score filter: a search field, a small `--role-soft` "Smart search" mark and a "Search resumes" button. Under it one status line: a chip "3 matches · Clear", where the matches sit ("Applied (1) · Screening (2)"), and — in `--warning` — "Smart search is busy…". On the board a matching card gets a 2 px `--role` ring (`.hl-card-match`), the others dim to 40% (`.hl-card-dim`, back to 85% on hover / focus). **Cards never move or disappear.** |
 | **Find candidates** (B13b) | A large search field with a Search button, one hint line and three example chips while it is empty; results in the shared `DataTable` (cards on a phone) with a `StageBadge` and a "Found by" badge (Name / Resume); `Pagination`; the busy / limit message as a warning `Banner`. |
 | **Dropdown** (`Select`, 2026-10-11) | A button in the `.hl-select` look that opens a `.glass-strong` list (portal, flips above when there is no room, scrolls past 18 rem). Chosen row: bold + check in `--role`; hovered / arrowed row: `--role-soft`; a disabled option is dimmed. On the dark signup wizards `tone="dark"`. Esc closes the list and not the dialog around it. |
 | **Tooltip** (`TitleTooltips`) | `.glass-strong` pill, 12 px, 350 ms after hover or on focus, under the element (above near the bottom edge). Replaces every `title=` — never the system's grey box. |
 | **Scrollbar** (`index.css`) | One bar everywhere: 12 px, transparent track, rounded grey-violet thumb (indigo on hover), **no arrow buttons**. |
 | **KPI tile** (`StatTile` with `to` / `onClick`) | The tile is one link: `.glass-hover` lift, a small arrow at the right that nudges and turns `--role` on hover, the normal focus ring. Same-page targets scroll and flash (`hl-flash`). |
-| **Notification bell** | Rings once (≈ 1 s swing) and the badge pops when the unread count rises; none under reduced motion. |
+| **Notification bell** | One short wiggle (450 ms), the glyph becomes a ringing bell while something is unread, and the badge pulses when the unread count rises; none under reduced motion (§7). |
 | **Account menu** | The name box opens a `.glass-strong` menu: avatar, name, email, role pill; *Account* (super-admin: *View profile*, a read-only page) and *Log out*. ↑ ↓ move, Esc closes. |
 | **Icons** (`components/ui/icons.tsx`) | **Lucide only**, stroke **1.75**, sizes **16 / 20 / 24** only (the `size` prop is typed to those three). Every icon is imported from `components/ui/icons.tsx`: a direct `lucide-react` import fails ESLint (`no-restricted-imports`) and a hand-drawn `<svg>` fails the token check. Exceptions carry a `token-ok` comment: the logo drawings, the lens gate, the intro artwork, the Instagram / GitHub glyphs (Lucide has no brand marks) and charts. |
 | **Radix behind our names** (Phase 1) | `Modal` = Radix Dialog; `Select`'s popup = Radix Popover (the listbox, roles and keys are ours); `AccountMenu` = Radix Dropdown Menu; the bell's panel = Radix Popover; `TitleTooltips` still finds `title=` itself and draws the tip with Radix Tooltip. Same names, props, labels and keyboard behaviour as before. A popup drawn outside a dialog (a Select list, a menu, a toast) carries `data-hl-popup`, so a click on it is not a click "outside" the dialog. |
@@ -237,13 +237,41 @@ As a Tailwind utility (add to `index.css` `@layer components`):
 
 ## 7. Motion
 
-- **Subtle and quick.** Panel entrance: fade + 4–8px rise, ~150–200ms ease-out.
-- **Hover:** gentle lift (shadow + 1–2px translate), fast.
-- **Kanban drag:** card lifts (shadow + slight scale) via dnd-kit; drop settles smoothly.
-- **Empty-state "achievement"** (Rule 5): a tasteful, one-shot celebratory animation/illustration — never looping/distracting.
-- Respect `prefers-reduced-motion` — cut non-essential animation for users who ask for it.
+> One system (UI polish Phase 2, 2026-11-09). Every animation and transition in the app world (`.hl-app`) uses a preset from `client/src/styles/motion.css`; `client/src/lib/motion.ts` mirrors the numbers for the few places JavaScript needs them (`motion.test.ts` fails if they drift). Rule 23 in [rules.md](rules.md) is the checklist, and `bun run lint` fails on a raw duration or easing curve.
 
----
+| Preset | Value | Used for |
+|---|---|---|
+| `--ease-out` | `cubic-bezier(0.22, 1, 0.36, 1)` | every entrance (and Tailwind's default `transition-*` easing inside `.hl-app`) |
+| `--ease-in` | `cubic-bezier(0.55, 0, 1, 0.45)` | every exit |
+| `--ease-in-out` | `cubic-bezier(0.65, 0, 0.35, 1)` | movement across the screen (the Kanban drop arc) |
+| `--dur-fast` / `-out` | 150 / 120 ms | press, hover, focus, small icon swaps |
+| `--dur-base` / `-out` | 200 / 160 ms | dropdowns, popovers, menus, tooltips, toasts (band 150–250 ms) |
+| `--dur-slow` / `-out` | 300 / 240 ms | modals, bottom sheets, the palette, the page entrance, the Kanban drop |
+| exit rule | entrance × 0.8 | every exit is 20% shorter than its entrance |
+| `--stagger-row` | 30 ms | neighbouring rows / cards / tiles; the first ten, then no extra delay |
+| `--press-scale` | 0.97 | a button, an interactive card or a chip while pressed |
+| `--pop-scale` | 0.95 | a popover starts here and opens FROM its trigger (Radix's transform-origin), closes back to it |
+| `--knob-stretch` | 1.12 | a switch knob or slider thumb 12% wider while pressed, then settles |
+| `--dur-pulse` | 450 ms | the success pulse: one ring that grows and fades |
+| `--dur-wiggle` | 450 ms | the bell's single wiggle |
+| loops | 1400 / 700 / 1100 ms | skeleton shimmer, spinner, "stalled" breathe — loops are not eased |
+
+**Where each one lives**
+- **Popovers** (`Select` list, account menu, bell panel, tooltips): class `hl-popover`. Radix sets `data-state` and the transform origin, so the panel opens out of its trigger from scale 0.95 and, on close, shrinks back into it; Radix keeps it mounted until the exit has played.
+- **Modal / sheet:** `hl-modal-root` / `-overlay` / `-panel`. Desktop: the panel rises 8 px and scales up from 0.95 (300 ms in, 240 ms out). Below 640 px it is a bottom sheet that slides up. The root only holds the exit open; overlay and panel animate on their own, because an ancestor with opacity would switch the backdrop blur off while it fades.
+- **Command palette:** hangs from the top edge (`hl-drop-in`); held by Radix `Presence` while it exits. Its rows arrive 30 ms apart only while it is opening (`data-fresh`), not on every keystroke.
+- **Toasts:** rise in at 200 ms and fade out at 160 ms; a dismissed toast keeps its place until it has gone.
+- **Lists:** `hl-stagger` on a container (table body, the mobile card list, the bell's list) or `hl-stagger-item` on an item that sits in its own grid (KPI tiles, job cards). Only on first appearance: rows already on screen when data refreshes are not re-created. Kanban cards are deliberately NOT staggered (they are drag-and-drop items).
+- **Press:** `hl-press` (Button, pagination cells, score chips, status tabs); interactive `.glass-hover` cards shrink to 0.97 when pressed.
+- **Success pulse:** `pulseElement(el)` / `firePulse(id)` in `lib/pulse.ts`. A `Button` pulses by itself when it stops loading and the request ended in `toast.success` (an error toast, or none, means no pulse). Also: a Kanban card once its move is saved (`data-pulse-id="app:<id>"`), an access request card once the server confirms, the copy button.
+- **Icon swap:** `<IconSwap id="…">` — the old glyph fades and blurs out while the new one sharpens in, overlapping (copy → check, bell → ringing bell while something is unread). Auth screens adopt it in Phase 4.
+- **Loading → content:** content that arrives after a skeleton fades in (`hl-reveal`, `display: contents`, so no layout change). The skeleton itself does not fade out; a true overlap comes with Phase 3's section wrappers.
+- **Kanban drop:** the dragged card flies a curve (a quadratic arc, 24–80 px of lift) into its column, by dnd-kit's `dropAnimation` (`lib/dragArc.ts`). What the drop does is unchanged.
+- **Bell:** one short wiggle (450 ms) and a danger-coloured pulse on its badge when the unread count rises; none under reduced motion.
+
+**Reduced motion** (`prefers-reduced-motion: reduce`): fades and colour only. Entrances become a 150 ms fade, exits a 120 ms fade; transforms and sizes jump; no stagger, shimmer, wiggle, arc or press scale; the success pulse becomes a colour wash; a spinner "breathes" (opacity) so a wait still looks like a wait. The Kanban card drops without a flight.
+
+**Not covered here:** the landing, site, intro and marketing CSS (Phase 9), the auth screens (Phase 4) and the old 404 (Phase 8) still keep their own timing; the token check lists their raw durations as warnings.
 
 ## 8. Accessibility on glass (don't lose this to aesthetics)
 

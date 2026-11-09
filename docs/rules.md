@@ -4,7 +4,7 @@
 > Part A = engineering do/avoid. Part B = the UI/UX rules (loading, empty, error,
 > forms, etc.) — follow these on **every** page. Companion to [prd.md](prd.md),
 > [architecture.md](architecture.md), [design.md](design.md).
-> **Last updated:** 2026-11-08 (UI rule 22: tokens only — radius, type, layers, shadows, colours and icons; `bun run lint` checks it) · 2026-10-11 (UI rules 18–21: no system controls, number fields, KPI tiles, the bell; the 5 s Undo) · 2026-10-08 (B17: password rules, list edits re-key companies) · 2026-10-04 (UI rules 14–16: Fitts's law, disabled buttons, the six button states; Rule 7.1 rewritten) · 2026-10-04 (B14: exam results on the server) · 2026-10-04 (B13a + B13b: search rules) · 2026-10-03 (B8: one guard per router, one event one transaction, notification and template rules) · 2026-10-03 (B7: email rules) · 2026-10-03 (B6: upload rules) · 2026-10-03 (B5: server auth rules — guards, company scope, sessions, the gate's hash) · 2026-10-02 (B3: database rules for the server; every file path now names the real location) · 2026-09-30 (multi-company rules — see [signup-and-approval-flow.md](signup-and-approval-flow.md))
+> **Last updated:** 2026-11-09 (UI rule 23: motion presets only) · 2026-11-08 (UI rule 22: tokens only — radius, type, layers, shadows, colours and icons; `bun run lint` checks it) · 2026-10-11 (UI rules 18–21: no system controls, number fields, KPI tiles, the bell; the 5 s Undo) · 2026-10-08 (B17: password rules, list edits re-key companies) · 2026-10-04 (UI rules 14–16: Fitts's law, disabled buttons, the six button states; Rule 7.1 rewritten) · 2026-10-04 (B14: exam results on the server) · 2026-10-04 (B13a + B13b: search rules) · 2026-10-03 (B8: one guard per router, one event one transaction, notification and template rules) · 2026-10-03 (B7: email rules) · 2026-10-03 (B6: upload rules) · 2026-10-03 (B5: server auth rules — guards, company scope, sessions, the gate's hash) · 2026-10-02 (B3: database rules for the server; every file path now names the real location) · 2026-09-30 (multi-company rules — see [signup-and-approval-flow.md](signup-and-approval-flow.md))
 
 ---
 
@@ -295,9 +295,23 @@ A component never writes a raw value the design system already names. `client/sc
 - **Layer:** `z-sticky / sidebar / menu / palette / modal / toast / popover / tooltip`. Never `z-[150]`. (`z-0/10/20` inside one component is fine.)
 - **Type:** `text-micro / xs / sm / base / lg / xl / 3xl / 5xl`. Never `text-[13px]`.
 - **Icons:** only from `components/ui/icons.tsx` (Lucide, stroke 1.75, size 16, 20 or 24). No direct `lucide-react` import (ESLint stops it), no hand-drawn `<svg>` icon.
-- **Spacing:** the 4-pt scale (4, 8, 12, 16, 20, 24, 32, 40, 48, 64). Half steps (`p-1.5`, `gap-2.5`) are reported as warnings and removed screen by screen in Phase 5. Raw durations are warnings until Phase 2.
+- **Spacing:** the 4-pt scale (4, 8, 12, 16, 20, 24, 32, 40, 48, 64). Half steps (`p-1.5`, `gap-2.5`) are reported as warnings and removed screen by screen in Phase 5. Raw durations and easing curves fail the check (Rule 23), except in the landing, site and intro CSS (Phase 9).
 - **A value that must stay literal** (a canvas colour ramp, an SVG mask, a logo) carries a `token-ok: <reason>` comment on its line or the line above; the reason is the review. The script's `TEMPORARY` list (the auth screens until Phase 4, the old 404 until Phase 8) must be emptied by those phases.
 - **Radix sits behind our component names** (`Modal`, `Select`, `AccountMenu`, the bell, `TitleTooltips`): don't import `@radix-ui/*` in a page. A popup drawn outside a dialog's DOM carries `data-hl-popup`.
+
+## Rule 23 — Motion presets only (2026-11-09)
+
+An animation or transition in the app world uses a preset from `client/src/styles/motion.css` (`lib/motion.ts` mirrors them for JavaScript) — never its own number. `bun run lint` (`scripts/checkTokens.mjs`) fails on a raw duration (`duration-200`, `transition: … 160ms`) or easing (`cubic-bezier(…)`, `ease-out` utility) outside the files a later phase rewrites. Full table in [design.md](design.md) §7.
+
+- **Entrances ease out, exits ease in and are 20% shorter** (150 / 200 / 300 ms in; 120 / 160 / 240 ms out). Dropdowns, popovers and tooltips sit in 150–250 ms.
+- **A popover opens from its trigger** at scale 0.95 and closes back to it — never from the centre. Use the class `hl-popover` on the Radix content; Radix keeps it mounted until the exit has played.
+- **Press = scale 0.97** (`hl-press`); a switch knob or slider thumb stretches 12% while pressed.
+- **Rows arrive 30 ms apart** (`hl-stagger` / `hl-stagger-item`), the first ten only, on first appearance only. Never on drag-and-drop items.
+- **Say success with a pulse:** `pulseElement` / `firePulse` (`lib/pulse.ts`); a `Button` that was loading pulses by itself after a `toast.success`. Never pulse on failure.
+- **Swap an icon with `IconSwap`** (crossfade + blur, overlapping), not by replacing the node.
+- **A travelling object follows an arc**, not a straight line (`lib/dragArc.ts`).
+- **Reduced motion is fades and colour only:** no transform, scale, stagger, shimmer or arc. Anything new that moves needs a reduced-motion rule in `motion.css`; a loading indicator must still look like it is busy (opacity), not freeze.
+- **Behaviour never depends on an animation.** A test, a hidden tab or a browser that skips animation must still finish the exit (timers or `Presence` do it); nothing waits for an `animationend` that may not come.
 
 ## Quick per-page checklist (paste this into every new page)
 
@@ -313,6 +327,7 @@ A component never writes a raw value the design system already names. `client/sc
 - [ ] Buttons: all six states — default, hover, focus, pressed, loading (loader inside the button), disabled only when truly unavailable (Rules 15/16).
 - [ ] No system controls: `<Select>`, glass tooltips, `noValidate` forms, `numeric` number fields (Rules 18–19); KPI tiles link to their filtered list (Rule 20).
 - [ ] Tokens only (Rule 22): no raw colour / radius / shadow / layer / text size; icons from `components/ui/icons.tsx`.
+- [ ] Motion presets only (Rule 23): no raw duration or easing; popovers use `hl-popover`, lists `hl-stagger`, icons `IconSwap`; reduced motion is a fade.
 - [ ] Glassmorphism styling per [design.md](design.md); role accent applied.
 - [ ] Role protection correct (right layout/route).
 - [ ] Scores/notes hidden from candidates; stage names come from the job's own pipeline.

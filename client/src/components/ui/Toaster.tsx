@@ -1,12 +1,13 @@
 // Global toast host — rules.md Rule 6 (transient, non-blocking surface).
 // design.md §6: glass-strong with a status-colored left border.
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ReactElement } from "react";
 import { createPortal } from "react-dom";
 import { useUiStore, type Toast as ToastModel } from "../../stores/uiStore";
 import { useSessionStore } from "../../stores/sessionStore";
 import { cn } from "../../lib/utils";
+import { DUR } from "../../lib/motion";
 import { AlertIcon, CheckIcon, InfoIcon, XIcon } from "./icons";
 
 const TONE: Record<ToastModel["kind"], { color: string; icon: ReactElement }> = {
@@ -30,8 +31,23 @@ const TONE: Record<ToastModel["kind"], { color: string; icon: ReactElement }> = 
   },
 };
 
-function ToastItem({ toast }: { toast: ToastModel }) {
+function ToastItem({ toast, leaving, onGone }: { toast: ToastModel; leaving: boolean; onGone: (id: string) => void }) {
   const dismiss = useUiStore((s) => s.dismissToast);
+  const root = useRef<HTMLDivElement>(null);
+
+  // A dismissed toast stays in the DOM while it fades out, then is removed. Where no
+  // animation runs (a test, a browser that skips it) it goes at once.
+  useLayoutEffect(() => {
+    if (!leaving) return;
+    const name = root.current ? getComputedStyle(root.current).animationName : "none";
+    if (!name || name === "none") {
+      onGone(toast.id);
+      return;
+    }
+    const t = window.setTimeout(() => onGone(toast.id), DUR.baseOut + 100);
+    return () => window.clearTimeout(t);
+  }, [leaving, onGone, toast.id]);
+
   const tone = TONE[toast.kind];
   // Errors linger longer; the user may need to read the recovery step.
   const ms = toast.durationMs ?? (toast.kind === "error" ? 7000 : 4000);
@@ -51,9 +67,14 @@ function ToastItem({ toast }: { toast: ToastModel }) {
 
   return (
     <div
+      ref={root}
       role="status"
       aria-live="polite"
-      className="hl-pop glass-strong pointer-events-auto flex w-full items-start gap-3 border-l-4 p-4 elev-3"
+      data-state={leaving ? "closed" : "open"}
+      onAnimationEnd={(e) => {
+        if (leaving && e.target === e.currentTarget) onGone(toast.id);
+      }}
+      className="hl-toast glass-strong pointer-events-auto flex w-full items-start gap-3 border-l-4 p-4 elev-3"
       style={{ borderLeftColor: tone.color }}
     >
       <span className="mt-0.5 shrink-0" style={{ color: tone.color }} aria-hidden>
@@ -99,7 +120,26 @@ function ToastItem({ toast }: { toast: ToastModel }) {
 export function Toaster() {
   const toasts = useUiStore((s) => s.toasts);
   const role = useSessionStore((s) => s.user?.role);
-  if (!toasts.length) return null;
+
+  // Toasts that left the store keep their place and fade out before they go.
+  const [shown, setShown] = useState<Array<{ toast: ToastModel; leaving: boolean }>>(() =>
+    toasts.map((t) => ({ toast: t, leaving: false }))
+  );
+  const [seen, setSeen] = useState(toasts);
+  if (seen !== toasts) {
+    setSeen(toasts);
+    const live = new Map(toasts.map((t) => [t.id, t]));
+    const had = new Set(shown.map((s) => s.toast.id));
+    setShown([
+      ...shown.map((s) => {
+        const now = live.get(s.toast.id);
+        return now ? { toast: now, leaving: false } : { toast: s.toast, leaving: true };
+      }),
+      ...toasts.filter((t) => !had.has(t.id)).map((t) => ({ toast: t, leaving: false })),
+    ]);
+  }
+  const gone = useCallback((id: string) => setShown((list) => list.filter((s) => s.toast.id !== id)), []);
+  if (!shown.length) return null;
 
   return createPortal(
     <div
@@ -110,8 +150,8 @@ export function Toaster() {
       style={{ background: "transparent" }}
       data-hl-popup=""
     >
-      {toasts.map((t) => (
-        <ToastItem key={t.id} toast={t} />
+      {shown.map((s) => (
+        <ToastItem key={s.toast.id} toast={s.toast} leaving={s.leaving} onGone={gone} />
       ))}
     </div>,
     document.body

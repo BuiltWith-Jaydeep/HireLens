@@ -14,6 +14,7 @@
 import { useEffect, useRef, useState } from "react";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { cn } from "../../lib/utils";
+import { DUR } from "../../lib/motion";
 import { useSessionStore } from "../../stores/sessionStore";
 
 interface Tip {
@@ -27,6 +28,10 @@ const SHOW_DELAY_MS = 350;
 export function TitleTooltips() {
   const role = useSessionStore((s) => s.user?.role);
   const [tip, setTip] = useState<Tip | null>(null);
+  // The tip fades out (160 ms) before it is taken away; `closing` is that moment.
+  const [closing, setClosing] = useState(false);
+  const shown = useRef(false);
+  const clearTimer = useRef<number | undefined>(undefined);
   const current = useRef<{ el: HTMLElement; title: string; labelled: boolean } | null>(null);
   const timer = useRef<number | undefined>(undefined);
 
@@ -35,7 +40,15 @@ export function TitleTooltips() {
       window.clearTimeout(timer.current);
       const held = current.current;
       current.current = null;
-      setTip(null);
+      if (shown.current) {
+        shown.current = false;
+        setClosing(true);
+        window.clearTimeout(clearTimer.current);
+        clearTimer.current = window.setTimeout(() => {
+          setTip(null);
+          setClosing(false);
+        }, DUR.baseOut);
+      }
       if (!held) return;
       if (held.el.isConnected && !held.el.hasAttribute("title")) held.el.setAttribute("title", held.title);
       if (held.labelled) held.el.removeAttribute("aria-label");
@@ -55,6 +68,9 @@ export function TitleTooltips() {
       timer.current = window.setTimeout(() => {
         if (current.current?.el !== el || !el.isConnected) return;
         const r = el.getBoundingClientRect();
+        window.clearTimeout(clearTimer.current);
+        shown.current = true;
+        setClosing(false);
         setTip({ text: title, rect: { left: r.left, top: r.top, width: r.width, height: r.height } });
       }, SHOW_DELAY_MS);
     };
@@ -80,6 +96,7 @@ export function TitleTooltips() {
     window.addEventListener("scroll", restore, true);
     return () => {
       restore();
+      window.clearTimeout(clearTimer.current);
       document.removeEventListener("pointerover", onOver);
       document.removeEventListener("pointerout", onOut);
       document.removeEventListener("focusin", onFocus);
@@ -93,7 +110,7 @@ export function TitleTooltips() {
   if (!tip) return null;
   return (
     <Tooltip.Provider delayDuration={0} skipDelayDuration={0}>
-      <Tooltip.Root open>
+      <Tooltip.Root open={!closing}>
         <Tooltip.Trigger asChild>
           <span
             aria-hidden
@@ -107,7 +124,7 @@ export function TitleTooltips() {
               side="bottom"
               sideOffset={8}
               collisionPadding={16}
-              className="glass-strong max-w-[18rem] r-sm px-2.5 py-1.5 text-xs font-medium text-[var(--ink)]"
+              className="hl-popover glass-strong max-w-[18rem] r-sm px-2.5 py-1.5 text-xs font-medium text-[var(--ink)]"
             >
               {tip.text}
             </Tooltip.Content>

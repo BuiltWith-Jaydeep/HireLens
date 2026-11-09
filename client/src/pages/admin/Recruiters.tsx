@@ -80,7 +80,7 @@ export default function Recruiters() {
             aria-selected={tab === id}
             onClick={() => setParams(id === "team" ? {} : { tab: id }, { replace: true })}
             className={cn(
-              "inline-flex items-center gap-1.5 r-sm px-3 py-1.5 text-sm font-medium transition-colors",
+              "hl-press inline-flex items-center gap-1.5 r-sm px-3 py-1.5 text-sm font-medium",
               tab === id ? "bg-[var(--role)] text-ink-invert elev-1" : "text-[var(--ink-2)] hover:bg-wash-4"
             )}
           >

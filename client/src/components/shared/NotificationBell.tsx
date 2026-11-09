@@ -12,8 +12,9 @@ import { useSessionStore } from "../../stores/sessionStore";
 import { toast } from "../../stores/uiStore";
 import { timeAgo } from "../../lib/utils/format";
 import { cn } from "../../lib/utils";
-import { BellIcon } from "../ui/icons";
-import { Skeleton, humanizeError } from "../ui";
+import { BellIcon, BellRingIcon } from "../ui/icons";
+import { IconSwap, Skeleton, humanizeError } from "../ui";
+import { DUR } from "../../lib/motion";
 
 /** Where each role's full notification page lives. */
 const LIST_PATH: Record<string, string> = {
@@ -53,7 +54,7 @@ export function NotificationBell() {
     // One frame off, then on: a second notice in a row rings again.
     const frame = requestAnimationFrame(() => {
       setRinging(true);
-      stopRinging.current = setTimeout(() => setRinging(false), 1300);
+      stopRinging.current = setTimeout(() => setRinging(false), DUR.wiggle + 100);
     });
     return () => cancelAnimationFrame(frame);
   }, [unread, loaded]);
@@ -73,14 +74,15 @@ export function NotificationBell() {
         }
         className="relative grid h-10 w-10 place-items-center r-md text-[var(--ink-2)] transition-colors hover:bg-wash-3 hover:text-[var(--ink)]"
       >
-        <span className={cn("grid place-items-center", ringing && "hl-bell-ring")} aria-hidden>
-          <BellIcon size={20} />
+        <span className={cn("grid place-items-center", ringing && "hl-wiggle")} aria-hidden>
+          {/* The glyph changes with the state: a bell, or a ringing bell while something is unread. */}
+          <IconSwap id={unread > 0 ? "unread" : "idle"}>{unread > 0 ? <BellRingIcon size={20} /> : <BellIcon size={20} />}</IconSwap>
         </span>
         {unread > 0 && (
           <span
             className={cn(
               "absolute right-1.5 top-1.5 grid h-4 min-w-4 place-items-center rounded-full px-1 text-micro font-bold text-ink-invert tabular-nums",
-              ringing && "hl-badge-pop"
+              ringing && "hl-pulse [--pulse-color:var(--danger)]"
             )}
             style={{ background: "var(--danger)" }}
           >
@@ -100,7 +102,7 @@ export function NotificationBell() {
           onOpenAutoFocus={(e) => e.preventDefault()}
           // Nearly opaque (see AccountMenu): nested backdrop blur can't see the page.
           style={{ background: "var(--glass-bg-menu)" }}
-          className="hl-pop glass-strong z-menu w-[min(20rem,calc(100vw-2rem))] overflow-hidden p-0"
+          className="hl-popover glass-strong z-menu w-[min(20rem,calc(100vw-2rem))] overflow-hidden p-0"
         >
           <div className="flex items-center justify-between border-b border-[var(--glass-border-soft)] px-4 py-3">
             <p className="text-sm font-semibold text-[var(--ink)]">
@@ -152,7 +154,7 @@ export function NotificationBell() {
                 </p>
               </div>
             ) : (
-              <ul>
+              <ul className="hl-stagger">
                 {recent.map((n) => (
                   <li key={n.id}>
                     <button

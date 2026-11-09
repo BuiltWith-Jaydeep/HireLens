@@ -136,7 +136,7 @@ export default function AdminJobs() {
                 aria-selected={active}
                 onClick={() => setStatus(s)}
                 className={
-                  "inline-flex shrink-0 items-center gap-1.5 r-sm px-3 py-1.5 text-xs font-semibold transition-colors " +
+                  "hl-press inline-flex shrink-0 items-center gap-1.5 r-sm px-3 py-1.5 text-xs font-semibold " +
                   (active ? "text-ink-invert elev-1" : "bg-wash-2 text-[var(--ink-2)] hover:bg-surface-solid/80")
                 }
                 style={active ? { background: "var(--role)" } : undefined}

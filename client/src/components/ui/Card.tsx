@@ -159,7 +159,7 @@ export function StatTile({ label, value, hint, icon, tone, to, onClick }: StatTi
   );
 
   if (!to && !onClick) {
-    return <Card className="flex items-start gap-4">{body}</Card>;
+    return <Card className="hl-stagger-item flex items-start gap-4">{body}</Card>;
   }
 
   const inner = (
@@ -168,11 +168,11 @@ export function StatTile({ label, value, hint, icon, tone, to, onClick }: StatTi
       <ArrowRightIcon
         size={16}
         aria-hidden
-        className="mt-1 shrink-0 text-[var(--ink-muted)] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-[var(--role)]"
+        className="mt-1 shrink-0 text-[var(--ink-muted)] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--role)]"
       />
     </Card>
   );
-  const cls = "group block h-full r-lg text-left no-underline";
+  const cls = "hl-stagger-item group block h-full r-lg text-left no-underline";
   return to ? (
     <Link to={to} className={cls}>
       {inner}

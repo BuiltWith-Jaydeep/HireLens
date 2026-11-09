@@ -17,7 +17,7 @@ interface PaginationProps {
 }
 
 const cell =
-  "grid h-11 min-w-11 place-items-center r-md px-3 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50";
+  "hl-press grid h-11 min-w-11 place-items-center r-md px-3 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50";
 
 export function Pagination({ page, pageCount, onChange, label, className }: PaginationProps) {
   if (pageCount <= 1) return null;

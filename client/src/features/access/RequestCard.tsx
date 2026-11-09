@@ -18,6 +18,7 @@ import {
   XIcon,
 } from "../../components/ui/icons";
 import { toast } from "../../stores/uiStore";
+import { firePulse } from "../../lib/pulse";
 import { formatDateTime, timeAgo } from "../../lib/utils/format";
 import { ACCESS_KIND_LABEL, COMPANY_SIZE_LABEL, MATCHED_BY_LABEL, type AccessRequestView, type CompanySize } from "@shared/types";
 import { RejectRequestModal } from "./RejectRequestModal";
@@ -38,6 +39,8 @@ export function RequestCard({ request: r, onApprove, onReject, busy }: RequestCa
   const approve = async () => {
     try {
       await onApprove(r.id);
+      // The server confirmed: one green ring on the card (if the list has not already dropped it).
+      firePulse(`request:${r.id}`, 0, "var(--success)");
       toast.success(
         "Approved",
         r.kind === "recruiter-join"
@@ -61,7 +64,7 @@ export function RequestCard({ request: r, onApprove, onReject, busy }: RequestCa
         : `Approve ${r.companyName}'s change?`;
 
   return (
-    <Card className="flex flex-col gap-4" aria-label={`Request from ${r.applicant.name}`}>
+    <Card className="flex flex-col gap-4" aria-label={`Request from ${r.applicant.name}`} data-pulse-id={`request:${r.id}`}>
       <div className="flex flex-wrap items-start gap-3">
         <Avatar name={r.kind === "recruiter-join" ? r.applicant.name : r.companyName} />
         <div className="min-w-0 flex-1">
@@ -199,6 +202,7 @@ export function RequestCard({ request: r, onApprove, onReject, busy }: RequestCa
           onClose={() => setRejecting(false)}
           onReject={async (reason) => {
             await onReject(r.id, reason);
+            firePulse(`request:${r.id}`);
             toast.success("Rejected", `${r.applicant.email} was emailed your reason.`);
             setRejecting(false);
           }}

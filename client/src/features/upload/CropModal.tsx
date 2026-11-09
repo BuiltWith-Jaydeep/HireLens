@@ -74,7 +74,7 @@ export function CropModal({ file, round, onCancel, onChooseDifferent, onCropped 
           step={0.01}
           value={zoom}
           onChange={(e) => setZoom(Number(e.target.value))}
-          className="w-full accent-[var(--role)]"
+          className="hl-range"
         />
       </div>
     </Modal>

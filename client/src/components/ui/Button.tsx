@@ -2,9 +2,10 @@
 // Variants follow design.md §6: primary = solid role/brand accent fill,
 // secondary = glass fill, ghost = transparent, danger = destructive actions.
 
-import { forwardRef } from "react";
+import { forwardRef, useCallback, useEffect, useRef } from "react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { cn } from "../../lib/utils";
+import { outcomeMark, pulseElement, whenSucceededSince } from "../../lib/pulse";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger" | "success";
 type Size = "sm" | "md" | "lg";
@@ -44,13 +45,37 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     ref
   ) {
     const isDisabled = disabled || loading;
+    const own = useRef<HTMLButtonElement | null>(null);
+    const setRef = useCallback(
+      (node: HTMLButtonElement | null) => {
+        own.current = node;
+        if (typeof ref === "function") ref(node);
+        else if (ref) ref.current = node;
+      },
+      [ref]
+    );
+
+    // Success pulse: when a button that was loading stops, and the request ended in a
+    // success toast, one ring on the button (an error toast, or none, means no pulse).
+    useEffect(() => {
+      if (!loading) return;
+      const mark = outcomeMark();
+      return () => {
+        whenSucceededSince(mark, () => {
+          pulseElement(
+            own.current,
+            variant === "danger" ? "var(--danger)" : variant === "success" ? "var(--success)" : undefined
+          );
+        });
+      };
+    }, [loading, variant]);
 
     return (
       <button
-        ref={ref}
+        ref={setRef}
         disabled={isDisabled}
         className={cn(
-          "inline-flex items-center justify-center r-md font-medium transition-all duration-150",
+          "hl-press inline-flex items-center justify-center r-md font-medium",
           "disabled:cursor-not-allowed disabled:opacity-55",
           SIZES[size],
           fullWidth && "w-full",

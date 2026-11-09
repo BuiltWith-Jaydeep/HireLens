@@ -16,6 +16,7 @@ import {
   Briefcase,
   FileText,
   Bell,
+  BellRing,
   User,
   Users,
   BarChart3,
@@ -104,6 +105,7 @@ export const DashboardIcon = icon(LayoutDashboard, "DashboardIcon");
 export const BriefcaseIcon = icon(Briefcase, "BriefcaseIcon");
 export const FileTextIcon = icon(FileText, "FileTextIcon");
 export const BellIcon = icon(Bell, "BellIcon");
+export const BellRingIcon = icon(BellRing, "BellRingIcon");
 export const UserIcon = icon(User, "UserIcon");
 export const UsersIcon = icon(Users, "UsersIcon");
 export const ChartIcon = icon(BarChart3, "ChartIcon");

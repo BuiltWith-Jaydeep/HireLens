@@ -320,7 +320,7 @@ export function EvaluationPanel({
                 min={1}
                 max={10}
                 step={1}
-                className="w-full accent-[var(--role)]"
+                className="hl-range"
                 {...register("score", { valueAsNumber: true })}
               />
               <div className="flex justify-between text-xs text-[var(--ink-muted)]">
