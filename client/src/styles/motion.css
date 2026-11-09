@@ -27,6 +27,7 @@
   --dur-slow-out: 240ms;
   --dur-pulse: 450ms; /* the success pulse ring */
   --dur-wiggle: 450ms; /* the bell's single wiggle */
+  --dur-bloom: 1100ms; /* the dashboard's arrival bloom after a login */
 
   /* Loops. They run while something is loading, so they are not eased in or out. */
   --dur-loop-shimmer: 1400ms;
@@ -407,6 +408,24 @@
    No movement, scale, stagger, shimmer, arc or wiggle. Nothing is removed that
    carries information: a loading spinner still shows it is busy (it breathes).
    -------------------------------------------------------------------------- */
+/* Arrival bloom (components/ui/ArrivalBloom): white at first, fading off over the page. */
+.hl-app .hl-bloom {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-toast);
+  pointer-events: none;
+  background: var(--ink-invert);
+  animation: hl-bloom-out var(--dur-bloom) var(--ease-out) forwards;
+}
+@keyframes hl-bloom-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   /* Colour and opacity may still ease; transforms and sizes jump. */
   .hl-app,

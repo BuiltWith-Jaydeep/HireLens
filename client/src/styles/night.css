@@ -27,6 +27,11 @@
   --night-info: #7cc4ff;
   --night-lens: #00c9cf;
   --night-lens-soft: rgba(0, 201, 207, 0.22);
+  --night-wave-step: 90ms;
+  --night-wave-off: 0ms;
+  --night-ring-focus: 0 0 0 4px var(--night-lens-soft);
+  --night-ring-ok-from: 0 0 0 0 var(--night-ok-soft);
+  --night-ring-ok-to: 0 0 0 10px transparent;
 }
 
 /* ----------------------------------------------------------------------------
@@ -60,7 +65,7 @@
 
 .hl-otp-box:focus {
   border-color: var(--night-lens);
-  box-shadow: 0 0 0 4px var(--night-lens-soft);
+  box-shadow: var(--night-ring-focus);
 }
 
 .hl-otp-box:disabled {
@@ -76,7 +81,7 @@
 .hl-otp[data-status="checking"] .hl-otp-box {
   border-color: var(--night-lens);
   animation: hl-otp-wave var(--dur-loop-shimmer) var(--ease-in-out) infinite;
-  animation-delay: calc(var(--i) * 90ms);
+  animation-delay: calc(var(--i) * var(--night-wave-step));
 }
 
 .hl-otp[data-status="success"] .hl-otp-box {
@@ -118,10 +123,10 @@
 
 @keyframes hl-otp-ok {
   0% {
-    box-shadow: 0 0 0 0 var(--night-ok-soft);
+    box-shadow: var(--night-ring-ok-from);
   }
   100% {
-    box-shadow: 0 0 0 10px transparent;
+    box-shadow: var(--night-ring-ok-to);
   }
 }
 
@@ -201,7 +206,7 @@
   }
   .hl-otp[data-status="checking"] .hl-otp-box {
     animation: hl-otp-busy var(--dur-loop-shimmer) var(--ease-in-out) infinite;
-    animation-delay: 0ms;
+    animation-delay: var(--night-wave-off);
   }
   @keyframes hl-otp-busy {
     0%,
