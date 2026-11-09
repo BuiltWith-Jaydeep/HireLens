@@ -309,6 +309,7 @@
 /* Paste button + the line under the boxes. */
 .hl-otp-tools {
   display: flex;
+  flex-wrap: wrap;
   min-height: 24px;
   align-items: center;
   justify-content: center;
@@ -320,6 +321,8 @@
 
 .hl-otp-paste {
   display: inline-flex;
+  flex-shrink: 0;
+  white-space: nowrap;
   min-height: 32px;
   align-items: center;
   gap: var(--space-1);
@@ -2288,7 +2291,8 @@
 .hl-night .hl-dropzone-text {
   display: grid;
   min-width: 0;
-  flex: 1;
+  /* A basis the hint can breathe in: on a phone the action wraps to its own row instead of squeezing the name. */
+  flex: 1 1 160px;
   gap: 2px;
   font-size: 13.5px;
 }
