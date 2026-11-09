@@ -248,6 +248,8 @@ export interface SignupOptions {
   companySizes: readonly CompanySize[];
   adminDesignations: readonly string[];
   recruiterDesignations: readonly string[];
+  /** The lists behind the website key, so the screen can show "we'll match you by …". */
+  websiteLists: { sharedHosts: string[]; secondLevelSuffixes: string[] };
 }
 
 /** GET /api/lookups/signup — the dropdown lists (industries from the DB). */

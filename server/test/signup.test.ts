@@ -674,6 +674,11 @@ describe("lookups and the expiry sweep", () => {
     expect(res.body.companySizes).toEqual(["1-10", "11-50", "51-200", "201-500", "501-1000", "1000+"]);
     expect(res.body.adminDesignations).toContain("CEO");
     expect(res.body.recruiterDesignations).toContain("Talent Acquisition");
+    // The lists behind the website key: the same rows the server's own matching reads.
+    expect(res.body.websiteLists.sharedHosts).toContain("sites.google.com");
+    expect(res.body.websiteLists.secondLevelSuffixes).toContain("co.in");
+    expect(Object.keys(res.body.websiteLists).sort()).toEqual(["secondLevelSuffixes", "sharedHosts"]);
+    expect(res.body.websiteLists.sharedHosts).toEqual((await prisma.sharedHost.findMany({ orderBy: { value: "asc" } })).map((r) => r.value));
   }, T);
 
   test("the sweep route needs the cron secret", async () => {

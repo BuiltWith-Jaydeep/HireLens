@@ -595,5 +595,6 @@ export async function fakeGetSignupOptions(): Promise<SignupOptions> {
     companySizes: COMPANY_SIZES,
     adminDesignations: ADMIN_DESIGNATIONS,
     recruiterDesignations: RECRUITER_DESIGNATIONS,
+    websiteLists: { sharedHosts: [...db.lookups.sharedHosts], secondLevelSuffixes: [...db.lookups.secondLevelSuffixes] },
   });
 }

@@ -255,22 +255,25 @@ describe("recruiter signup wizard", () => {
     await userEvent.type(screen.getAllByRole("textbox")[0], "Joseph D'Souza");
     expect(screen.queryByText(/Use letters, spaces/)).toBeNull();
     const sizes = (await optionsOf((await screen.findAllByRole("combobox", { hidden: true }))[0]!)).map((o) => o.text);
-    expect(sizes).toEqual(COMPANY_SIZES.map((s) => COMPANY_SIZE_LABEL[s]));
+    // Nothing is preselected: the list opens on "Choose a size", then the six bands.
+    expect(sizes).toEqual(["Choose a size", ...COMPANY_SIZES.map((s) => COMPANY_SIZE_LABEL[s])]);
   });
 
   it("explains that the company must be registered by its admin first", async () => {
     open();
     await step1("Pooja Kulkarni", "pooja@nowhere.in");
-    await userEvent.type(await screen.findByRole("textbox", { name: "Company Name" }), "Nowhere Ltd");
+    await userEvent.type(await screen.findByRole("textbox", { name: "Company name" }), "Nowhere Ltd");
+    await choose(await comboShowing(/Choose a size/), "11-50");
+    await choose(await comboShowing(/Choose your designation/), "Recruiter");
     await choose(await comboShowing(/Choose an industry/), "retail-fashion");
-    await userEvent.type(screen.getByPlaceholderText("e.g. Pune"), "Pune");
+    await userEvent.type(screen.getByPlaceholderText("e.g. Surat"), "Pune");
     await userEvent.click(screen.getByRole("button", { name: "Continue" }));
     await userEvent.type(screen.getByPlaceholderText("yourcompany.com"), "nowhere.in");
-    await userEvent.type(screen.getByPlaceholderText("https://www.linkedin.com/company/…"), "https://www.linkedin.com/in/pooja");
+    await userEvent.type(screen.getByPlaceholderText("linkedin.com/company/…"), "https://www.linkedin.com/in/pooja");
     await userEvent.click(screen.getByRole("checkbox"));
     await userEvent.click(screen.getByRole("button", { name: "Send request" }));
-    expect(await screen.findByText(/couldn't find "Nowhere Ltd" on HireLens/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Register a company/ })).toBeInTheDocument();
+    expect(await screen.findByText(/We couldn't find “Nowhere Ltd” on HireLens/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Register your company/ })).toBeInTheDocument();
   });
 });
 
