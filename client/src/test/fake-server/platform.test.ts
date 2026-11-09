@@ -169,6 +169,17 @@ describe("recruiter signup → matched company → email code → THAT company's
     await expect(registerCandidate({ firstName: "P", surname: "K", email: "pooja@nowhere.in", mobile: "9876512345", password: "Pooja#2026", location: "Pune", skills: ["x"] })).resolves.toBeTruthy();
   });
 
+  it("answers which company it matched, how, and whether HireLens still has to approve it (the stamp)", async () => {
+    const active = await requestRecruiterAccess(recruiter("pooja@threadline.in"));
+    expect(active.matched).toEqual({ name: "Threadline Apparel", by: "website", pending: false });
+    const byName = await requestRecruiterAccess(recruiter("asha@threadline.in", { name: "Threadline Apparel", website: "https://other-site.example" }));
+    expect(byName.matched).toEqual({ name: "Threadline Apparel", by: "name", pending: false });
+    const pending = await requestRecruiterAccess(recruiter("neel@greenleaf.co.in", { name: "GreenLeaf Organics", website: "greenleaf.co.in" }));
+    expect(pending.matched).toEqual({ name: "GreenLeaf Organics", by: "website", pending: true });
+    // Nothing else about the company comes with it.
+    expect(Object.keys(pending.matched).sort()).toEqual(["by", "name", "pending"]);
+  });
+
   it("can join a company that is still PENDING review (B10): the request waits for HireLens, then the admin", async () => {
     await requestRecruiterAccess(recruiter("asha@greenleaf.co.in", { name: "GreenLeaf Organics", website: "greenleaf.co.in" }));
     const outcome = await verifyEmail("asha@greenleaf.co.in", await latestCode("asha@greenleaf.co.in"), "Pooja#2026");

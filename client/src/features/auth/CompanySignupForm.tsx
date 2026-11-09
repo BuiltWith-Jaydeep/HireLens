@@ -1,74 +1,107 @@
 // /signup/company — a company's CEO / owner / founder registers the company
 // and becomes its ONE admin (docs/signup-and-approval-flow.md §3).
 //
-// Three cards, same design as the other wizards:
-//   1 You          full name, work email, mobile, password, designation
-//   2 Company      logo (optional), name, industry, size, HQ city, founded year
+// Night glass (bug/New Design/signup-company.html): three steps on one card and a company ID
+// beside it that builds itself as the person types:
+//   1 You          full name, work email, mobile, designation, password
+//   2 Company      logo (optional), name, industry, size, founded year, head-office city
 //   3 Web presence website, LinkedIn, about the company, terms
-// Then a 6-digit email code, then a HireLens super-admin reviews the company.
-// A website that already has a company on HireLens is refused (one admin per
+// On register the HireLens review seal is stamped on the ID, the shutter fires and the ID
+// flies to "HireLens review". Then a 6-digit email code, then a HireLens super-admin reviews
+// the company. A website that already has a company on HireLens is refused (one admin per
 // company) — the person is pointed to the recruiter signup instead.
 
-import { pick } from "../../lib/utils/pick";
-import { Select } from "../../components/ui/Select";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Link, useNavigate } from "react-router-dom";
 import { z } from "zod";
-import { BuildingIcon as Building2, EyeIcon as Eye, EyeOffIcon as EyeOff, GlobeIcon as Globe, LockIcon as Lock, MailIcon as Mail, PhoneIcon as Phone } from "../../components/ui/icons";
-import { ABOUT_MAX, ABOUT_MIN, LOGO_ACCEPT, registerCompany, validateLogo } from "../../lib/api";
-import { humanCheckMessage, useTurnstile } from "./Turnstile";
+import { linkedInKey, parseCompanyWebsite, websiteKey } from "@shared/company/normalize";
+import { ADMIN_DESIGNATIONS, COMPANY_SIZES, COMPANY_SIZE_LABEL, OTHER_INDUSTRY_ID } from "@shared/types";
+import { INDUSTRY_MESSAGE, LABEL_MESSAGE, PLACE_MESSAGE, hasLetter, isLabel, isPlace } from "@shared/validation/fieldRules";
+import { PERSON_NAME_MESSAGE, isPersonName } from "@shared/validation/names";
+import { NightGlass } from "../../components/night/NightGlass";
+import { useLensFocus } from "../../components/night/lensFocus";
+import { FormUx } from "../../components/ui/FormUx";
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  BuildingIcon,
+  CheckIcon,
+  ClockIcon,
+  GlobeIcon,
+  LinkIcon,
+  LockIcon,
+  MailIcon,
+  MapPinIcon,
+  PhoneIcon,
+  ShieldIcon,
+  TagIcon,
+  UserIcon,
+} from "../../components/ui/icons";
 import { humanizeError } from "../../components/ui/humanizeError";
 import { useSignupOptions } from "../../hooks/usePlatform";
+import { ABOUT_MAX, ABOUT_MIN, ApiError, LOGO_ACCEPT, registerCompany, validateLogo } from "../../lib/api";
+import { FORM_MODE } from "../../lib/formUx";
 import { useImageUpload } from "../upload/useImageUpload";
-import { UploadProgress } from "../upload/UploadProgress";
-import { linkedInKey, parseCompanyWebsite } from "@shared/company/normalize";
+import { LogoDrop } from "./signup/LogoDrop";
+import {
+  AnswerNote,
+  Bound,
+  LinkedInKindLine,
+  LiveAside,
+  LiveCard,
+  NightArea,
+  NightPassword,
+  NightSelect,
+  NightText,
+  NightTick,
+  SignupPage,
+  StepHead,
+  TermsText,
+  Veil,
+  WebsiteKeyLine,
+  WizardFrame,
+  type NoteKind,
+} from "./signup/NightWizard";
+import { cleanMobile, fraction, invalidWithShake, passwordMessage, stepProgress } from "./signup/nightForm";
+import { capture, fxReduced, STOP, useLater } from "./signup/signupFx";
+import { industryOptions, useWizardPersist } from "./signup/signupHelpers";
 import { holdSignupPassword } from "./signupPassword";
-import { PERSON_NAME_MESSAGE, isPersonName } from "@shared/validation/names";
-import { INDUSTRY_MESSAGE, LABEL_MESSAGE, PLACE_MESSAGE, hasLetter, isLabel, isPlace } from "@shared/validation/fieldRules";
-import {
-  ADMIN_DESIGNATIONS,
-  COMPANY_SIZES,
-  COMPANY_SIZE_LABEL,
-  OTHER_INDUSTRY_ID,
-} from "@shared/types";
-import {
-  BackButton,
-  FieldError,
-  FieldHint,
-  PasswordChecks,
-  PrimaryButton,
-  SignupCard,
-  SignupShell,
-  SubmittingOverlay,
-  TermsLabel,
-  inputCls,
-  labelCls,
-  selectCls } from "./signup/SignupKit";
-import { industryOptions, jumpToFirstError, useWizardPersist } from "./signup/signupHelpers";
+import { useTurnstile } from "./Turnstile";
 
 const THIS_YEAR = new Date().getFullYear();
 
 const step1Schema = z.object({
-  fullName: z.string().trim().min(1, "Full name is required.").refine(isPersonName, PERSON_NAME_MESSAGE),
-  email: z.string().trim().min(1, "Work email is required.").email("Enter a valid email address."),
-  mobile: z.string().regex(/^[6-9]\d{9}$/, "Must be a 10-digit number starting with 6, 7, 8, or 9."),
-  password: z
+  fullName: z
     .string()
-    .min(8, "Password must be at least 8 characters.")
-    .refine((val) => /[0-9]/.test(val), "Password must contain at least one number.")
-    .refine((val) => /[^A-Za-z0-9]/.test(val), "Password must contain at least one symbol."),
-  designation: z.enum(ADMIN_DESIGNATIONS),
+    .trim()
+    .min(1, "Enter your full name.")
+    .max(80, "That name is too long — keep it under 80 characters.")
+    .refine(isPersonName, PERSON_NAME_MESSAGE),
+  email: z.string().trim().min(1, "Enter your work email.").email("This doesn't look like an email address. Check for a missing @ or domain."),
+  mobile: z.string().min(1, "Enter your mobile number.").regex(/^[6-9]\d{9}$/, "Enter a 10-digit Indian mobile number starting with 6, 7, 8 or 9."),
+  designation: z.enum(ADMIN_DESIGNATIONS, { error: "Choose your designation." }),
+  password: z.string().superRefine((v, ctx) => {
+    const problem = passwordMessage(v);
+    if (problem) ctx.addIssue({ code: "custom", message: problem });
+  }),
 });
 
 const step2Schema = z
   .object({
-    companyName: z.string().trim().min(2, "Company name is required.").max(80, "That name looks too long.").refine(isLabel, LABEL_MESSAGE),
-    industryId: z.string().min(1, "Pick the company's industry."),
+    companyName: z
+      .string()
+      .trim()
+      .min(1, "Enter your company's name.")
+      .refine((v) => v.length !== 1, "Enter the company's full name.")
+      .refine((v) => v.length <= 80, "That name looks too long — keep it under 80 characters.")
+      .refine(isLabel, LABEL_MESSAGE),
+    industryId: z.string().min(1, "Choose the company's industry."),
     industryOther: z.string().trim().max(60, "Keep it under 60 characters.").refine(hasLetter, INDUSTRY_MESSAGE).optional(),
-    companySize: z.enum(COMPANY_SIZES),
-    hqCity: z.string().trim().min(1, "Head-office city is required.").refine(isPlace, PLACE_MESSAGE),
+    companySize: z.enum(COMPANY_SIZES, { error: "Choose the company size." }),
+    hqCity: z.string().trim().min(1, "Enter the city of your head office.").refine(isPlace, PLACE_MESSAGE),
     foundedYear: z
       .string()
       .trim()
@@ -83,69 +116,139 @@ const step3Schema = z.object({
   website: z
     .string()
     .trim()
-    .min(1, "The company website is required.")
-    .refine((v) => Boolean(parseCompanyWebsite(v)), "Enter the company's website, e.g. yourcompany.com (not an IP address)."),
+    .min(1, "Enter your company's website.")
+    .refine((v) => Boolean(parseCompanyWebsite(v)), "Enter your company's website, like loomcraft.in. Use a web address, not an IP address."),
   linkedIn: z
     .string()
     .trim()
-    .min(1, "The LinkedIn link is required.")
-    .refine((v) => Boolean(linkedInKey(v)), "Paste a LinkedIn company page or profile link."),
-  about: z
-    .string()
-    .trim()
-    .min(ABOUT_MIN, `Tell candidates about the company in at least ${ABOUT_MIN} characters.`)
-    .max(ABOUT_MAX, `Keep it under ${ABOUT_MAX} characters.`),
-  acceptTerms: z.boolean().refine((val) => val === true, { message: "You must agree to the terms before continuing." }),
+    .min(1, "Paste your company's LinkedIn link.")
+    .refine((v) => Boolean(linkedInKey(v)), "Paste a LinkedIn company page or profile link, like linkedin.com/company/loomcraft-textiles."),
+  about: z.string().superRefine((raw, ctx) => {
+    const n = raw.trim().length;
+    if (n === 0) ctx.addIssue({ code: "custom", message: `Tell candidates about the company in at least ${ABOUT_MIN} characters.` });
+    else if (n < ABOUT_MIN) ctx.addIssue({ code: "custom", message: `Tell candidates about the company in at least ${ABOUT_MIN} characters — ${ABOUT_MIN - n} more to go.` });
+    else if (n > ABOUT_MAX) ctx.addIssue({ code: "custom", message: `Keep it under ${ABOUT_MAX.toLocaleString("en-IN")} characters.` });
+  }),
+  acceptTerms: z.boolean().refine((v) => v === true, { message: "Tick the box to agree to the Terms and Privacy Policy." }),
 });
 
 type Step1Values = z.infer<typeof step1Schema>;
 type Step2Values = z.infer<typeof step2Schema>;
 type Step3Values = z.infer<typeof step3Schema>;
 
+const issuesOf = (schema: z.ZodType, values: unknown) => {
+  const res = schema.safeParse(values);
+  return new Set(res.success ? [] : res.error.issues.map((i) => String(i.path[0])));
+};
+
+const initials = (name: string) => {
+  const p = name.trim().split(/\s+/).filter(Boolean);
+  return p.length ? ((p[0][0] ?? "") + (p.length > 1 ? (p[p.length - 1][0] ?? "") : "")).toUpperCase() : "";
+};
+
+interface Answer {
+  kind: NoteKind;
+  title: ReactNode;
+  text?: ReactNode;
+  next?: "email" | "retry";
+  /** The refusal is about the website (marks that field). */
+  site?: string;
+  loginLink?: boolean;
+  recruiterLink?: boolean;
+}
+
+const COOLDOWN_RE = /apply again after|registered again after|wasn't approved/i;
+
+/** What the person is told when the server refuses — what happened, why, and what to do next. */
+function answerFor(err: unknown): Answer {
+  if (!(err instanceof ApiError)) {
+    return { kind: "bad", title: "We can't reach HireLens", text: "Check your internet connection, then try again. Nothing was sent.", next: "retry" };
+  }
+  const { message, action } = humanizeError(err);
+  const all = `${message} ${action}`;
+  if (/website|already on HireLens/i.test(message) && !/email/i.test(message)) {
+    const cool = COOLDOWN_RE.test(all);
+    const waiting = /waiting for review/i.test(message);
+    return {
+      kind: waiting ? "warn" : "bad",
+      title: message,
+      text: action,
+      site: cool ? "This website can be registered again later." : waiting ? "This website is already registered and waiting for review." : "This website already has a company on HireLens.",
+      recruiterLink: !cool,
+    };
+  }
+  if (err.status === 409 && /email/i.test(all)) {
+    const waiting = /waiting for approval|request/i.test(all);
+    return { kind: waiting ? "warn" : "bad", title: message, text: action, next: "email", loginLink: !waiting };
+  }
+  return { kind: "bad", title: message, text: action };
+}
+
+const emailFieldMessage = (message: string) =>
+  /candidate account/i.test(message)
+    ? "This email has a candidate account. Use a different one."
+    : /waiting/i.test(message)
+      ? "This email already has a request waiting. Use a different one."
+      : /apply again after/i.test(message)
+        ? message
+        : "This email already has an account. Use a different one.";
+
 export default function CompanySignupForm() {
   const navigate = useNavigate();
   const options = useSignupOptions();
-  const [step, setStep] = useState(1);
-  const [showPassword, setShowPassword] = useState(false);
+  const later = useLater();
+  const human = useTurnstile();
+  const sealId = useId();
   const logoUpload = useImageUpload("logo");
   const [logo, setLogo] = useState<{ key: string; name: string } | null>(null);
-  const human = useTurnstile();
-  const [submitting, setSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState<{ message: string; action?: string } | null>(null);
+  const [logoPickError, setLogoPickError] = useState<string | null>(null);
+  const [step, setStep] = useState(1);
+  const [phase, setPhase] = useState<{ at: number; failAt: number | null; sub: ReactNode } | null>(null);
+  const [answer, setAnswer] = useState<Answer | null>(null);
+  const [stamped, setStamped] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [hit, setHit] = useState(false);
+  const [liveOpen, setLiveOpen] = useState(false);
+  const [thud, setThud] = useState(false);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const targetRef = useRef<HTMLSpanElement>(null);
 
   const step1Form = useForm<Step1Values>({
     resolver: zodResolver(step1Schema),
-    mode: "onTouched",
-    reValidateMode: "onChange",
-    defaultValues: { fullName: "", email: "", mobile: "", password: "", designation: "Founder" },
+    ...FORM_MODE,
+    defaultValues: { fullName: "", email: "", mobile: "", designation: "" as unknown as Step1Values["designation"], password: "" },
   });
   const step2Form = useForm<Step2Values>({
     resolver: zodResolver(step2Schema),
-    mode: "onTouched",
-    reValidateMode: "onChange",
-    defaultValues: { companyName: "", industryId: "", industryOther: "", companySize: "1-10", hqCity: "", foundedYear: "" },
+    ...FORM_MODE,
+    defaultValues: { companyName: "", industryId: "", industryOther: "", companySize: "" as unknown as Step2Values["companySize"], hqCity: "", foundedYear: "" },
   });
   const step3Form = useForm<Step3Values>({
     resolver: zodResolver(step3Schema),
-    mode: "onTouched",
-    reValidateMode: "onChange",
+    ...FORM_MODE,
     defaultValues: { website: "", linkedIn: "", about: "", acceptTerms: false },
   });
 
-  const e1 = step1Form.formState.errors;
-  const e2 = step2Form.formState.errors;
-  const e3 = step3Form.formState.errors;
-  const industryId = step2Form.watch("industryId");
-  const aboutLength = (step3Form.watch("about") ?? "").length;
+  const v1 = step1Form.watch();
+  const v2 = step2Form.watch();
+  const v3 = step3Form.watch();
 
-  // The logo goes through the shared crop + compress + upload flow (BUG-002):
-  // the server checks it (a real image, not too large) once it's picked, and
-  // the signup claims that upload by its key (B7).
-  const [logoPickError, setLogoPickError] = useState<string | null>(null);
-  const onLogo = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
+  const progress = fraction([
+    stepProgress(v1, ["fullName", "email", "mobile", "designation", "password"], issuesOf(step1Schema, v1)),
+    stepProgress(
+      v2,
+      v2.industryId === OTHER_INDUSTRY_ID ? ["companyName", "industryId", "industryOther", "companySize", "hqCity"] : ["companyName", "industryId", "companySize", "hqCity"],
+      issuesOf(step2Schema, v2)
+    ),
+    stepProgress(v3, ["website", "linkedIn", "about", "acceptTerms"], issuesOf(step3Schema, v3)),
+  ]);
+  useLensFocus(progress);
+  const pct = Math.round(progress * 100);
+
+  // The logo goes through the shared crop + compress + upload flow (BUG-002): the server checks
+  // it once it's picked, and the signup claims that upload by its key (B7).
+  const onLogoFile = (file: File) => {
     const check = validateLogo(file);
     if (!check.ok) {
       setLogoPickError(check.error ?? "Use a PNG, JPG or WebP image.");
@@ -155,15 +258,13 @@ export default function CompanySignupForm() {
     setLogo(null);
     logoUpload.pick(file);
   };
-  const logoError = logoPickError ?? logoUpload.error;
   useEffect(() => {
     if (logoUpload.result) setLogo({ key: logoUpload.result.uploaded.key, name: logoUpload.result.uploaded.fileName });
   }, [logoUpload.result]);
+  const logoError = logoPickError ?? logoUpload.error;
 
-  // Signup data must never drop: a refresh restores step and typed values
-  // (never the password) and the uploaded logo's key+name — not the File
-  // itself, so a restored logo shows as the Building2 placeholder + its name,
-  // never a broken <img>, but is still sent in the final payload below.
+  // Signup data must never drop: a refresh restores step, typed values (never the password) and
+  // the uploaded logo's key + name — not the File, so a restored logo shows without a thumbnail.
   const wizardPersist = useWizardPersist(
     "hirelens-signup-company",
     step,
@@ -174,26 +275,47 @@ export default function CompanySignupForm() {
       if (s1) step1Form.reset({ ...step1Form.getValues(), ...s1, password: "" }, { keepDefaultValues: true });
       if (s2) step2Form.reset({ ...step2Form.getValues(), ...s2 }, { keepDefaultValues: true });
       if (s3) step3Form.reset({ ...step3Form.getValues(), ...s3 }, { keepDefaultValues: true });
-      if (snapshot.files.logo) {
-        setLogo({ key: snapshot.files.logo.key, name: snapshot.files.logo.name });
-      }
+      if (snapshot.files.logo) setLogo({ key: snapshot.files.logo.key, name: snapshot.files.logo.name });
       if (snapshot.step >= 1 && snapshot.step <= 3) setStep(snapshot.step);
     }
   );
 
-  const onFinalSubmit = async (values: Step3Values) => {
-    setSubmitError(null);
+  const industryList = options.isError ? industryOptions([]).filter((o) => o.value === OTHER_INDUSTRY_ID) : industryOptions(options.data?.industries);
+  const industryPlaceholder = options.isLoading ? "Loading industries…" : options.isError ? "Couldn't load the list — choose Other and type it" : "Choose an industry";
+
+  const goToEmail = () => {
+    setAnswer(null);
+    setStep(1);
+    window.setTimeout(() => document.getElementById("co-email")?.focus(), fxReduced() ? 0 : 450);
+  };
+
+  const register = async (values: Step3Values) => {
+    if (phase || sending) return;
+    setAnswer(null);
     if (logoUpload.isUploading) {
-      setSubmitError({ message: "Your logo is still uploading — wait a moment, then register." });
+      setAnswer({ kind: "info", title: "Your logo is still uploading", text: "Wait a moment, then register." });
       return;
     }
     if (!human.ready) {
-      setSubmitError({ message: humanCheckMessage(human.status) });
+      setAnswer(
+        human.status === "failed"
+          ? { kind: "bad", title: "The robot check didn't work", text: "Press Try again in the check above, then register again." }
+          : { kind: "info", title: "The robot check is still running", text: "Wait for the “not a robot” check above to finish, then register again." }
+      );
       return;
     }
-    setSubmitting(true);
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      setAnswer({ kind: "bad", title: "We can't reach HireLens", text: "Check your internet connection, then try again. Nothing was sent.", next: "retry" });
+      return;
+    }
     const s1 = step1Form.getValues();
     const s2 = step2Form.getValues();
+    const key = websiteKey(values.website, options.data?.websiteLists ?? { sharedHosts: [], secondLevelSuffixes: [] })?.key ?? "your website";
+    setPhase({ at: 0, failAt: null, sub: "This takes a few seconds — please keep this page open." });
+    const nudge = window.setTimeout(
+      () => setPhase((p) => (p && p.failAt == null && p.at < 1 ? { at: 1, failAt: null, sub: (<>One company per website — making sure <strong>{key}</strong> is free.</>) } : p)),
+      fxReduced() ? 0 : 900
+    );
     try {
       const result = await registerCompany({
         fullName: s1.fullName,
@@ -215,294 +337,433 @@ export default function CompanySignupForm() {
         },
         turnstileToken: human.token,
       });
+      window.clearTimeout(nudge);
       holdSignupPassword(result.email, s1.password);
+      setPhase({
+        at: 2,
+        failAt: null,
+        sub: (
+          <>
+            <strong>{key}</strong> is yours. Check your inbox in a moment — the code goes to <strong>{result.email}</strong>.
+          </>
+        ),
+      });
+      await later(1500);
+      setPhase((p) => p && { ...p, at: 3 });
+      await later(450);
+      setPhase(null);
+      await later(320);
+      // The review seal is stamped on the ID, then the ID is taken: shutter → it flies to HireLens review.
+      setStamped(true);
+      setLiveOpen(true);
+      setThud(true);
+      await later(1300);
+      setSending(true);
+      await later(480);
+      setSent(true);
+      const host = cardRef.current?.closest<HTMLElement>(".hl-night");
+      if (host && cardRef.current) {
+        await capture(host, cardRef.current, () => {
+          const r = targetRef.current?.getBoundingClientRect();
+          return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+        });
+      }
+      setHit(true);
+      await later(750);
       wizardPersist.clear();
       navigate("/verify-email", { state: { email: result.email, reason: "signup-company", resendIn: result.resendIn } });
     } catch (err) {
-      setSubmitError(humanizeError(err));
+      window.clearTimeout(nudge);
+      if (err === STOP) return;
+      const a = answerFor(err);
+      setPhase({ at: a.site ? 1 : 0, failAt: a.site ? 1 : 0, sub: "Something needs your attention." });
+      try {
+        await later(1200);
+      } catch {
+        return;
+      }
+      setPhase(null);
+      setAnswer(a);
+      if (a.next === "email" && typeof a.title === "string") step1Form.setError("email", { type: "server", message: emailFieldMessage(a.title) });
+      if (a.site) step3Form.setError("website", { type: "server", message: a.site });
       human.reset();
-    } finally {
-      setSubmitting(false);
     }
   };
 
+  const submitStep3 = step3Form.handleSubmit(register, invalidWithShake);
+
+  // ---- the company ID ----
+  const co = v2.companyName.trim();
+  const mono = initials(co);
+  const person = v1.fullName.trim();
+  const thumb = logoUpload.result?.thumbnailUrl ?? null;
+  const industryName = v2.industryId === OTHER_INDUSTRY_ID ? v2.industryOther?.trim() || "Other industry" : (options.data?.industries.find((i) => i.id === v2.industryId)?.name ?? "");
+  const year = v2.foundedYear.trim();
+  const yearOk = /^\d{4}$/.test(year) && +year >= 1800 && +year <= THIS_YEAR;
+  const siteKey = v3.website.trim() ? websiteKey(v3.website, options.data?.websiteLists ?? { sharedHosts: [], secondLevelSuffixes: [] }) : null;
+  const li = v3.linkedIn.trim() ? linkedInKey(v3.linkedIn) : null;
+  const aboutLeft = Math.max(0, ABOUT_MIN - v3.about.trim().length);
+
   return (
-    <SignupShell step={step} documentTitle="Register your company — HireLens">
-      {/* Card 1: You */}
-      <SignupCard
-        active={step === 1}
-        title="Step 1: You"
-        footer={
-          <div className="text-center pt-4 border-t border-white/5">
-            <p className="text-xs text-slate-400">
-              Already on HireLens?{" "}
-              <Link to="/login" className="font-bold text-white hover:underline transition-colors">
-                Log In
+    <SignupPage role="company" documentTitle="Register your company — HireLens" sending={sending}>
+      <WizardFrame
+        step={step}
+        labels={["You", "Company", "Web presence"]}
+        eyebrow="Company admin"
+        title="Bring your company to HireLens"
+        lede={
+          <>
+            <strong>HireLens reviews every company</strong> before its team can log in. One admin per company, one company per website.
+          </>
+        }
+        foot={
+          <>
+            <span>
+              Your company is already here?{" "}
+              <Link to="/signup/recruiter" className="hl-link">
+                Sign up as a recruiter
               </Link>
-            </p>
-          </div>
+            </span>
+            <Link to="/signup" className="hl-link hl-link--quiet">
+              Other account types
+            </Link>
+          </>
         }
       >
-        <form noValidate onSubmit={step1Form.handleSubmit(() => setStep(2), jumpToFirstError)} className="space-y-4">
-          <p className="text-[11px] leading-relaxed text-slate-400">
-            For the company's CEO, owner or founder. You'll be its one admin on HireLens.
-          </p>
-          <label className={labelCls}>
-            <span>Full Name</span>
-            <input {...step1Form.register("fullName")} autoComplete="name" className={inputCls} />
-            <FieldError message={e1.fullName?.message} />
-          </label>
-          <label className={labelCls}>
-            <span>Work Email</span>
-            <div className="relative">
-              <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
-              <input {...step1Form.register("email")} type="email" autoComplete="email" placeholder="you@yourcompany.com" className={`${inputCls} pl-11`} />
-            </div>
-            <FieldError message={e1.email?.message} />
-          </label>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className={labelCls}>
-              <span>Mobile Number</span>
-              <div className="relative">
-                <Phone className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
-                <input
-                  value={step1Form.watch("mobile")}
-                  onChange={(e) => {
-                    const v = e.target.value.replace(/[^0-9]/g, "").slice(0, 10);
-                    step1Form.setValue("mobile", v, { shouldValidate: v.length === 0 || v.length === 10 });
-                  }}
-                  onBlur={() => step1Form.trigger("mobile")}
-                  inputMode="numeric"
-                  placeholder="9876543210"
-                  className={`${inputCls} pl-11`}
-                />
-              </div>
-              <FieldError message={e1.mobile?.message} />
-            </label>
-            <label className={labelCls}>
-              <span>Designation</span>
-              <Select tone="dark" {...pick(step1Form, "designation")} className={selectCls}>
-                {ADMIN_DESIGNATIONS.map((d) => (
-                  <option key={d} value={d} className="bg-slate-900 text-white">
-                    {d}
-                  </option>
-                ))}
-              </Select>
-            </label>
-          </div>
-          <div className="space-y-2">
-            <label className="text-xs font-semibold flex flex-col text-slate-300" htmlFor="co-password">
-              <span>Password</span>
-            </label>
-            <div className="flex flex-col sm:flex-row gap-3 items-start">
-              <div className="relative flex-grow w-full">
-                <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
-                <input
-                  id="co-password"
-                  type={showPassword ? "text" : "password"}
-                  autoComplete="new-password"
-                  {...step1Form.register("password")}
-                  placeholder="••••••••"
-                  className={`${inputCls} pl-11 pr-11`}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white transition-colors cursor-pointer"
-                >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
-              <PasswordChecks value={step1Form.watch("password") || ""} />
-            </div>
-            <FieldError message={e1.password?.message} />
-          </div>
-          <div className="pt-2">
-            <PrimaryButton>Continue</PrimaryButton>
-          </div>
-        </form>
-      </SignupCard>
-
-      {/* Card 2: Company */}
-      <SignupCard active={step === 2} title="Step 2: Your Company">
-        <form noValidate onSubmit={step2Form.handleSubmit(() => setStep(3), jumpToFirstError)} className="space-y-4">
-          <div className={labelCls}>
-            <span>Company Logo (optional)</span>
-            <div className="flex items-center gap-4 bg-slate-950/40 p-2.5 rounded-2xl border border-white/5 w-full">
-              <div className="w-12 h-12 rounded-xl overflow-hidden bg-slate-800 border border-white/10 flex items-center justify-center shrink-0">
-                {logoUpload.result ? (
-                  <img src={logoUpload.result.thumbnailUrl} alt="Logo preview" className="w-full h-full object-cover" />
-                ) : (
-                  <Building2 className="w-5 h-5 text-slate-500" />
-                )}
-              </div>
-              <div className="flex flex-col items-start gap-1">
-                <input id="co-logo" type="file" accept={LOGO_ACCEPT} className="hidden" onChange={onLogo} />
-                {logo ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setLogo(null);
-                      logoUpload.reset();
-                    }}
-                    className="text-xs font-bold text-rose-500 hover:text-rose-400"
-                  >
-                    Remove logo
-                  </button>
-                ) : (
-                  <button type="button" onClick={() => document.getElementById("co-logo")?.click()} className="text-xs font-bold text-slate-400 hover:text-white">
-                    (+) Upload logo
-                  </button>
-                )}
-                {logo && !logoUpload.phase ? (
-                  <span className="text-[10px] font-normal text-slate-500 truncate max-w-[200px]">{logo.name}</span>
-                ) : !logo ? (
-                  <span className="text-[10px] font-normal text-slate-500">PNG, JPG or WebP, up to 1 MB</span>
-                ) : null}
-              </div>
-            </div>
-            {logoUpload.phase && (
-              <UploadProgress
-                phase={logoUpload.phase}
-                percent={logoUpload.percent}
-                fileName={logoUpload.result?.uploaded.fileName ?? "logo"}
-                thumbnailUrl={logoUpload.result?.thumbnailUrl}
-                className="mt-1 flex flex-col gap-1"
-              />
-            )}
-            <FieldError message={logoError ?? undefined} />
-          </div>
-          {logoUpload.cropModal}
-          {logoUpload.warningModal}
-          <label className={labelCls}>
-            <span>Company Name</span>
-            <input {...step2Form.register("companyName")} className={inputCls} />
-            <FieldError message={e2.companyName?.message} />
-          </label>
-          <label className={labelCls}>
-            <span>Industry</span>
-            <Select tone="dark" {...pick(step2Form, "industryId")} className={selectCls} disabled={options.isLoading}>
-              <option value="" className="bg-slate-900 text-white">
-                {options.isLoading ? "Loading industries…" : options.isError ? "Couldn't load — pick Other" : "Choose an industry"}
-              </option>
-              {industryOptions(options.data?.industries).map((o) => (
-                <option key={o.value} value={o.value} className="bg-slate-900 text-white">
-                  {o.label}
-                </option>
-              ))}
-            </Select>
-            <FieldError message={e2.industryId?.message} />
-          </label>
-          {industryId === OTHER_INDUSTRY_ID && (
-            <label className={labelCls}>
-              <span>Other Industry</span>
-              <input {...step2Form.register("industryOther")} placeholder="e.g. Pet care" className={inputCls} />
-              <FieldError message={e2.industryOther?.message} />
-            </label>
-          )}
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className={labelCls}>
-              <span>Company Size</span>
-              <Select tone="dark" {...pick(step2Form, "companySize")} className={selectCls}>
-                {COMPANY_SIZES.map((s) => (
-                  <option key={s} value={s} className="bg-slate-900 text-white">
-                    {COMPANY_SIZE_LABEL[s]}
-                  </option>
-                ))}
-              </Select>
-            </label>
-            <label className={labelCls}>
-              <span>Founded (optional)</span>
-              <input
-                value={step2Form.watch("foundedYear") ?? ""}
-                onChange={(e) => {
-                  const v = e.target.value.replace(/\D/g, "").slice(0, 4);
-                  step2Form.setValue("foundedYear", v, { shouldValidate: v.length === 0 || v.length === 4, shouldDirty: true });
-                }}
-                onBlur={() => step2Form.trigger("foundedYear")}
-                inputMode="numeric"
-                placeholder={`e.g. ${THIS_YEAR - 5}`}
-                className={inputCls}
-              />
-              <FieldError message={e2.foundedYear?.message} />
-            </label>
-          </div>
-          <label className={labelCls}>
-            <span>Head-office City</span>
-            <input {...step2Form.register("hqCity")} placeholder="e.g. Pune" className={inputCls} />
-            <FieldError message={e2.hqCity?.message} />
-          </label>
-          <div className="flex items-center justify-between gap-4 pt-4 border-t border-white/5">
-            <BackButton onClick={() => setStep(1)} />
-            <PrimaryButton>Continue</PrimaryButton>
-          </div>
-        </form>
-      </SignupCard>
-
-      {/* Card 3: Web presence */}
-      <SignupCard active={step === 3} title="Step 3: Web Presence">
-        <form noValidate onSubmit={step3Form.handleSubmit(onFinalSubmit, jumpToFirstError)} className="space-y-4">
-          <label className={labelCls}>
-            <span>Company Website</span>
-            <div className="relative">
-              <Globe className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
-              <input {...step3Form.register("website")} placeholder="yourcompany.com" className={`${inputCls} pl-10`} />
-            </div>
-            <FieldHint>One company per website on HireLens — your recruiters are matched by it.</FieldHint>
-            <FieldError message={e3.website?.message} />
-          </label>
-          <label className={labelCls}>
-            <span>LinkedIn</span>
-            <input {...step3Form.register("linkedIn")} placeholder="https://www.linkedin.com/company/…" className={inputCls} />
-            <FieldHint>The company's LinkedIn page (best) or your own profile.</FieldHint>
-            <FieldError message={e3.linkedIn?.message} />
-          </label>
-          <label className={labelCls}>
-            <span className="flex justify-between">
-              <span>About the Company</span>
-              <span className={aboutLength > ABOUT_MAX ? "text-rose-400" : "text-slate-500"}>
-                {aboutLength}/{ABOUT_MAX}
-              </span>
-            </span>
-            <textarea
-              {...step3Form.register("about")}
-              rows={4}
-              placeholder="What does the company do, and what's it like to work there?"
-              className={`${inputCls} resize-none`}
+        {/* ---------------------------------------------------------- step 1: you */}
+        <FormUx errors={step1Form.formState.errors} key="s1">
+          <form noValidate className="hl-stepform" aria-labelledby="co-t1" onSubmit={step1Form.handleSubmit(() => setStep(2), invalidWithShake)}>
+            <StepHead id="co-t1" title="About you" hint="For the company's CEO, owner or founder. You'll be its one admin on HireLens." />
+            <NightText form={step1Form} name="fullName" id="co-name" label="Full name" icon={UserIcon} placeholder="e.g. Kiran Patel" autoComplete="name" />
+            <NightText
+              form={step1Form}
+              name="email"
+              id="co-email"
+              label="Work email"
+              icon={MailIcon}
+              type="email"
+              placeholder="you@yourcompany.com"
+              autoComplete="email"
+              inputMode="email"
+              hint="We'll send a 6-digit code here to confirm it's yours."
             />
-            <FieldError message={e3.about?.message} />
-          </label>
-          <div className="space-y-1">
-            <label className="flex items-start gap-2.5 text-xs font-semibold cursor-pointer text-slate-300">
-              <input type="checkbox" {...step3Form.register("acceptTerms")} className="mt-0.5 h-4 w-4 rounded accent-cyan-500 cursor-pointer" />
-              <TermsLabel />
-            </label>
-            <FieldError message={e3.acceptTerms?.message} />
-          </div>
-
-          {human.widget}
-
-          {submitError && (
-            <div role="alert" className="rounded-2xl border border-rose-500/25 bg-rose-500/10 px-4 py-3 text-xs leading-relaxed text-rose-300">
-              <p className="font-semibold">⚠ {submitError.message}</p>
-              {submitError.action && <p className="mt-1 text-rose-200/90">{submitError.action}</p>}
+            <div className="hl-grid-2">
+              <NightText form={step1Form} name="mobile" id="co-mobile" label="Mobile number" icon={PhoneIcon} placeholder="9876543210" inputMode="numeric" autoComplete="tel-national" sanitize={cleanMobile} />
+              <NightSelect
+                form={step1Form}
+                name="designation"
+                id="co-desig"
+                label="Designation"
+                placeholder="Choose your designation"
+                options={ADMIN_DESIGNATIONS.map((d) => ({ value: d, label: d }))}
+              />
             </div>
-          )}
+            <NightPassword form={step1Form} name="password" id="co-password" icon={LockIcon} />
+            <div className="hl-actions">
+              <button type="submit" className="hl-btn hl-btn--primary">
+                <span>Continue</span>
+                <ArrowRightIcon size={16} aria-hidden />
+              </button>
+            </div>
+          </form>
+        </FormUx>
 
-          <div className="flex items-center justify-between gap-4 pt-4 border-t border-white/5">
-            <BackButton onClick={() => setStep(2)} />
-            <PrimaryButton disabled={submitting}>Register</PrimaryButton>
-          </div>
-        </form>
-      </SignupCard>
+        {/* ------------------------------------------------------------ step 2: company */}
+        <FormUx errors={step2Form.formState.errors} key="s2">
+          <form noValidate className="hl-stepform" aria-labelledby="co-t2" onSubmit={step2Form.handleSubmit(() => setStep(3), invalidWithShake)}>
+            <StepHead id="co-t2" title="Your company" hint="This becomes your company's profile on HireLens. Candidates see it on every job you post." />
+            <LogoDrop
+              accept={LOGO_ACCEPT}
+              logo={logo ? { name: logo.name, thumbnailUrl: thumb } : null}
+              phase={logoUpload.phase}
+              percent={logoUpload.percent}
+              error={logoError}
+              onFile={onLogoFile}
+              onRemove={() => {
+                setLogo(null);
+                setLogoPickError(null);
+                logoUpload.reset();
+              }}
+            />
+            {logoUpload.cropModal}
+            {logoUpload.warningModal}
+            <NightText form={step2Form} name="companyName" id="co-company" label="Company name" icon={BuildingIcon} placeholder="e.g. Loomcraft Textiles" autoComplete="organization" />
+            <NightSelect
+              form={step2Form}
+              name="industryId"
+              id="co-industry"
+              label="Industry"
+              placeholder={industryPlaceholder}
+              options={industryList}
+              disabled={options.isLoading}
+              hint={
+                options.isError ? (
+                  <p className="hl-hint hl-ind-hint" aria-live="polite">
+                    <span>The list didn't load.</span>
+                    <button type="button" className="hl-link" onClick={() => options.refetch()}>
+                      Try loading it again
+                    </button>
+                  </p>
+                ) : null
+              }
+            />
+            <NightText form={step2Form} name="industryOther" id="co-other" label="Other industry" icon={TagIcon} placeholder="e.g. Pet care" hidden={v2.industryId !== OTHER_INDUSTRY_ID} />
+            <div className="hl-grid-2">
+              <NightSelect
+                form={step2Form}
+                name="companySize"
+                id="co-size"
+                label="Company size"
+                placeholder="Choose a size"
+                options={COMPANY_SIZES.map((s) => ({ value: s, label: COMPANY_SIZE_LABEL[s] }))}
+              />
+              <NightText
+                form={step2Form}
+                name="foundedYear"
+                id="co-founded"
+                label="Year founded"
+                optional
+                icon={ClockIcon}
+                placeholder={`e.g. ${THIS_YEAR - 5}`}
+                inputMode="numeric"
+                maxLength={4}
+                autoComplete="off"
+                sanitize={(v) => v.replace(/\D/g, "").slice(0, 4)}
+              />
+            </div>
+            <NightText form={step2Form} name="hqCity" id="co-city" label="Head-office city" icon={MapPinIcon} placeholder="e.g. Surat" autoComplete="address-level2" />
+            <div className="hl-actions">
+              <button type="button" className="hl-btn hl-btn--ghost" onClick={() => setStep(1)}>
+                <ArrowLeftIcon size={16} aria-hidden />
+                <span>Back</span>
+              </button>
+              <button type="submit" className="hl-btn hl-btn--primary">
+                <span>Continue</span>
+                <ArrowRightIcon size={16} aria-hidden />
+              </button>
+            </div>
+          </form>
+        </FormUx>
 
-      {submitting && (
-        <SubmittingOverlay
-          message="Registering your company…"
-          subLabel="We're sending a verification email to your inbox."
+        {/* ------------------------------------------------------ step 3: web presence */}
+        <FormUx errors={step3Form.formState.errors} key="s3">
+          <form noValidate className="hl-stepform" aria-labelledby="co-t3" onSubmit={submitStep3}>
+            <StepHead id="co-t3" title="Your company online" hint="Your website is your company's key on HireLens — your recruiters are matched to you by it." />
+            <NightText
+              form={step3Form}
+              name="website"
+              id="co-site"
+              label="Company website"
+              icon={GlobeIcon}
+              placeholder="yourcompany.com"
+              inputMode="url"
+              autoComplete="url"
+              inputProps={{ autoCapitalize: "off", spellCheck: false }}
+              hint={
+                <>
+                  Any form works, like <span className="hl-mono">loomcraft.in</span> or <span className="hl-mono">https://www.loomcraft.in/about</span>.
+                </>
+              }
+              after={<WebsiteKeyLine value={v3.website} lists={options.data?.websiteLists} label="Your company's key:" suffix="· one admin per website" sharedNote="Shared host — the HireLens reviewer will be told." />}
+            />
+            <NightText
+              form={step3Form}
+              name="linkedIn"
+              id="co-li"
+              label="LinkedIn"
+              icon={LinkIcon}
+              placeholder="linkedin.com/company/…"
+              inputMode="url"
+              inputProps={{ autoCapitalize: "off", spellCheck: false }}
+              hint="The company's LinkedIn page is best. Your own profile works too."
+              after={<LinkedInKindLine value={v3.linkedIn} companyHint="The best link — it helps your recruiters find your company." />}
+            />
+            <NightArea
+              form={step3Form}
+              name="about"
+              id="co-about"
+              label="About the company"
+              rows={4}
+              max={ABOUT_MAX}
+              tick
+              placeholder="What does the company do, and what's it like to work there?"
+              hint={`${ABOUT_MIN} to ${ABOUT_MAX.toLocaleString("en-IN")} characters. Candidates read this on your jobs.`}
+              counterNote={aboutLeft > 0 && v3.about.trim() ? ` · ${aboutLeft} more needed` : ""}
+            />
+            <NightTick form={step3Form} name="acceptTerms" id="co-terms">
+              <TermsText />
+            </NightTick>
+
+            {human.widget}
+
+            {answer ? (
+              <AnswerNote
+                kind={answer.kind}
+                title={answer.title}
+                text={answer.text}
+                actions={
+                  <>
+                    {answer.recruiterLink ? (
+                      <Link to="/signup/recruiter" className="hl-link">
+                        Sign up as a recruiter
+                      </Link>
+                    ) : null}
+                    {answer.loginLink ? (
+                      <Link to="/login" className="hl-link">
+                        Log in
+                      </Link>
+                    ) : null}
+                    {answer.next === "email" ? (
+                      <button type="button" className="hl-link" onClick={goToEmail}>
+                        Use a different email
+                      </button>
+                    ) : null}
+                    {answer.next === "retry" ? (
+                      <button type="button" className="hl-link" onClick={() => void submitStep3()}>
+                        Try again
+                      </button>
+                    ) : null}
+                  </>
+                }
+              />
+            ) : null}
+
+            <div className="hl-actions">
+              <button type="button" className="hl-btn hl-btn--ghost" onClick={() => setStep(2)}>
+                <ArrowLeftIcon size={16} aria-hidden />
+                <span>Back</span>
+              </button>
+              <button type="submit" className="hl-btn hl-btn--primary">
+                <span>Register company</span>
+                <ArrowRightIcon size={16} aria-hidden />
+              </button>
+            </div>
+          </form>
+        </FormUx>
+      </WizardFrame>
+
+      {/* --------------------------------------------------- the live card: the company ID */}
+      <LiveAside
+        label="Live preview of your company ID"
+        stripAvatar={thumb ? <img src={thumb} alt="" /> : mono || <BuildingIcon size={16} aria-hidden />}
+        stripName={co || "Your company ID"}
+        pct={pct}
+        open={liveOpen}
+        onToggle={() => setLiveOpen((o) => !o)}
+        sent={sent}
+        stage={
+          <LiveCard cardRef={cardRef} className={`hl-cert${thud ? " is-thud" : ""}`}>
+            <div className="hl-card__top">
+              <img src="/photoes/logo.webp" width={1200} height={310} alt="" />
+              <span className="hl-card__kind">Company ID</span>
+            </div>
+            <div className="hl-cert__id">
+              <div className={`hl-cert__logo${!thumb && !mono ? " is-empty" : ""}${thumb ? " has-img" : ""}`} aria-hidden>
+                {thumb ? <img src={thumb} alt="" /> : mono || <BuildingIcon size={24} />}
+              </div>
+              <div className="hl-cert__head">
+                <Bound as="div" className="hl-cert__name" value={co} ghost="9em" />
+                <Bound as="div" className="hl-cert__ind" value={industryName} ghost="7em" />
+              </div>
+            </div>
+            <div className="hl-cert__facts">
+              <div className="hl-fact">
+                <small>Size</small>
+                <Bound value={v2.companySize ? COMPANY_SIZE_LABEL[v2.companySize] : ""} ghost="5em" />
+              </div>
+              <div className="hl-fact">
+                <small>Head office</small>
+                <Bound value={v2.hqCity.trim()} ghost="4em" />
+              </div>
+              <div className="hl-fact">
+                <small>Since</small>
+                <Bound value={yearOk ? year : year ? "" : "—"} ghost="3em" />
+              </div>
+            </div>
+            <div className="hl-cert__keys">
+              <div className="hl-cert__key">
+                <GlobeIcon size={16} aria-hidden />
+                <Bound value={siteKey && siteKey.key.includes(".") ? siteKey.key : ""} ghost="8em" />
+              </div>
+              <div className="hl-cert__key">
+                <LinkIcon size={16} aria-hidden />
+                <Bound value={li ? li.key : ""} ghost="11em" />
+              </div>
+            </div>
+            <div className="hl-cert__foot">
+              <div>
+                <Bound as="p" className="hl-cert__about" value={v3.about.trim()} ghost="100%" />
+                <div className="hl-cert__admin">
+                  <UserIcon size={16} aria-hidden />
+                  <span>{person ? <>Admin: <b>{person}</b> · {v1.designation}</> : <span className="hl-ghost" style={{ width: "12em" }} />}</span>
+                </div>
+              </div>
+              <div className={`hl-seal${stamped ? " is-stamped" : ""}`} role="img" aria-label={stamped ? "HireLens review: under review" : "HireLens review: not submitted"}>
+                {/* token-ok: the review seal is drawn artwork */}
+                <svg viewBox="0 0 120 120" aria-hidden>
+                  <defs>
+                    <path id={sealId} d="M60,60 m-45,0 a45,45 0 1,1 90,0 a45,45 0 1,1 -90,0" />
+                  </defs>
+                  <circle className="hl-seal__ring" cx="60" cy="60" r="57" />
+                  <circle className="hl-seal__inner" cx="60" cy="60" r="35" />
+                  <text className="hl-seal__text">
+                    <textPath href={`#${sealId}`} textLength="280" lengthAdjust="spacing">
+                      HIRELENS REVIEW · HIRELENS REVIEW ·
+                    </textPath>
+                  </text>
+                </svg>
+                <div className="hl-seal__core">
+                  {stamped ? (
+                    <>
+                      <ShieldIcon size={16} aria-hidden />
+                      <b>
+                        Under
+                        <br />
+                        review
+                      </b>
+                    </>
+                  ) : (
+                    <b>
+                      Not
+                      <br />
+                      submitted
+                    </b>
+                  )}
+                </div>
+              </div>
+            </div>
+          </LiveCard>
+        }
+        caption={
+          <>
+            <p>Your company ID builds itself as you type. When you register, HireLens reviews it.</p>
+            {stamped ? (
+              <p className="hl-live__match">Your team can log in once HireLens approves the company. A request that nobody reviews expires after 5 days.</p>
+            ) : null}
+          </>
+        }
+      />
+
+      {phase ? (
+        <Veil
+          title="Registering your company"
+          sub={phase.sub}
+          steps={["Checking your details", `Reserving ${siteKey?.key ?? "your website"} for your company`, "Sending your 6-digit code"]}
+          at={phase.at}
+          failAt={phase.failAt}
         />
-      )}
-    </SignupShell>
+      ) : null}
+
+      {sending ? (
+        <NightGlass className={`hl-target${hit ? " is-hit" : ""}`} aria-hidden>
+          <span className="hl-target__text">
+            <b>HireLens review</b>
+          </span>
+          <span className="hl-target__av" ref={targetRef}>
+            {hit ? <CheckIcon size={16} aria-hidden /> : <ShieldIcon size={16} aria-hidden />}
+          </span>
+        </NightGlass>
+      ) : null}
+    </SignupPage>
   );
 }

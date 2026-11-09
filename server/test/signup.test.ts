@@ -381,6 +381,9 @@ describe("recruiter signup", () => {
     const email = `${uid()}@hirelens.com`;
     const res = await post("recruiter-requests", recruiterBody(email, { name: "Some Other Name" }));
     expect(res.status).toBe(201);
+    // The stamp: the matched company's name (not what was typed), how it was found, and that it is already approved.
+    expect(res.body.matched).toEqual({ name: "HireLens Labs", by: "website", pending: false });
+    expect(Object.keys(res.body.matched).sort()).toEqual(["by", "name", "pending"]);
     const user = await userOf(email);
     expect(user).toMatchObject({ role: "recruiter", status: "pending", companyId: "co-1", designation: "Recruiter" });
     const req = await prisma.accessRequest.findFirstOrThrow({ where: { userId: user!.id } });
@@ -406,6 +409,7 @@ describe("recruiter signup", () => {
       recruiterBody(email, { name: "HireLens Labs Pvt Ltd", website: "https://hirelens-careers.com", linkedInUrl: "https://www.linkedin.com/in/amit-verma-hr" }, { fullName: "Amit Verma", mobile: "9876543210" })
     );
     expect(res.status).toBe(201);
+    expect(res.body.matched).toEqual({ name: "HireLens Labs", by: "name", pending: false });
     const req = await prisma.accessRequest.findFirstOrThrow({ where: { user: { email } } });
     expect(req.matchedBy).toBe("name");
     const codes = (req.flags as { code: string }[]).map((f) => f.code);
@@ -415,6 +419,7 @@ describe("recruiter signup", () => {
     const joiner = `${uid()}@greenleaf.co.in`;
     const pending = await post("recruiter-requests", recruiterBody(joiner, { name: "GreenLeaf Organics", website: "greenleaf.co.in", linkedInUrl: "https://www.linkedin.com/company/greenleaf-organics" }));
     expect(pending.status).toBe(201);
+    expect(pending.body.matched).toEqual({ name: "GreenLeaf Organics", by: "website", pending: true });
     const before = await prisma.notification.count({ where: { kind: "access_requested" } });
     const done = await verify(joiner, await latestCode(joiner));
     expect(done.body).toMatchObject({ outcome: "awaiting-approval", reviewer: "company-admin", companyPending: true });
@@ -431,8 +436,13 @@ describe("recruiter signup", () => {
     expect(await prisma.user.count()).toBe(users);
     expect(await mailsTo(email)).toEqual([]);
 
+    // A refusal carries no company at all — nothing about a company that wasn't matched.
+    expect(res.body.matched).toBeUndefined();
+    expect(JSON.stringify(res.body)).not.toContain("pending");
+
     const badRole = await post("recruiter-requests", recruiterBody(`${uid()}@hirelens.com`, {}, { designation: "CEO" }));
     expect(badRole.status).toBe(400);
+    expect(badRole.body.matched).toBeUndefined();
   }, T);
 });
 
@@ -664,6 +674,11 @@ describe("lookups and the expiry sweep", () => {
     expect(res.body.companySizes).toEqual(["1-10", "11-50", "51-200", "201-500", "501-1000", "1000+"]);
     expect(res.body.adminDesignations).toContain("CEO");
     expect(res.body.recruiterDesignations).toContain("Talent Acquisition");
+    // The lists behind the website key: the same rows the server's own matching reads.
+    expect(res.body.websiteLists.sharedHosts).toContain("sites.google.com");
+    expect(res.body.websiteLists.secondLevelSuffixes).toContain("co.in");
+    expect(Object.keys(res.body.websiteLists).sort()).toEqual(["secondLevelSuffixes", "sharedHosts"]);
+    expect(res.body.websiteLists.sharedHosts).toEqual((await prisma.sharedHost.findMany({ orderBy: { value: "asc" } })).map((r) => r.value));
   }, T);
 
   test("the sweep route needs the cron secret", async () => {
