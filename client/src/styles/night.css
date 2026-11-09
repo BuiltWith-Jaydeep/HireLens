@@ -12,21 +12,166 @@
   --night-0: #03050a;
   --night-1: #060a13;
   --night-2: #0b1120;
+  --night-3: #0d1224;
   --night-ink: #eef3f9;
   --night-ink-2: #b9c3d0;
   --night-ink-3: #8592a3;
   --night-ink-4: #5d6878;
   --night-well: rgba(3, 6, 13, 0.62);
+  --night-well-hover: rgba(3, 6, 13, 0.7);
+  --night-well-line: rgba(255, 255, 255, 0.1);
   --night-edge: rgba(226, 232, 240, 0.42);
   --night-edge-soft: rgba(226, 232, 240, 0.18);
   --night-ok: #3ee0a1;
   --night-ok-soft: rgba(62, 224, 161, 0.14);
   --night-warn: #f6c35b;
+  --night-warn-soft: rgba(246, 195, 91, 0.12);
   --night-bad: #ff7a8a;
   --night-bad-soft: rgba(255, 122, 138, 0.14);
+  --night-bad-line: rgba(255, 122, 138, 0.75);
   --night-info: #7cc4ff;
+  --night-info-soft: rgba(124, 196, 255, 0.12);
   --night-lens: #00c9cf;
   --night-lens-soft: rgba(0, 201, 207, 0.22);
+  --night-lens-gradient: linear-gradient(100deg, #00fb94, #00c9cf 52%, #00a5fa);
+
+  /* White and black at the strengths the glass uses. */
+  --night-w-03: rgba(255, 255, 255, 0.03);
+  --night-w-05: rgba(255, 255, 255, 0.05);
+  --night-w-08: rgba(255, 255, 255, 0.08);
+  --night-w-12: rgba(255, 255, 255, 0.12);
+  --night-w-16: rgba(255, 255, 255, 0.16);
+  --night-w-24: rgba(255, 255, 255, 0.24);
+  --night-white: #ffffff;
+  --night-shade-35: rgba(0, 0, 0, 0.35);
+
+  /* Milky glass. */
+  --night-glass-top: rgba(244, 247, 255, 0.115);
+  --night-glass-bottom: rgba(244, 247, 255, 0.05);
+  --night-glass-rim-hi: rgba(255, 255, 255, 0.42);
+  --night-glass-fallback: rgba(22, 28, 44, 0.94);
+  --night-glass-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 -1px 0 rgba(255, 255, 255, 0.04), 0 1px 2px rgba(0, 0, 0, 0.35),
+    0 40px 90px -30px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(255, 255, 255, 0.02);
+  --night-ring-role: 0 0 0 4px var(--night-role-ring);
+  --night-glow-role: 0 0 14px var(--night-role-glow);
+  --night-well-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+  --night-list-bg: rgba(18, 24, 40, 0.97);
+  --night-list-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+
+  /* The page: a deep field, a faint aurora of the brand and the lilac-sky horizon. */
+  --night-page:
+    radial-gradient(120% 55% at 50% 118%, rgba(233, 226, 255, 0.2), rgba(214, 228, 255, 0.07) 38%, transparent 62%),
+    radial-gradient(60% 40% at 12% 0%, rgba(0, 201, 207, 0.08), transparent 70%),
+    radial-gradient(50% 40% at 92% 8%, rgba(0, 165, 250, 0.07), transparent 70%),
+    linear-gradient(180deg, var(--night-0) 0%, var(--night-1) 55%, var(--night-3) 100%);
+  --night-horizon: radial-gradient(80% 100% at 50% 100%, rgba(240, 233, 255, 0.11), transparent 70%);
+
+  /* Role (default = the brand). Set data-role on the .hl-night element. */
+  --night-role: #00c9cf;
+  --night-role-hi: #5ee8ea;
+  --night-role-soft: rgba(0, 201, 207, 0.14);
+  --night-role-ring: rgba(0, 201, 207, 0.32);
+  --night-role-btn: var(--night-lens-gradient);
+  --night-on-role: #03201b;
+  --night-role-glow: rgba(0, 201, 207, 0.35);
+
+  /* Type: Outfit and Plus Jakarta Sans are loaded by the app; the code face falls back to the system's. */
+  --night-display: "Outfit", "Segoe UI", system-ui, sans-serif;
+  --night-body: "Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --night-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+
+  /* Motion (design-spec section 4). Reduced motion shrinks every one of them. */
+  --night-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --night-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --night-dur-enter: 760ms;
+  --night-dur-shake: 380ms;
+  --night-dur-msg: 260ms;
+  --night-dur-ctl: 180ms;
+  --night-dur-glow: 220ms;
+  --night-dur-press: 260ms;
+  --night-dur-lens: 900ms;
+
+  /* Shape. */
+  --night-r-card: 30px;
+  --night-r-ctl: 14px;
+  --night-r-tick: 7px;
+}
+
+.hl-night[data-role="candidate"] {
+  --night-role: #f97362;
+  --night-role-hi: #ffa194;
+  --night-role-soft: rgba(249, 115, 98, 0.15);
+  --night-role-ring: rgba(249, 115, 98, 0.34);
+  --night-role-btn: linear-gradient(180deg, #ff8a7a, #f26552);
+  --night-on-role: #2b0905;
+  --night-role-glow: rgba(249, 115, 98, 0.4);
+}
+.hl-night[data-role="recruiter"] {
+  --night-role: #8b5cf6;
+  --night-role-hi: #b9a0ff;
+  --night-role-soft: rgba(139, 92, 246, 0.17);
+  --night-role-ring: rgba(139, 92, 246, 0.4);
+  --night-role-btn: linear-gradient(180deg, #9a72fb, #7a45ee);
+  --night-on-role: #ffffff;
+  --night-role-glow: rgba(139, 92, 246, 0.45);
+}
+.hl-night[data-role="company"] {
+  --night-role: #2da8b8;
+  --night-role-hi: #6fd9e6;
+  --night-role-soft: rgba(45, 168, 184, 0.16);
+  --night-role-ring: rgba(45, 168, 184, 0.38);
+  --night-role-btn: linear-gradient(180deg, #47c6d6, #2aa3b3);
+  --night-on-role: #02262b;
+  --night-role-glow: rgba(45, 168, 184, 0.42);
+}
+.hl-night[data-role="superadmin"] {
+  --night-role: #d97706;
+  --night-role-hi: #fbbf4a;
+  --night-role-soft: rgba(217, 119, 6, 0.16);
+  --night-role-ring: rgba(245, 165, 36, 0.4);
+  --night-role-btn: linear-gradient(180deg, #fbbf4a, #e0900f);
+  --night-on-role: #2a1600;
+  --night-role-glow: rgba(245, 165, 36, 0.45);
+}
+
+/* The sky's three tint stops, read by NightSky.tsx. */
+.hl-night .hl-sky[data-tint="brand"] {
+  --sky-1: #00fb94;
+  --sky-2: #00c9cf;
+  --sky-3: #00a5fa;
+}
+.hl-night .hl-sky[data-tint="candidate"] {
+  --sky-1: #ffb3a3;
+  --sky-2: #f97362;
+  --sky-3: #ff8fb1;
+}
+.hl-night .hl-sky[data-tint="recruiter"] {
+  --sky-1: #cdbcff;
+  --sky-2: #8b5cf6;
+  --sky-3: #7c9cff;
+}
+.hl-night .hl-sky[data-tint="company"] {
+  --sky-1: #7cf0dc;
+  --sky-2: #2da8b8;
+  --sky-3: #4cc3ff;
+}
+.hl-night .hl-sky[data-tint="superadmin"] {
+  --sky-1: #ffe08a;
+  --sky-2: #f5a524;
+  --sky-3: #ff8f4d;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hl-night {
+    --night-dur-enter: 1ms;
+    --night-dur-shake: 1ms;
+    --night-dur-msg: 1ms;
+    --night-dur-ctl: 1ms;
+    --night-dur-glow: 1ms;
+    --night-dur-press: 1ms;
+    --night-dur-lens: 1ms;
+  }
 }
 
 /* ----------------------------------------------------------------------------
@@ -212,4 +357,516 @@
       opacity: 0.55;
     }
   }
+}
+
+/* ============================================================================
+   Foundation: the page, the sky, the glass, fields, buttons, ticks, the select.
+   Every rule is under .hl-night (design-spec.md sections 3 and 4).
+   ========================================================================== */
+
+.hl-night {
+  position: relative;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow-x: clip;
+  background-color: var(--night-0);
+  background-image: var(--night-page);
+  background-attachment: fixed;
+  color: var(--night-ink);
+  font: 400 15px/1.55 var(--night-body);
+  color-scheme: dark;
+  -webkit-font-smoothing: antialiased;
+  scrollbar-gutter: stable;
+}
+.hl-night :is(h1, h2, h3) {
+  margin: 0;
+  color: var(--night-ink);
+  font-family: var(--night-display);
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.hl-night ::selection {
+  background: var(--night-role-soft);
+  color: var(--night-white);
+}
+.hl-night :focus-visible {
+  outline: 2px solid var(--night-role-hi);
+  outline-offset: 2px;
+}
+
+/* The sky: fixed behind everything. Lens focus (signups) raises --sky-blur and lowers it as the form fills. */
+.hl-night .hl-sky {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  filter: blur(var(--sky-blur, 0px));
+  transition: filter var(--night-dur-lens) var(--night-out);
+}
+.hl-night .hl-sky canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.hl-night .hl-horizon {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 0;
+  height: 38vh;
+  pointer-events: none;
+  background: var(--night-horizon);
+}
+.hl-night .hl-page {
+  position: relative;
+  z-index: 1;
+}
+
+/* Milky liquid glass: a rim that catches light where the pointer is (--mx / --my, set by useGlassLight). */
+.hl-night .hl-glass {
+  --mx: 50%;
+  --my: 0%;
+  position: relative;
+  isolation: isolate;
+  border-radius: var(--night-r-card);
+  background: linear-gradient(180deg, var(--night-glass-top), var(--night-glass-bottom));
+  -webkit-backdrop-filter: blur(30px) saturate(160%);
+  backdrop-filter: blur(30px) saturate(160%);
+  box-shadow: var(--night-glass-shadow);
+}
+.hl-night .hl-glass::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  padding: 1px;
+  border-radius: inherit;
+  background:
+    radial-gradient(240px 240px at var(--mx) var(--my), var(--night-glass-rim-hi), transparent 70%),
+    linear-gradient(180deg, var(--night-w-24), var(--night-w-05) 40%, var(--night-w-08));
+  -webkit-mask:
+    linear-gradient(var(--night-white) 0 0) content-box,
+    linear-gradient(var(--night-white) 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(var(--night-white) 0 0) content-box exclude,
+    linear-gradient(var(--night-white) 0 0);
+  pointer-events: none;
+}
+.hl-night .hl-glass::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: radial-gradient(420px 300px at var(--mx) var(--my), var(--night-w-08), transparent 65%);
+  pointer-events: none;
+}
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .hl-night .hl-glass {
+    background: var(--night-glass-fallback);
+  }
+}
+
+/* The page entrance: the card rises from 98.5% scale and a little blur. */
+.hl-night .hl-enter {
+  animation: hl-night-enter var(--night-dur-enter) var(--night-out) backwards;
+}
+@keyframes hl-night-enter {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.985);
+    filter: blur(6px);
+  }
+}
+
+/* ---- Fields --------------------------------------------------------------- */
+.hl-night .hl-field {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 7px;
+}
+.hl-night .hl-label {
+  color: var(--night-ink-2);
+  font: 600 13px/1.3 var(--night-body);
+}
+.hl-night .hl-label .hl-opt {
+  color: var(--night-ink-4);
+  font-weight: 500;
+}
+.hl-night .hl-control {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.hl-night .hl-control > .hl-ico {
+  position: absolute;
+  left: 15px;
+  color: var(--night-ink-4);
+  pointer-events: none;
+  transition: color var(--night-dur-ctl) ease;
+}
+.hl-night .hl-control:focus-within > .hl-ico {
+  color: var(--night-role-hi);
+}
+.hl-night .hl-input {
+  width: 100%;
+  height: 48px;
+  padding: 0 16px;
+  border: 1px solid var(--night-well-line);
+  border-radius: var(--night-r-ctl);
+  background: var(--night-well);
+  box-shadow: var(--night-well-shadow);
+  color: var(--night-ink);
+  font-size: 15px;
+  text-overflow: ellipsis;
+  outline: none;
+  transition:
+    border-color var(--night-dur-ctl) ease,
+    background-color var(--night-dur-ctl) ease,
+    box-shadow var(--night-dur-glow) var(--night-out);
+}
+.hl-night .hl-control > .hl-ico ~ .hl-input {
+  padding-left: 44px;
+}
+.hl-night .hl-input::placeholder {
+  color: var(--night-ink-4);
+}
+.hl-night .hl-input:hover {
+  background: var(--night-well-hover);
+}
+.hl-night .hl-input:focus {
+  border-color: var(--night-role);
+  box-shadow:
+    0 0 0 4px var(--night-role-ring),
+    var(--night-well-shadow);
+}
+.hl-night textarea.hl-input {
+  height: auto;
+  min-height: 112px;
+  padding: 13px 16px;
+  line-height: 1.5;
+  resize: vertical;
+}
+/* A field that can show the green check keeps its text clear of it. */
+.hl-night .hl-field[data-tick] .hl-input:not(.hl-input--end) {
+  padding-right: 44px;
+}
+.hl-night .hl-input--end {
+  padding-right: 50px;
+}
+.hl-night .hl-end-btn {
+  position: absolute;
+  right: 6px;
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--night-ink-3);
+  cursor: pointer;
+}
+.hl-night .hl-end-btn:hover {
+  background: var(--night-w-08);
+  color: var(--night-ink);
+}
+.hl-night .hl-valid-tick {
+  position: absolute;
+  right: 14px;
+  color: var(--night-ok);
+  opacity: 0;
+  transform: scale(0.6);
+  transition:
+    opacity var(--night-dur-ctl) ease,
+    transform var(--night-dur-press) var(--night-spring);
+  pointer-events: none;
+}
+.hl-night .hl-field.is-valid .hl-valid-tick {
+  opacity: 1;
+  transform: none;
+}
+.hl-night .hl-field.is-valid .hl-input--end ~ .hl-valid-tick {
+  display: none;
+}
+.hl-night .hl-hint {
+  color: var(--night-ink-3);
+  font-size: 12.5px;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.hl-night .hl-counter {
+  color: var(--night-ink-4);
+  font: 500 12px/1 var(--night-mono);
+  font-variant-numeric: tabular-nums;
+}
+.hl-night .hl-counter.is-over {
+  color: var(--night-bad);
+}
+.hl-night .hl-msg {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  color: var(--night-bad);
+  font-size: 12.8px;
+  line-height: 1.45;
+  animation: hl-night-msg var(--night-dur-msg) var(--night-out);
+}
+.hl-night .hl-msg > svg {
+  flex: none;
+  margin-top: 2px;
+}
+@keyframes hl-night-msg {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+.hl-night .hl-field.is-invalid :is(.hl-input, .hl-nselect-btn) {
+  border-color: var(--night-bad-line);
+  box-shadow:
+    0 0 0 4px var(--night-bad-soft),
+    var(--night-well-shadow);
+}
+.hl-night .hl-field.is-invalid .hl-control > .hl-ico {
+  color: var(--night-bad);
+}
+.hl-night .hl-field.is-shake {
+  animation: hl-night-shake var(--night-dur-shake) var(--night-out);
+}
+@keyframes hl-night-shake {
+  20% {
+    transform: translateX(-6px);
+  }
+  45% {
+    transform: translateX(5px);
+  }
+  70% {
+    transform: translateX(-3px);
+  }
+}
+
+/* ---- Buttons -------------------------------------------------------------- */
+.hl-night .hl-btn {
+  --press: 1;
+  position: relative;
+  display: inline-flex;
+  height: 50px;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: var(--night-r-ctl);
+  font: 650 15px/1 var(--night-body);
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transform: scale(var(--press));
+  transition:
+    transform var(--night-dur-press) var(--night-spring),
+    box-shadow var(--night-dur-press) var(--night-out),
+    filter var(--night-dur-ctl) ease,
+    background-color var(--night-dur-ctl) ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.hl-night .hl-btn:focus-visible {
+  outline: 2px solid var(--night-ink);
+  outline-offset: 3px;
+}
+.hl-night .hl-btn:active {
+  --press: 0.975;
+}
+.hl-night .hl-btn--block {
+  width: 100%;
+}
+.hl-night .hl-btn--primary {
+  background: var(--night-role-btn);
+  color: var(--night-on-role);
+  box-shadow:
+    inset 0 1px 0 var(--night-w-24),
+    0 10px 28px -10px var(--night-role-glow),
+    0 0 0 1px var(--night-w-08);
+}
+.hl-night .hl-btn--primary::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, var(--night-w-24), transparent 55%);
+  opacity: 0.55;
+  pointer-events: none;
+}
+.hl-night .hl-btn--primary:hover {
+  filter: brightness(1.07) saturate(1.05);
+  box-shadow:
+    inset 0 1px 0 var(--night-w-24),
+    0 16px 36px -10px var(--night-role-glow),
+    0 0 0 1px var(--night-w-12);
+  transform: translateY(-1px) scale(var(--press));
+}
+.hl-night .hl-btn--ghost {
+  background: var(--night-w-05);
+  box-shadow:
+    inset 0 0 0 1px var(--night-w-12),
+    inset 0 1px 0 var(--night-w-08);
+  color: var(--night-ink);
+}
+.hl-night .hl-btn--ghost:hover {
+  background: var(--night-w-08);
+}
+.hl-night .hl-btn--quiet {
+  padding: 0 14px;
+  background: transparent;
+  color: var(--night-ink-2);
+}
+.hl-night .hl-btn--quiet:hover {
+  background: var(--night-w-05);
+  color: var(--night-ink);
+}
+/* Rule 7.1: the button is never disabled while the form can be corrected; a busy one is only dimmed. */
+.hl-night .hl-btn.is-loading {
+  cursor: progress;
+  opacity: 0.92;
+}
+.hl-night .hl-spinner {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  opacity: 0.85;
+  animation: hl-night-spin var(--dur-loop-spin) linear infinite;
+}
+@keyframes hl-night-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---- Checkbox: the label is the target (.hl-tick) ------------------------- */
+.hl-night .hl-tick {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 4px 0;
+  color: var(--night-ink-2);
+  font-size: 13.8px;
+  line-height: 1.45;
+  cursor: pointer;
+}
+.hl-night .hl-tick input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.hl-night .hl-tick .hl-box {
+  display: grid;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 0.5px;
+  place-items: center;
+  border: 1.5px solid var(--night-w-24);
+  border-radius: var(--night-r-tick);
+  background: var(--night-well);
+  transition:
+    background-color var(--night-dur-press) var(--night-spring),
+    border-color var(--night-dur-press) var(--night-spring),
+    box-shadow var(--night-dur-press) var(--night-spring);
+}
+.hl-night .hl-tick .hl-box > svg {
+  color: var(--night-on-role);
+  opacity: 0;
+  transform: scale(0.3) rotate(-12deg);
+  transition:
+    opacity var(--night-dur-press) var(--night-spring),
+    transform var(--night-dur-press) var(--night-spring);
+}
+.hl-night .hl-tick input:checked + .hl-box {
+  border-color: var(--night-role);
+  background: var(--night-role);
+  box-shadow: var(--night-glow-role);
+}
+.hl-night .hl-tick input:checked + .hl-box > svg {
+  opacity: 1;
+  transform: none;
+}
+.hl-night .hl-tick input:focus-visible + .hl-box {
+  box-shadow: var(--night-ring-role);
+}
+.hl-night .hl-field.is-invalid .hl-tick .hl-box {
+  border-color: var(--night-bad);
+}
+
+/* ---- Glass select (the app's <Select tone="dark">) ------------------------ */
+.hl-nselect-btn {
+  display: flex;
+  width: 100%;
+  height: 48px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 14px 0 16px;
+  border: 1px solid var(--night-well-line);
+  border-radius: var(--night-r-ctl);
+  background: var(--night-well);
+  box-shadow: var(--night-well-shadow);
+  color: var(--night-ink);
+  font-size: 15px;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--night-dur-ctl) ease,
+    box-shadow var(--night-dur-glow) var(--night-out),
+    background-color var(--night-dur-ctl) ease;
+}
+.hl-nselect-btn:hover {
+  background: var(--night-well-hover);
+}
+.hl-nselect-btn:focus-visible,
+.hl-nselect-btn[aria-expanded="true"] {
+  border-color: var(--night-role);
+  outline: none;
+  box-shadow: var(--night-ring-role);
+}
+.hl-nselect-ph {
+  color: var(--night-ink-4);
+}
+.hl-nselect-chev {
+  flex: none;
+  color: var(--night-ink-3);
+  transition: transform var(--night-dur-press) var(--night-spring);
+}
+.hl-nselect-btn[aria-expanded="true"] .hl-nselect-chev {
+  transform: rotate(180deg);
+}
+.hl-nselect-list {
+  padding: 6px;
+  border: 1px solid var(--night-w-12);
+  border-radius: var(--r-lg);
+  background: var(--night-list-bg);
+  box-shadow: var(--night-list-shadow);
+  color: var(--night-ink-2);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  backdrop-filter: blur(24px) saturate(160%);
+}
+.hl-nselect-opt {
+  border-radius: var(--r-md);
+  color: var(--night-ink-2);
+  font-size: 14.5px;
+}
+.hl-nselect-opt.is-active {
+  background: var(--night-role-soft);
+  color: var(--night-ink);
+}
+.hl-nselect-opt.is-selected {
+  color: var(--night-ink);
+  font-weight: 600;
+}
+.hl-nselect-check {
+  color: var(--night-role-hi);
 }
