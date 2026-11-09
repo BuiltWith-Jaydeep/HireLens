@@ -29,7 +29,7 @@ import {
   EmptyState,
   PageHeader,
   Pagination,
-  SkeletonRows,
+  SkeletonTable,
   StageBadge,
   StateWrapper,
   type Column,
@@ -176,7 +176,7 @@ export default function FindCandidates() {
           error={search.error}
           data={data?.items}
           onRetry={() => search.refetch()}
-          loading={<SkeletonRows count={5} />}
+          loading={<SkeletonTable rows={5} />}
           empty={
             <EmptyState
               icon={<SearchIcon size={24} />}

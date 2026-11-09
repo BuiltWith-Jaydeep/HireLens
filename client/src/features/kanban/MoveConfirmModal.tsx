@@ -5,7 +5,8 @@
 // After confirming, the board gives a short Undo window before it saves.
 
 import { useState } from "react";
-import { Button, Modal, TextAreaField } from "../../components/ui";
+import { Button, DraftNotice, Modal, TextAreaField } from "../../components/ui";
+import { useTextDraft } from "../../hooks/useFormDraft";
 import { WarningIcon } from "../../components/ui/icons";
 import { DECLINE_REASON_MAX, DEFAULT_REJECTION_REASON, REJECTION_REASON_MAX } from "../../lib/api";
 import type { CapacityState } from "@shared/pipeline";
@@ -22,6 +23,15 @@ interface MoveConfirmModalProps {
 
 export function MoveConfirmModal({ app, target, capacity, onCancel, onConfirm }: MoveConfirmModalProps) {
   const [reason, setReason] = useState("");
+  const draft = useTextDraft(`move-reason:${app.id}:${target.kind}`, reason, setReason);
+  const cancel = () => {
+    draft.clear();
+    onCancel();
+  };
+  const confirm = (r?: string) => {
+    draft.clear();
+    onConfirm(r);
+  };
   const toFinal = target.kind === "final";
   const toDeclined = target.kind === "declined";
   const toRejected = target.kind === "rejected";
@@ -32,7 +42,7 @@ export function MoveConfirmModal({ app, target, capacity, onCancel, onConfirm }:
   return (
     <Modal
       open
-      onClose={onCancel}
+      onClose={cancel}
       size="sm"
       title={
         toFinal
@@ -43,12 +53,12 @@ export function MoveConfirmModal({ app, target, capacity, onCancel, onConfirm }:
       }
       footer={
         <>
-          <Button variant="secondary" onClick={onCancel}>
+          <Button variant="secondary" onClick={cancel}>
             Keep in {app.stage.name}
           </Button>
           <Button
             variant={toFinal ? "primary" : "danger"}
-            onClick={() => onConfirm(toDeclined || toRejected ? reason : undefined)}
+            onClick={() => confirm(toDeclined || toRejected ? reason : undefined)}
           >
             {toFinal ? `Move to ${target.name}` : toDeclined ? "Mark offer declined" : "Reject candidate"}
           </Button>
@@ -77,6 +87,7 @@ export function MoveConfirmModal({ app, target, capacity, onCancel, onConfirm }:
           You'll have 10 seconds to undo before it's saved.
         </p>
 
+        {(toDeclined || toRejected) && <DraftNotice draft={draft} className="" />}
         {(toDeclined || toRejected) && (
           <TextAreaField
             label="Reason (optional)"

@@ -13,6 +13,7 @@
 import { create } from "zustand";
 import type { Role, User } from "@shared/types";
 import { clearRecent } from "../lib/recent";
+import { clearDrafts } from "../lib/drafts";
 
 interface SessionState {
   user: User | null;
@@ -44,6 +45,9 @@ export const useSessionStore = create<SessionState>()((set) => ({
   signOut: (notice) => {
     // The palette's Recent list never outlives the session (B13a).
     clearRecent();
+    // Drafts go on a deliberate sign-out only: when the session merely ran out (a notice is given)
+    // they stay, keyed to the person, so signing back in brings the typed work back.
+    if (!notice) clearDrafts();
     set({ user: null, hydrated: true, endedNotice: notice ?? null });
   },
   restore: (user) => {

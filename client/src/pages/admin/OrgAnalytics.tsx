@@ -8,7 +8,7 @@ import {
   EmptyState,
   PageHeader,
   Section,
-  Skeleton,
+  SkeletonChart,
   SkeletonTiles,
   StatTile,
   StateWrapper,
@@ -92,9 +92,7 @@ export default function OrgAnalytics() {
         loading={
           <div className="flex flex-col gap-8">
             <SkeletonTiles count={4} />
-            <Card>
-              <Skeleton className="h-64 w-full" />
-            </Card>
+            <SkeletonChart />
           </div>
         }
         empty={

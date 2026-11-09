@@ -106,9 +106,9 @@ export default function AdminJobDetail() {
           data={job.data && apps.data && results.data ? { job: job.data, apps: apps.data } : undefined}
           isEmpty={() => false}
           onRetry={() => {
-            job.refetch();
-            apps.refetch();
-            results.refetch();
+            if (job.isError) void job.refetch();
+            if (apps.isError) void apps.refetch();
+            if (results.isError) void results.refetch();
           }}
           loading={
             <div className="flex flex-col gap-4">

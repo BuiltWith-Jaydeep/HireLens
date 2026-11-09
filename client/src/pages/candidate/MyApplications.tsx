@@ -17,7 +17,7 @@ import {
   EmptyState,
   NoResultsState,
   PageHeader,
-  SkeletonRows,
+  SkeletonTable,
   StageBadge,
   StateWrapper,
   type Column,
@@ -160,7 +160,7 @@ export default function MyApplications() {
         error={apps.error}
         data={filtered}
         onRetry={() => apps.refetch()}
-        loading={<SkeletonRows count={5} />}
+        loading={<SkeletonTable rows={5} />}
         empty={
           hasFilter ? (
             <NoResultsState

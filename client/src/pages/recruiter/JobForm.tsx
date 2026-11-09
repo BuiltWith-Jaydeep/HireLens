@@ -19,12 +19,15 @@ import { useApplications } from "../../hooks/useApplications";
 import { useExamResults } from "../../hooks/useExams";
 import { usePipelineTemplates } from "../../hooks/usePlatform";
 import { useUnsavedWork } from "../../hooks/usePalette";
+import { useFormDraft } from "../../hooks/useFormDraft";
+import { removeDraft } from "../../lib/drafts";
 import { useSessionStore } from "../../stores/sessionStore";
 import { toast } from "../../stores/uiStore";
 import {
   Button,
   Card,
   ConfirmModal,
+  DraftNotice,
   EmptyState,
   PageHeader,
   SelectField,
@@ -103,6 +106,8 @@ export default function JobForm() {
   // Templates come from the database (global + this company's own).
   const templates = usePipelineTemplates();
   const navigate = useNavigate();
+  const user = useSessionStore((s) => s.user);
+  const draftKey = `job:${id ?? "new"}`;
 
   // Unsaved-changes guard (Cancel / "Manage jobs" link, and the browser's own
   // prompt on reload or tab close). Other navigation isn't intercepted.
@@ -155,10 +160,10 @@ export default function JobForm() {
           }
           isEmpty={() => false}
           onRetry={() => {
-            existing.refetch();
-            apps.refetch();
-            results.refetch();
-            templates.refetch();
+            if (existing.isError) void existing.refetch();
+            if (apps.isError) void apps.refetch();
+            if (results.isError) void results.refetch();
+            if (templates.isError) void templates.refetch();
           }}
           loading={<FormSkeleton />}
           empty={null}
@@ -178,6 +183,7 @@ export default function JobForm() {
                 examResults={examRows}
                 templates={list}
                 onDirtyChange={setDirty}
+                draftKey={draftKey}
                 onLeave={leave}
               />
             )
@@ -194,7 +200,7 @@ export default function JobForm() {
           loading={<FormSkeleton />}
           empty={null}
         >
-          {(list) => <JobFormBody templates={list} onDirtyChange={setDirty} onLeave={leave} />}
+          {(list) => <JobFormBody templates={list} onDirtyChange={setDirty} draftKey={draftKey} onLeave={leave} />}
         </StateWrapper>
       )}
 
@@ -204,6 +210,7 @@ export default function JobForm() {
         onConfirm={() => {
           setLeaving(false);
           setDirty(false);
+          if (user) removeDraft(user.id, draftKey);
           navigate("/recruiter/jobs");
         }}
         title="Discard your changes?"
@@ -238,6 +245,7 @@ function JobFormBody({
   examResults = [],
   templates,
   onDirtyChange,
+  draftKey,
   onLeave,
 }: {
   job?: Job;
@@ -245,6 +253,8 @@ function JobFormBody({
   examResults?: ExamResult[];
   templates: PipelineTemplate[];
   onDirtyChange: (dirty: boolean) => void;
+  /** Where this form's local draft is kept (Phase 3). */
+  draftKey: string;
   /** Cancel: leaves, asking first when there are unsaved changes. */
   onLeave: () => void;
 }) {
@@ -275,6 +285,7 @@ function JobFormBody({
     getValues,
     trigger,
     watch,
+    reset,
     formState: { errors, isDirty },
   } = useForm<JobFormValues>({
     resolver: zodResolver(jobSchema),
@@ -302,6 +313,26 @@ function JobFormBody({
   }, [dirty, onDirtyChange]);
 
   const values = watch();
+
+  // Typed work survives a failed save, a reload or a closed tab. The pipeline is kept for a NEW job
+  // only: on an edit it is tied to the stages the applicants are in, so it is never put back.
+  const draft = useFormDraft({
+    key: draftKey,
+    value: { form: values, minText, maxText, pipeline: job ? undefined : pipeline },
+    dirty,
+    apply: (d) => {
+      reset({ ...getValues(), ...d.form }, { keepDefaultValues: true });
+      setMinText(d.minText);
+      setMaxText(d.maxText);
+      if (d.pipeline) setPipeline(d.pipeline);
+    },
+    reset: () => {
+      reset();
+      setMinText(job?.salaryMin != null ? formatSalaryInput(job.salaryMin) : "");
+      setMaxText(job?.salaryMax != null ? formatSalaryInput(job.salaryMax) : "");
+      setPipeline(initialPipeline);
+    },
+  });
   const responsibilities = values.responsibilities ?? [];
   const requirements = values.requirements ?? [];
 
@@ -386,6 +417,7 @@ function JobFormBody({
             : "Candidates can now find and apply to it."
         );
       }
+      draft.clear();
       onDirtyChange(false);
       navigate("/recruiter/jobs");
     } catch (err) {
@@ -506,6 +538,7 @@ function JobFormBody({
     <>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
         <form onSubmit={(e) => e.preventDefault()} noValidate className="flex min-w-0 flex-col gap-6">
+          <DraftNotice draft={draft} className="" />
           {/* ---- 1. Basics ---- */}
           <FormSection n={1} title="Basics" description="What candidates see first on the job board.">
             <TextField

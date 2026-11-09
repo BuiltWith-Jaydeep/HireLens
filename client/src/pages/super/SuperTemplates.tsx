@@ -5,7 +5,8 @@
 
 import { useUndoable } from "../../hooks/useUndoable";
 import { useState } from "react";
-import { Badge, Button, Card, ConfirmModal, EmptyState, Modal, PageHeader, SkeletonGrid, StateWrapper, TextField, humanizeError } from "../../components/ui";
+import { useFormDraft } from "../../hooks/useFormDraft";
+import { Badge, Button, Card, ConfirmModal, DraftNotice, EmptyState, Modal, PageHeader, SkeletonGrid, StateWrapper, TextField, humanizeError } from "../../components/ui";
 import { PencilIcon, PlusIcon, TemplateIcon, TrashIcon } from "../../components/ui/icons";
 import { PipelinePreview } from "../../features/jobs/PipelineBuilder";
 import { useCreateTemplate, useDeleteTemplate, usePipelineTemplates, useUpdateTemplate } from "../../hooks/usePlatform";
@@ -108,6 +109,31 @@ function TemplateModal({ template, onClose }: { template: PipelineTemplate | nul
   const [stagesText, setStagesText] = useState((template?.stages ?? ["Applied", "Interview", "Selected"]).join("\n"));
   const [exams, setExams] = useState<string[]>(template?.examStages ?? []);
   const [error, setError] = useState<string | null>(null);
+  const draft = useFormDraft({
+    key: `super-template:${template?.id ?? "new"}`,
+    value: { name, description, stagesText, exams },
+    dirty:
+      name !== (template?.name ?? "") ||
+      description !== (template?.description ?? "") ||
+      stagesText !== (template?.stages ?? ["Applied", "Interview", "Selected"]).join("\n") ||
+      exams.join("|") !== (template?.examStages ?? []).join("|"),
+    apply: (d) => {
+      setName(d.name);
+      setDescription(d.description);
+      setStagesText(d.stagesText);
+      setExams(d.exams);
+    },
+    reset: () => {
+      setName(template?.name ?? "");
+      setDescription(template?.description ?? "");
+      setStagesText((template?.stages ?? ["Applied", "Interview", "Selected"]).join("\n"));
+      setExams(template?.examStages ?? []);
+    },
+  });
+  const close = () => {
+    draft.clear();
+    onClose();
+  };
 
   const stages = stagesText.split("\n").map((s) => s.trim()).filter(Boolean);
   const middle = stages.slice(1, -1);
@@ -120,7 +146,7 @@ function TemplateModal({ template, onClose }: { template: PipelineTemplate | nul
       if (template) await update.mutateAsync({ id: template.id, input });
       else await create.mutateAsync(input);
       toast.success(template ? "Template saved" : "Template created", `"${name.trim()}" is offered to every company.`);
-      onClose();
+      close();
     } catch (err) {
       const { message, action } = humanizeError(err);
       setError(action ? `${message} ${action}` : message);
@@ -130,13 +156,13 @@ function TemplateModal({ template, onClose }: { template: PipelineTemplate | nul
   return (
     <Modal
       open
-      onClose={onClose}
+      onClose={close}
       size="md"
       title={template ? `Edit "${template.name}"` : "New template"}
       description="One stage per line. The first line is where candidates start (Applied); the last is the hiring stage."
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" onClick={close}>
             Cancel
           </Button>
           <Button onClick={save} disabled={!valid} loading={create.isPending || update.isPending}>
@@ -146,6 +172,7 @@ function TemplateModal({ template, onClose }: { template: PipelineTemplate | nul
       }
     >
       <div className="flex flex-col gap-4">
+        <DraftNotice draft={draft} className="" />
         <TextField label="Name" required value={name} maxLength={TEMPLATE_NAME_MAX} onChange={(e) => setName(e.target.value)} />
         <TextField label="Description" value={description} maxLength={TEMPLATE_DESCRIPTION_MAX} onChange={(e) => setDescription(e.target.value)} />
         <label className="flex flex-col gap-1.5 text-sm font-medium text-[var(--ink)]">

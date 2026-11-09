@@ -148,6 +148,13 @@ Answers:
 - **New public User stories page:** content = the role stories expanded (candidate, recruiter, company admin, super-admin) **plus made-up testimonials**, as the owner asked ("properly"). **Ground rule for these:** they must be **clearly labelled as examples** (an "Example story" tag and a line such as "Illustrative. Not real customers"), with invented first names only, no real people, no real company names or logos, no star ratings or metrics presented as measured. Showing invented testimonials as if real customers said them is **not** allowed (it would mislead visitors); if the owner asks for that, say so and offer the labelled version. The page's route, layout and number of stories: ask after mapping.
 - The owner asked the session to **use the MCP browser to visit each site and check how everything works**, then develop its own approach, **then ask the owner everything after mapping** (Phase 9 steps 1 and 7).
 
+### 2026-11-09 (Phase 3 session, owner answers)
+- **Splitting pages:** split **dashboards and analytics only**. RecruiterDashboard (jobs tile + applicant tiles + job list = three sources) and RecruiterAnalytics ("One job's pipeline" is no longer nested inside the overview). Kanban, AdminJobDetail and JobForm edit keep one wrapper (they truly need job + applicants together) but **Retry refetches only the query that failed**.
+- **Drafts:** Job form (new + edit), Candidate profile, and notes/messages (apply cover note, Kanban evaluation note, move-confirm reason, reject-request reason, save-template name/description, super-admin template). Not the company profile or the contact form. **Storage: localStorage**, per user, 7 days; wiped on a deliberate sign-out.
+- **Read retries:** 2 retries, 1 s then 2 s, never on a 4xx. Writes never retry.
+- **First 200 ms:** an invisible skeleton reserves the space (no layout shift). **Overlap:** keep the fade-in (no stacking wrapper). **StateWrapper wraps its content in an ErrorBoundary** automatically.
+- **Browser pass:** owner allowed the Phase 2 approach on Neon dev (throwaway hash, restored after) and said sample data may be added or uploaded, including on live, because nothing there is real yet. Planned: dev only.
+
 ### 2026-11-09 (Phase 2 session, owner answers)
 - **Engine:** CSS-first (keyframes, transitions, Radix `data-state`) with presets in `lib/motion.ts` mirrored as CSS variables. framer-motion (already installed, **12.43.0**) only where CSS can't do it (icon crossfade swap, Kanban arc), lazily. **Do not touch the framer-motion version** and **do not merge Dependabot #36, #37 or #39** in this phase.
 - **Reduced motion:** fades and colour only (no transform, scale, stagger, shimmer, arc). Replaces the blanket `0.001ms` rule inside `.hl-app`.
@@ -334,9 +341,82 @@ Run **one at a time**:
 
 ## 8. Skeleton map (filled in Phase 3)
 
-| Route | Role | Section | Data hook | Skeleton | Empty state | Error state |
-|---|---|---|---|---|---|---|
-| _to fill: one row per section of every route in App.tsx_ | | | | | | |
+Legend. Skeleton = the shape shown after the 200 ms grace period (kept 400 ms minimum). Every section below is a `StateWrapper` (loading / empty / error with **Retry = refetch of that query**, content inside its own ErrorBoundary) unless marked "none". Empty states exist for every list; error text comes from `humanizeError`.
+
+**App shell and layouts (every signed-in / public page)**
+
+| Place | Data | Skeleton | Empty | Error |
+|---|---|---|---|---|
+| Role layouts (`AppShell`) page area | page code (`Suspense`) | `SkeletonTiles` + `SkeletonRows` | n/a | ErrorBoundary "this page" (reset on route change; chunk errors offer Reload) |
+| `PublicAppLayout` page area | page code | `SkeletonGrid` | n/a | same |
+| `MarketingLayout` | page code | blank `min-h-[60vh]` | n/a | page boundary |
+| Full-page route / layout fetch (`RouteLoading`) | code | dark void, no spinner (Rule 10) | n/a | top boundary, full-page Reload |
+| Notification bell panel | `useNotifications` | rows | "all caught up" | ErrorState + Retry |
+| Command palette | `useSearch` (own budget) | none (list fills) | "No results" | message in list, never blocks |
+| Offline | `onlineManager` | n/a | n/a | **OfflineBanner** (all pages, top centre) |
+| Session check at start | `getSession` (3 quiet retries) | none | n/a | `ServerUnreachable` full page |
+
+**Public + auth**
+
+| Route | Section | Data hook | Skeleton | Empty | Error |
+|---|---|---|---|---|---|
+| `/` landing | all | none (static) | none | n/a | top boundary |
+| `/jobs` | job grid, locations | `useJobs`, `useJobLocations` | `SkeletonGrid` | no jobs / no results (clear filters) | ErrorState + Retry |
+| `/jobs/:id` | job, similar jobs, my applications | `useJob`, `useSimilarJobs`, `useMyApplications` | `Skeleton` blocks + `SkeletonText` | not found | ErrorState + Retry per section |
+| `/about` `/contact` `/help` `/terms` `/privacy` | static | none | none | n/a | boundary |
+| `/email/:token` | email web view | `useEmailView` | `Skeleton` blocks | link expired | ErrorState |
+| `/login` `/signup*` `/forgot-password` `/setup-account` | forms | none (verify-email: `useQuery`) | none | n/a | inline field + banner errors (Phase 4 reworks) |
+| `*` 404 | none | none | n/a | n/a | n/a |
+
+**Candidate**
+
+| Route | Section | Data hook | Skeleton | Empty | Error |
+|---|---|---|---|---|---|
+| `/app` | summary tiles, recent applications, recommended jobs | `useMyApplications`, `useRecommendedJobs` | `SkeletonTiles`, `SkeletonRows`, `SkeletonGrid` | per section | per section |
+| `/app/applications` | list | `useMyApplications` | **`SkeletonTable`** | no applications yet | ErrorState + Retry |
+| `/app/applications/:id` | application, job | `useApplication`, `useJob` | `Skeleton` + `SkeletonText` | not found | ErrorState |
+| `/app/profile` | form + resume + photo | `useProfile` | form skeleton (two columns) | n/a | ErrorState; **draft `profile`** |
+| `/app/notifications` | list | `useNotifications` | `SkeletonRows` | all caught up | ErrorState |
+| `/app/account` | forms | session store | none | n/a | inline |
+
+**Recruiter**
+
+| Route | Section | Data hook | Skeleton | Empty | Error |
+|---|---|---|---|---|---|
+| `/recruiter` | Open jobs tile | `useRecruiterJobs` | `SkeletonKpi` | n/a | compact error + Retry (**own**) |
+| | applicant tiles (3) | `useRecruiterApplications` | 3 x `SkeletonKpi` | n/a | compact error spanning 3 columns + Retry (**own**) |
+| | your jobs list | `useRecruiterJobs` | `SkeletonRows` | post your first job | ErrorState + Retry |
+| `/recruiter/jobs` | table + cards | `useRecruiterJobs`, `useRecruiterApplications` | **`SkeletonTable`** | no jobs / no results | ErrorState; counts "unknown" if applications fail (CL-005) |
+| `/recruiter/jobs/new`, `/:id/edit` | form (edit: job + applicants + results + templates) | `useJob`, `useApplications`, `useExamResults`, `usePipelineTemplates` | form skeleton | n/a | ErrorState; Retry only the failed query; **draft `job:new` / `job:<id>`** (pipeline kept for new jobs only) |
+| `/recruiter/jobs/:id/board` | board | `useJob`, `useApplications`, `useExamResults` | **`SkeletonKanban`** | per column | ErrorState; board in its own ErrorBoundary; evaluation panel drafts per candidate |
+| `/recruiter/candidates` | results | `useCandidateSearch` | **`SkeletonTable`** | no results / prompt | ErrorState |
+| `/recruiter/analytics` | overview (tiles + 4 charts) | `useRecruiterAnalytics` | tiles + **`SkeletonChart`** | not enough data yet | ErrorState + Retry (**own**) |
+| | one job's pipeline | `useRecruiterJobs`, `useJobPipelineAnalytics` | **`SkeletonChart`** | no jobs | Retry only what failed (**own**, no longer nested in the overview) |
+| `/recruiter/notifications`, `/account` | as candidate | | | | |
+
+**Admin**
+
+| Route | Section | Data hook | Skeleton | Empty | Error |
+|---|---|---|---|---|---|
+| `/admin` | KPIs, jobs, pending requests | `useOrgAnalytics`, `useAllJobs`, `useRecruiterRequests` | tiles, rows | per section | per section |
+| `/admin/jobs` | table | `useAllJobs`, `useRecruiters` | **`SkeletonTable`** | none / no results | ErrorState |
+| `/admin/jobs/:id` | job, applicants, results | `useJobOverview`, `useApplications`, `useExamResults` | blocks | n/a | Retry only the failed query |
+| `/admin/candidates` | as recruiter | | | | |
+| `/admin/recruiters`, `/:id` | requests + recruiters, detail + jobs | `useRecruiterRequests`, `useRecruiters`, `useRecruiter`, `useAllJobs` | `SkeletonGrid` / `SkeletonRows` | per section | per section |
+| `/admin/users` | table | `useUsers`, `useRecruiters` | **`SkeletonTable`** | no users / results | ErrorState |
+| `/admin/analytics` | tiles + charts | `useOrgAnalytics` | tiles + **`SkeletonChart`** | not enough data | ErrorState |
+| `/admin/company` | form | `useMyCompany` | form blocks | n/a | ErrorState |
+| `/admin/audit`, `/notifications`, `/account` | log / list / forms | `useAuditLog`, `useCompanies` | `SkeletonRows` | none | ErrorState |
+
+**Super-admin**
+
+| Route | Section | Data hook | Skeleton | Empty | Error |
+|---|---|---|---|---|---|
+| `/super` | overview | `usePlatformOverview` | `SkeletonTiles` | n/a | ErrorState |
+| `/super/requests`, `/companies`, `/templates` | card grids | `useCompanyRequests`, `useCompanies`, `usePipelineTemplates` | `SkeletonGrid` | per page | ErrorState; template modal has a draft |
+| `/super/industries`, `/lookups`, `/settings` | lists / settings | `useAllIndustries`, `useLookups`, `useTimerSettings` | `SkeletonRows` | per page | ErrorState |
+| `/super/ai`, `/email`, `/health` | usage / email / health | `useAiUsage`, `useEmailUsage`, `useHealth` | `SkeletonTiles` | per page | ErrorState (email account Pause now shows its own loading) |
+| `/super/profile`, `/audit`, `/notifications` | static / log / list | | | | |
 
 ## 9. Progress and phase notes
 
@@ -345,7 +425,7 @@ Run **one at a time**:
 | 0 Bug batch | fix/bug-batch-2026-10-18 | **DONE 2026-11-08** (merged, live, prod migrated) | #31 | see "Phase 0 done" note below; branch deleted on GitHub |
 | 1 Design system | polish/1-design-system | **DONE 2026-11-08** (merged as fab35b0, live in production) | #40 | see "Phase 1 done" below; Phase 1 notes follow it |
 | 2 Motion | polish/2-motion | **BUILT 2026-11-09, PR open (owner merges)** | see PR | see "Phase 2 notes" in §9; browser pass done |
-| 3 States | polish/3-states | not started | | |
+| 3 States | polish/3-states | **BUILT 2026-11-09, PR open (owner merges)** | see PR | see "Phase 3 notes" in §9 |
 | 4 Forms + auth | polish/4-forms-auth | not started | | |
 | 5 Copy (approval) | polish/5-copy | not started | | |
 | 6 Power features | polish/6-power | not started | | |
@@ -446,6 +526,32 @@ Run **one at a time**:
 *Side effects on the dev database (2026-11-09).* Two writes, both on **dev**, none on production: (a) one Kanban move (Priya Sharma, Senior React Engineer, Applied to Technical Interview) and back to Applied, which sent the normal in-app notices and application-event rows; (b) amit@hirelens.com's password hash was replaced by a throwaway for the pass and the **original hash restored** afterwards (checked: the script printed "restored"). Nothing else was written.
 
 *Left for the owner / next phases.* Review + merge the PR. Dev servers started for the pass (API on :5000, Vite dev on :5174) could not be stopped from here; they are harmless but running. The sliders lost their coloured "filled" half (the native look had it); say if you want it back. Phase 3 can now build real section wrappers for the skeleton to fade out under the content.
+
+**Phase 3 notes (2026-11-09, branch `polish/3-states`)**
+
+*Audit.* 33 pages already used `StateWrapper`; the gaps were: no smart timing (skeletons flashed), no crash isolation inside sections, four multi-query wrappers where one failure blanked the page (RecruiterDashboard tiles, RecruiterAnalytics nested section, AdminJobDetail, JobForm edit, Kanban), no offline handling, reads retried once, no form drafts, one button using `disabled` instead of loading (SuperEmail Pause), hand-built skeleton shapes per page. The full per-route table is §8.
+
+*Built.*
+- `hooks/useDelayedLoading` (200 ms grace, 400 ms minimum) used by `StateWrapper`; during the grace period an invisible skeleton (`.hl-skel-gate[data-phase=reserve]`, `display: contents; visibility: hidden`) keeps the space; then it fades in. `StateWrapper` also wraps its content in an `ErrorBoundary` (`area` prop for the message) and takes `errorClassName`.
+- Skeleton kit additions: `SkeletonRow`, `SkeletonKpi`, `SkeletonTable`, `SkeletonChart`, `SkeletonKanban`, `SkeletonForm` (old names kept; `SkeletonRows` / `SkeletonTiles` now compose the new pieces). Tables, analytics charts and the Kanban board use the matching shape. `SkeletonForm` is built but no page uses it yet (the job and profile forms keep their two-column skeletons).
+- Retry policy `lib/queryRetry.ts` (2 retries, 1 s then 2 s, never on 4xx); `refetchOnReconnect`; mutations `retry: 0` and **`networkMode: "always"`** (so a write made offline fails at once instead of waiting silently and firing on reconnect; this is how "writes never auto-retry" is kept true).
+- `OfflineBanner` (top centre, all pages, "Back online" for 3 s). Queries paused offline stay on their skeleton under the banner.
+- Drafts: `lib/drafts.ts` + `hooks/useFormDraft` (`useTextDraft`) + `DraftNotice`. Job form, candidate profile, apply cover note, evaluation note, move-confirm reason, reject-request reason, save-template, super-admin template. Sensitive keys (password, code, token, secret, otp, pin) are stripped at any depth. Cleared on a successful save, on Discard, on cancel/confirmed-discard, and on a deliberate sign-out.
+- Retry now refetches only failed queries (Kanban, AdminJobDetail, JobForm, analytics pipeline section).
+- SuperEmail Pause shows its own loading spinner.
+
+*Deviations, said plainly.*
+- **Drafts survive an ended session** (the 401 path calls `signOut(notice)`): they are wiped only when the person signs out on purpose, so logging back in brings typed work back. Drafts are keyed to the user id, so another account on the same browser never sees them.
+- The pipeline is kept in a job draft for a **new** job only; on an edit it is tied to the applicants' stages and is never put back.
+- Cancelling the small dialogs (move confirm, save template, super template) forgets their draft: a draft is for accidents (reload, crash, closed tab, failed save), not for a cancel.
+- On the dashboard the Open jobs tile stretches to the height of the error panel next to it when the applicant tiles fail (grid row). Not changed.
+- Not done: `SkeletonForm` adoption, per-page `area` names beyond the dashboard, a mobile (375 px) check, reduced-motion check of the new fade.
+
+*Browser pass (Chrome DevTools MCP, visible, isolated; local API on :5000 and the built `dist/` on :5173 against Neon **dev**; signed in as amit@hirelens.com with a throwaway hash, original hash restored afterwards).* Checklist, written before running: (1) dashboard with `/api/applications` forced to 500: only the applicant tiles show an error, Open jobs and the job list keep working, Retry recovers; (2) offline via network emulation: banner appears, "Back online" on return; (3) skeleton timing: reserve, then visible at ~200 ms; (4) job form draft: type, reload, restored banner, Discard resets form and removes the draft; (5) console clean; (6) Lighthouse on the dashboard. Results: all six OK. The offline banner first rendered page-tall (`.hl-app` min-height and gradient, the Phase 1 cascade trap); fixed with inline `minHeight: 0; background: none` and re-checked. Port 5173 is a `vite preview` of `dist/` (my own dev server could not take it), so every fix needs `bun run build` first. Console: no errors or warnings. Lighthouse (desktop) recruiter dashboard **96 / 100 / 63**, identical to Phase 2. **Not browser-checked:** Kanban/profile/modal drafts (covered by unit tests only), 375 px, reduced motion.
+
+*Test gate.* client typecheck clean; lint 0 errors + the same 7 React Hook Form warnings, token check passes; tests **553/553** (539 before + 14 new in `src/test/phase3States.test.tsx`; no existing test changed); `bun run build` + bundle check pass. Server not touched, server tests not run.
+
+*Side effects on dev (2026-11-09).* One write: amit@hirelens.com's hash swapped and restored. Nothing else; the job form draft was never saved.
 
 _(Each phase writes here: audit findings, questions asked + answers, browser-pass checklist, Lighthouse numbers, what's left.)_
 

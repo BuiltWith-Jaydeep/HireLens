@@ -20,7 +20,7 @@ import {
   JobStatusBadge,
   NoResultsState,
   PageHeader,
-  SkeletonRows,
+  SkeletonTable,
   StateWrapper,
   type Column,
 } from "../../components/ui";
@@ -189,7 +189,7 @@ export default function AdminJobs() {
         error={jobs.error}
         data={jobs.data}
         onRetry={() => jobs.refetch()}
-        loading={<SkeletonRows count={6} />}
+        loading={<SkeletonTable rows={6} />}
         empty={
           filtered ? (
             <NoResultsState

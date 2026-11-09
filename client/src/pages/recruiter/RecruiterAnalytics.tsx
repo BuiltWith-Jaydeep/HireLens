@@ -17,7 +17,7 @@ import {
   EmptyState,
   PageHeader,
   Section,
-  Skeleton,
+  SkeletonChart,
   SkeletonTiles,
   StatTile,
   StateWrapper,
@@ -43,6 +43,7 @@ const NotEnough = ({ text = "Not enough data yet." }: { text?: string }) => (
 export default function RecruiterAnalytics() {
   const user = useSessionStore((s) => s.user);
   const query = useRecruiterAnalytics(user?.id);
+  const overviewEmpty = !!query.data && query.data.totalApplications === 0 && query.data.openJobs === 0;
 
   return (
     <div className="flex flex-col gap-8">
@@ -61,9 +62,7 @@ export default function RecruiterAnalytics() {
         loading={
           <div className="flex flex-col gap-8">
             <SkeletonTiles count={4} />
-            <Card>
-              <Skeleton className="h-64 w-full" />
-            </Card>
+            <SkeletonChart />
           </div>
         }
         empty={
@@ -146,11 +145,13 @@ export default function RecruiterAnalytics() {
                 </Card>
               </Section>
             </div>
-
-            <JobPipelineSection recruiterId={user?.id ?? ""} />
           </>
         )}
       </StateWrapper>
+
+      {/* Its own section with its own data (Rule 1): the overview failing or loading must not
+          blank it. It stays hidden only when the overview says there is nothing to show at all. */}
+      {!overviewEmpty && <JobPipelineSection recruiterId={user?.id ?? ""} />}
     </div>
   );
 }
@@ -189,14 +190,13 @@ function JobPipelineSection({ recruiterId }: { recruiterId: string }) {
         error={jobs.error ?? stats.error}
         data={jobs.data?.length === 0 ? null : stats.data}
         isEmpty={(d) => d === null}
+        // Retry only what failed.
         onRetry={() => {
-          jobs.refetch();
-          stats.refetch();
+          if (jobs.isError) void jobs.refetch();
+          if (stats.isError) void stats.refetch();
         }}
         loading={
-          <Card>
-            <Skeleton className="h-64 w-full" />
-          </Card>
+          <SkeletonChart />
         }
         empty={<EmptyState icon={<BriefcaseIcon size={24} />} title="No jobs yet" description="Post a job to see its pipeline here." />}
       >
