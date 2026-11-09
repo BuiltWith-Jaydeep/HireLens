@@ -17,9 +17,9 @@ const login = () =>
   });
 
 async function submit(email: string, password = "Password1!") {
-  await userEvent.type(screen.getByLabelText("Email Address"), email);
+  await userEvent.type(screen.getByLabelText("Email address"), email);
   await userEvent.type(screen.getByLabelText("Password"), password);
-  await userEvent.click(screen.getByRole("button", { name: "Log In" }));
+  await userEvent.click(screen.getByRole("button", { name: "Log in" }));
 }
 
 describe("login with email + password", () => {
@@ -46,19 +46,19 @@ describe("login with email + password", () => {
 
   it("Log In stays clickable with nothing typed: it says what is missing and sends nothing", async () => {
     login();
-    const button = screen.getByRole("button", { name: "Log In" });
+    const button = screen.getByRole("button", { name: "Log in" });
     expect(button).toBeEnabled();
     await userEvent.click(button);
-    expect(await screen.findByText(/Email address is required/)).toBeInTheDocument();
-    expect(screen.getByText(/Password is required/)).toBeInTheDocument();
-    expect(screen.getByLabelText("Email Address")).toHaveFocus();
+    expect(await screen.findByText(/Enter the email you signed up with/)).toBeInTheDocument();
+    expect(screen.getByText(/Enter your password/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Email address")).toHaveFocus();
     expect(useSessionStore.getState().user).toBeNull();
   });
 
-  it("Remember me says what each choice means, and no robot check shows on a normal login", async () => {
+  it("Keep me signed in says what each choice means, and no robot check shows on a normal login", async () => {
     login();
     expect(screen.getByText(/signed out when you close the browser/)).toBeInTheDocument();
-    await userEvent.click(screen.getByLabelText("Remember me"));
+    await userEvent.click(screen.getByLabelText("Keep me signed in"));
     expect(screen.getByText(/stay signed in on this device for a day/)).toBeInTheDocument();
     expect(screen.queryByTestId("human-check")).toBeNull();
   });

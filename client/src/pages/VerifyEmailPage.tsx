@@ -18,7 +18,20 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { CheckCircleIcon as CheckCircle2, HourglassIcon as Hourglass, LockIcon as Lock, MailIcon as Mail, XCircleIcon as XCircle } from "../components/ui/icons";
+import {
+  ArrowRightIcon,
+  ArrowLeftIcon,
+  CheckIcon,
+  EyeIcon as Eye,
+  EyeOffIcon as EyeOff,
+  HourglassIcon as Hourglass,
+  InfoIcon,
+  LockIcon as Lock,
+  MailIcon as Mail,
+  SendIcon,
+} from "../components/ui/icons";
+import { NightNote } from "../components/night/NightNote";
+import { ApiError } from "../lib/api";
 import AuthLayout from "../features/auth/AuthLayout";
 import { OtpInput } from "../features/auth/OtpInput";
 import { OTP_LENGTH, useOtpFlow } from "../features/auth/otp";
@@ -32,7 +45,6 @@ import {
 } from "../features/auth/approvalTicket";
 import { forgetSignupPassword, heldSignupPassword } from "../features/auth/signupPassword";
 import { humanCheckMessage, useTurnstile } from "../features/auth/Turnstile";
-import { humanizeError } from "../components/ui/humanizeError";
 import { qk } from "../hooks/queryKeys";
 import { getRequestStatus, sendVerificationCode, verifyEmail, type VerifyOutcome } from "../lib/api";
 import { HOME_FOR_ROLE, useSessionStore } from "../stores/sessionStore";
@@ -42,6 +54,39 @@ import { HOME_FOR_ROLE, useSessionStore } from "../stores/sessionStore";
 const STATUS_POLL_MS = 20_000;
 /** Give up after this long so an abandoned tab doesn't poll forever. */
 const STATUS_POLL_LIMIT_MS = 60 * 60_000;
+
+/** What the person sees after a failure: a titled note (what happened, why, what next). */
+interface AnswerNote {
+  kind?: "bad" | "info";
+  title: string;
+  text?: string;
+  retry?: "verify" | "send";
+}
+
+const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+
+/** The server gives ONE answer for every wrong code or password (audit GA-018); this words it (design-spec section 7). */
+function answerFor(err: unknown, what: "verify" | "send"): AnswerNote {
+  if (!(err instanceof ApiError)) {
+    return {
+      title: "We can't reach HireLens",
+      text: `Check your internet connection, then try again. ${what === "verify" ? "Nothing was sent." : "No code was sent."}`,
+      retry: what,
+    };
+  }
+  if (err.status === 429) {
+    return what === "verify"
+      ? { title: "Too many tries from this network", text: "Wait a few minutes, then try again." }
+      : { title: "Too many code requests from this network", text: "Wait an hour, then try again. Codes already sent still work until they expire." };
+  }
+  if (what === "verify" && /code or password/i.test(err.message)) {
+    return {
+      title: "That code or password isn't right",
+      text: "The code may also have expired. Check the latest email and the password you chose at signup, or send a new code.",
+    };
+  }
+  return { title: err.message, text: err.action };
+}
 
 interface VerifyState {
   email?: string;
@@ -67,8 +112,9 @@ export default function VerifyEmailPage() {
   const [sending, setSending] = useState(false);
   const codeRef = useRef<HTMLDivElement>(null);
   const otp = useOtpFlow();
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<AnswerNote | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [revealed, setRevealed] = useState(false);
   // BUG-017: the address "Wrong email?" just moved away from, shown as a hint.
   const [wrongEmailHint, setWrongEmailHint] = useState<string | null>(null);
   const [wait, setWait] = useState(state.resendIn ?? (state.reason === "login" ? 60 : 0));
@@ -133,7 +179,7 @@ export default function VerifyEmailPage() {
     if (decision !== "approved") return;
     const t = window.setTimeout(() => {
       forgetApproval();
-      navigate("/login", { state: { email, notice: "You're approved! Log in to continue." } });
+      navigate("/login", { state: { email, noticeTitle: "You're approved", noticeKind: "ok", notice: "Log in to continue." } });
     }, 3000);
     return () => window.clearTimeout(t);
   }, [decision, navigate, email]);
@@ -157,13 +203,13 @@ export default function VerifyEmailPage() {
     // Rules 7.1 / 15: the button stays clickable; say what is missing and go there.
     if (value.length !== OTP_LENGTH) {
       setNotice(null);
-      setError(`Enter the ${OTP_LENGTH}-digit code we emailed you.`);
+      setError({ title: `Enter the ${OTP_LENGTH}-digit code we emailed you.` });
       codeRef.current?.querySelector("input")?.focus();
       return;
     }
     if (!password) {
       setShowPassword(true);
-      setError("Enter the password you chose when you signed up — the code alone isn't enough.");
+      setError({ title: "Enter the password you chose when you signed up — the code alone isn't enough." });
       return;
     }
     setBusy(true);
@@ -181,8 +227,7 @@ export default function VerifyEmailPage() {
         setDone(result);
       }
     } catch (err) {
-      const { message, action } = humanizeError(err);
-      setError(action ? `${message} ${action}` : message);
+      setError(answerFor(err, "verify"));
       setCode("");
       otp.fail();
       // The answer never says which one was wrong: let them check both.
@@ -198,12 +243,12 @@ export default function VerifyEmailPage() {
     setError(null);
     setNotice(null);
     if (!/^\S+@\S+\.\S+$/.test(email)) {
-      setError("Enter the email address you signed up with.");
+      setError({ title: "Enter the email address you signed up with." });
       document.getElementById("verify-email")?.focus();
       return;
     }
     if (!human.ready) {
-      setError(humanCheckMessage(human.status));
+      setError({ kind: "info", title: "One moment — the robot check", text: humanCheckMessage(human.status) });
       return;
     }
     setSending(true);
@@ -212,10 +257,9 @@ export default function VerifyEmailPage() {
       setWait(resendIn);
       otp.fresh();
       setEmailConfirmed(true);
-      setNotice(`If ${email} is waiting for verification, a new code is on its way.`);
+      setNotice(email);
     } catch (err) {
-      const { message, action } = humanizeError(err);
-      setError(action ? `${message} ${action}` : message);
+      setError(answerFor(err, "send"));
     } finally {
       setSending(false);
       human.reset();
@@ -227,63 +271,111 @@ export default function VerifyEmailPage() {
     // a focus refetch, or the on-mount check) catches the decision.
     if (decision === "approved") {
       return (
-        <AuthLayout title="You're approved" description="Taking you to log in…" documentTitle="Approved — HireLens">
-          <div className="flex flex-col items-center gap-4 text-center">
-            <CheckCircle2 className="h-10 w-10 text-emerald-400" />
-            <p className="text-sm leading-relaxed text-neutral-300">
-              <strong className="text-white">{decided!.companyName}</strong> was approved. Taking you to log in…
-            </p>
-          </div>
+        <AuthLayout
+          title="You're approved"
+          description="Taking you to log in…"
+          documentTitle="Approved — HireLens"
+          halo={
+            <span className="hl-halo hl-halo--ok" aria-hidden>
+              <CheckIcon size={24} />
+            </span>
+          }
+        >
+          <NightNote kind="ok" title={decided!.companyName} role="status">
+            was approved. Taking you to log in…
+          </NightNote>
         </AuthLayout>
       );
     }
     if (decision === "rejected") {
       return (
         <AuthLayout title="Not approved" description="Your request was not approved." documentTitle="Not approved — HireLens">
-          <div className="flex flex-col items-center gap-4 text-center">
-            <XCircle className="h-10 w-10 text-rose-400" />
-            <p className="text-sm leading-relaxed text-neutral-300">
-              <strong className="text-white">{decided!.companyName}</strong>'s request was not approved. You can sign up
-              again with corrected details, or contact support if you think this is a mistake.
-            </p>
-            <Link
-              to="/signup"
-              onClick={() => forgetApproval()}
-              className="mt-2 text-xs font-bold uppercase tracking-widest text-cyan-400 hover:underline"
+          <div className="hl-stack">
+            <NightNote
+              kind="bad"
+              title={`${decided!.companyName}'s request was not approved`}
+              actions={
+                <Link to="/signup" onClick={() => forgetApproval()} className="hl-link">
+                  Sign up again
+                </Link>
+              }
             >
-              Sign up again
-            </Link>
+              You can sign up again with corrected details, or contact support if you think this is a mistake.
+            </NightNote>
           </div>
         </AuthLayout>
       );
     }
+    // Email verified, but nobody can log in until the request is approved: a 3-step tracker.
+    const company = done.companyName;
+    const admin = company + (/s$/.test(company) ? "’ admin" : "’s admin");
+    const steps: { state: "done" | "now" | "todo"; title: string; sub: string }[] =
+      done.reviewer === "hirelens"
+        ? [
+            { state: "done", title: "Email verified", sub: email },
+            { state: "now", title: `HireLens reviews ${company}`, sub: "We'll email you the decision." },
+            { state: "todo", title: "You log in as the company's admin", sub: "With the email and password you chose." },
+          ]
+        : done.companyPending
+          ? [
+              { state: "done", title: "Email verified", sub: email },
+              { state: "now", title: `HireLens reviews ${company}`, sub: `${company} is new on HireLens, so it's checked first.` },
+              { state: "todo", title: `${admin} reviews your request`, sub: "We'll email you as soon as they decide." },
+              { state: "todo", title: "You log in as a recruiter", sub: "With the email and password you chose." },
+            ]
+          : [
+              { state: "done", title: "Email verified", sub: email },
+              { state: "now", title: `${admin} reviews your request`, sub: "We'll email you as soon as they decide." },
+              { state: "todo", title: "You log in as a recruiter", sub: "With the email and password you chose." },
+            ];
     return (
       <AuthLayout
         title="Email verified"
-        description={done.reviewer === "hirelens" ? "Your company is in the review queue." : "Your request is with your company's admin."}
+        description={
+          done.reviewer === "hirelens" ? (
+            <>
+              <strong>{company}</strong> is in the review queue.
+            </>
+          ) : done.companyPending ? (
+            <>
+              Your request goes to <strong>{admin}</strong> as soon as HireLens approves the company.
+            </>
+          ) : (
+            <>
+              Your request is with <strong>{admin}</strong>.
+            </>
+          )
+        }
         documentTitle="Email verified — HireLens"
+        halo={
+          <span className="hl-halo hl-halo--ok" aria-hidden>
+            <CheckIcon size={24} />
+          </span>
+        }
       >
-        <div className="flex flex-col items-center gap-4 text-center">
-          <CheckCircle2 className="h-10 w-10 text-emerald-400" />
-          <p className="text-sm leading-relaxed text-neutral-300">
-            {done.reviewer === "hirelens" ? (
-              <>
-                A HireLens admin will review <strong className="text-white">{done.companyName}</strong>. You'll get an email
-                with the decision, and then you can log in as the company's admin.
-              </>
-            ) : (
-              <>
-                <strong className="text-white">{done.companyName}</strong>'s admin will review your request
-                {done.companyPending ? " as soon as HireLens has approved the company" : ""}. You'll get an email as soon as
-                they decide — then log in with the email and password you chose.
-              </>
-            )}
+        <div className="hl-wait">
+          <div className="hl-panel">
+            <ol className="hl-tracker" aria-label="What happens next">
+              {steps.map((st) => (
+                <li key={st.title} className={`is-${st.state}`}>
+                  <span className="hl-dot" aria-hidden>
+                    {st.state === "done" ? <CheckIcon size={16} /> : <i />}
+                  </span>
+                  <div>
+                    <b>{st.title}</b>
+                    <small>{st.sub}</small>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+          <p className="hl-fine">
+            <Hourglass size={16} aria-hidden />
+            <span>Requests nobody reviews expire after 5 days. You can sign up again after that.</span>
           </p>
-          <p className="flex items-start gap-1.5 text-xs text-neutral-400">
-            <Hourglass className="mt-0.5 h-3.5 w-3.5 shrink-0" /> Unreviewed requests expire after a few days — you can sign up again after that.
-          </p>
-          <Link to="/" className="mt-2 text-xs font-bold uppercase tracking-widest text-cyan-400 hover:underline">
-            Back to home
+          <Link to="/" className="hl-btn hl-btn--ghost hl-btn--block">
+            <ArrowLeftIcon size={20} aria-hidden />
+            <span>Back to home</span>
           </Link>
         </div>
       </AuthLayout>
@@ -292,53 +384,118 @@ export default function VerifyEmailPage() {
 
   return (
     <AuthLayout
-      title="Check your email"
+      title="Check your inbox"
+      eyebrow={
+        state.reason === "signup-candidate"
+          ? "Candidate signup"
+          : state.reason === "signup-recruiter"
+            ? "Recruiter signup"
+            : state.reason === "signup-company"
+              ? "Company signup"
+              : state.reason === "login"
+                ? "Before you log in"
+                : undefined
+      }
       description={
-        emailConfirmed
-          ? `Enter the 6-digit code we sent to ${email}.`
-          : "Enter the email you signed up with and we'll send you a code."
+        emailConfirmed ? (
+          <>
+            We sent a 6-digit code to <strong>{email}</strong>. It works for 10 minutes.
+          </>
+        ) : (
+          "Enter the email you signed up with and we'll send you a code."
+        )
       }
       documentTitle="Verify your email — HireLens"
+      topAside={
+        <Link to="/login" className="hl-link">
+          Back to log in
+        </Link>
+      }
+      footer="Didn't sign up? Ignore the email — an unfinished signup is deleted after 24 hours."
+      halo={
+        <span className="hl-halo" aria-hidden>
+          <Mail size={24} />
+        </span>
+      }
     >
-      <div className="flex flex-col gap-5">
+      <div className="hl-stack">
         {!emailConfirmed ? (
-          <form noValidate
-            className="flex flex-col gap-3"
+          <form
+            noValidate
+            className="hl-stack"
             onSubmit={(e) => {
               e.preventDefault();
               void resend();
             }}
           >
-            <label className="flex flex-col gap-1.5 text-left text-xs font-semibold text-neutral-300" htmlFor="verify-email">
-              Email address
-              <span className="relative">
-                <Mail className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-500" />
+            <div className="hl-field">
+              <label className="hl-label" htmlFor="verify-email">
+                Email address
+              </label>
+              <div className="hl-control">
+                <Mail className="hl-ico" size={20} aria-hidden />
                 <input
                   id="verify-email"
                   type="email"
+                  inputMode="email"
+                  autoComplete="email"
+                  placeholder="you@example.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full rounded-xl border border-white/10 bg-slate-950/40 py-2.5 pl-11 pr-4 text-sm text-neutral-100 outline-none focus:border-blue-500"
+                  className="hl-input"
                 />
-              </span>
+              </div>
               {wrongEmailHint && (
-                <span className="text-[11px] font-normal text-neutral-500">
-                  Moved away from <span className="text-neutral-400">{wrongEmailHint}</span>. There's no way to edit a signup's
-                  email — if that one had a typo, <Link to="/signup" className="text-cyan-400 hover:underline">sign up again</Link>.
-                </span>
+                <p className="hl-hint hl-was">
+                  <span>
+                    Was <b>{wrongEmailHint}</b>
+                  </span>
+                  <button
+                    type="button"
+                    className="hl-link"
+                    onClick={() => {
+                      setEmail(wrongEmailHint);
+                      setWrongEmailHint(null);
+                    }}
+                  >
+                    Keep this one
+                  </button>
+                </p>
               )}
-            </label>
+            </div>
+            <p className="hl-fine">
+              <InfoIcon size={16} aria-hidden />
+              <span>
+                A code only reaches an address with a signup waiting. Made a typo when you signed up?{" "}
+                <Link to="/signup" className="hl-link">
+                  Sign up again
+                </Link>{" "}
+                with the right address.
+              </span>
+            </p>
             <button
               type="submit"
-              disabled={sending}
-              className="rounded-xl bg-blue-600 py-3 text-xs font-bold uppercase tracking-widest text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-40"
+              aria-disabled={sending || undefined}
+              className={`hl-btn hl-btn--primary hl-btn--block${sending ? " is-loading" : ""}`}
             >
-              {sending ? "Sending…" : "Send code"}
+              {sending ? <span className="hl-spinner" aria-hidden /> : null}
+              <span>{sending ? "Sending…" : "Send code"}</span>
+              {sending ? null : <SendIcon size={20} aria-hidden />}
             </button>
           </form>
         ) : (
-          <>
-            <div ref={codeRef}>
+          <form
+            noValidate
+            className="hl-stack"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void verify();
+            }}
+          >
+            <div className="hl-field" ref={codeRef}>
+              <span className="hl-label" id="code-label">
+                6-digit code
+              </span>
               <OtpInput
                 value={code}
                 onChange={(c) => {
@@ -354,39 +511,87 @@ export default function VerifyEmailPage() {
               />
             </div>
             {showPassword && (
-              <label className="flex flex-col gap-1.5 text-left text-xs font-semibold text-neutral-300" htmlFor="verify-password">
-                Your password
-                <span className="relative">
-                  <Lock className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-500" />
+              <div className="hl-field">
+                <label className="hl-label" htmlFor="verify-password">
+                  Your password
+                </label>
+                <div className="hl-control">
+                  <Lock className="hl-ico" size={20} aria-hidden />
                   <input
                     id="verify-password"
-                    type="password"
+                    type={revealed ? "text" : "password"}
                     autoComplete="current-password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") void verify();
-                    }}
                     placeholder="The password you chose at signup"
-                    className="w-full rounded-xl border border-white/10 bg-slate-950/40 py-2.5 pl-11 pr-4 text-sm text-neutral-100 outline-none focus:border-blue-500"
+                    className="hl-input hl-input--end"
                   />
-                </span>
-                <span className="text-[11px] font-normal text-neutral-400">
-                  The code proves the inbox; your password proves it's you. If you didn't sign up, ignore the email.
-                </span>
-              </label>
+                  <button
+                    type="button"
+                    className="hl-end-btn"
+                    onClick={() => setRevealed((v) => !v)}
+                    aria-label={revealed ? "Hide password" : "Show password"}
+                    title={revealed ? "Hide password" : "Show password"}
+                  >
+                    {revealed ? <EyeOff size={20} aria-hidden /> : <Eye size={20} aria-hidden />}
+                  </button>
+                </div>
+                <p className="hl-hint">The code proves the inbox; your password proves it's you. If you didn't sign up, ignore the email.</p>
+              </div>
             )}
+
+            {human.widget}
+
+            {error ? (
+              <NightNote
+                kind={error.kind ?? "bad"}
+                title={error.title}
+                role="alert"
+                actions={
+                  error.retry ? (
+                    <button type="button" className="hl-link" onClick={() => (error.retry === "verify" ? void verify() : void resend())}>
+                      Try again
+                    </button>
+                  ) : undefined
+                }
+              >
+                {error.text}
+              </NightNote>
+            ) : null}
+            {notice && !error ? (
+              <NightNote
+                kind="ok"
+                title={
+                  <>
+                    New code on its way to <strong>{notice}</strong>
+                  </>
+                }
+                role="status"
+                actions={
+                  <Link to="/signup" className="hl-link">
+                    Sign up again
+                  </Link>
+                }
+              >
+                It can take a minute — check spam or promotions too. Your earlier code no longer works. A code only reaches an address with a
+                signup waiting, so check the spelling.
+              </NightNote>
+            ) : null}
+
             <button
-              type="button"
-              onClick={() => void verify()}
-              disabled={busy}
-              className="rounded-xl bg-blue-600 py-3 text-xs font-bold uppercase tracking-widest text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-40"
+              type="submit"
+              aria-disabled={busy || undefined}
+              className={`hl-btn hl-btn--primary hl-btn--block${busy ? " is-loading" : ""}`}
             >
-              {busy ? "Checking…" : "Verify email"}
+              {busy ? <span className="hl-spinner" aria-hidden /> : null}
+              <span>{busy ? "Checking…" : "Verify email"}</span>
+              {busy ? null : <ArrowRightIcon size={20} aria-hidden />}
             </button>
-            <div className="flex items-center justify-between text-xs text-neutral-400">
+
+            <div className="hl-row-links">
               <button
                 type="button"
+                className="hl-link hl-link--quiet"
                 onClick={() => {
                   // BUG-017: the field starts blank, not re-filled with the
                   // address they're trying to get away from; the old one is
@@ -394,50 +599,24 @@ export default function VerifyEmailPage() {
                   setWrongEmailHint(email);
                   setEmail("");
                   setEmailConfirmed(false);
+                  setNotice(null);
+                  setError(null);
                 }}
-                className="hover:text-white"
               >
-                Wrong email?
+                Use a different email
               </button>
-              <button
-                type="button"
-                onClick={() => void resend()}
-                disabled={wait > 0 || sending}
-                className="font-semibold text-cyan-400 hover:underline disabled:cursor-not-allowed disabled:text-neutral-500 disabled:no-underline"
-              >
-                {wait > 0 ? `Send a new code in ${wait}s` : "Send a new code"}
+              <button type="button" onClick={() => void resend()} disabled={wait > 0 || sending} className="hl-link">
+                {wait > 0 ? `Send a new code in ${mmss(wait)}` : "Send a new code"}
               </button>
             </div>
-          </>
+          </form>
         )}
-
-        {human.widget}
-
-        {notice && !error && (
-          <div className="flex flex-col gap-1 text-left">
-            <p className="text-xs text-emerald-400">{notice}</p>
-            {/* BUG-017: a permanent next step, since the vague wording above
-               (deliberate, to avoid confirming an account exists) looks the
-               same whether or not anything was actually sent. */}
-            <p className="text-[11px] text-neutral-500">
-              Didn't get it? Check your spelling and spam folder, or{" "}
-              <Link to="/signup" className="text-cyan-400 hover:underline">
-                sign up again
-              </Link>{" "}
-              if the signup email had a typo.
-            </p>
-          </div>
-        )}
-        {error && (
-          <p role="alert" className="rounded-xl border border-rose-500/20 bg-rose-500/10 px-4 py-3 text-left text-xs text-rose-400">
-            ⚠ {error}
-          </p>
-        )}
-        <p className="text-center text-xs text-neutral-400">
-          <Link to="/login" className="font-semibold text-blue-400 hover:underline">
-            Back to log in
-          </Link>
-        </p>
+        {!emailConfirmed && human.widget}
+        {!emailConfirmed && error ? (
+          <NightNote kind={error.kind ?? "bad"} title={error.title} role="alert">
+            {error.text}
+          </NightNote>
+        ) : null}
       </div>
     </AuthLayout>
   );

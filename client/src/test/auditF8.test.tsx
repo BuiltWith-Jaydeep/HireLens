@@ -268,7 +268,7 @@ describe("CL-007 wizard buttons stay clickable (rules 7.1 / 15)", () => {
     expect(await screen.findByText(/Enter the 6-digit code we emailed you/)).toBeInTheDocument();
   });
 
-  it("setup account: 'Finish setup' is clickable and says what is missing", async () => {
+  it("setup account: 'Save and continue' is clickable and says what is missing", async () => {
     render(
       <MemoryRouter initialEntries={[{ pathname: "/setup-account", state: { email: "a@x.co", ticket: "t-1" } }]}>
         <Routes>
@@ -276,7 +276,7 @@ describe("CL-007 wizard buttons stay clickable (rules 7.1 / 15)", () => {
         </Routes>
       </MemoryRouter>
     );
-    const finish = screen.getByRole("button", { name: "Finish setup" });
+    const finish = screen.getByRole("button", { name: "Save and continue" });
     expect(finish).toBeEnabled();
     await userEvent.click(finish);
     expect(await screen.findByText(/Enter the 6-digit code we emailed you/)).toBeInTheDocument();

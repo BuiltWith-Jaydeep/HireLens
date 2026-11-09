@@ -12,19 +12,25 @@
   --night-0: #03050a;
   --night-1: #060a13;
   --night-2: #0b1120;
+  --night-3: #0d1224;
   --night-ink: #eef3f9;
   --night-ink-2: #b9c3d0;
   --night-ink-3: #8592a3;
   --night-ink-4: #5d6878;
   --night-well: rgba(3, 6, 13, 0.62);
+  --night-well-hover: rgba(3, 6, 13, 0.7);
+  --night-well-line: rgba(255, 255, 255, 0.1);
   --night-edge: rgba(226, 232, 240, 0.42);
   --night-edge-soft: rgba(226, 232, 240, 0.18);
   --night-ok: #3ee0a1;
   --night-ok-soft: rgba(62, 224, 161, 0.14);
   --night-warn: #f6c35b;
+  --night-warn-soft: rgba(246, 195, 91, 0.12);
   --night-bad: #ff7a8a;
   --night-bad-soft: rgba(255, 122, 138, 0.14);
+  --night-bad-line: rgba(255, 122, 138, 0.75);
   --night-info: #7cc4ff;
+  --night-info-soft: rgba(124, 196, 255, 0.12);
   --night-lens: #00c9cf;
   --night-lens-soft: rgba(0, 201, 207, 0.22);
   --night-wave-step: 90ms;
@@ -32,6 +38,157 @@
   --night-ring-focus: 0 0 0 4px var(--night-lens-soft);
   --night-ring-ok-from: 0 0 0 0 var(--night-ok-soft);
   --night-ring-ok-to: 0 0 0 10px transparent;
+  --night-lens-gradient: linear-gradient(100deg, #00fb94, #00c9cf 52%, #00a5fa);
+
+  /* White and black at the strengths the glass uses. */
+  --night-w-03: rgba(255, 255, 255, 0.03);
+  --night-w-05: rgba(255, 255, 255, 0.05);
+  --night-w-08: rgba(255, 255, 255, 0.08);
+  --night-w-12: rgba(255, 255, 255, 0.12);
+  --night-w-16: rgba(255, 255, 255, 0.16);
+  --night-w-24: rgba(255, 255, 255, 0.24);
+  --night-white: #ffffff;
+  --night-shade-35: rgba(0, 0, 0, 0.35);
+
+  /* Milky glass. */
+  --night-glass-top: rgba(244, 247, 255, 0.115);
+  --night-glass-bottom: rgba(244, 247, 255, 0.05);
+  --night-glass-rim-hi: rgba(255, 255, 255, 0.42);
+  --night-glass-fallback: rgba(22, 28, 44, 0.94);
+  --night-glass-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 -1px 0 rgba(255, 255, 255, 0.04), 0 1px 2px rgba(0, 0, 0, 0.35),
+    0 40px 90px -30px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(255, 255, 255, 0.02);
+  --night-ring-role: 0 0 0 4px var(--night-role-ring);
+  --night-glow-role: 0 0 14px var(--night-role-glow);
+  --night-well-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+  --night-list-bg: rgba(18, 24, 40, 0.97);
+  --night-list-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+
+  /* The page: a deep field, a faint aurora of the brand and the lilac-sky horizon. */
+  --night-page:
+    radial-gradient(120% 55% at 50% 118%, rgba(233, 226, 255, 0.2), rgba(214, 228, 255, 0.07) 38%, transparent 62%),
+    radial-gradient(60% 40% at 12% 0%, rgba(0, 201, 207, 0.08), transparent 70%),
+    radial-gradient(50% 40% at 92% 8%, rgba(0, 165, 250, 0.07), transparent 70%),
+    linear-gradient(180deg, var(--night-0) 0%, var(--night-1) 55%, var(--night-3) 100%);
+  --night-horizon: radial-gradient(80% 100% at 50% 100%, rgba(240, 233, 255, 0.11), transparent 70%);
+
+  /* Role (default = the brand). Set data-role on the .hl-night element. */
+  --night-role: #00c9cf;
+  --night-role-hi: #5ee8ea;
+  --night-role-soft: rgba(0, 201, 207, 0.14);
+  --night-role-ring: rgba(0, 201, 207, 0.32);
+  --night-role-btn: var(--night-lens-gradient);
+  --night-on-role: #03201b;
+  --night-role-glow: rgba(0, 201, 207, 0.35);
+
+  /* Type: Outfit and Plus Jakarta Sans are loaded by the app; the code face falls back to the system's. */
+  --night-display: "Outfit", "Segoe UI", system-ui, sans-serif;
+  --night-body: "Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --night-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+
+  /* Motion (design-spec section 4). Reduced motion shrinks every one of them. */
+  --night-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --night-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --night-dur-enter: 760ms;
+  --night-dur-shake: 380ms;
+  --night-dur-msg: 260ms;
+  --night-dur-ctl: 180ms;
+  --night-dur-glow: 220ms;
+  --night-dur-press: 260ms;
+  --night-dur-lens: 900ms;
+  --night-dur-dawn: 900ms;
+  --night-inout: cubic-bezier(0.65, 0, 0.35, 1);
+  --night-day: linear-gradient(135deg, #eef2ff 0%, #f5e9ff 40%, #e9f6ff 100%);
+  --night-dawn-ink: #4a5069;
+  --night-dawn-hot: radial-gradient(closest-side at var(--dx, 50%) var(--dy, 50%), #ffffff 0%, rgba(255, 255, 255, 0.85) 18%, transparent 60%);
+  --night-dawn-ring: 0 0 40px rgba(255, 255, 255, 0.8), inset 0 0 20px rgba(255, 255, 255, 0.6);
+  --night-dawn-card: 0 0 120px rgba(255, 255, 255, 0.5);
+
+  /* Shape. */
+  --night-r-card: 30px;
+  --night-r-ctl: 14px;
+  --night-r-tick: 7px;
+}
+
+.hl-night[data-role="candidate"],
+.hl-night [data-tone="candidate"] {
+  --night-role: #f97362;
+  --night-role-hi: #ffa194;
+  --night-role-soft: rgba(249, 115, 98, 0.15);
+  --night-role-ring: rgba(249, 115, 98, 0.34);
+  --night-role-btn: linear-gradient(180deg, #ff8a7a, #f26552);
+  --night-on-role: #2b0905;
+  --night-role-glow: rgba(249, 115, 98, 0.4);
+}
+.hl-night[data-role="recruiter"],
+.hl-night [data-tone="recruiter"] {
+  --night-role: #8b5cf6;
+  --night-role-hi: #b9a0ff;
+  --night-role-soft: rgba(139, 92, 246, 0.17);
+  --night-role-ring: rgba(139, 92, 246, 0.4);
+  --night-role-btn: linear-gradient(180deg, #9a72fb, #7a45ee);
+  --night-on-role: #ffffff;
+  --night-role-glow: rgba(139, 92, 246, 0.45);
+}
+.hl-night[data-role="company"],
+.hl-night [data-tone="company"] {
+  --night-role: #2da8b8;
+  --night-role-hi: #6fd9e6;
+  --night-role-soft: rgba(45, 168, 184, 0.16);
+  --night-role-ring: rgba(45, 168, 184, 0.38);
+  --night-role-btn: linear-gradient(180deg, #47c6d6, #2aa3b3);
+  --night-on-role: #02262b;
+  --night-role-glow: rgba(45, 168, 184, 0.42);
+}
+.hl-night[data-role="superadmin"],
+.hl-night [data-tone="superadmin"] {
+  --night-role: #d97706;
+  --night-role-hi: #fbbf4a;
+  --night-role-soft: rgba(217, 119, 6, 0.16);
+  --night-role-ring: rgba(245, 165, 36, 0.4);
+  --night-role-btn: linear-gradient(180deg, #fbbf4a, #e0900f);
+  --night-on-role: #2a1600;
+  --night-role-glow: rgba(245, 165, 36, 0.45);
+}
+
+/* The sky's three tint stops, read by NightSky.tsx. */
+.hl-night .hl-sky[data-tint="brand"] {
+  --sky-1: #00fb94;
+  --sky-2: #00c9cf;
+  --sky-3: #00a5fa;
+}
+.hl-night .hl-sky[data-tint="candidate"] {
+  --sky-1: #ffb3a3;
+  --sky-2: #f97362;
+  --sky-3: #ff8fb1;
+}
+.hl-night .hl-sky[data-tint="recruiter"] {
+  --sky-1: #cdbcff;
+  --sky-2: #8b5cf6;
+  --sky-3: #7c9cff;
+}
+.hl-night .hl-sky[data-tint="company"] {
+  --sky-1: #7cf0dc;
+  --sky-2: #2da8b8;
+  --sky-3: #4cc3ff;
+}
+.hl-night .hl-sky[data-tint="superadmin"] {
+  --sky-1: #ffe08a;
+  --sky-2: #f5a524;
+  --sky-3: #ff8f4d;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hl-night {
+    --night-dur-enter: 1ms;
+    --night-dur-shake: 1ms;
+    --night-dur-msg: 1ms;
+    --night-dur-ctl: 1ms;
+    --night-dur-glow: 1ms;
+    --night-dur-press: 1ms;
+    --night-dur-lens: 1ms;
+    --night-dur-dawn: 300ms;
+  }
 }
 
 /* ----------------------------------------------------------------------------
@@ -216,5 +373,2285 @@
     50% {
       opacity: 0.55;
     }
+  }
+}
+
+/* ============================================================================
+   Foundation: the page, the sky, the glass, fields, buttons, ticks, the select.
+   Every rule is under .hl-night (design-spec.md sections 3 and 4).
+   ========================================================================== */
+
+.hl-night {
+  position: relative;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow-x: clip;
+  background-color: var(--night-0);
+  background-image: var(--night-page);
+  background-attachment: fixed;
+  color: var(--night-ink);
+  font: 400 15px/1.55 var(--night-body);
+  color-scheme: dark;
+  -webkit-font-smoothing: antialiased;
+  scrollbar-gutter: stable;
+}
+.hl-night :is(h1, h2, h3) {
+  margin: 0;
+  color: var(--night-ink);
+  font-family: var(--night-display);
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.hl-night ::selection {
+  background: var(--night-role-soft);
+  color: var(--night-white);
+}
+.hl-night :focus-visible {
+  outline: 2px solid var(--night-role-hi);
+  outline-offset: 2px;
+}
+
+/* The sky: fixed behind everything. Lens focus (signups) raises --sky-blur and lowers it as the form fills. */
+.hl-night .hl-sky {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  filter: blur(var(--sky-blur, 0px));
+  transition: filter var(--night-dur-lens) var(--night-out);
+}
+.hl-night .hl-sky canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.hl-night .hl-horizon {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 0;
+  height: 38vh;
+  pointer-events: none;
+  background: var(--night-horizon);
+}
+.hl-night .hl-page {
+  position: relative;
+  z-index: 1;
+}
+
+/* Milky liquid glass: a rim that catches light where the pointer is (--mx / --my, set by useGlassLight). */
+.hl-night .hl-glass {
+  --mx: 50%;
+  --my: 0%;
+  position: relative;
+  isolation: isolate;
+  border-radius: var(--night-r-card);
+  background: linear-gradient(180deg, var(--night-glass-top), var(--night-glass-bottom));
+  -webkit-backdrop-filter: blur(30px) saturate(160%);
+  backdrop-filter: blur(30px) saturate(160%);
+  box-shadow: var(--night-glass-shadow);
+}
+.hl-night .hl-glass::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  padding: 1px;
+  border-radius: inherit;
+  background:
+    radial-gradient(240px 240px at var(--mx) var(--my), var(--night-glass-rim-hi), transparent 70%),
+    linear-gradient(180deg, var(--night-w-24), var(--night-w-05) 40%, var(--night-w-08));
+  -webkit-mask:
+    linear-gradient(var(--night-white) 0 0) content-box,
+    linear-gradient(var(--night-white) 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(var(--night-white) 0 0) content-box exclude,
+    linear-gradient(var(--night-white) 0 0);
+  pointer-events: none;
+}
+.hl-night .hl-glass::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: radial-gradient(420px 300px at var(--mx) var(--my), var(--night-w-08), transparent 65%);
+  pointer-events: none;
+}
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .hl-night .hl-glass {
+    background: var(--night-glass-fallback);
+  }
+}
+
+/* The page entrance: the card rises from 98.5% scale and a little blur. */
+.hl-night .hl-enter {
+  animation: hl-night-enter var(--night-dur-enter) var(--night-out) backwards;
+}
+@keyframes hl-night-enter {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.985);
+    filter: blur(6px);
+  }
+}
+
+/* ---- Fields --------------------------------------------------------------- */
+.hl-night .hl-field {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 7px;
+}
+.hl-night .hl-label {
+  color: var(--night-ink-2);
+  font: 600 13px/1.3 var(--night-body);
+}
+.hl-night .hl-label .hl-opt {
+  color: var(--night-ink-4);
+  font-weight: 500;
+}
+.hl-night .hl-control {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.hl-night .hl-control > .hl-ico {
+  position: absolute;
+  left: 15px;
+  color: var(--night-ink-4);
+  pointer-events: none;
+  transition: color var(--night-dur-ctl) ease;
+}
+.hl-night .hl-control:focus-within > .hl-ico {
+  color: var(--night-role-hi);
+}
+.hl-night .hl-input {
+  width: 100%;
+  height: 48px;
+  padding: 0 16px;
+  border: 1px solid var(--night-well-line);
+  border-radius: var(--night-r-ctl);
+  background: var(--night-well);
+  box-shadow: var(--night-well-shadow);
+  color: var(--night-ink);
+  font-size: 15px;
+  text-overflow: ellipsis;
+  outline: none;
+  transition:
+    border-color var(--night-dur-ctl) ease,
+    background-color var(--night-dur-ctl) ease,
+    box-shadow var(--night-dur-glow) var(--night-out);
+}
+.hl-night .hl-control > .hl-ico ~ .hl-input {
+  padding-left: 44px;
+}
+.hl-night .hl-input::placeholder {
+  color: var(--night-ink-4);
+}
+.hl-night .hl-input:hover {
+  background: var(--night-well-hover);
+}
+.hl-night .hl-input:focus {
+  border-color: var(--night-role);
+  box-shadow:
+    0 0 0 4px var(--night-role-ring),
+    var(--night-well-shadow);
+}
+.hl-night textarea.hl-input {
+  height: auto;
+  min-height: 112px;
+  padding: 13px 16px;
+  line-height: 1.5;
+  resize: vertical;
+}
+/* A field that can show the green check keeps its text clear of it. */
+.hl-night .hl-field[data-tick] .hl-input:not(.hl-input--end) {
+  padding-right: 44px;
+}
+.hl-night .hl-input--end {
+  padding-right: 50px;
+}
+.hl-night .hl-end-btn {
+  position: absolute;
+  right: 6px;
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--night-ink-3);
+  cursor: pointer;
+}
+.hl-night .hl-end-btn:hover {
+  background: var(--night-w-08);
+  color: var(--night-ink);
+}
+.hl-night .hl-valid-tick {
+  position: absolute;
+  right: 14px;
+  color: var(--night-ok);
+  opacity: 0;
+  transform: scale(0.6);
+  transition:
+    opacity var(--night-dur-ctl) ease,
+    transform var(--night-dur-press) var(--night-spring);
+  pointer-events: none;
+}
+.hl-night .hl-field.is-valid .hl-valid-tick {
+  opacity: 1;
+  transform: none;
+}
+.hl-night .hl-field.is-valid .hl-input--end ~ .hl-valid-tick {
+  display: none;
+}
+.hl-night .hl-hint {
+  color: var(--night-ink-3);
+  font-size: 12.5px;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.hl-night .hl-counter {
+  color: var(--night-ink-4);
+  font: 500 12px/1 var(--night-mono);
+  font-variant-numeric: tabular-nums;
+}
+.hl-night .hl-counter.is-over {
+  color: var(--night-bad);
+}
+.hl-night .hl-msg {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  color: var(--night-bad);
+  font-size: 12.8px;
+  line-height: 1.45;
+  animation: hl-night-msg var(--night-dur-msg) var(--night-out);
+}
+.hl-night .hl-msg > svg {
+  flex: none;
+  margin-top: 2px;
+}
+@keyframes hl-night-msg {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+.hl-night .hl-field.is-invalid :is(.hl-input, .hl-nselect-btn) {
+  border-color: var(--night-bad-line);
+  box-shadow:
+    0 0 0 4px var(--night-bad-soft),
+    var(--night-well-shadow);
+}
+.hl-night .hl-field.is-invalid .hl-control > .hl-ico {
+  color: var(--night-bad);
+}
+.hl-night .hl-field.is-shake {
+  animation: hl-night-shake var(--night-dur-shake) var(--night-out);
+}
+@keyframes hl-night-shake {
+  20% {
+    transform: translateX(-6px);
+  }
+  45% {
+    transform: translateX(5px);
+  }
+  70% {
+    transform: translateX(-3px);
+  }
+}
+
+/* ---- Buttons -------------------------------------------------------------- */
+.hl-night .hl-btn {
+  --press: 1;
+  position: relative;
+  display: inline-flex;
+  height: 50px;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: var(--night-r-ctl);
+  font: 650 15px/1 var(--night-body);
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transform: scale(var(--press));
+  transition:
+    transform var(--night-dur-press) var(--night-spring),
+    box-shadow var(--night-dur-press) var(--night-out),
+    filter var(--night-dur-ctl) ease,
+    background-color var(--night-dur-ctl) ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.hl-night .hl-btn:focus-visible {
+  outline: 2px solid var(--night-ink);
+  outline-offset: 3px;
+}
+.hl-night .hl-btn:active {
+  --press: 0.975;
+}
+.hl-night .hl-btn--block {
+  width: 100%;
+}
+.hl-night .hl-btn--primary {
+  background: var(--night-role-btn);
+  color: var(--night-on-role);
+  box-shadow:
+    inset 0 1px 0 var(--night-w-24),
+    0 10px 28px -10px var(--night-role-glow),
+    0 0 0 1px var(--night-w-08);
+}
+.hl-night .hl-btn--primary::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, var(--night-w-24), transparent 55%);
+  opacity: 0.55;
+  pointer-events: none;
+}
+.hl-night .hl-btn--primary:hover {
+  filter: brightness(1.07) saturate(1.05);
+  box-shadow:
+    inset 0 1px 0 var(--night-w-24),
+    0 16px 36px -10px var(--night-role-glow),
+    0 0 0 1px var(--night-w-12);
+  transform: translateY(-1px) scale(var(--press));
+}
+.hl-night .hl-btn--ghost {
+  background: var(--night-w-05);
+  box-shadow:
+    inset 0 0 0 1px var(--night-w-12),
+    inset 0 1px 0 var(--night-w-08);
+  color: var(--night-ink);
+}
+.hl-night .hl-btn--ghost:hover {
+  background: var(--night-w-08);
+}
+.hl-night .hl-btn--quiet {
+  padding: 0 14px;
+  background: transparent;
+  color: var(--night-ink-2);
+}
+.hl-night .hl-btn--quiet:hover {
+  background: var(--night-w-05);
+  color: var(--night-ink);
+}
+/* Rule 7.1: the button is never disabled while the form can be corrected; a busy one is only dimmed. */
+.hl-night .hl-btn.is-loading {
+  cursor: progress;
+  opacity: 0.92;
+}
+.hl-night .hl-spinner {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  opacity: 0.85;
+  animation: hl-night-spin var(--dur-loop-spin) linear infinite;
+}
+@keyframes hl-night-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---- Checkbox: the label is the target (.hl-tick) ------------------------- */
+.hl-night .hl-tick {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 4px 0;
+  color: var(--night-ink-2);
+  font-size: 13.8px;
+  line-height: 1.45;
+  cursor: pointer;
+}
+.hl-night .hl-tick input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.hl-night .hl-tick .hl-box {
+  display: grid;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 0.5px;
+  place-items: center;
+  border: 1.5px solid var(--night-w-24);
+  border-radius: var(--night-r-tick);
+  background: var(--night-well);
+  transition:
+    background-color var(--night-dur-press) var(--night-spring),
+    border-color var(--night-dur-press) var(--night-spring),
+    box-shadow var(--night-dur-press) var(--night-spring);
+}
+.hl-night .hl-tick .hl-box > svg {
+  color: var(--night-on-role);
+  opacity: 0;
+  transform: scale(0.3) rotate(-12deg);
+  transition:
+    opacity var(--night-dur-press) var(--night-spring),
+    transform var(--night-dur-press) var(--night-spring);
+}
+.hl-night .hl-tick input:checked + .hl-box {
+  border-color: var(--night-role);
+  background: var(--night-role);
+  box-shadow: var(--night-glow-role);
+}
+.hl-night .hl-tick input:checked + .hl-box > svg {
+  opacity: 1;
+  transform: none;
+}
+.hl-night .hl-tick input:focus-visible + .hl-box {
+  box-shadow: var(--night-ring-role);
+}
+.hl-night .hl-field.is-invalid .hl-tick .hl-box {
+  border-color: var(--night-bad);
+}
+
+/* ---- Glass select (the app's <Select tone="dark">) ------------------------ */
+.hl-nselect-btn {
+  display: flex;
+  width: 100%;
+  height: 48px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 14px 0 16px;
+  border: 1px solid var(--night-well-line);
+  border-radius: var(--night-r-ctl);
+  background: var(--night-well);
+  box-shadow: var(--night-well-shadow);
+  color: var(--night-ink);
+  font-size: 15px;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--night-dur-ctl) ease,
+    box-shadow var(--night-dur-glow) var(--night-out),
+    background-color var(--night-dur-ctl) ease;
+}
+.hl-nselect-btn:hover {
+  background: var(--night-well-hover);
+}
+.hl-nselect-btn:focus-visible,
+.hl-nselect-btn[aria-expanded="true"] {
+  border-color: var(--night-role);
+  outline: none;
+  box-shadow: var(--night-ring-role);
+}
+.hl-nselect-ph {
+  color: var(--night-ink-4);
+}
+.hl-nselect-chev {
+  flex: none;
+  color: var(--night-ink-3);
+  transition: transform var(--night-dur-press) var(--night-spring);
+}
+.hl-nselect-btn[aria-expanded="true"] .hl-nselect-chev {
+  transform: rotate(180deg);
+}
+.hl-nselect-list {
+  padding: 6px;
+  border: 1px solid var(--night-w-12);
+  border-radius: var(--r-lg);
+  background: var(--night-list-bg);
+  box-shadow: var(--night-list-shadow);
+  color: var(--night-ink-2);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  backdrop-filter: blur(24px) saturate(160%);
+}
+.hl-nselect-opt {
+  border-radius: var(--r-md);
+  color: var(--night-ink-2);
+  font-size: 14.5px;
+}
+.hl-nselect-opt.is-active {
+  background: var(--night-role-soft);
+  color: var(--night-ink);
+}
+.hl-nselect-opt.is-selected {
+  color: var(--night-ink);
+  font-weight: 600;
+}
+.hl-nselect-check {
+  color: var(--night-role-hi);
+}
+
+/* ============================================================================
+   Screens: the page frame, the card, links and notes (login, chooser, verify,
+   setup, forgot, candidate signup).
+   ========================================================================== */
+
+.hl-night .hl-frame {
+  display: flex;
+  min-height: 100vh;
+  min-height: 100dvh;
+  flex-direction: column;
+  padding: var(--space-5) max(var(--space-4), env(safe-area-inset-right, 0px)) var(--space-8) max(var(--space-4), env(safe-area-inset-left, 0px));
+}
+.hl-night .hl-topbar {
+  display: flex;
+  width: 100%;
+  max-width: 1180px;
+  min-height: 52px;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin: 0 auto;
+}
+.hl-night .hl-topbar .hl-btn--quiet {
+  height: 40px;
+  font-size: 14px;
+}
+.hl-night .hl-topbar-aside {
+  color: var(--night-ink-3);
+  font-size: 13.5px;
+  text-align: right;
+}
+.hl-night .hl-center {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  padding-block: var(--space-6) var(--space-3);
+}
+.hl-night .hl-card {
+  width: min(100%, 440px);
+  max-width: 100%;
+  min-width: 0;
+  padding: 36px 34px 30px;
+}
+.hl-night .hl-card--wide {
+  width: min(100%, 520px);
+}
+.hl-night .hl-card-head {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-6);
+  text-align: center;
+}
+.hl-night .hl-brand {
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--r-md);
+}
+.hl-night .hl-brand img {
+  display: block;
+  width: auto;
+  height: 40px;
+}
+.hl-night .hl-eyebrow {
+  color: var(--night-role-hi);
+  font: 600 11.5px/1 var(--night-body);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.hl-night .hl-title {
+  font-size: clamp(26px, 5.4vw, 31px);
+  font-weight: 600;
+  line-height: 1.12;
+}
+.hl-night .hl-lede {
+  max-width: 34ch;
+  color: var(--night-ink-2);
+  font-size: 14.5px;
+  text-wrap: pretty;
+}
+.hl-night .hl-lede strong {
+  color: var(--night-ink);
+  font-weight: 600;
+}
+.hl-night .hl-foot {
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--night-w-08);
+  color: var(--night-ink-3);
+  font-size: 14px;
+  text-align: center;
+}
+.hl-night .hl-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.hl-night .hl-field-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.hl-night .hl-field-top .hl-link {
+  font-size: 13px;
+}
+.hl-night .hl-hint-line {
+  min-height: 1.2em;
+  color: var(--night-ink-3);
+  font-size: 12.8px;
+  text-align: center;
+}
+.hl-night .hl-remember-hint {
+  margin-top: calc(var(--space-2) * -1);
+  padding-left: 31px;
+  color: var(--night-ink-3);
+  font-size: 12.5px;
+}
+
+/* Links */
+.hl-night .hl-link {
+  padding: 2px 0;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--night-role-hi);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.hl-night .hl-link:hover {
+  text-decoration: underline;
+}
+.hl-night .hl-link--quiet {
+  color: var(--night-ink-2);
+  font-weight: 500;
+}
+.hl-night .hl-link--quiet:hover {
+  color: var(--night-ink);
+}
+
+/* Notes: what happened, why, and what to do next (Rule 9) */
+.hl-night .hl-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 13px 15px;
+  border: 1px solid var(--night-w-12);
+  border-radius: var(--r-lg);
+  background: var(--night-w-05);
+  color: var(--night-ink);
+  font-size: 13.6px;
+  line-height: 1.5;
+  animation: hl-night-msg var(--night-dur-msg) var(--night-out);
+}
+.hl-night .hl-note > svg {
+  flex: none;
+  margin-top: 1.5px;
+}
+.hl-night .hl-note-body {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+.hl-night .hl-note-title {
+  font-weight: 650;
+}
+.hl-night .hl-note-text {
+  color: var(--night-ink-2);
+  text-wrap: pretty;
+}
+.hl-night .hl-note-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin-top: var(--space-1);
+}
+.hl-night .hl-note--bad {
+  border-color: var(--night-bad-line);
+  background: var(--night-bad-soft);
+}
+.hl-night .hl-note--bad > svg {
+  color: var(--night-bad);
+}
+.hl-night .hl-note--warn {
+  border-color: var(--night-warn);
+  background: var(--night-warn-soft);
+}
+.hl-night .hl-note--warn > svg {
+  color: var(--night-warn);
+}
+.hl-night .hl-note--ok {
+  border-color: var(--night-ok);
+  background: var(--night-ok-soft);
+}
+.hl-night .hl-note--ok > svg {
+  color: var(--night-ok);
+}
+.hl-night .hl-note--info {
+  border-color: var(--night-info);
+  background: var(--night-info-soft);
+}
+.hl-night .hl-note--info > svg {
+  color: var(--night-info);
+}
+
+@media (max-width: 480px) {
+  .hl-night .hl-card {
+    padding: 30px 22px 24px;
+    border-radius: var(--r-xl);
+  }
+  .hl-night .hl-topbar-aside .hl-long {
+    display: none;
+  }
+}
+@media (max-height: 950px) {
+  .hl-night .hl-center {
+    padding-block: var(--space-3) var(--space-2);
+  }
+  .hl-night .hl-card {
+    padding-top: 28px;
+  }
+  .hl-night .hl-card-head {
+    margin-bottom: var(--space-5);
+  }
+}
+
+/* ---- The dawn hand-off: light opens from the card, the night becomes the dashboard's sky ---- */
+.hl-night .hl-dawn {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-palette);
+  pointer-events: none;
+}
+.hl-night .hl-dawn-light {
+  position: absolute;
+  inset: 0;
+  background:
+    var(--night-dawn-hot),
+    var(--night-day);
+  clip-path: circle(0px at var(--dx, 50%) var(--dy, 50%));
+  transition: clip-path var(--night-dur-dawn) var(--night-inout);
+}
+.hl-night .hl-dawn.is-on .hl-dawn-light {
+  clip-path: circle(150vmax at var(--dx, 50%) var(--dy, 50%));
+}
+.hl-night .hl-dawn-ring {
+  position: absolute;
+  top: var(--dy, 50%);
+  left: var(--dx, 50%);
+  width: 40px;
+  height: 40px;
+  margin: -20px 0 0 -20px;
+  border: 2px solid var(--night-white);
+  border-radius: 50%;
+  box-shadow: var(--night-dawn-ring);
+  opacity: 0;
+}
+.hl-night .hl-dawn.is-on .hl-dawn-ring {
+  animation: hl-night-ring var(--night-dur-dawn) var(--night-out) forwards;
+}
+@keyframes hl-night-ring {
+  0% {
+    opacity: 1;
+    transform: scale(0.4);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(14);
+  }
+}
+.hl-night .hl-dawn-label {
+  position: absolute;
+  bottom: 14vh;
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--night-dawn-ink);
+  font: 600 14px/1 var(--night-body);
+  letter-spacing: 0.02em;
+  opacity: 0;
+  transition: opacity var(--dur-slow) ease var(--dur-slow);
+}
+.hl-night .hl-dawn.is-on .hl-dawn-label {
+  opacity: 1;
+}
+.hl-night .hl-glass.is-dawning {
+  animation: hl-night-dawncard var(--night-dur-enter) var(--night-out) forwards;
+}
+@keyframes hl-night-dawncard {
+  to {
+    background: var(--night-w-24);
+    box-shadow: var(--night-dawn-card);
+    transform: scale(1.02);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Dawn becomes a short cross-fade: no circle, no ring, no card scale. */
+  .hl-night .hl-dawn-light {
+    clip-path: none;
+    opacity: 0;
+    transition: opacity var(--night-dur-dawn) ease;
+  }
+  .hl-night .hl-dawn.is-on .hl-dawn-light {
+    opacity: 1;
+  }
+  .hl-night .hl-dawn-ring {
+    display: none;
+  }
+  .hl-night .hl-glass.is-dawning {
+    animation: none;
+  }
+}
+
+/* ============================================================================
+   Choose how to join: three doors, each with a living preview in its role colour.
+   ========================================================================== */
+.hl-night {
+  --night-stage-bg: rgba(3, 6, 13, 0.34);
+  --night-zoom-bg: rgba(6, 10, 19, 0.9);
+  --night-door-lift: 0 46px 90px -34px var(--night-role-glow), 0 0 0 1px var(--night-role-ring);
+  --night-mini-shadow: 0 22px 40px -18px rgba(0, 0, 0, 0.75), 0 0 40px -14px var(--night-role-glow);
+  --night-zoom-shadow: inset 0 0 0 1px var(--night-role-ring), 0 0 120px -10px var(--night-role-glow);
+  --night-dot: rgba(255, 255, 255, 0.07);
+  --night-dur-door: 560ms;
+  --night-dur-zoom: 320ms;
+  --night-dur-float: 5.5s;
+  --night-dur-turn: 20s;
+  --night-dur-fill: 2.4s;
+  --night-dur-chip-2: 140ms;
+  --night-dur-chip-3: 280ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hl-night {
+    --night-dur-door: 1ms;
+    --night-dur-zoom: 1ms;
+  }
+}
+
+.hl-night .hl-choose {
+  display: flex;
+  flex: 1;
+  width: 100%;
+  max-width: 1180px;
+  flex-direction: column;
+  margin: 0 auto;
+  padding-block: clamp(22px, 5vh, 54px) var(--space-2);
+}
+.hl-night .hl-choose-head {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  margin-bottom: clamp(26px, 4.5vh, 44px);
+  text-align: center;
+}
+.hl-night .hl-choose-title {
+  font-size: clamp(28px, 4.6vw, 42px);
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+}
+.hl-night .hl-choose-lede {
+  max-width: 52ch;
+  color: var(--night-ink-2);
+  font-size: 15.5px;
+  text-wrap: pretty;
+}
+.hl-night .hl-doors {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+  gap: clamp(16px, 2vw, 24px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hl-night .hl-door {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--space-4) var(--space-4) var(--space-5);
+  cursor: pointer;
+  transition:
+    transform var(--night-dur-door) var(--night-spring),
+    opacity var(--dur-slow) ease,
+    box-shadow var(--dur-slow) var(--night-out);
+}
+.hl-night .hl-door-stage {
+  position: relative;
+  display: grid;
+  height: 204px;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--night-w-08);
+  border-radius: var(--r-xl);
+  background:
+    radial-gradient(70% 80% at 50% 100%, var(--night-role-soft), transparent 72%),
+    var(--night-stage-bg);
+}
+.hl-night .hl-door-stage::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(var(--night-dot) 1px, transparent 1.2px);
+  background-size: 16px 16px;
+  -webkit-mask: radial-gradient(70% 70% at 50% 50%, var(--night-white), transparent 75%);
+  mask: radial-gradient(70% 70% at 50% 50%, var(--night-white), transparent 75%);
+}
+.hl-night .hl-door-body {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  gap: var(--space-2);
+  padding: 0 var(--space-2);
+}
+.hl-night .hl-door-title {
+  font-size: 23px;
+  font-weight: 600;
+  line-height: 1.15;
+}
+.hl-night .hl-door-text {
+  color: var(--night-ink-2);
+  font-size: 14px;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+.hl-night .hl-door-meta {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin-top: 6px;
+  color: var(--night-ink-3);
+  font-size: 12.8px;
+  line-height: 1.45;
+}
+.hl-night .hl-door-meta > svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--night-role-hi);
+}
+.hl-night .hl-door-cta {
+  margin: 0 var(--space-2);
+}
+.hl-night .hl-door-cta > svg {
+  transition: transform var(--night-dur-press) var(--night-spring);
+}
+.hl-night .hl-door.is-aim {
+  transform: translateY(-8px);
+  box-shadow:
+    inset 0 1px 0 var(--night-w-24),
+    var(--night-door-lift);
+}
+.hl-night .hl-door.is-aim .hl-door-cta {
+  filter: brightness(1.07) saturate(1.05);
+}
+.hl-night .hl-door.is-aim .hl-door-cta > svg {
+  transform: translateX(3px);
+}
+.hl-night .hl-doors.is-aiming .hl-door:not(.is-aim) {
+  opacity: 0.58;
+  transform: scale(0.985);
+}
+.hl-night .hl-doors.is-choosing .hl-door:not(.is-chosen) {
+  opacity: 0.22;
+  transform: scale(0.96);
+}
+.hl-night .hl-door.is-chosen {
+  transform: translateY(-8px) scale(1.035);
+}
+.hl-night .hl-choose-note {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 9px;
+  max-width: 62ch;
+  margin: var(--space-8) auto 0;
+  color: var(--night-ink-3);
+  font-size: 13.5px;
+  line-height: 1.5;
+  text-align: left;
+}
+.hl-night .hl-choose-note > svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--night-info);
+}
+.hl-night .hl-choose-foot {
+  margin-top: var(--space-3);
+  color: var(--night-ink-3);
+  font-size: 14px;
+  text-align: center;
+}
+
+/* The panel that carries a chosen door into its signup (grows from the door to the whole screen). */
+.hl-night .hl-zoom {
+  position: fixed;
+  z-index: var(--z-palette);
+  overflow: hidden;
+  border-radius: var(--night-r-card);
+  background: var(--night-zoom-bg);
+  box-shadow: var(--night-zoom-shadow);
+  -webkit-backdrop-filter: blur(30px) saturate(160%);
+  backdrop-filter: blur(30px) saturate(160%);
+  pointer-events: none;
+}
+.hl-night .hl-zoom-label {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: var(--space-3);
+  opacity: 0;
+  transition: opacity var(--night-dur-zoom) ease;
+  font: 600 15px/1 var(--night-body);
+}
+.hl-night .hl-zoom.is-label .hl-zoom-label,
+.hl-night .hl-zoom.is-full .hl-zoom-label {
+  opacity: 1;
+}
+.hl-night .hl-zoom-label .hl-spinner {
+  width: 22px;
+  height: 22px;
+  color: var(--night-role-hi);
+}
+
+/* ---- Previews: pure CSS, a little life ---- */
+.hl-night .hl-mini {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--night-w-16);
+  border-radius: var(--r-lg);
+  background: linear-gradient(180deg, var(--night-w-12), var(--night-w-05));
+  box-shadow:
+    inset 0 1px 0 var(--night-w-16),
+    var(--night-mini-shadow);
+  animation: hl-night-float var(--night-dur-float) ease-in-out infinite;
+}
+.hl-night .hl-mini b {
+  color: var(--night-ink);
+  font-weight: 650;
+}
+.hl-night .hl-mini--profile {
+  width: 222px;
+}
+.hl-night .hl-mini--badge {
+  width: 150px;
+  justify-items: center;
+  gap: 4px;
+  text-align: center;
+}
+.hl-night .hl-mini--company {
+  width: 236px;
+}
+@keyframes hl-night-float {
+  50% {
+    transform: translateY(-5px);
+  }
+}
+.hl-night .hl-mini-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.hl-night .hl-mini-top > div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.hl-night .hl-mini-top span:not(.hl-mini-av) {
+  overflow: hidden;
+  color: var(--night-ink-3);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hl-night .hl-mini-av {
+  display: grid;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: var(--r-md);
+  background: var(--night-role-btn);
+  color: var(--night-on-role);
+  font: 600 15px/1 var(--night-display);
+}
+.hl-night .hl-mini-loc {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--night-ink-3);
+  font-size: 11px;
+}
+.hl-night .hl-mini-loc > svg {
+  color: var(--night-role-hi);
+}
+.hl-night .hl-mini-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.hl-night .hl-mini-chips span {
+  display: inline-flex;
+  height: 22px;
+  align-items: center;
+  padding: 0 9px;
+  border: 1px solid var(--night-role-ring);
+  border-radius: var(--r-full);
+  background: var(--night-role-soft);
+  color: var(--night-role-hi);
+  font-size: 10.8px;
+  font-weight: 600;
+  animation: hl-night-chip var(--night-dur-door) var(--night-spring) backwards;
+}
+.hl-night .hl-mini-chips span:nth-child(2) {
+  animation-delay: var(--night-dur-chip-2);
+}
+.hl-night .hl-mini-chips span:nth-child(3) {
+  animation-delay: var(--night-dur-chip-3);
+}
+@keyframes hl-night-chip {
+  from {
+    opacity: 0;
+    transform: scale(0.55);
+  }
+}
+.hl-night .hl-mini-meter {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 4px var(--space-2);
+  color: var(--night-ink-4);
+  font-size: 10px;
+}
+.hl-night .hl-mini-meter em {
+  color: var(--night-ink-2);
+  font: 600 10px/1 var(--night-mono);
+  font-style: normal;
+}
+.hl-night .hl-mini-bar {
+  grid-column: 1 / -1;
+  height: 4px;
+  overflow: hidden;
+  border-radius: var(--r-sm);
+  background: var(--night-w-08);
+}
+.hl-night .hl-mini-bar::after {
+  content: "";
+  display: block;
+  width: 78%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--night-role-btn);
+  transform-origin: left;
+  animation: hl-night-fill var(--night-dur-fill) var(--night-out);
+}
+@keyframes hl-night-fill {
+  from {
+    transform: scaleX(0.15);
+  }
+}
+.hl-night .hl-mini-co {
+  color: var(--night-role-hi);
+  font: 600 9.5px/1 var(--night-body);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.hl-night .hl-mini-av--round {
+  width: 34px;
+  height: 34px;
+  margin: 3px 0 1px;
+  border-radius: 50%;
+  font-size: 14px;
+}
+.hl-night .hl-mini-role {
+  color: var(--night-ink-3);
+  font-size: 10.5px;
+}
+.hl-night .hl-mini-status {
+  display: inline-flex;
+  height: 20px;
+  align-items: center;
+  gap: 4px;
+  margin-top: 3px;
+  padding: 0 8px;
+  border: 1px solid var(--night-warn);
+  border-radius: var(--r-full);
+  background: var(--night-warn-soft);
+  color: var(--night-warn);
+  font-size: 9.8px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.hl-night .hl-mini-rows {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 10px;
+  margin: 0;
+  font-size: 10.6px;
+}
+.hl-night .hl-mini-rows dt {
+  color: var(--night-ink-4);
+}
+.hl-night .hl-mini-rows dd {
+  margin: 0;
+  color: var(--night-ink-2);
+  font-family: var(--night-mono);
+  font-size: 10.2px;
+}
+.hl-night .hl-art-lanyard {
+  display: block;
+  width: 120px;
+  height: 60px;
+  margin: -34px 0 -6px;
+  overflow: visible;
+}
+.hl-night .hl-art-seal {
+  position: absolute;
+  right: -26px;
+  bottom: -24px;
+  width: 78px;
+  height: 78px;
+  transform: rotate(-8deg);
+}
+.hl-night .hl-art-seal svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.hl-night .hl-art-ring {
+  transform-origin: 50% 50%;
+  animation: hl-night-turn var(--night-dur-turn) linear infinite;
+}
+@keyframes hl-night-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hl-night .hl-art-ring {
+    animation: none;
+  }
+}
+
+@media (max-width: 1020px) {
+  .hl-night .hl-door-title {
+    font-size: 21px;
+  }
+  .hl-night .hl-door-stage {
+    height: 190px;
+  }
+}
+@media (max-width: 900px) {
+  .hl-night .hl-doors {
+    width: 100%;
+    max-width: 520px;
+    grid-template-columns: 1fr;
+    margin: 0 auto;
+  }
+  .hl-night .hl-door-stage {
+    height: 214px;
+  }
+  .hl-night .hl-doors.is-aiming .hl-door:not(.is-aim) {
+    opacity: 1;
+    transform: none;
+  }
+  .hl-night .hl-door.is-aim {
+    transform: translateY(-3px);
+  }
+}
+@media (max-width: 480px) {
+  .hl-night .hl-door {
+    padding: var(--space-3) var(--space-3) var(--space-4);
+    border-radius: var(--r-xl);
+  }
+  .hl-night .hl-choose-lede {
+    font-size: 14.5px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hl-night .hl-door,
+  .hl-night .hl-door.is-aim,
+  .hl-night .hl-door.is-chosen,
+  .hl-night .hl-doors.is-aiming .hl-door:not(.is-aim),
+  .hl-night .hl-doors.is-choosing .hl-door:not(.is-chosen) {
+    transform: none;
+  }
+  .hl-night .hl-mini {
+    animation: none;
+  }
+}
+
+/* ============================================================================
+   Verify email / set up / forgot: halo, link rows, fine print, the waiting tracker.
+   ========================================================================== */
+.hl-night {
+  --night-halo-bg: radial-gradient(circle at 30% 20%, rgba(255, 255, 255, 0.18), transparent 60%);
+  --night-halo-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 0 0 1px var(--night-role-ring), 0 14px 34px -12px var(--night-role-glow);
+  --night-halo-ok-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 0 0 1px var(--night-ok), 0 14px 34px -12px var(--night-ok-soft);
+  --night-ok-glow: 0 0 14px var(--night-ok-soft);
+  --night-lens-glow: 0 0 10px var(--night-lens);
+}
+.hl-night .hl-halo {
+  display: grid;
+  width: 64px;
+  height: 64px;
+  place-items: center;
+  border-radius: var(--r-xl);
+  background:
+    var(--night-halo-bg),
+    var(--night-role-soft);
+  box-shadow: var(--night-halo-shadow);
+  color: var(--night-role-hi);
+}
+.hl-night .hl-halo--ok {
+  background:
+    var(--night-halo-bg),
+    var(--night-ok-soft);
+  box-shadow: var(--night-halo-ok-shadow);
+  color: var(--night-ok);
+}
+.hl-night .hl-row-links {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: 13.5px;
+}
+.hl-night .hl-row-links .hl-link:disabled {
+  color: var(--night-ink-3);
+  text-decoration: none;
+  cursor: not-allowed;
+}
+.hl-night .hl-fine {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  color: var(--night-ink-3);
+  font-size: 13px;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.hl-night .hl-fine > svg {
+  flex: none;
+  margin-top: 2px;
+}
+.hl-night .hl-was {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.hl-night .hl-wait {
+  display: grid;
+  gap: var(--space-5);
+}
+.hl-night .hl-panel {
+  padding: var(--space-4);
+  border: 1px solid var(--night-w-08);
+  border-radius: var(--r-lg);
+  background: var(--night-w-03);
+}
+.hl-night .hl-tracker {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+.hl-night .hl-tracker li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 28px 1fr;
+  gap: var(--space-3);
+  padding-bottom: var(--space-5);
+}
+.hl-night .hl-tracker li:last-child {
+  padding-bottom: 0;
+}
+.hl-night .hl-tracker li::before {
+  content: "";
+  position: absolute;
+  top: 32px;
+  bottom: 4px;
+  left: 13px;
+  width: 2px;
+  border-radius: var(--r-sm);
+  background: var(--night-w-08);
+}
+.hl-night .hl-tracker li:last-child::before {
+  display: none;
+}
+.hl-night .hl-tracker li.is-done::before {
+  background: var(--night-ok);
+}
+.hl-night .hl-tracker .hl-dot {
+  position: relative;
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border: 1.5px solid var(--night-w-16);
+  border-radius: 50%;
+  color: var(--night-ink-4);
+}
+.hl-night .hl-tracker .is-done .hl-dot {
+  border-color: var(--night-ok);
+  background: var(--night-ok);
+  box-shadow: var(--night-ok-glow);
+  color: var(--night-0);
+}
+.hl-night .hl-tracker .is-now .hl-dot {
+  border-color: var(--night-lens-soft);
+  background: var(--night-lens-soft);
+}
+.hl-night .hl-tracker .is-now .hl-dot::after {
+  content: "";
+  position: absolute;
+  inset: -1.5px;
+  border: 2px solid transparent;
+  border-top-color: var(--night-lens);
+  border-radius: 50%;
+  animation: hl-night-spin var(--dur-loop-spin) linear infinite;
+}
+.hl-night .hl-tracker .hl-dot i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--night-lens);
+  box-shadow: var(--night-lens-glow);
+}
+.hl-night .hl-tracker .is-todo .hl-dot i {
+  width: 6px;
+  height: 6px;
+  background: var(--night-w-16);
+  box-shadow: none;
+}
+.hl-night .hl-tracker b {
+  display: block;
+  padding-top: 4px;
+  color: var(--night-ink);
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.hl-night .hl-tracker .is-todo b {
+  color: var(--night-ink-2);
+}
+.hl-night .hl-tracker small {
+  display: block;
+  margin-top: 2px;
+  color: var(--night-ink-3);
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.hl-night .hl-tracker .is-now small {
+  color: var(--night-ink-2);
+}
+@media (prefers-reduced-motion: reduce) {
+  .hl-night .hl-tracker .is-now .hl-dot::after {
+    animation: none;
+  }
+}
+
+/* ---- Password checklist (Rule 7.5) and the "match" line ---- */
+.hl-night .hl-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.hl-night .hl-checks li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--night-ink-3);
+  font-size: 12.3px;
+  transition: color var(--night-dur-ctl) ease;
+}
+.hl-night .hl-checks li i {
+  display: grid;
+  width: 16px;
+  height: 16px;
+  place-items: center;
+  border: 1.5px solid var(--night-ink-4);
+  border-radius: 50%;
+  color: var(--night-0);
+  transition:
+    background-color var(--night-dur-press) var(--night-spring),
+    border-color var(--night-dur-press) var(--night-spring);
+}
+.hl-night .hl-checks li.is-met {
+  color: var(--night-ink);
+}
+.hl-night .hl-checks li.is-met i {
+  border-color: var(--night-ok);
+  background: var(--night-ok);
+}
+.hl-night .hl-ok-line {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--night-ok);
+  font-size: 12.8px;
+}
+
+/* ---- The welcome loader (/signup, once per session): a night veil with one word at a time ---- */
+.hl-night {
+  --night-dur-word: 280ms;
+  --night-dur-veil-out: 100ms;
+  --night-veil: rgba(3, 5, 10, 0.94);
+}
+.hl-night .hl-welcome {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-toast);
+  display: grid;
+  place-items: center;
+  background: var(--night-veil);
+  cursor: default;
+  transition: opacity var(--night-dur-veil-out) ease;
+}
+.hl-night .hl-welcome.is-out {
+  opacity: 0;
+}
+.hl-night .hl-welcome-word {
+  color: var(--night-ink);
+  font: 600 clamp(32px, 7vw, 56px) / 1.1 var(--night-display);
+  letter-spacing: -0.02em;
+  animation: hl-night-word var(--night-dur-word) var(--night-out) both;
+}
+.hl-night .hl-welcome-word.is-brand {
+  background: var(--night-lens-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+@keyframes hl-night-word {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+    filter: blur(6px);
+  }
+}
+
+/* ============================================================================
+   Candidate signup: wizard + live profile card, uploads, chips, shutter, steps.
+   ========================================================================== */
+.hl-night {
+  --night-ring-1: 0 0 0 1px var(--night-role-ring);
+  --night-iris-shadow: 0 0 0 200vmax var(--night-iris-dark);
+  --night-dur-slide: 680ms;
+  --night-dur-height: 520ms;
+  --night-dur-iris: 300ms;
+  --night-dur-flash: 70ms;
+  --night-dur-open: 420ms;
+  --night-slide: cubic-bezier(0.32, 1.25, 0.55, 1);
+  --night-iris-dark: rgba(3, 5, 10, 0.97);
+  --night-flash: #ffffff;
+  --night-veil-bg: rgba(3, 5, 10, 0.55);
+  --night-lcard-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 22px 40px -18px rgba(0, 0, 0, 0.75), 0 0 40px -14px var(--night-role-glow);
+}
+@media (prefers-reduced-motion: reduce) {
+  .hl-night {
+    --night-dur-slide: 1ms;
+    --night-dur-height: 1ms;
+    --night-dur-iris: 1ms;
+    --night-dur-flash: 1ms;
+    --night-dur-open: 1ms;
+  }
+}
+
+.hl-night .hl-signup {
+  display: grid;
+  flex: 1;
+  width: 100%;
+  max-width: 1180px;
+  grid-template-columns: minmax(0, 540px) minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(28px, 5vw, 76px);
+  margin: 0 auto;
+  padding-block: var(--space-6) var(--space-3);
+}
+.hl-night .hl-signup-form {
+  min-width: 0;
+  padding: 30px 32px 28px;
+}
+.hl-night .hl-wz-head {
+  display: grid;
+  gap: var(--space-2);
+  margin-bottom: var(--space-5);
+}
+.hl-night .hl-wz-head .hl-title {
+  font-size: clamp(25px, 4.4vw, 30px);
+}
+.hl-night .hl-wz-head .hl-lede {
+  max-width: 46ch;
+}
+
+/* Stepper: three named stops with a filling rail */
+.hl-night .hl-stepper {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-2);
+  margin: 0 0 var(--space-6);
+  padding: 0;
+  list-style: none;
+}
+.hl-night .hl-stepper li {
+  display: grid;
+  gap: var(--space-2);
+  color: var(--night-ink-4);
+  font-size: 12.5px;
+  font-weight: 600;
+  transition: color var(--night-dur-press) ease;
+}
+.hl-night .hl-stepper li::before {
+  content: "";
+  height: 4px;
+  border-radius: var(--r-sm);
+  background: var(--night-w-08);
+  transition: background var(--night-dur-lens) ease;
+}
+.hl-night .hl-stepper li span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.hl-night .hl-stepper li span::before {
+  content: attr(data-n);
+  display: grid;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  font: 600 11px/1 var(--night-mono);
+}
+.hl-night .hl-stepper li.is-now {
+  color: var(--night-ink);
+}
+.hl-night .hl-stepper li.is-now::before {
+  background: var(--night-role-btn);
+}
+.hl-night .hl-stepper li.is-now span::before {
+  border-color: var(--night-role);
+  color: var(--night-role-hi);
+}
+.hl-night .hl-stepper li.is-done {
+  color: var(--night-ink-2);
+}
+.hl-night .hl-stepper li.is-done::before {
+  background: var(--night-role);
+  opacity: 0.55;
+}
+.hl-night .hl-stepper li.is-done span::before {
+  content: "\2713";
+  border-color: var(--night-role);
+  background: var(--night-role);
+  color: var(--night-on-role);
+}
+
+/* The steps slide inside a view that takes the height of the step in view */
+.hl-night .hl-wz-view {
+  box-sizing: content-box;
+  margin: calc(var(--space-3) * -1);
+  padding: var(--space-3);
+  overflow: clip;
+  transition: height var(--night-dur-height) var(--night-out);
+}
+.hl-night .hl-wz-view:has([aria-expanded="true"]) {
+  overflow: visible;
+}
+.hl-night .hl-wz-track {
+  display: flex;
+  align-items: flex-start;
+  transition: transform var(--night-dur-slide) var(--night-slide);
+  will-change: transform;
+}
+.hl-night .hl-wz-step {
+  display: flex;
+  min-width: 0;
+  flex: 0 0 100%;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: 2px var(--space-3) 6px;
+  transition:
+    opacity var(--night-dur-slide) ease,
+    filter var(--night-dur-slide) ease;
+}
+.hl-night .hl-wz-step:not(.is-active) {
+  opacity: 0;
+  filter: blur(6px);
+}
+.hl-night .hl-wz-step-title {
+  font: 600 18px/1.3 var(--night-display);
+}
+.hl-night .hl-wz-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: 6px;
+}
+.hl-night .hl-wz-actions .hl-btn--primary {
+  flex: 1;
+}
+.hl-night .hl-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: start;
+  gap: 14px;
+}
+.hl-night .hl-signup-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--night-w-08);
+  color: var(--night-ink-3);
+  font-size: 13.5px;
+}
+.hl-night .hl-summary {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 11px 14px;
+  border: 1px solid var(--night-bad-line);
+  border-radius: var(--night-r-ctl);
+  background: var(--night-bad-soft);
+  color: var(--night-ink);
+  font-size: 13.4px;
+}
+
+/* Segmented choice (experience, work preference) */
+.hl-night .hl-seg {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--night-well-line);
+  border-radius: var(--r-lg);
+  background: var(--night-well);
+}
+.hl-night .hl-seg button {
+  height: 40px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--night-ink-3);
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color var(--night-dur-ctl) ease,
+    background-color var(--night-dur-ctl) ease,
+    box-shadow var(--night-dur-ctl) ease;
+}
+.hl-night .hl-seg button:hover {
+  color: var(--night-ink);
+}
+.hl-night .hl-seg button[aria-checked="true"] {
+  background: var(--night-w-12);
+  box-shadow: var(--night-ring-1);
+  color: var(--night-ink);
+}
+
+/* Skills: chips inside one box */
+.hl-night .hl-chips-box {
+  display: flex;
+  min-height: 48px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 8px;
+  border: 1px solid var(--night-well-line);
+  border-radius: var(--night-r-ctl);
+  background: var(--night-well);
+  cursor: text;
+}
+.hl-night .hl-chips-box:focus-within {
+  border-color: var(--night-role);
+  box-shadow: var(--night-ring-role);
+}
+.hl-night .hl-field.is-invalid .hl-chips-box {
+  border-color: var(--night-bad-line);
+}
+.hl-night .hl-chips-box input {
+  min-width: 9ch;
+  height: 32px;
+  flex: 1;
+  padding: 0 6px;
+  border: 0;
+  background: transparent;
+  color: var(--night-ink);
+  font-size: 15px;
+  outline: none;
+}
+.hl-night .hl-chips-box input::placeholder {
+  color: var(--night-ink-4);
+}
+.hl-night .hl-chip {
+  display: inline-flex;
+  height: 30px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  border: 1px solid var(--night-role-ring);
+  border-radius: var(--r-full);
+  background: var(--night-role-soft);
+  color: var(--night-role-hi);
+  font-size: 12.8px;
+  font-weight: 600;
+}
+.hl-night .hl-chip button {
+  display: grid;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  margin-right: -6px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--night-ink-3);
+  cursor: pointer;
+}
+.hl-night .hl-chip button:hover {
+  background: var(--night-w-12);
+  color: var(--night-ink);
+}
+
+/* Upload drop zone */
+.hl-night .hl-dropzone {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1.5px dashed var(--night-w-16);
+  border-radius: var(--r-lg);
+  background: var(--night-w-03);
+  cursor: pointer;
+  transition:
+    border-color var(--night-dur-ctl) ease,
+    background-color var(--night-dur-ctl) ease;
+}
+.hl-night .hl-dropzone:hover,
+.hl-night .hl-dropzone.is-over {
+  border-color: var(--night-role);
+  background: var(--night-role-soft);
+}
+.hl-night .hl-dropzone:focus-visible {
+  border-color: var(--night-role);
+  outline: none;
+  box-shadow: var(--night-ring-role);
+}
+.hl-night .hl-dropzone.is-done {
+  border-style: solid;
+  border-color: var(--night-ok);
+  background: var(--night-ok-soft);
+  cursor: default;
+}
+.hl-night .hl-dropzone-ico {
+  display: grid;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  overflow: hidden;
+  border-radius: var(--r-md);
+  background: var(--night-w-05);
+  color: var(--night-role-hi);
+}
+.hl-night .hl-dropzone-ico img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.hl-night .hl-dropzone-text {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: 2px;
+  font-size: 13.5px;
+}
+.hl-night .hl-dropzone-text b {
+  overflow: hidden;
+  color: var(--night-ink);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hl-night .hl-dropzone-text span {
+  color: var(--night-ink-3);
+  font-size: 12.5px;
+}
+.hl-night .hl-dropzone-end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+.hl-night .hl-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+/* ---- The live profile card ---- */
+.hl-night .hl-live {
+  position: sticky;
+  top: var(--space-6);
+  display: grid;
+  min-width: 0;
+  justify-items: center;
+  gap: var(--space-4);
+  padding-top: 34px;
+}
+.hl-night .hl-live-stage {
+  width: min(100%, 410px);
+  perspective: 1400px;
+}
+.hl-night .hl-lcard {
+  --tx: 0deg;
+  --ty: 0deg;
+  position: relative;
+  width: 100%;
+  padding: 26px 26px 22px;
+  overflow: hidden;
+  border-radius: var(--night-r-card);
+  transform: rotateX(var(--tx)) rotateY(var(--ty));
+  transition: transform var(--dur-pulse) var(--night-out);
+}
+.hl-night .hl-lcard-top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.hl-night .hl-lcard-av {
+  display: grid;
+  flex: none;
+  width: 56px;
+  height: 56px;
+  place-items: center;
+  overflow: hidden;
+  border-radius: var(--r-lg);
+  background: var(--night-role-btn);
+  color: var(--night-on-role);
+  font: 600 20px/1 var(--night-display);
+}
+.hl-night .hl-lcard-av img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.hl-night .hl-lcard-name {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+.hl-night .hl-lcard-name b {
+  overflow: hidden;
+  font: 600 19px/1.15 var(--night-display);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hl-night .hl-lcard-name span {
+  color: var(--night-ink-3);
+  font-size: 13px;
+}
+.hl-night .hl-lcard-rows {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+}
+.hl-night .hl-lcard-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--night-ink-2);
+  font-size: 13.5px;
+}
+.hl-night .hl-lcard-row > svg {
+  flex: none;
+  color: var(--night-role-hi);
+}
+.hl-night .hl-ghost {
+  display: inline-block;
+  height: 0.8em;
+  border-radius: var(--r-sm);
+  background: var(--night-w-08);
+  vertical-align: middle;
+}
+.hl-night .hl-lcard-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: var(--space-4);
+}
+.hl-night .hl-live-caption {
+  display: grid;
+  width: min(100%, 410px);
+  gap: var(--space-2);
+  color: var(--night-ink-3);
+  font-size: 13px;
+  text-align: center;
+}
+.hl-night .hl-meter {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.hl-night .hl-bar {
+  height: 4px;
+  flex: 1;
+  overflow: hidden;
+  border-radius: var(--r-sm);
+  background: var(--night-w-08);
+}
+.hl-night .hl-bar i {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--night-role-btn);
+  transition: width var(--night-dur-lens) var(--night-out);
+}
+.hl-night .hl-meter b {
+  min-width: 4ch;
+  color: var(--night-ink-2);
+  font: 600 12px/1 var(--night-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.hl-night .hl-lcard.is-captured {
+  animation: hl-night-captured var(--dur-pulse) var(--night-out);
+}
+@keyframes hl-night-captured {
+  30% {
+    transform: scale(0.97);
+    filter: brightness(1.6);
+  }
+}
+.hl-night .hl-lstrip-box {
+  display: none;
+}
+
+/* ---- Shutter: the iris closes on the card, a flash, then it opens ---- */
+.hl-night .hl-iris {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  overflow: hidden;
+  pointer-events: none;
+}
+.hl-night .hl-iris-hole {
+  position: absolute;
+  top: var(--iy, 50%);
+  left: var(--ix, 50%);
+  width: 340vmax;
+  height: 340vmax;
+  margin: -170vmax 0 0 -170vmax;
+  border-radius: 50%;
+  box-shadow: var(--night-iris-shadow);
+  transition:
+    width var(--night-dur-iris) var(--night-inout),
+    height var(--night-dur-iris) var(--night-inout),
+    margin var(--night-dur-iris) var(--night-inout);
+}
+.hl-night .hl-iris.is-closed .hl-iris-hole {
+  width: 0;
+  height: 0;
+  margin: 0;
+}
+.hl-night .hl-iris.is-opening .hl-iris-hole {
+  width: 340vmax;
+  height: 340vmax;
+  margin: -170vmax 0 0 -170vmax;
+  transition-duration: var(--night-dur-open);
+}
+.hl-night .hl-flash {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  background: var(--night-flash);
+  opacity: 0;
+  pointer-events: none;
+}
+.hl-night .hl-flash.is-on {
+  animation: hl-night-flash var(--night-dur-open) ease-out;
+}
+@keyframes hl-night-flash {
+  0% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* ---- Named progress steps while the account is created ---- */
+.hl-night .hl-veil {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  display: grid;
+  place-items: center;
+  padding: var(--space-5) var(--space-4);
+  background: var(--night-veil-bg);
+  -webkit-backdrop-filter: blur(14px) saturate(120%);
+  backdrop-filter: blur(14px) saturate(120%);
+  animation: hl-night-msg var(--dur-slow) ease;
+}
+.hl-night .hl-veil-card {
+  display: grid;
+  width: min(100%, 400px);
+  gap: var(--space-5);
+  padding: 30px 28px 26px;
+}
+.hl-night .hl-veil-title {
+  font: 600 21px/1.25 var(--night-display);
+}
+.hl-night .hl-veil-sub {
+  margin-top: var(--space-1);
+  color: var(--night-ink-3);
+  font-size: 13.5px;
+}
+.hl-night .hl-steps {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hl-night .hl-steps li {
+  display: grid;
+  grid-template-columns: 26px 1fr;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--night-ink-4);
+  font-size: 14.2px;
+  transition: color var(--night-dur-press) ease;
+}
+.hl-night .hl-steps .hl-sdot {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border: 1.5px solid var(--night-w-16);
+  border-radius: 50%;
+}
+.hl-night .hl-steps li.is-now {
+  color: var(--night-ink);
+}
+.hl-night .hl-steps li.is-now .hl-sdot {
+  border-color: var(--night-role);
+  border-right-color: transparent;
+  animation: hl-night-spin var(--dur-loop-spin) linear infinite;
+}
+.hl-night .hl-steps li.is-done {
+  color: var(--night-ink-2);
+}
+.hl-night .hl-steps li.is-done .hl-sdot {
+  border-color: var(--night-ok);
+  background: var(--night-ok);
+  color: var(--night-0);
+}
+
+@media (max-width: 900px) {
+  .hl-night .hl-signup {
+    grid-template-columns: 1fr;
+    gap: var(--space-3);
+    padding-top: var(--space-2);
+  }
+  .hl-night .hl-live {
+    position: sticky;
+    top: var(--space-2);
+    z-index: var(--z-sticky);
+    order: -1;
+    padding-top: 0;
+  }
+  .hl-night .hl-lstrip-box {
+    display: block;
+    width: 100%;
+    border-radius: var(--r-xl);
+  }
+  .hl-night .hl-lstrip {
+    display: flex;
+    width: 100%;
+    background: none;
+    align-items: center;
+    gap: var(--space-3);
+    padding: 10px 14px 10px 10px;
+    border: 0;
+    border-radius: var(--r-xl);
+    color: var(--night-ink);
+    text-align: left;
+  }
+  .hl-night .hl-lstrip .hl-lcard-av {
+    width: 40px;
+    height: 40px;
+    border-radius: var(--r-md);
+    font-size: 15px;
+  }
+  .hl-night .hl-lstrip-text {
+    display: grid;
+    min-width: 0;
+    flex: 1;
+  }
+  .hl-night .hl-lstrip-text b {
+    overflow: hidden;
+    font-size: 14.5px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .hl-night .hl-lstrip-text span {
+    color: var(--night-ink-3);
+    font-size: 12px;
+  }
+  .hl-night .hl-lstrip-pct {
+    color: var(--night-role-hi);
+    font: 600 12px/1 var(--night-mono);
+  }
+  .hl-night .hl-live-stage,
+  .hl-night .hl-live-caption {
+    display: none;
+  }
+  .hl-night .hl-signup-form {
+    padding: 24px 20px 22px;
+    border-radius: var(--r-xl);
+  }
+}
+@media (max-width: 520px) {
+  .hl-night .hl-grid-2 {
+    grid-template-columns: 1fr;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hl-night .hl-lcard {
+    transform: none;
+  }
+  .hl-night .hl-lcard.is-captured,
+  .hl-night .hl-steps li.is-now .hl-sdot {
+    animation: none;
   }
 }
