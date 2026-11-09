@@ -2655,3 +2655,133 @@
     animation: none;
   }
 }
+
+/* ----------------------------------------------------------------------------
+   Robot check frame (Turnstile.tsx): a quiet slot with its own states.
+   data-status: checking | click | passed | failed
+   -------------------------------------------------------------------------- */
+.hl-night .hl-human {
+  position: relative;
+  display: flex;
+  min-height: 76px;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--night-edge-soft);
+  border-radius: var(--r-md);
+  background: var(--night-well);
+  transition:
+    border-color var(--dur-slow) var(--ease-out),
+    background-color var(--dur-slow) var(--ease-out);
+}
+.hl-night .hl-human[data-status="passed"] {
+  border-color: var(--night-ok);
+  background: var(--night-ok-soft);
+}
+.hl-night .hl-human[data-status="failed"] {
+  border-color: var(--night-bad);
+  background: var(--night-bad-soft);
+}
+.hl-night .hl-human-holder {
+  display: flex;
+  justify-content: center;
+}
+.hl-night .hl-human-holder.is-hidden {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.hl-night .hl-human-row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  color: var(--night-ink-2);
+  font-size: var(--text-xs, 12px);
+}
+.hl-night .hl-human[data-status="passed"] .hl-human-row {
+  color: var(--night-ok);
+}
+.hl-night .hl-human[data-status="failed"] .hl-human-row {
+  color: var(--night-bad);
+}
+.hl-night .hl-human-line {
+  text-align: left;
+}
+.hl-night .hl-human-sub {
+  display: block;
+  color: var(--night-ink-3);
+  font-size: var(--text-micro, 11px);
+}
+.hl-night .hl-human-spin {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  border: 2px solid var(--night-edge-soft);
+  border-top-color: var(--night-lens);
+  border-radius: 999px;
+  animation: hl-human-turn var(--dur-loop-spin) linear infinite;
+}
+.hl-night .hl-human-ok {
+  display: grid;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--night-ok);
+  color: var(--night-0);
+  font-size: var(--text-micro, 11px);
+  font-weight: 700;
+}
+.hl-night .hl-human-warn {
+  flex-shrink: 0;
+  color: var(--night-bad);
+}
+.hl-night .hl-human-retry {
+  min-height: 36px;
+  flex-shrink: 0;
+  margin-left: auto;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--night-edge);
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--night-ink);
+  font-size: var(--text-micro, 11px);
+  font-weight: 650;
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+.hl-night .hl-human-retry:hover {
+  background: var(--night-edge-soft);
+}
+.hl-night .hl-human-retry:focus-visible {
+  outline: 2px solid var(--night-lens);
+  outline-offset: 2px;
+}
+.hl-night .hl-human-note {
+  margin: 0;
+  color: var(--night-ink-3);
+  font-size: var(--text-micro, 11px);
+  text-align: left;
+}
+@keyframes hl-human-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hl-night .hl-human-spin {
+    animation: hl-human-busy var(--dur-loop-shimmer) var(--ease-in-out) infinite;
+  }
+  @keyframes hl-human-busy {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.45;
+    }
+  }
+}

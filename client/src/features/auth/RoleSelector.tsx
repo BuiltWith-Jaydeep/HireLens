@@ -106,6 +106,7 @@ export default function RoleSelector() {
         { opacity: 1, offset: 0.22 },
         { left: "0px", top: "0px", width: `${window.innerWidth}px`, height: `${window.innerHeight}px`, borderRadius: "0px", opacity: 1 },
       ],
+      // token-ok: the chooser zoom is the auth screens' one full-screen transition (design-spec section 4), not a UI preset
       { duration: 700, delay: 140, easing: EASE.inOut, fill: "forwards" }
     );
     a.finished

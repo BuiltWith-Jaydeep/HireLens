@@ -585,6 +585,7 @@
   width: 22px;
   height: 30px;
   margin-left: -11px;
+  /* token-ok: the badge crest tab is a drawn shape */
   border-radius: 3px 3px 0 0;
   background: linear-gradient(90deg, var(--sg-strap-a), var(--sg-strap-b) 50%, var(--sg-strap-a));
 }
@@ -621,6 +622,7 @@
   margin: 0 auto 16px;
   border-radius: var(--r-sm);
   background: var(--sg-slot);
+  /* token-ok: the lanyard slot is a drawn inset */
   box-shadow: inset 0 1px 3px var(--sg-slot-inner);
 }
 .hl-night .hl-card__top {
@@ -653,6 +655,7 @@
   height: 92px;
   margin-bottom: 9px;
   place-items: center;
+  /* token-ok: design-spec card radius (30px), a one-off for the signup card */
   border-radius: 30px;
   background: var(--night-role-btn);
   box-shadow: var(--sg-av-shadow), var(--sg-badge-ring);
@@ -853,6 +856,7 @@
   border: 2px solid var(--night-role-hi);
   border-radius: var(--r-lg);
   opacity: 0;
+  /* token-ok: stamp timing is part of the one-off review-seal sequence */
   animation: hl-sg-ink var(--sg-dur-stamp) var(--night-out) 180ms;
 }
 @keyframes hl-sg-stamp {
@@ -1238,6 +1242,7 @@
   place-items: center;
   border-radius: 50%;
   background: var(--night-role-btn);
+  /* token-ok: focus ring in the role colour for the drop zone */
   box-shadow: 0 0 0 4px var(--night-role-soft);
   color: var(--night-on-role);
 }

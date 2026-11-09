@@ -30,13 +30,11 @@ const BRAND = [
   "components/landing/signaturePaths.ts",
   "components/landing/teamPortrait.ts",
   "features/auth/LensGate.tsx",
+  "components/night/ChooserArt.tsx", // the role chooser's lanyard and review seal drawings (brand art)
 ];
 
-/** Rewritten or deleted by a later phase. Phase 4 empties the auth ones, Phase 8 the 404. */
+/** Rewritten or deleted by a later phase. Phase 4 emptied the auth ones, Phase 8 the 404. */
 const TEMPORARY = [
-  // Phase 4 (auth port)
-  /^features\/auth\//,
-  /^pages\/(ForgotPassword|SetupAccount|VerifyEmail)Page\.tsx$/,
   // Phase 8 (new 404)
   /^pages\/NotFoundPage\.(tsx|css)$/,
 ];
