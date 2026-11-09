@@ -57,7 +57,7 @@ export function CapacityMeter({
         aria-label={`${confirmed} of ${vacancies} positions confirmed`}
       >
         <div
-          className="h-full rounded-full transition-[width] duration-300"
+          className="h-full rounded-full transition-[width] duration-(--dur-slow)"
           style={{ width: `${pct}%`, background: color }}
         />
       </div>

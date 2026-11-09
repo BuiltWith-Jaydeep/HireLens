@@ -44,7 +44,7 @@ export function DataTable<T>({
   return (
     <>
       {/* ---------- Mobile: stacked cards ---------- */}
-      <div className={cn("flex flex-col gap-3 sm:hidden", className)}>
+      <div className={cn("hl-stagger flex flex-col gap-3 sm:hidden", className)}>
         {rows.map((row) => {
           const interactive = Boolean(onRowClick);
           return (
@@ -118,7 +118,7 @@ export function DataTable<T>({
               ))}
             </tr>
           </thead>
-          <tbody>
+          <tbody className="hl-stagger">
             {rows.map((row) => (
               <tr
                 key={rowKey(row)}

@@ -6,6 +6,7 @@
 /* HireLens app design system (glassmorphism). Every rule inside is scoped to
    `.hl-app`, so the landing page and auth screens below are untouched. */
 @import "./styles/tokens.css";
+@import "./styles/motion.css";
 @import "./styles/glass.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
@@ -173,7 +174,9 @@ body {
 @keyframes hl-lens-spin {
   to { transform: rotate(270deg); }
 }
+/* token-ok: the hidden login gate keeps its own timing until the auth port (Phase 4) */
 .hl-lens-focus { animation: hl-lens-focus 650ms ease-out; transform-box: fill-box; transform-origin: center; }
+/* token-ok: the hidden login gate, Phase 4 */
 .hl-lens-spin { animation: hl-lens-spin 900ms linear infinite; transform-box: fill-box; transform-origin: center; stroke-dasharray: 60 229; }
 @media (prefers-reduced-motion: reduce) {
   .hl-lens-focus, .hl-lens-spin { animation: none; }

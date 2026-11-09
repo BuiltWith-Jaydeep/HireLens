@@ -27,6 +27,7 @@ export { humanizeError } from "./humanizeError";
 export { StateWrapper } from "./StateWrapper";
 export { Modal, ConfirmModal } from "./Modal";
 export { Toaster } from "./Toaster";
+export { IconSwap } from "./IconSwap";
 export { ErrorBoundary } from "./ErrorBoundary";
 export { DataTable } from "./DataTable";
 export type { Column } from "./DataTable";

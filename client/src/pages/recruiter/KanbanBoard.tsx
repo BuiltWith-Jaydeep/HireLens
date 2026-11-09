@@ -32,6 +32,8 @@ import { BoardSearch } from "../../features/kanban/BoardSearch";
 import { EvaluationPanel } from "../../features/kanban/EvaluationPanel";
 import { usePageActions } from "../../hooks/usePalette";
 import { copyJobLink, publicJobUrl } from "../../lib/utils/jobLink";
+import { firePulse } from "../../lib/pulse";
+import { DUR } from "../../lib/motion";
 import { MoveConfirmModal } from "../../features/kanban/MoveConfirmModal";
 import { CloseRequestModal } from "../../features/jobs/CloseRequestModal";
 import {
@@ -257,6 +259,8 @@ function Board({ job, apps: storedApps, examResults }: { job: Job; apps: Applica
     // cleanup and error toast (audit CL-004). Each promise settles on its own.
     updateStage
       .mutateAsync({ applicationId: app.id, stageId: move.stageId, reason: move.reason, fromStageId: move.fromStageId })
+      // Saved: one ring on the card, once its drop has settled.
+      .then(() => firePulse(`app:${app.id}`, DUR.slow + 60))
       .catch((err) => {
         const { message, action } = humanizeError(err);
         toast.error(message, action);
@@ -308,6 +312,7 @@ function Board({ job, apps: storedApps, examResults }: { job: Job; apps: Applica
           "They've been notified."
         )
       )
+      .then(() => firePulse(`app:${app.id}`, DUR.slow + 60))
       .catch((err) => {
         const { message, action } = humanizeError(err);
         // Rule 6: the rollback already happened; the toast explains why.

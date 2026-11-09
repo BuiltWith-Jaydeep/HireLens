@@ -16,7 +16,7 @@
 //    Phase 4 (auth port) and Phase 8 (404) must EMPTY that list.
 //
 // Warnings (printed, do not fail): half-step spacing (Phase 5 fixes them screen
-// by screen) and raw durations (Phase 2 replaces them with the motion presets).
+// by screen) and motion in the MOTION_LATER files (landing, site, intro: Phase 9).
 
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -41,6 +41,18 @@ const TEMPORARY = [
   /^pages\/NotFoundPage\.(tsx|css)$/,
 ];
 
+/**
+ * Motion that keeps its own timing until a later phase rewrites it: the landing, site, intro and
+ * marketing CSS (Phase 9) and the email web view. A raw duration or easing there is a warning;
+ * everywhere else it fails (rules.md Rule 23). The auth screens and the old 404 are in TEMPORARY.
+ */
+const MOTION_LATER = [
+  /^components\/(landing|site|intro)\//,
+  /^layouts\/marketing\.css$/,
+  /^pages\/public\/EmailViewPage\.tsx$/,
+];
+const isMotionRule = (rule) => rule === "duration" || rule === "easing";
+
 const PAL = "slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose";
 const COLOR_UTIL = "bg|text|border|from|to|via|ring|fill|stroke|divide|outline|decoration|placeholder|caret|accent|shadow";
 
@@ -63,7 +75,11 @@ const RULES = [
   ["type", "arbitrary text size (use the type scale)", /\btext-\[\d+(\.\d+)?(px|rem)\]/, "error"],
   ["icon", "inline <svg> (use an icon from components/ui/icons.tsx)", /<svg\b/, "error"],
   ["spacing", "half-step spacing (Phase 5)", /(?<![\w-])-?(p|px|py|pt|pb|pl|pr|ps|pe|m|mx|my|mt|mb|ml|mr|ms|me|gap|gap-x|gap-y|space-x|space-y)-(0\.5|1\.5|2\.5|3\.5)(?![\w.-])/, "warn"],
-  ["duration", "raw duration (Phase 2)", /(?<![\w-])duration-\d+|\bduration:\s*[0-9.]+|transition(-duration)?:[^;]*\b\d+m?s\b/, "warn"],
+  // Motion presets only (Phase 2, rules.md Rule 23): a duration or an easing curve is a token.
+  ["duration", "raw duration (use --dur-* or Tailwind duration-(--dur-*))", /(?<![\w-])duration-\d+|\bduration:\s*[0-9.]+|(transition|animation)(-duration|-delay)?:[^;]*\b\d+(\.\d+)?m?s\b/, "error"],
+  ["duration", "raw duration in CSS (use a --dur-* token)", /\b\d+(\.\d+)?(ms|s)\b/, "error", "css"],
+  ["easing", "raw easing curve (use --ease-out / --ease-in / --ease-in-out)", /cubic-bezier\(/, "error"],
+  ["easing", "Tailwind easing class (the default is already --ease-out; use a token via ease-(--ease-in))", /(?<![\w-])ease-(in|out|in-out|linear)(?![\w-])/, "error", "ts"],
 ];
 
 const isExempt = (rel) => BRAND.includes(rel) || TEMPORARY.some((r) => r.test(rel));
@@ -112,9 +128,15 @@ for (const file of walk(src)) {
     }
     if (!line.trim()) return;
     if (raw.includes("token-ok") || before.includes("token-ok")) return;
-    for (const [rule, message, re, severity] of RULES) {
+    for (const [rule, message, re, severity, only] of RULES) {
       if (rule === "icon" && css) continue;
-      if (re.test(line)) hits.push({ rel, line: i + 1, rule, message, severity, text: raw.trim().slice(0, 110) });
+      if (only === "css" && !css) continue;
+      if (only === "ts" && css) continue;
+      if (re.test(line)) {
+        // Motion in files a later phase rewrites is a warning, not a failure.
+        const sev = isMotionRule(rule) && MOTION_LATER.some((r) => r.test(rel)) ? "warn" : severity;
+        hits.push({ rel, line: i + 1, rule, message, severity: sev, text: raw.trim().slice(0, 110) });
+      }
     }
   });
 }

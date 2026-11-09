@@ -7,7 +7,8 @@
 // closes at once.
 
 import { useRef, useState } from "react";
-import { Button, Modal } from "../../components/ui";
+import { Button, IconSwap, Modal } from "../../components/ui";
+import { pulseElement } from "../../lib/pulse";
 import { CheckIcon, CopyIcon, KeyIcon, WarningIcon } from "../../components/ui/icons";
 
 interface TempPasswordModalProps {
@@ -23,12 +24,14 @@ export function TempPasswordModal({ title, name, email, password, onClose }: Tem
   const [copyFailed, setCopyFailed] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const codeRef = useRef<HTMLElement>(null);
+  const copyButton = useRef<HTMLButtonElement>(null);
 
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(password);
       setCopied(true);
       setCopyFailed(false);
+      pulseElement(copyButton.current, "var(--success)");
     } catch {
       // Rule 9.3: say so, and select the password so Ctrl+C works at once.
       setCopied(false);
@@ -89,10 +92,11 @@ export function TempPasswordModal({ title, name, email, password, onClose }: Tem
             {password}
           </code>
           <Button
+            ref={copyButton}
             size="sm"
             variant="secondary"
             onClick={copy}
-            leftIcon={copied ? <CheckIcon size={16} /> : <CopyIcon size={16} />}
+            leftIcon={<IconSwap id={copied ? "done" : "copy"}>{copied ? <CheckIcon size={16} /> : <CopyIcon size={16} />}</IconSwap>}
           >
             {copied ? "Copied" : "Copy"}
           </Button>

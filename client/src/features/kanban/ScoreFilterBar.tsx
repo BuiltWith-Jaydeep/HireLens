@@ -50,7 +50,7 @@ export function ScoreFilterBar({ apps, band, onBand, sort, onSort }: ScoreFilter
                 aria-checked={active}
                 onClick={() => onBand(b)}
                 className={cn(
-                  "inline-flex shrink-0 items-center gap-1.5 r-sm px-2.5 py-1.5 text-xs font-semibold transition-colors",
+                  "hl-press inline-flex shrink-0 items-center gap-1.5 r-sm px-2.5 py-1.5 text-xs font-semibold",
                   active
                     ? "text-ink-invert elev-1"
                     : "bg-wash-2 text-[var(--ink-2)] hover:bg-surface-solid/80 hover:text-[var(--ink)]"

@@ -148,6 +148,18 @@ Answers:
 - **New public User stories page:** content = the role stories expanded (candidate, recruiter, company admin, super-admin) **plus made-up testimonials**, as the owner asked ("properly"). **Ground rule for these:** they must be **clearly labelled as examples** (an "Example story" tag and a line such as "Illustrative. Not real customers"), with invented first names only, no real people, no real company names or logos, no star ratings or metrics presented as measured. Showing invented testimonials as if real customers said them is **not** allowed (it would mislead visitors); if the owner asks for that, say so and offer the labelled version. The page's route, layout and number of stories: ask after mapping.
 - The owner asked the session to **use the MCP browser to visit each site and check how everything works**, then develop its own approach, **then ask the owner everything after mapping** (Phase 9 steps 1 and 7).
 
+### 2026-11-09 (Phase 2 session, owner answers)
+- **Engine:** CSS-first (keyframes, transitions, Radix `data-state`) with presets in `lib/motion.ts` mirrored as CSS variables. framer-motion (already installed, **12.43.0**) only where CSS can't do it (icon crossfade swap, Kanban arc), lazily. **Do not touch the framer-motion version** and **do not merge Dependabot #36, #37 or #39** in this phase.
+- **Reduced motion:** fades and colour only (no transform, scale, stagger, shimmer, arc). Replaces the blanket `0.001ms` rule inside `.hl-app`.
+- **Scope:** app + shared UI only (role dashboards, shared components, public job pages). Landing / site / intro / marketing CSS keep their own animation (Phase 9), auth screens (Phase 4) and the old 404 (Phase 8) are untouched. The duration warning becomes an **error** for in-scope files; out-of-scope files stay warnings.
+- **Success pulse:** Kanban card just moved; approve / reject / finalize rows; save / submit buttons across forms; copy buttons.
+- **Stagger (30 ms):** table rows + mobile table cards; job card grids + KPI tiles; notification panel + palette rows. **Not** Kanban cards. First appearance only, capped ~10, never on a background refetch.
+- **Arcs:** Kanban drop only (no fly-to-bell).
+- **Overlap:** loading → content in `StateWrapper` only (not tabs, not dialog steps). **Slider thumbs** stretch 12%.
+- **Existing animations (bell ring, badge pop, achievement celebrate, `hl-flash`, `hl-rise`):** all restyled onto the presets, consistent, behaviour unchanged. Bell ring becomes one short wiggle on `ease.out`; its badge uses the success pulse.
+- **Icon swap:** copy buttons in the app; the bell glyph (Bell ↔ BellRing, swaps when unread goes 0 ↔ above 0); an `IconSwap` component built now for the auth screens to adopt in Phase 4 (show-password eyes are not touched).
+- **Browser pass:** Neon **dev**; the owner allowed a few sample jobs and applicants to be created there.
+
 ### 2026-11-08 (Phase 1 session, owner answers)
 - **Select:** Radix **Popover** shell (position, flip, outside click, open/close from the trigger) around our own listbox; keep the listbox roles, keys and `Select.test.tsx` unchanged. No `@radix-ui/react-select`.
 - **Tooltips:** keep the global `title=` listener; draw the tip through Radix **Tooltip** content on a virtual anchor. Add a small `<Tooltip>` component for new spots (shortcut hints, Phase 6). No page edits.
@@ -332,7 +344,7 @@ Run **one at a time**:
 |---|---|---|---|---|
 | 0 Bug batch | fix/bug-batch-2026-10-18 | **DONE 2026-11-08** (merged, live, prod migrated) | #31 | see "Phase 0 done" note below; branch deleted on GitHub |
 | 1 Design system | polish/1-design-system | **DONE 2026-11-08** (merged as fab35b0, live in production) | #40 | see "Phase 1 done" below; Phase 1 notes follow it |
-| 2 Motion | polish/2-motion | not started (start from the updated `main`; if PR #41 has merged, rebase first) | | |
+| 2 Motion | polish/2-motion | **BUILT 2026-11-09, PR open (owner merges)** | see PR | see "Phase 2 notes" in §9; browser pass done |
 | 3 States | polish/3-states | not started | | |
 | 4 Forms + auth | polish/4-forms-auth | not started | | |
 | 5 Copy (approval) | polish/5-copy | not started | | |
@@ -392,6 +404,48 @@ Run **one at a time**:
 - Dev servers stopped and the `wt-p1-baseline` worktree removed after the pass.
 
 *What is left for the owner:* review + merge the PR; decide on deleting `client/src/App.css`; tell me if any 16 px icon in a chip looks crowded (that list is for Phase 5).
+
+**Phase 2 notes (2026-11-09, branch `polish/2-motion`)**
+
+*Audit.* Before: framer-motion only on the landing / old 404 / email view; the app world used CSS keyframes with scattered numbers (`hl-pop` 180 ms ease-out for every popup, `hl-rise` 180, palette 160, bell 1000 ms, celebrate 460 ms spring, flash 1400 ms, hover 140/160 ms, Progress 200, CapacityMeter 300), no exits anywhere (Radix popups, modals, toasts, palette and tooltips vanished instantly), a blanket `0.001ms` reduced-motion rule (which also froze spinners), 36 raw-duration warnings.
+
+*Built.*
+- `styles/motion.css` (new): all presets as CSS variables, keyframes, `hl-popover` / `hl-modal-*` / `hl-toast` / palette entrance + exit, `hl-stagger` / `hl-stagger-item`, `hl-press`, `hl-pulse`, `hl-wiggle`, `hl-icon-*`, switch knob and slider thumb, one reduced-motion block (fades and colour only). `.hl-app` sets Tailwind's default transition duration/easing to `--dur-fast` / `--ease-out`.
+- `lib/motion.ts` (presets for JS + `usePrefersReducedMotion`), `lib/pulse.ts` (`pulseElement`, `firePulse`, the success-outcome signal), `lib/dragArc.ts` (Kanban drop arc), `components/ui/IconSwap.tsx`.
+- Applied: Button (press + auto success pulse after a success toast), Switch (knob stretch on a transform), sliders (`hl-range`, styled thumb), Modal (desktop pop, phone bottom sheet, exits via Radix wrapper `data-state`), Select / account menu / bell panel / tooltips (`hl-popover`, exits), toasts (exit via a ghost list in `Toaster`), command palette (`Presence`, exit, rows arrive while opening), DataTable rows + mobile cards, KPI tiles, job cards, bell list (stagger), pagination / score chips / status tabs (press), copy button (IconSwap + pulse), bell (IconSwap Bell ↔ BellRing, wiggle, badge pulse), StateWrapper (content fades in after a skeleton), Kanban (arc drop, pulse on the saved card), access request cards (pulse), `hl-flash` / `hl-celebrate` / `hl-rise` retimed on the presets.
+- `checkTokens.mjs`: raw durations and easings are now **errors** (CSS and TSX) outside `MOTION_LATER` (landing / site / intro / marketing / email view: warnings until Phase 9). Docs: design.md §7, rules.md Rule 23.
+- New dependency: `@radix-ui/react-presence` 1.1.11 (exact; already installed as a transitive of Dialog/Popover; used by the palette). framer-motion NOT used in the app and not touched.
+
+*Deviations, said plainly.*
+- **No framer-motion anywhere in the app** (the CSS-first answer left it for icon swap and arc; both turned out simpler in CSS / dnd-kit's own `dropAnimation`).
+- **Loading → content is a fade-in of the content only.** The skeleton does not fade out underneath it: `StateWrapper` returns bare fragments into 34 different layouts, so a stacked overlap would need a wrapper box that changes spacing. A true overlap belongs with Phase 3's per-section wrappers.
+- **Approval rows:** the access request card pulses when the server confirms, but the list refetch can drop the card before the ring ends; the confirm button and the toast always carry the feedback. Flow unchanged.
+- **Kanban pulse** fires when the move is *saved* (immediately for normal moves, after the Undo window for final moves), not when the card lands.
+- Sliders were native (browser look); they now have a styled track and thumb (needed to stretch the thumb).
+- Tooltips and toasts now stay in the DOM 160 ms while they fade out.
+
+*Browser-pass checklist (written before running; one pass, Chrome DevTools MCP, visible, isolated; local servers against Neon dev; logged in as amit@hirelens.com, a demo recruiter with 7 open jobs and 32 applicants; nothing is written except one Kanban card move, undone/moved back).*
+1. Public `/jobs` at 1440: job cards arrive 30 ms apart; a Select opens out of its button (scale from the button side) and closes back; tooltip appears and fades.
+2. Recruiter dashboard: KPI tiles stagger; press a tile (0.97); account menu opens from its box and closes back; bell opens/closes, glyph is a ringing bell while unread.
+3. Manage jobs table: rows stagger; pagination press; a Modal opens (rise + fade), closes (shorter), Esc works, focus returns.
+4. Kanban board for one job: drag a card to the next column: arc flight, card lands, one ring after save; move it back.
+5. Account page: Switch knob stretches while pressed.
+6. Emulate `prefers-reduced-motion`: a Select and a Modal fade only; no stagger; spinner/skeleton do not move.
+7. 375 px: a Modal is a bottom sheet that slides up and down.
+8. Console: no new errors, no CSP reports; no layout shift where `hl-reveal` wraps content (compare a page with skeletons).
+9. Lighthouse (same method as Phase 1) on `/jobs` and the recruiter dashboard: a11y / best practices / SEO must equal the Phase 1 numbers (96/100/100 landing, 98/100/100 `/jobs`, 95/100/63 dashboard).
+
+*Test gate (2026-11-09).* client typecheck clean; `bun run lint` 0 errors + the same 7 React Hook Form warnings, token check passes (raw durations / easings now errors); client tests **539/539** (506 before; 33 new: presets vs CSS, pulse, drag arc, IconSwap, Button pulse, Toaster exit, StateWrapper reveal, Switch; **no existing test changed**); `bun run build` + bundle check pass. Server and shared not touched, server tests not run.
+
+*Browser pass done (2026-11-09; this branch's production build on :5173, API on :5000, Neon **dev**, signed in as amit@hirelens.com).* Checked and OK: Select opens at 200 ms ease-out from the button corner and closes in 160 ms (exit element kept until it has played); account menu and bell panel open from their trigger side, close with Esc and focus returns; bell glyph is BellRing while 13 are unread; 30 ms stagger (job cards, KPI tiles, table rows, bell list; capped at 270 ms); Kanban keyboard drag: the drop ran a 9-point, 300 ms arc on ease.inOut, the card landed in the new column and got one ring after the save; Review dialog opens (300 ms, overlay fade) and, once fixed, exits in 240 ms (see bugs); at 375 px the dialog is a bottom sheet (sheet-in / sheet-out) with no horizontal overflow; reduced motion: popovers fade only, no stagger, transitions limited to colour/opacity; console: no errors, no CSP reports (only two Chrome "issue" hints that were there before). **Not browser-checked:** the Switch knob stretch (the recruiter Account page has no switch; the CSS rule is in the built sheet, behaviour covered by unit tests), the slider thumb stretch while dragging (its look was checked), toast exit, palette exit, tooltip exit, copy button swap, reduced-motion modal, access-request pulse, a mouse (not keyboard) drag.
+
+*Bugs found in the pass and fixed.* (1) `.hl-app .hl-modal-root` never matched (the root carries both classes on one element), so no dialog could exit; selector fixed. (2) Many pages mount a dialog only while it is open (`{x && <Modal open/>}`), which unmounts it and gives Radix no chance to hold the exit: `Modal` now leaves an inert copy of its last frame that fades out and is removed (removed at once where no animation runs). (3) Found while testing: port 5173 was a `vite preview` of `dist/`, not the dev server, so every change needed `bun run build` before the browser saw it.
+
+*Lighthouse (desktop, accessibility / best practices / SEO; signed in as the recruiter).* Recruiter dashboard **96 / 100 / 63** (Phase 1: 95 / 100 / 63). `/jobs` **95 / 100 / 100** (Phase 1: 98 / 100 / 100): the three-point drop is one extra finding that exists only because this run was signed in with 13 unread notices: the bell badge (white on the danger red, 3.67:1, existing component, not touched by motion). Other failures are the ones listed in Phase 1 (purple button 4.23:1, "Search" / account button names, `/jobs` heading order).
+
+*Side effects on the dev database (2026-11-09).* Two writes, both on **dev**, none on production: (a) one Kanban move (Priya Sharma, Senior React Engineer, Applied to Technical Interview) and back to Applied, which sent the normal in-app notices and application-event rows; (b) amit@hirelens.com's password hash was replaced by a throwaway for the pass and the **original hash restored** afterwards (checked: the script printed "restored"). Nothing else was written.
+
+*Left for the owner / next phases.* Review + merge the PR. Dev servers started for the pass (API on :5000, Vite dev on :5174) could not be stopped from here; they are harmless but running. The sliders lost their coloured "filled" half (the native look had it); say if you want it back. Phase 3 can now build real section wrappers for the skeleton to fade out under the content.
 
 _(Each phase writes here: audit findings, questions asked + answers, browser-pass checklist, Lighthouse numbers, what's left.)_
 

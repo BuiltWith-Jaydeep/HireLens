@@ -19,10 +19,11 @@
 //    A job that can no longer be opened drops out of it.
 //  • The job search failing hides the Jobs group; pages and actions keep working.
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Command } from "cmdk";
+import { Presence } from "@radix-ui/react-presence";
 import { JOB_STATUS_LABEL, type JobHit, type Role } from "@shared/types";
 import { PALETTE_Q_MAX, PALETTE_Q_MIN, SMART_Q_MIN } from "../../lib/api";
 import { pushRecent, readRecent, setRecent, type RecentItem } from "../../lib/recent";
@@ -104,7 +105,12 @@ export function CommandPalette({ role, onSignOut }: CommandPaletteProps) {
       e.preventDefault();
       const isOpen = useUiStore.getState().paletteOpen;
       // Another dialog owns the keyboard: the palette stays shut.
-      if (!isOpen && document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      // (The palette's own panel, still fading out, does not count.)
+      if (
+        !isOpen &&
+        Array.from(document.querySelectorAll('[role="dialog"][aria-modal="true"]')).some((d) => !d.closest(".hl-palette"))
+      )
+        return;
       setOpen(!isOpen);
     };
     document.addEventListener("keydown", onKey);
@@ -114,17 +120,34 @@ export function CommandPalette({ role, onSignOut }: CommandPaletteProps) {
   // Signing out or changing page by any other way closes it.
   useEffect(() => () => setOpen(false), [setOpen]);
 
-  if (!open) return null;
-  return <Panel role={role} onSignOut={onSignOut} onClose={() => setOpen(false)} />;
+  // Presence keeps the panel mounted while it animates out (160 ms shorter than it came in).
+  return (
+    <Presence present={open}>
+      <Panel role={role} onSignOut={onSignOut} onClose={() => setOpen(false)} closing={!open} />
+    </Presence>
+  );
 }
 
-function Panel({ role, onSignOut, onClose }: CommandPaletteProps & { onClose: () => void }) {
+function Panel({
+  role,
+  onSignOut,
+  onClose,
+  closing,
+  ref,
+}: CommandPaletteProps & { onClose: () => void; closing: boolean; ref?: Ref<HTMLDivElement> }) {
   const user = useSessionStore((s) => s.user);
   const navigate = useNavigate();
   const location = useLocation();
   const pageActions = useUiStore((s) => s.pageActions);
   const unsavedWork = useUiStore((s) => s.unsavedWork);
   const setUnsavedWork = useUiStore((s) => s.setUnsavedWork);
+
+  // The rows arrive 30 ms apart only while the palette is opening, not on every keystroke.
+  const [fresh, setFresh] = useState(true);
+  useEffect(() => {
+    const t = window.setTimeout(() => setFresh(false), 600);
+    return () => window.clearTimeout(t);
+  }, []);
 
   const [q, setQ] = useState("");
   const typed = q.trim();
@@ -266,7 +289,11 @@ function Panel({ role, onSignOut, onClose }: CommandPaletteProps & { onClose: ()
   );
 
   return createPortal(
-    <div className={cn("hl-app hl-palette fixed inset-0 z-palette flex items-start justify-center", `role-${role}`)}>
+    <div
+      ref={ref}
+      data-state={closing ? "closed" : "open"}
+      className={cn("hl-app hl-palette fixed inset-0 z-palette flex items-start justify-center", `role-${role}`)}
+    >
       <div className="hl-palette-backdrop absolute inset-0 bg-scrim backdrop-blur-sm" onClick={onClose} aria-hidden />
 
       <div
@@ -308,7 +335,7 @@ function Panel({ role, onSignOut, onClose }: CommandPaletteProps & { onClose: ()
             </button>
           </div>
 
-          <Command.List className="hl-scroll hl-palette-list">
+          <Command.List className="hl-scroll hl-palette-list" data-fresh={fresh}>
             {shownRecent.length > 0 && <Command.Group heading="Recent">{shownRecent.map(row)}</Command.Group>}
             {shownPages.length > 0 && <Command.Group heading="Pages">{shownPages.map(row)}</Command.Group>}
             {shownActions.length > 0 && <Command.Group heading="Actions">{shownActions.map(row)}</Command.Group>}

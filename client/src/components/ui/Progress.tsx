@@ -30,7 +30,7 @@ export function Progress({ value, label, className }: ProgressProps) {
         aria-label={label ?? "Upload progress"}
       >
         <div
-          className="h-full rounded-full transition-[width] duration-200 ease-out"
+          className="h-full rounded-full transition-[width] duration-(--dur-base)"
           style={{ width: `${pct}%`, background: "var(--role)" }}
         />
       </div>

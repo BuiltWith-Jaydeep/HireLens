@@ -11,7 +11,7 @@ export function JobCard({ job }: { job: PublicJob }) {
   return (
     <Link
       to={`/jobs/${job.id}`}
-      className="glass glass-hover flex flex-col gap-3 p-5 no-underline"
+      className="hl-stagger-item glass glass-hover flex flex-col gap-3 p-5 no-underline"
     >
       <div className="flex items-start justify-between gap-3">
         <h3 className="text-base font-semibold text-[var(--ink)]">

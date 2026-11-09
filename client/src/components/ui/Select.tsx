@@ -275,7 +275,7 @@ export function Select({ value, onChange, children, tone = "glass", className, d
                 maxHeight: "min(18rem, var(--radix-popover-content-available-height))",
               }}
               className={cn(
-                "hl-pop hl-scroll z-popover overflow-y-auto p-1.5 [--pad:0.375rem]",
+                "hl-popover hl-scroll z-popover overflow-y-auto p-1.5 [--pad:0.375rem]",
                 dark
                   ? "[--r-outer:var(--r-md)] r-md border border-dark-line-strong bg-dark-surface-95 text-ink-invert elev-5 backdrop-blur-xl"
                   : "[--r-outer:var(--r-lg)] glass-strong"

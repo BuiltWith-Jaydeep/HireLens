@@ -48,6 +48,7 @@ export function CandidateCard({ app, onOpen, isDragging, readOnly, exam }: Candi
       ref={setNodeRef}
       style={style}
       data-app-id={app.id}
+      data-pulse-id={`app:${app.id}`}
       data-search={look ?? undefined}
       className={cn(
         "glass flex flex-col gap-2.5 p-3",

@@ -30,6 +30,8 @@ import {
 } from "@dnd-kit/core";
 import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { Card } from "../../components/ui";
+import { ARC_DROP_ANIMATION } from "../../lib/dragArc";
+import { usePrefersReducedMotion } from "../../lib/motion";
 import { checkMove, isOutcomeKind } from "@shared/pipeline";
 import { isExamStage } from "@shared/exam/eligibility";
 import { examStageStats, latestResults, resultKey, viewResult } from "@shared/exam/scoring";
@@ -78,6 +80,7 @@ export function PipelineBoard({
   const [sort, setSort] = useState<CardSort>("newest");
   const [dragging, setDragging] = useState<Application | null>(null);
   const [mobileStage, setMobileStage] = useState<string>("applied");
+  const reducedMotion = usePrefersReducedMotion();
 
   const locked = readOnly || job.status === "closed";
   const columns = useMemo(() => boardColumns(job.pipeline), [job.pipeline]);
@@ -202,7 +205,8 @@ export function PipelineBoard({
         >
           {board}
           {/* The card that follows the cursor while dragging. */}
-          <DragOverlay>
+          {/* The drop follows an arc into the column; with reduced motion there is no flight. */}
+          <DragOverlay dropAnimation={reducedMotion ? null : ARC_DROP_ANIMATION}>
             {dragging ? (
               <div className="w-[17rem]">
                 <CandidateCard app={dragging} onOpen={() => {}} isDragging />

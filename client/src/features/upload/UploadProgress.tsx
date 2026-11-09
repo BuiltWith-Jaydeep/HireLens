@@ -82,7 +82,7 @@ export function UploadProgress({ phase, percent, fileName, thumbnailUrl, classNa
         aria-label={PHASE_LABEL[phase]}
       >
         <div
-          className={stalled ? "hl-upload-bar-pulse h-full rounded-full" : "h-full rounded-full transition-[width] duration-200 ease-out"}
+          className={stalled ? "hl-upload-bar-pulse h-full rounded-full" : "h-full rounded-full transition-[width] duration-(--dur-base)"}
           style={{ width: `${shown}%`, background: "var(--role)" }}
         />
       </div>

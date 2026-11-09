@@ -1,0 +1,454 @@
+/* ============================================================================
+   HireLens — motion presets (docs/design.md §7, docs/rules.md Rule 23)
+   ----------------------------------------------------------------------------
+   Every animation and transition in the app world (`.hl-app`) uses a value from
+   this file and nothing else. `src/lib/motion.ts` holds the same numbers for the
+   few places JavaScript needs them (the Kanban drop arc, timers that wait for an
+   exit); change a number here and there together.
+
+   Entrances ease OUT, exits ease IN and run 20% shorter than the entrance.
+   Reduced motion: fades and colour only — no transform, scale, stagger, shimmer
+   or arc (the block at the end of this file).
+   The landing, site, intro and marketing CSS keep their own animation (Phase 9);
+   so do the auth screens (Phase 4) and the old 404 (Phase 8).
+   ========================================================================== */
+
+:root {
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.55, 0, 1, 0.45);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+
+  /* Durations. `-out` is the matching exit: entrance × 0.8. */
+  --dur-fast: 150ms; /* press, hover, small icon swaps */
+  --dur-fast-out: 120ms;
+  --dur-base: 200ms; /* dropdowns, popovers, tooltips, toasts (band 150-250 ms) */
+  --dur-base-out: 160ms;
+  --dur-slow: 300ms; /* modals, sheets, the palette, the page entrance */
+  --dur-slow-out: 240ms;
+  --dur-pulse: 450ms; /* the success pulse ring */
+  --dur-wiggle: 450ms; /* the bell's single wiggle */
+
+  /* Loops. They run while something is loading, so they are not eased in or out. */
+  --dur-loop-shimmer: 1400ms;
+  --dur-loop-spin: 700ms;
+  --dur-loop-breathe: 1100ms;
+
+  --stagger-row: 30ms; /* between neighbouring rows / cards; capped at ten */
+  --press-scale: 0.97; /* a button, card or chip while pressed */
+  --pop-scale: 0.95; /* a popover starts here and opens from its trigger */
+  --knob-stretch: 1.12; /* a switch knob / slider thumb while pressed or moving */
+}
+
+/* Tailwind's `transition-*` utilities pick these up, so one rule retimes every one. */
+.hl-app {
+  --default-transition-duration: var(--dur-fast);
+  --default-transition-timing-function: var(--ease-out);
+}
+
+/* ----------------------------------------------------------------------------
+   Keyframes
+   -------------------------------------------------------------------------- */
+@keyframes hl-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes hl-fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+/* Popovers, menus, dropdowns, tooltips: from scale 0.95, out of the trigger side. */
+@keyframes hl-pop-in {
+  from { opacity: 0; transform: scale(var(--pop-scale)); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes hl-pop-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: scale(var(--pop-scale)); }
+}
+/* The command palette: hangs from the top edge. */
+@keyframes hl-drop-in {
+  from { opacity: 0; transform: translateY(-8px) scale(var(--pop-scale)); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes hl-drop-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(-8px) scale(var(--pop-scale)); }
+}
+/* Modals (desktop) rise a little; on a phone the panel is a bottom sheet. */
+@keyframes hl-modal-in {
+  from { opacity: 0; transform: translateY(8px) scale(var(--pop-scale)); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes hl-modal-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(8px) scale(var(--pop-scale)); }
+}
+@keyframes hl-sheet-in {
+  from { transform: translateY(100%); }
+  to { transform: none; }
+}
+@keyframes hl-sheet-out {
+  from { transform: none; }
+  to { transform: translateY(100%); }
+}
+/* Page sections, rows, cards and toasts rise in. */
+@keyframes hl-rise-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes hl-rise-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(8px); }
+}
+/* Keeps a Radix Presence alive while the children animate out (it waits for the
+   animation on ITS element to end). It changes nothing you can see. */
+@keyframes hl-hold {
+  from { visibility: visible; }
+  to { visibility: visible; }
+}
+/* The success pulse: one ring that grows and fades. */
+@keyframes hl-pulse-ring {
+  /* token-ok: the ring is the element's own colour (--pulse-color) at 45% */
+  from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--pulse-color, var(--role)) 45%, transparent); }
+  /* token-ok: the same ring at 0% */
+  to { box-shadow: 0 0 0 8px color-mix(in srgb, var(--pulse-color, var(--role)) 0%, transparent); }
+}
+/* Under reduced motion the pulse is a colour wash, not a ring. */
+@keyframes hl-pulse-wash {
+  from { background-color: color-mix(in srgb, var(--pulse-color, var(--role)) 18%, transparent); }
+  to { background-color: transparent; }
+}
+/* The bell: one short wiggle, there and back. */
+@keyframes hl-wiggle {
+  0% { transform: rotate(0); }
+  25% { transform: rotate(16deg); }
+  55% { transform: rotate(-12deg); }
+  80% { transform: rotate(5deg); }
+  100% { transform: rotate(0); }
+}
+/* Icon swap: the old glyph fades and blurs out while the new one sharpens in. */
+@keyframes hl-icon-in {
+  from { opacity: 0; transform: scale(0.8); filter: blur(4px); }
+  to { opacity: 1; transform: none; filter: blur(0); }
+}
+@keyframes hl-icon-out {
+  from { opacity: 1; transform: none; filter: blur(0); }
+  to { opacity: 0; transform: scale(0.8); filter: blur(4px); }
+}
+@keyframes hl-breathe {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+@keyframes hl-shimmer {
+  100% { transform: translateX(100%); }
+}
+@keyframes hl-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ----------------------------------------------------------------------------
+   Popovers, menus, dropdown lists, tooltips (Radix sets `data-state` and the
+   transform origin; the exit plays before Radix removes the element).
+   -------------------------------------------------------------------------- */
+.hl-app .hl-popover {
+  transform-origin: var(
+    --radix-popover-content-transform-origin,
+    var(--radix-dropdown-menu-content-transform-origin, var(--radix-tooltip-content-transform-origin, center))
+  );
+}
+.hl-app .hl-popover:is([data-state="open"], [data-state="delayed-open"], [data-state="instant-open"]) {
+  animation: hl-pop-in var(--dur-base) var(--ease-out) both;
+}
+.hl-app .hl-popover[data-state="closed"] {
+  animation: hl-pop-out var(--dur-base-out) var(--ease-in) both;
+}
+
+/* ----------------------------------------------------------------------------
+   Modal / sheet. The root only holds the exit open; the overlay and the panel
+   animate on their own (an ancestor with opacity would switch the backdrop blur
+   off while it fades).
+   -------------------------------------------------------------------------- */
+.hl-app.hl-modal-root[data-state="closed"] {
+  animation: hl-hold var(--dur-slow-out) linear both;
+  pointer-events: none;
+}
+.hl-app .hl-modal-overlay[data-state="open"] {
+  animation: hl-fade-in var(--dur-slow) var(--ease-out) both;
+}
+.hl-app .hl-modal-overlay[data-state="closed"] {
+  animation: hl-fade-out var(--dur-slow-out) var(--ease-in) both;
+}
+.hl-app .hl-modal-panel[data-state="open"] {
+  animation: hl-modal-in var(--dur-slow) var(--ease-out) both;
+}
+.hl-app .hl-modal-panel[data-state="closed"] {
+  animation: hl-modal-out var(--dur-slow-out) var(--ease-in) both;
+}
+@media (max-width: 639.98px) {
+  .hl-app .hl-modal-panel[data-state="open"] {
+    animation-name: hl-sheet-in;
+  }
+  .hl-app .hl-modal-panel[data-state="closed"] {
+    animation-name: hl-sheet-out;
+  }
+}
+
+/* ----------------------------------------------------------------------------
+   Command palette (it mounts and unmounts with the store, so Presence holds it).
+   -------------------------------------------------------------------------- */
+.hl-app.hl-palette[data-state="closed"] {
+  animation: hl-hold var(--dur-slow-out) linear both;
+  pointer-events: none;
+}
+.hl-app.hl-palette .hl-palette-backdrop {
+  animation: hl-fade-in var(--dur-slow) var(--ease-out) both;
+}
+.hl-app.hl-palette .hl-palette-panel {
+  transform-origin: top center;
+  animation: hl-drop-in var(--dur-slow) var(--ease-out) both;
+}
+.hl-app.hl-palette[data-state="closed"] .hl-palette-backdrop {
+  animation: hl-fade-out var(--dur-slow-out) var(--ease-in) both;
+}
+.hl-app.hl-palette[data-state="closed"] .hl-palette-panel {
+  animation: hl-drop-out var(--dur-slow-out) var(--ease-in) both;
+}
+
+/* ----------------------------------------------------------------------------
+   Toasts
+   -------------------------------------------------------------------------- */
+.hl-app .hl-toast {
+  animation: hl-rise-in var(--dur-base) var(--ease-out) both;
+}
+.hl-app .hl-toast[data-state="closed"] {
+  animation: hl-rise-out var(--dur-base-out) var(--ease-in) both;
+}
+
+/* ----------------------------------------------------------------------------
+   Page entrance, staggered lists, press, pulse, wiggle, icon swap
+   -------------------------------------------------------------------------- */
+.hl-app .hl-rise {
+  animation: hl-rise-in var(--dur-slow) var(--ease-out) backwards;
+}
+
+/* A list whose rows arrive 30 ms apart (the first ten; the rest come with the
+   tenth). `.hl-stagger` goes on the container; `.hl-stagger-item` goes on an item
+   that sits in its own grid (a KPI tile, a job card). `backwards`, not `both`:
+   nothing is held after the animation, so a row's own hover transform still works.
+   Rows already on screen when data refreshes are not re-created, so they do not replay. */
+.hl-app :is(.hl-stagger > *, .hl-stagger-item) {
+  animation: hl-rise-in var(--dur-base) var(--ease-out) backwards;
+}
+.hl-app :is(.hl-stagger > *, .hl-stagger-item):nth-child(2) { animation-delay: calc(1 * var(--stagger-row)); }
+.hl-app :is(.hl-stagger > *, .hl-stagger-item):nth-child(3) { animation-delay: calc(2 * var(--stagger-row)); }
+.hl-app :is(.hl-stagger > *, .hl-stagger-item):nth-child(4) { animation-delay: calc(3 * var(--stagger-row)); }
+.hl-app :is(.hl-stagger > *, .hl-stagger-item):nth-child(5) { animation-delay: calc(4 * var(--stagger-row)); }
+.hl-app :is(.hl-stagger > *, .hl-stagger-item):nth-child(6) { animation-delay: calc(5 * var(--stagger-row)); }
+.hl-app :is(.hl-stagger > *, .hl-stagger-item):nth-child(7) { animation-delay: calc(6 * var(--stagger-row)); }
+.hl-app :is(.hl-stagger > *, .hl-stagger-item):nth-child(8) { animation-delay: calc(7 * var(--stagger-row)); }
+.hl-app :is(.hl-stagger > *, .hl-stagger-item):nth-child(9) { animation-delay: calc(8 * var(--stagger-row)); }
+.hl-app :is(.hl-stagger > *, .hl-stagger-item):nth-child(n + 10) { animation-delay: calc(9 * var(--stagger-row)); }
+
+/* The command palette's rows arrive the same way, but only while it is opening
+   (Panel sets data-fresh for its first 600 ms), not on every keystroke. */
+.hl-app.hl-palette .hl-palette-list[data-fresh="true"] [cmdk-item] {
+  animation: hl-rise-in var(--dur-base) var(--ease-out) backwards;
+}
+.hl-app.hl-palette .hl-palette-list[data-fresh="true"] [cmdk-item]:nth-child(2) { animation-delay: calc(1 * var(--stagger-row)); }
+.hl-app.hl-palette .hl-palette-list[data-fresh="true"] [cmdk-item]:nth-child(3) { animation-delay: calc(2 * var(--stagger-row)); }
+.hl-app.hl-palette .hl-palette-list[data-fresh="true"] [cmdk-item]:nth-child(4) { animation-delay: calc(3 * var(--stagger-row)); }
+.hl-app.hl-palette .hl-palette-list[data-fresh="true"] [cmdk-item]:nth-child(5) { animation-delay: calc(4 * var(--stagger-row)); }
+.hl-app.hl-palette .hl-palette-list[data-fresh="true"] [cmdk-item]:nth-child(6) { animation-delay: calc(5 * var(--stagger-row)); }
+.hl-app.hl-palette .hl-palette-list[data-fresh="true"] [cmdk-item]:nth-child(7) { animation-delay: calc(6 * var(--stagger-row)); }
+.hl-app.hl-palette .hl-palette-list[data-fresh="true"] [cmdk-item]:nth-child(8) { animation-delay: calc(7 * var(--stagger-row)); }
+.hl-app.hl-palette .hl-palette-list[data-fresh="true"] [cmdk-item]:nth-child(9) { animation-delay: calc(8 * var(--stagger-row)); }
+
+/* Content that has just replaced a skeleton fades in instead of cutting in. */
+.hl-app .hl-reveal {
+  display: contents;
+}
+.hl-app .hl-reveal > * {
+  animation: hl-fade-in var(--dur-base) var(--ease-out) backwards;
+}
+
+/* Pressed: buttons, cards that open something, chips. */
+.hl-app .hl-press {
+  transition-property: transform, background-color, color, border-color, box-shadow, filter, opacity;
+  transition-duration: var(--dur-fast);
+  transition-timing-function: var(--ease-out);
+}
+.hl-app .hl-press:active:not(:disabled, [aria-disabled="true"]) {
+  transform: scale(var(--press-scale));
+}
+
+/* The success pulse: `pulseElement()` (lib/pulse.ts) adds this class and takes it
+   away when the ring has finished. The colour is the element's own role unless a
+   caller sets --pulse-color. */
+.hl-app .hl-pulse {
+  animation: hl-pulse-ring var(--dur-pulse) var(--ease-out) both;
+}
+
+/* The bell's single wiggle. */
+.hl-app .hl-wiggle {
+  transform-origin: 50% 8%;
+  animation: hl-wiggle var(--dur-wiggle) var(--ease-out) both;
+}
+
+/* Icon crossfade + blur: `IconSwap` layers the leaving glyph over the new one. */
+.hl-app .hl-icon-swap {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+}
+.hl-app .hl-icon-in {
+  animation: hl-icon-in var(--dur-fast) var(--ease-out) both;
+}
+.hl-app .hl-icon-out {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  animation: hl-icon-out var(--dur-fast-out) var(--ease-in) both;
+}
+
+/* ----------------------------------------------------------------------------
+   Switch knob and slider thumb: 12% wider while pressed or moving, then settle.
+   -------------------------------------------------------------------------- */
+.hl-app .hl-knob {
+  width: 1.375rem;
+  transform: translateX(0);
+  transition:
+    transform var(--dur-base) var(--ease-out),
+    width var(--dur-fast) var(--ease-out);
+}
+.hl-app [role="switch"][aria-checked="true"] .hl-knob {
+  transform: translateX(1.275rem);
+}
+.hl-app [role="switch"]:active:not(:disabled) .hl-knob {
+  width: calc(1.375rem * var(--knob-stretch));
+}
+/* Checked + pressed: the knob grows leftwards so its right edge stays put. */
+.hl-app [role="switch"][aria-checked="true"]:active:not(:disabled) .hl-knob {
+  transform: translateX(calc(1.275rem - 1.375rem * (var(--knob-stretch) - 1)));
+}
+
+.hl-app .hl-range {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  height: 1.5rem;
+  background: transparent;
+  cursor: pointer;
+  --thumb: 1.25rem;
+}
+.hl-app .hl-range:focus-visible {
+  outline: none;
+}
+.hl-app .hl-range::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: var(--r-full);
+  background: var(--switch-off);
+}
+.hl-app .hl-range::-moz-range-track {
+  height: 6px;
+  border-radius: var(--r-full);
+  background: var(--switch-off);
+}
+.hl-app .hl-range::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: var(--thumb);
+  height: var(--thumb);
+  margin-top: calc((6px - var(--thumb)) / 2);
+  border-radius: var(--r-full);
+  border: 2px solid var(--role);
+  background: var(--surface-solid);
+  box-shadow: var(--elev-1);
+  transition: width var(--dur-fast) var(--ease-out);
+}
+.hl-app .hl-range::-moz-range-thumb {
+  width: var(--thumb);
+  height: var(--thumb);
+  box-sizing: border-box;
+  border-radius: var(--r-full);
+  border: 2px solid var(--role);
+  background: var(--surface-solid);
+  box-shadow: var(--elev-1);
+  transition: width var(--dur-fast) var(--ease-out);
+}
+.hl-app .hl-range:active::-webkit-slider-thumb {
+  width: calc(var(--thumb) * var(--knob-stretch));
+}
+.hl-app .hl-range:active::-moz-range-thumb {
+  width: calc(var(--thumb) * var(--knob-stretch));
+}
+.hl-app .hl-range:focus-visible::-webkit-slider-thumb {
+  box-shadow: var(--ring-role);
+}
+.hl-app .hl-range:focus-visible::-moz-range-thumb {
+  box-shadow: var(--ring-role);
+}
+
+/* ----------------------------------------------------------------------------
+   Reduced motion: fades and colour only.
+   No movement, scale, stagger, shimmer, arc or wiggle. Nothing is removed that
+   carries information: a loading spinner still shows it is busy (it breathes).
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  /* Colour and opacity may still ease; transforms and sizes jump. */
+  .hl-app,
+  .hl-app *,
+  .hl-app *::before,
+  .hl-app *::after {
+    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow !important;
+    transition-duration: var(--dur-fast) !important;
+    scroll-behavior: auto !important;
+  }
+
+  .hl-app .hl-popover:is([data-state="open"], [data-state="delayed-open"], [data-state="instant-open"]),
+  .hl-app .hl-modal-overlay[data-state="open"],
+  .hl-app .hl-modal-panel[data-state="open"],
+  .hl-app.hl-palette .hl-palette-backdrop,
+  .hl-app.hl-palette .hl-palette-panel,
+  .hl-app .hl-toast,
+  .hl-app .hl-rise,
+  .hl-app .hl-icon-in,
+  .hl-app .hl-reveal > * {
+    animation-name: hl-fade-in;
+    animation-duration: var(--dur-fast);
+    animation-timing-function: var(--ease-out);
+  }
+  .hl-app .hl-popover[data-state="closed"],
+  .hl-app .hl-modal-overlay[data-state="closed"],
+  .hl-app .hl-modal-panel[data-state="closed"],
+  .hl-app.hl-palette[data-state="closed"] .hl-palette-backdrop,
+  .hl-app.hl-palette[data-state="closed"] .hl-palette-panel,
+  .hl-app .hl-toast[data-state="closed"],
+  .hl-app .hl-icon-out {
+    animation-name: hl-fade-out;
+    animation-duration: var(--dur-fast-out);
+    animation-timing-function: var(--ease-in);
+  }
+  .hl-app.hl-modal-root[data-state="closed"],
+  .hl-app.hl-palette[data-state="closed"] {
+    animation-duration: var(--dur-fast-out);
+  }
+  .hl-app :is(.hl-stagger > *, .hl-stagger-item),
+  .hl-app.hl-palette .hl-palette-list[data-fresh="true"] [cmdk-item] {
+    animation: none;
+  }
+  .hl-app .hl-icon-in,
+  .hl-app .hl-icon-out {
+    filter: none;
+  }
+  .hl-app .hl-pulse {
+    animation-name: hl-pulse-wash;
+  }
+  .hl-app .hl-wiggle {
+    animation: none;
+  }
+  .hl-app .hl-press:active:not(:disabled, [aria-disabled="true"]) {
+    transform: none;
+  }
+}

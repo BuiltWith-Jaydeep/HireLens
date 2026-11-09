@@ -272,7 +272,7 @@ function ImportFlow({ onClose, job, stage, apps, existing, imports = [] }: ExamI
 
         {step === "parsing" && (
           <div className="glass-subtle flex items-center gap-3 p-4 text-sm text-[var(--ink-2)]" role="status">
-            <span className="h-4 w-4 animate-spin rounded-full border-2 border-[var(--role)] border-t-transparent" aria-hidden />
+            <span className="h-4 w-4 hl-spin rounded-full border-2 border-[var(--role)] border-t-transparent" aria-hidden />
             {/\.pdf$/i.test(fileName)
               ? `Reading ${fileName} — a scanned PDF is read with OCR and can take up to a minute…`
               : `Parsing ${fileName} — detecting the header row and columns…`}

@@ -4,14 +4,46 @@
 // open, Escape closes, body scroll is locked, focus returns to what opened it. The
 // names, props and labels are the ones the pages and tests already use.
 
-import { useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { cn } from "../../lib/utils";
+import { DUR } from "../../lib/motion";
 import { useSessionStore } from "../../stores/sessionStore";
 import { Button } from "./Button";
 import { POPUP_ATTR } from "./popup";
 import { XIcon } from "./icons";
+
+/**
+ * Many pages mount a dialog only while it is open (`{x && <Modal open …/>}`), so closing UNMOUNTS it and
+ * Radix has no chance to play the exit. This leaves an inert copy of the last frame in the body that
+ * fades out (the same closed-state animation) and is then removed. Where no animation runs (a test)
+ * the copy is removed at once. The real dialog is gone immediately, so behaviour never waits for it.
+ */
+function leaveExitGhost(el: HTMLElement | null) {
+  if (!el || !el.isConnected) return;
+  const ghost = el.cloneNode(true) as HTMLElement;
+  ghost.querySelectorAll<HTMLElement>("[data-state]").forEach((n) => n.setAttribute("data-state", "closed"));
+  ghost.setAttribute("data-state", "closed");
+  ghost.setAttribute("inert", "");
+  ghost.setAttribute("aria-hidden", "true");
+  ghost.querySelectorAll("[role]").forEach((n) => n.removeAttribute("role"));
+  ghost.querySelectorAll("[id]").forEach((n) => n.removeAttribute("id"));
+  // A clone keeps attributes, not what was typed: copy the values so the fade shows them.
+  const from = el.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input, textarea");
+  const to = ghost.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input, textarea");
+  from.forEach((f, i) => {
+    if (to[i] && f.type !== "password") to[i].value = f.value;
+  });
+  ghost.style.pointerEvents = "none";
+  document.body.appendChild(ghost);
+  const name = getComputedStyle(ghost).animationName;
+  if (!name || name === "none") {
+    ghost.remove();
+    return;
+  }
+  window.setTimeout(() => ghost.remove(), DUR.slowOut + 60);
+}
 
 interface ModalProps {
   open: boolean;
@@ -45,12 +77,22 @@ export function Modal({
 }: ModalProps) {
   const role = useSessionStore((s) => s.user?.role);
   const panelRef = useRef<HTMLDivElement>(null);
+  // The wrapper element, remembered (never cleared) so the unmount cleanup can still find it.
+  const rootEl = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => () => leaveExitGhost(rootEl.current), []);
 
   return (
     <Dialog.Root open={open} onOpenChange={(next) => !next && onClose()}>
       <Dialog.Portal>
-        <div className={cn("hl-app fixed inset-0 z-modal flex items-end justify-center sm:items-center", role && `role-${role}`)}>
-          <Dialog.Overlay className="absolute inset-0 bg-[var(--bg-solid-fallback)]/50 backdrop-blur-md" />
+        {/* data-state lets the exit play: Radix keeps this wrapper mounted until its animation ends. */}
+        <div
+          ref={(node) => {
+            if (node) rootEl.current = node;
+          }}
+          data-state={open ? "open" : "closed"}
+          className={cn("hl-app hl-modal-root fixed inset-0 z-modal flex items-end justify-center sm:items-center", role && `role-${role}`)}
+        >
+          <Dialog.Overlay className="hl-modal-overlay absolute inset-0 bg-[var(--bg-solid-fallback)]/50 backdrop-blur-md" />
 
           <Dialog.Content
             ref={panelRef}
@@ -73,7 +115,7 @@ export function Modal({
               }, 30);
             }}
             className={cn(
-              "hl-pop glass-strong relative z-10 flex max-h-[92vh] w-full flex-col",
+              "hl-modal-panel glass-strong relative z-10 flex max-h-[92vh] w-full flex-col",
               // Mobile: full-width bottom sheet. Desktop: centered dialog.
               "r-t-lg rounded-b-none sm:r-lg",
               SIZES[size],
