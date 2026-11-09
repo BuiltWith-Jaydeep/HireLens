@@ -43,7 +43,7 @@ import {
 } from "../../components/ui/icons";
 import { humanizeError } from "../../components/ui/humanizeError";
 import { useSignupOptions } from "../../hooks/usePlatform";
-import { FORM_MODE, reportInvalid } from "../../lib/formUx";
+import { FORM_MODE } from "../../lib/formUx";
 import { ApiError, requestRecruiterAccess, type RecruiterSignupResult } from "../../lib/api";
 import { capture, fxReduced, STOP, useLater } from "./signup/signupFx";
 import { industryOptions, useWizardPersist } from "./signup/signupHelpers";
@@ -66,7 +66,7 @@ import {
   WizardFrame,
   type NoteKind,
 } from "./signup/NightWizard";
-import { cleanMobile, fraction, passwordMessage, stepProgress } from "./signup/nightForm";
+import { cleanMobile, fraction, invalidWithShake, passwordMessage, stepProgress } from "./signup/nightForm";
 import { holdSignupPassword } from "./signupPassword";
 import { useTurnstile } from "./Turnstile";
 
@@ -356,7 +356,7 @@ export default function RecruiterSignupForm() {
     }
   };
 
-  const issueSend = step3Form.handleSubmit(send, reportInvalid);
+  const issueSend = step3Form.handleSubmit(send, invalidWithShake);
 
   // ---- the staff badge ----
   const name = v1.fullName.trim();
@@ -394,7 +394,7 @@ export default function RecruiterSignupForm() {
       >
         {/* ---------------------------------------------------------- step 1: you */}
         <FormUx errors={step1Form.formState.errors} key="s1">
-          <form noValidate className="hl-stepform" aria-labelledby="rec-t1" onSubmit={step1Form.handleSubmit(() => setStep(2), reportInvalid)}>
+          <form noValidate className="hl-stepform" aria-labelledby="rec-t1" onSubmit={step1Form.handleSubmit(() => setStep(2), invalidWithShake)}>
             <StepHead id="rec-t1" title="About you" hint="You'll log in with these. Your company's admin sees your name, email and mobile with your request." />
             <NightText form={step1Form} name="fullName" id="rec-name" label="Full name" icon={UserIcon} placeholder="e.g. Raj Kumar" autoComplete="name" />
             <NightText
@@ -422,7 +422,7 @@ export default function RecruiterSignupForm() {
 
         {/* ---------------------------------------------------- step 2: company and role */}
         <FormUx errors={step2Form.formState.errors} key="s2">
-          <form noValidate className="hl-stepform" aria-labelledby="rec-t2" onSubmit={step2Form.handleSubmit(() => setStep(3), reportInvalid)}>
+          <form noValidate className="hl-stepform" aria-labelledby="rec-t2" onSubmit={step2Form.handleSubmit(() => setStep(3), invalidWithShake)}>
             <StepHead
               id="rec-t2"
               title="Your company and role"

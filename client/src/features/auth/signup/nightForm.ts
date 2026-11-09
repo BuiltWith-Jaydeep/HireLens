@@ -1,7 +1,7 @@
 // Pure helpers of the night signup fields (kept out of NightWizard.tsx so fast refresh keeps working there).
 
 import type { FieldValues, Path, UseFormReturn } from "react-hook-form";
-import { useFieldFixed } from "../../../lib/formUx";
+import { reportInvalid, useFieldFixed } from "../../../lib/formUx";
 
 /** What a field shows: its error, and whether it is right (touched, filled, no error). */
 export function useFieldView<T extends FieldValues>(form: UseFormReturn<T>, name: Path<T>) {
@@ -49,4 +49,17 @@ export function stepProgress<T extends FieldValues>(
 ): { total: number; done: number } {
   const filled = (v: unknown) => (typeof v === "string" ? v.trim() !== "" : Boolean(v));
   return { total: required.length, done: required.filter((k) => filled(values[k]) && !issues.has(k)).length };
+}
+
+/** handleSubmit's second argument: the count toast + the jump (reportInvalid), and the first wrong field shakes. */
+export function invalidWithShake(errors: Parameters<typeof reportInvalid>[0]) {
+  reportInvalid(errors);
+  window.setTimeout(() => {
+    const field = document.querySelector<HTMLElement>(".hl-field.is-invalid");
+    if (!field) return;
+    field.classList.remove("is-shake");
+    void field.offsetWidth;
+    field.classList.add("is-shake");
+    window.setTimeout(() => field.classList.remove("is-shake"), 500);
+  }, 0);
 }

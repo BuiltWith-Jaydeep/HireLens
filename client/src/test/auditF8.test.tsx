@@ -255,9 +255,9 @@ describe("CL-007 wizard buttons stay clickable (rules 7.1 / 15)", () => {
     const next = screen.getByRole("button", { name: "Continue" });
     expect(next).toBeEnabled();
     await userEvent.click(next);
-    expect(await screen.findByText("Full name is required.")).toBeInTheDocument();
-    expect(await screen.findByText("Work email is required.")).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByLabelText(/Full Name/)).toHaveFocus());
+    expect(await screen.findByText("Enter your full name.")).toBeInTheDocument();
+    expect(await screen.findByText("Enter your work email.")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText(/Full name/)).toHaveFocus());
   });
 
   it("verify email: 'Verify email' is clickable and asks for the code", async () => {

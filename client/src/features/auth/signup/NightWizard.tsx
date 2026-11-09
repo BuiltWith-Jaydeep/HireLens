@@ -159,15 +159,18 @@ interface AreaProps<T extends FieldValues> {
   rows?: number;
   max: number;
   tick?: boolean;
+  /** Appended to the counter ("· 12 more needed"). */
+  counterNote?: string;
 }
 
 /** The "About the company" box with its live counter. */
-export function NightArea<T extends FieldValues>({ form, name, id, label, optional, placeholder, hint, rows = 4, max, tick }: AreaProps<T>) {
+export function NightArea<T extends FieldValues>({ form, name, id, label, optional, placeholder, hint, rows = 4, max, tick, counterNote = "" }: AreaProps<T>) {
   const view = useFieldView(form, name);
   const n = String(view.value ?? "").length;
   const counter = (
     <span className={`hl-counter${n > max ? " is-over" : ""}`} aria-live="polite">
       {n.toLocaleString("en-IN")} / {max.toLocaleString("en-IN")}
+      {counterNote}
     </span>
   );
   return (
@@ -212,10 +215,12 @@ export function NightChecks({ value }: { value: string }) {
 }
 
 /** Under the website box: the key the company is matched by, and a warning for a shared host. */
-export function WebsiteKeyLine({ value, lists, label = "We'll match you by:", sharedNote = "Shared host — your admin will be told." }: {
+export function WebsiteKeyLine({ value, lists, label = "We'll match you by:", suffix, sharedNote = "Shared host — your admin will be told." }: {
   value: string;
   lists: { sharedHosts: string[]; secondLevelSuffixes: string[] } | undefined;
   label?: string;
+  /** Text after the key ("· one admin per website"). */
+  suffix?: string;
   sharedNote?: string;
 }) {
   const key = value.trim() ? websiteKey(value, lists ?? { sharedHosts: [], secondLevelSuffixes: [] }) : null;
@@ -225,6 +230,7 @@ export function WebsiteKeyLine({ value, lists, label = "We'll match you by:", sh
       {key.sharedHost ? <WarningIcon size={16} aria-hidden /> : <KeyIcon size={16} aria-hidden />}
       <span>
         {label} <code>{key.key}</code>
+        {suffix ? ` ${suffix}` : null}
         {key.sharedHost ? <span className="hl-sub">{sharedNote}</span> : null}
       </span>
     </div>
@@ -232,7 +238,7 @@ export function WebsiteKeyLine({ value, lists, label = "We'll match you by:", sh
 }
 
 /** Under the LinkedIn box: a company page (best) or a personal profile (accepted). */
-export function LinkedInKindLine({ value }: { value: string }) {
+export function LinkedInKindLine({ value, companyHint = "The best link for finding your company." }: { value: string; companyHint?: string }) {
   const li = value.trim() ? linkedInKey(value) : null;
   if (!li) return null;
   const company = li.kind === "company";
@@ -241,7 +247,7 @@ export function LinkedInKindLine({ value }: { value: string }) {
       {company ? <CheckIcon size={16} aria-hidden /> : <InfoIcon size={16} aria-hidden />}
       <span>
         {company ? "Company page" : "Personal profile"}: <code>{li.key}</code>
-        <span className="hl-sub">{company ? "The best link for finding your company." : "That's accepted. A company page is the best link, if your company has one."}</span>
+        <span className="hl-sub">{company ? companyHint : "That's accepted. A company page is the best link, if your company has one."}</span>
       </span>
     </div>
   );

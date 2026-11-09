@@ -1471,3 +1471,20 @@
     grid-template-columns: 1fr;
   }
 }
+
+.hl-night .hl-drop__end .hl-btn {
+  height: 36px;
+  padding: 0 14px;
+  font-size: 13.5px;
+}
+.hl-night .hl-drop__end .hl-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13.5px;
+}
+.hl-night .hl-lstrip__avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}

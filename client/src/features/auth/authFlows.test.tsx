@@ -283,23 +283,25 @@ describe("company signup wizard", () => {
     await userEvent.type(screen.getAllByRole("textbox")[0], "Kiran D'Costa");
     await userEvent.type(screen.getByPlaceholderText("you@yourcompany.com"), "kiran@loomcraft.in");
     await userEvent.type(screen.getByPlaceholderText("9876543210"), "9812312312");
+    await choose(await comboShowing(/Choose your designation/), "Founder");
     await userEvent.type(screen.getByPlaceholderText("••••••••"), "Loom#2026");
     await userEvent.click(screen.getByRole("button", { name: "Continue" }));
 
-    const companyName = await screen.findByRole("textbox", { name: "Company Name" });
+    const companyName = await screen.findByRole("textbox", { name: "Company name" });
     await userEvent.type(companyName, "Loomcraft Textiles");
     await choose(await comboShowing(/Choose an industry/), "textiles-crafts");
-    await userEvent.type(screen.getByPlaceholderText("e.g. Pune"), "Surat");
+    await choose(await comboShowing(/Choose a size/), "51-200");
+    await userEvent.type(screen.getByPlaceholderText("e.g. Surat"), "Surat");
     await userEvent.click(screen.getByRole("button", { name: "Continue" }));
 
     await userEvent.type(screen.getByPlaceholderText("yourcompany.com"), "loomcraft.in");
-    await userEvent.type(screen.getByPlaceholderText("https://www.linkedin.com/company/…"), "https://www.linkedin.com/company/loomcraft");
+    await userEvent.type(screen.getByPlaceholderText("linkedin.com/company/…"), "https://www.linkedin.com/company/loomcraft");
     await userEvent.type(
       screen.getByPlaceholderText(/What does the company do/),
       "Loomcraft weaves and prints cotton fabric for boutique labels across India."
     );
     await userEvent.click(screen.getByRole("checkbox"));
-    await userEvent.click(screen.getByRole("button", { name: "Register" }));
+    await userEvent.click(screen.getByRole("button", { name: "Register company" }));
     expect(await screen.findByText("at /verify-email")).toBeInTheDocument();
     await latestCode("kiran@loomcraft.in");
   });
@@ -309,18 +311,20 @@ describe("company signup wizard", () => {
     await userEvent.type(screen.getAllByRole("textbox")[0], "Someone Else");
     await userEvent.type(screen.getByPlaceholderText("you@yourcompany.com"), "someone@hirelens.com");
     await userEvent.type(screen.getByPlaceholderText("9876543210"), "9812312312");
+    await choose(await comboShowing(/Choose your designation/), "Founder");
     await userEvent.type(screen.getByPlaceholderText("••••••••"), "Loom#2026");
     await userEvent.click(screen.getByRole("button", { name: "Continue" }));
-    const companyName = await screen.findByRole("textbox", { name: "Company Name" });
+    const companyName = await screen.findByRole("textbox", { name: "Company name" });
     await userEvent.type(companyName, "HireLens");
     await choose(await comboShowing(/Choose an industry/), "it-software");
-    await userEvent.type(screen.getByPlaceholderText("e.g. Pune"), "Bengaluru");
+    await choose(await comboShowing(/Choose a size/), "11-50");
+    await userEvent.type(screen.getByPlaceholderText("e.g. Surat"), "Bengaluru");
     await userEvent.click(screen.getByRole("button", { name: "Continue" }));
     await userEvent.type(screen.getByPlaceholderText("yourcompany.com"), "www.hirelens.com");
-    await userEvent.type(screen.getByPlaceholderText("https://www.linkedin.com/company/…"), "https://www.linkedin.com/company/hl");
+    await userEvent.type(screen.getByPlaceholderText("linkedin.com/company/…"), "https://www.linkedin.com/company/hl");
     await userEvent.type(screen.getByPlaceholderText(/What does the company do/), "A company description that is certainly longer than fifty characters.");
     await userEvent.click(screen.getByRole("checkbox"));
-    await userEvent.click(screen.getByRole("button", { name: "Register" }));
+    await userEvent.click(screen.getByRole("button", { name: "Register company" }));
     expect(await screen.findByText(/already on HireLens — each company has exactly one admin/)).toBeInTheDocument();
   });
 });
