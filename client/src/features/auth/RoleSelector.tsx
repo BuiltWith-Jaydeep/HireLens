@@ -1,5 +1,6 @@
 import { useEffect, useState, type MouseEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { WelcomeLoader } from "../../components/night/WelcomeLoader";
 import { Lanyard, ReviewSeal } from "../../components/night/ChooserArt";
 import { NightGlass } from "../../components/night/NightGlass";
 import { NightPage, type NightRole } from "../../components/night/NightPage";
@@ -137,6 +138,7 @@ export default function RoleSelector() {
   return (
     <NightPage tint={aimed ?? "brand"}>
       <div className="hl-frame">
+        <WelcomeLoader />
         <header className="hl-topbar">
           <Link to="/" className="hl-brand" aria-label="HireLens home">
             <img src="/photoes/logo.webp" width={1200} height={310} alt="HireLens" />

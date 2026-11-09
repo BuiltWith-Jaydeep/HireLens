@@ -1899,3 +1899,43 @@
   color: var(--night-ok);
   font-size: 12.8px;
 }
+
+/* ---- The welcome loader (/signup, once per session): a night veil with one word at a time ---- */
+.hl-night {
+  --night-dur-word: 280ms;
+  --night-dur-veil-out: 100ms;
+  --night-veil: rgba(3, 5, 10, 0.94);
+}
+.hl-night .hl-welcome {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-toast);
+  display: grid;
+  place-items: center;
+  background: var(--night-veil);
+  cursor: default;
+  transition: opacity var(--night-dur-veil-out) ease;
+}
+.hl-night .hl-welcome.is-out {
+  opacity: 0;
+}
+.hl-night .hl-welcome-word {
+  color: var(--night-ink);
+  font: 600 clamp(32px, 7vw, 56px) / 1.1 var(--night-display);
+  letter-spacing: -0.02em;
+  animation: hl-night-word var(--night-dur-word) var(--night-out) both;
+}
+.hl-night .hl-welcome-word.is-brand {
+  background: var(--night-lens-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+@keyframes hl-night-word {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+    filter: blur(6px);
+  }
+}
