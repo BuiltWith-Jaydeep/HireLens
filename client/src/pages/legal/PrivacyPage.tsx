@@ -8,7 +8,7 @@ import { LegalDocument, type LegalSection } from "../../features/legal/LegalDocu
 import { supportEmail } from "../../lib/config";
 
 import { usePageMeta } from "../../hooks/usePageMeta";
-export const PRIVACY_UPDATED = "8 October 2026";
+export const PRIVACY_UPDATED = "9 November 2026";
 
 export default function PrivacyPage() {
   usePageMeta("Privacy Policy — HireLens", "How HireLens handles your data: what is stored, who can see it, and how resumes are scored with AI.");
@@ -118,6 +118,17 @@ export default function PrivacyPage() {
           resumes, EU Central), and Google Gemini with Groq as a backup (AI resume scoring; they may use what they receive to
           improve their services). Emails are sent through Gmail. Some of these are outside
           India; we use them only for the purposes above.
+        </p>
+      ),
+    },
+    {
+      id: "visits",
+      title: "Visit statistics",
+      body: (
+        <p>
+          We count visits and measure how fast pages load with Vercel Web Analytics and Speed Insights. They use no cookies and
+          don't identify you; we remove query strings and link tokens from the page address before it is counted. We use the
+          numbers only to keep HireLens working well.
         </p>
       ),
     },
