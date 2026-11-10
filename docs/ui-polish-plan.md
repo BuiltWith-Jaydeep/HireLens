@@ -470,7 +470,7 @@ Legend. Skeleton = the shape shown after the 200 ms grace period (kept 400 ms mi
 | 3 States | polish/3-states | **DONE 2026-11-09** (merged) | #48 | see "Phase 3 notes" in §9 |
 | 4 Forms + auth | polish/4-forms-auth | **DONE 2026-11-09** (merged) | #50 | see "Phase 4 notes" in section 9; browser pass done except the robot-check-blocked signup submits |
 | 5 Copy (approval) | polish/5-copy | **BUILT 2026-11-09, PR open (owner reviews the table in the PR and merges)** | #51 | see "Phase 5 notes" in §9; gate + browser pass done |
-| 6 Power features | polish/6-power | **BUILT 2026-11-10, PR open (owner merges)** | see PR | see "Phase 6 notes" in section 9; gate + browser pass done |
+| 6 Power features | polish/6-power | **BUILT 2026-11-10, PR open (owner merges)** | #52 | see "Phase 6 notes" in section 9; gate + browser pass done |
 | 7 Mobile | polish/7-mobile | not started | | |
 | 8 System + 404 | polish/8-system | not started | | |
 | 9 Landing + public pages (map, ask, build) | polish/9-landing-public | not started | | |
