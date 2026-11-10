@@ -69,7 +69,7 @@ export class ErrorBoundary extends Component<Props, State> {
         role="alert"
         className={
           this.props.fullPage
-            ? "flex w-full max-w-md flex-col items-center gap-3 r-lg bg-surface-solid px-6 py-10 text-center elev-4"
+            ? "hl-rise glass-strong flex w-full max-w-md flex-col items-center gap-3 r-lg px-6 py-10 text-center elev-4"
             : "glass-subtle flex flex-col items-center gap-3 px-6 py-10 text-center"
         }
       >
@@ -116,7 +116,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
     if (!this.props.fullPage) return panel;
     return (
-      <div className="hl-app grid min-h-screen place-items-center bg-dark-void p-6">{panel}</div>
+      <div className="hl-app grid min-h-screen place-items-center p-6">{panel}</div>
     );
   }
 }

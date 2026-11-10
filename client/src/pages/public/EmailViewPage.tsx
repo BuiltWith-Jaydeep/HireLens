@@ -3,7 +3,7 @@
 // report. Everything shown comes from the signed link itself; an old or
 // changed link shows "expired".
 
-import { motion, useReducedMotion } from "framer-motion";
+import type { CSSProperties } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Card, ErrorState, PageHeader, Skeleton } from "../../components/ui";
 import { useEmailView } from "../../hooks/useEmailUpdates";
@@ -27,9 +27,6 @@ const SHADES = ["var(--role)", "var(--chart-1)", "var(--chart-2)", "var(--chart-
 export default function EmailViewPage() {
   const { token } = useParams();
   const view = useEmailView(token);
-  const still = useReducedMotion();
-  const rise = (i: number) =>
-    still ? {} : { initial: { opacity: 0, y: 16 }, animate: { opacity: 1, y: 0 }, transition: { delay: 0.12 * i, duration: 0.5 } };
 
   if (view.isLoading) {
     return (
@@ -72,14 +69,14 @@ export default function EmailViewPage() {
   const pct = data.meter && data.meter.of > 0 ? Math.min(100, Math.round((data.meter.value / data.meter.of) * 100)) : 0;
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
-      <motion.div {...rise(0)}>
-        <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--ink-muted)]">{head.eyebrow}</p>
+    <div className="hl-stagger mx-auto flex w-full max-w-2xl flex-col gap-6">
+      <div>
+        <p className="text-small font-bold uppercase tracking-[0.2em] text-[var(--ink-muted)]">{head.eyebrow}</p>
         <PageHeader title={head.title} description={`"${data.title}" — ${head.text}`} />
-      </motion.div>
+      </div>
 
       {data.meter && (
-        <motion.div {...rise(1)}>
+        <div>
           <Card>
             <div className="flex items-center justify-between text-sm font-semibold text-[var(--ink)]">
               <span>{data.meter.label}</span>
@@ -88,33 +85,30 @@ export default function EmailViewPage() {
               </span>
             </div>
             <div className="mt-3 h-3 overflow-hidden rounded-full bg-shade-2">
-              <motion.div
-                className="h-full rounded-full"
-                style={{ background: "var(--role)" }}
-                initial={still ? false : { width: 0 }}
-                animate={{ width: `${pct}%` }}
-                transition={{ delay: 0.3, duration: 0.9, ease: "easeOut" }}
+              <div
+                className="hl-bar h-full rounded-full"
+                style={{ background: "var(--role)", width: `${pct}%`, "--i": 6 } as CSSProperties}
               />
             </div>
           </Card>
-        </motion.div>
+        </div>
       )}
 
       {data.split && total > 0 && (
-        <motion.div {...rise(2)}>
+        <div>
           <Card>
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--ink-muted)]">{data.split.title}</p>
+            <p className="text-small font-bold uppercase tracking-[0.16em] text-[var(--ink-muted)]">{data.split.title}</p>
             <div className="mt-3 flex h-4 overflow-hidden rounded-full bg-shade-2">
               {data.split.parts
                 .filter((p) => p.value > 0)
                 .map((p, i) => (
-                  <motion.div
+                  <div
                     key={p.label}
                     title={`${p.label}: ${p.value}`}
-                    style={{ background: SHADES[i % SHADES.length] }}
-                    initial={still ? false : { width: 0 }}
-                    animate={{ width: `${(p.value / total) * 100}%` }}
-                    transition={{ delay: 0.4 + i * 0.12, duration: 0.7, ease: "easeOut" }}
+                    className="hl-bar"
+                    style={
+                      { background: SHADES[i % SHADES.length], width: `${(p.value / total) * 100}%`, "--i": 8 + i * 2 } as CSSProperties
+                    }
                   />
                 ))}
             </div>
@@ -122,7 +116,7 @@ export default function EmailViewPage() {
               {data.split.parts.map((p, i) => (
                 <li key={p.label} className="flex items-center justify-between gap-3 text-sm text-[var(--ink)]">
                   <span className="flex items-center gap-2">
-                    <span className="h-2.5 w-2.5 r-xs" style={{ background: SHADES[i % SHADES.length] }} aria-hidden />
+                    <span className="h-3 w-3 r-xs" style={{ background: SHADES[i % SHADES.length] }} aria-hidden />
                     {p.label}
                   </span>
                   <span className="font-bold">{p.value}</span>
@@ -130,13 +124,13 @@ export default function EmailViewPage() {
               ))}
             </ul>
           </Card>
-        </motion.div>
+        </div>
       )}
 
       {data.table && data.table.rows.length > 0 && (
-        <motion.div {...rise(3)}>
+        <div>
           <Card>
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--ink-muted)]">{data.table.title}</p>
+            <p className="text-small font-bold uppercase tracking-[0.16em] text-[var(--ink-muted)]">{data.table.title}</p>
             <ul className="mt-2 divide-y divide-shade-2">
               {data.table.rows.map((r) => (
                 <li key={r.label} className="flex items-center justify-between py-3 text-sm text-[var(--ink)]">
@@ -146,7 +140,7 @@ export default function EmailViewPage() {
               ))}
             </ul>
           </Card>
-        </motion.div>
+        </div>
       )}
 
       <p className="text-sm text-[var(--ink-muted)]">

@@ -86,6 +86,8 @@ import {
   Volume2,
   VolumeX,
   ChevronsRight,
+  Hand,
+  CircleHelp,
 } from "lucide-react";
 
 /** 12 is for an icon inside a badge or chip only (UI polish Phase 5); everything else is 16, 20 or 24. */
@@ -178,3 +180,5 @@ export const XCircleIcon = icon(CircleX, "XCircleIcon");
 export const VolumeOnIcon = icon(Volume2, "VolumeOnIcon");
 export const VolumeOffIcon = icon(VolumeX, "VolumeOffIcon");
 export const ChevronsRightIcon = icon(ChevronsRight, "ChevronsRightIcon");
+export const HandIcon = icon(Hand, "HandIcon");
+export const HelpIcon = icon(CircleHelp, "HelpIcon");

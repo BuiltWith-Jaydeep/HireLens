@@ -10,10 +10,10 @@ import { WarningIcon } from "../components/ui/icons";
 export function ServerUnreachable({ onRetry }: { onRetry: () => Promise<void> }) {
   const [trying, setTrying] = useState(false);
   return (
-    <div className="hl-app grid min-h-screen place-items-center bg-dark-void p-6">
+    <div className="hl-app grid min-h-screen place-items-center p-6">
       <div
         role="alert"
-        className="flex w-full max-w-md flex-col items-center gap-3 r-lg bg-surface-solid px-6 py-10 text-center elev-4"
+        className="hl-rise glass-strong flex w-full max-w-md flex-col items-center gap-3 r-lg px-6 py-10 text-center elev-4"
       >
         <span
           className="grid h-11 w-11 place-items-center r-md"

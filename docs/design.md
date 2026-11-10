@@ -271,7 +271,7 @@ As a Tailwind utility (add to `index.css` `@layer components`):
 
 **Reduced motion** (`prefers-reduced-motion: reduce`): fades and colour only. Entrances become a 150 ms fade, exits a 120 ms fade; transforms and sizes jump; no stagger, shimmer, wiggle, arc or press scale; the success pulse becomes a colour wash; a spinner "breathes" (opacity) so a wait still looks like a wait. The Kanban card drops without a flight.
 
-**Not covered here:** the landing, site, intro and marketing CSS (Phase 9), the auth screens (Phase 4) and the old 404 (Phase 8) still keep their own timing; the token check lists their raw durations as warnings.
+**Not covered here:** the landing, site, intro and marketing CSS (Phase 9) still keep their own timing; the token check lists their raw durations as warnings. The 404 and its game, the system screens and the email web view (Phase 8) use the presets (the finished-bar grow is `hl-bar` in `motion.css`).
 
 ## 8. Accessibility on glass (don't lose this to aesthetics)
 
