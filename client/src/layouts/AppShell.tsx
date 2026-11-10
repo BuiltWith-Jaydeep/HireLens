@@ -21,6 +21,9 @@ import { NAV, ROLE_TAGLINE, type NavItem } from "../components/shared/navConfig"
 import { AccountMenu } from "../components/shared/AccountMenu";
 import { NotificationBell } from "../components/shared/NotificationBell";
 import { CommandPalette, PaletteButton } from "../components/shared/CommandPalette";
+import { Shortcuts } from "../components/shared/Shortcuts";
+import { goHint } from "../lib/shortcuts";
+import { usePrefetcher } from "../lib/prefetch";
 import { Avatar, Button, ErrorBoundary, SkeletonRows, SkeletonTiles } from "../components/ui";
 import { LogOutIcon, MenuIcon, XIcon } from "../components/ui/icons";
 import { ROLE_LABEL, type Role } from "@shared/types";
@@ -40,6 +43,7 @@ export function AppShell({ role }: AppShellProps) {
   const setDrawerOpen = useUiStore((s) => s.setMobileNavOpen);
 
   const items = NAV[role];
+  const warm = usePrefetcher();
   const { data: notifications } = useNotifications(user?.id);
   const unread = notifications?.filter((n) => !n.read).length ?? 0;
 
@@ -263,6 +267,8 @@ export function AppShell({ role }: AppShellProps) {
 
       {/* Ctrl+K / the top bar's search button (phases.md B13a). */}
       <CommandPalette role={role} onSignOut={handleSignOut} />
+      {/* G + letter, ?, /, Ctrl+Enter (Phase 6). */}
+      <Shortcuts role={role} />
 
       {/* ---------------------------------------------------- mobile tab bar */}
       <nav
@@ -276,6 +282,7 @@ export function AppShell({ role }: AppShellProps) {
               <NavLink
                 to={item.to}
                 end={item.end}
+                {...warm(item.to)}
                 className={({ isActive }) =>
                   cn(
                     "relative flex min-h-[3.5rem] flex-col items-center justify-center gap-1 px-1 py-2 text-micro font-medium transition-colors",
@@ -316,11 +323,15 @@ function SidebarLink({
   unread: number;
   forceLabel?: boolean;
 }) {
+  const role = useSessionStore((s) => s.user?.role);
+  const hint = role ? goHint(role, item.to) : undefined;
+  const warm = usePrefetcher();
   return (
     <NavLink
       to={item.to}
+      {...warm(item.to)}
       end={item.end}
-      title={item.label}
+      title={hint ? `${item.label} · ${hint}` : item.label}
       className={({ isActive }) =>
         cn(
           "flex min-h-11 items-center gap-3 r-md px-3 py-3 text-sm font-medium transition-colors",

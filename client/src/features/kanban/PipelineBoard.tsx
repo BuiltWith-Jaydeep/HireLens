@@ -16,7 +16,8 @@
 // result for that stage. Importing never moves a card.
 
 import { Select } from "../../components/ui/Select";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   DndContext,
   DragOverlay,
@@ -29,7 +30,7 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
-import { Card } from "../../components/ui";
+import { Button, Card } from "../../components/ui";
 import { ARC_DROP_ANIMATION } from "../../lib/dragArc";
 import { usePrefersReducedMotion } from "../../lib/motion";
 import { checkMove, isOutcomeKind } from "@shared/pipeline";
@@ -38,6 +39,8 @@ import { examStageStats, latestResults, resultKey, viewResult } from "@shared/ex
 import type { ScoreBand } from "@shared/scoring";
 import type { Application, ExamResult, Job, StageInfo } from "@shared/types";
 import { CandidateCard } from "./CandidateCard";
+import { BoardFilterPanel } from "./BoardFilterPanel";
+import { applyFilters, NO_FILTERS, readFilters, writeFilters, type BoardFilters } from "./boardFilters";
 import { ScoreFilterBar } from "./ScoreFilterBar";
 import { boardColumns, filterAndSort, type CardSort } from "./boardModel";
 import { StageColumn } from "./StageColumn";
@@ -76,7 +79,15 @@ export function PipelineBoard({
   onImportExam,
   highlight = null,
 }: PipelineBoardProps) {
-  const [band, setBand] = useState<ScoreBand>("all");
+  // The filters live in the URL (shareable, survive a reload); the sort is just a view choice.
+  const [params, setParams] = useSearchParams();
+  const filters = useMemo(() => readFilters(params), [params]);
+  const setFilters = useCallback(
+    (next: BoardFilters) => setParams((prev) => writeFilters(prev, next), { replace: true }),
+    [setParams]
+  );
+  /** Picking a band clears a custom range: one score filter at a time. */
+  const setBand = (band: ScoreBand) => setFilters({ ...filters, band, min: null, max: null });
   const [sort, setSort] = useState<CardSort>("newest");
   const [dragging, setDragging] = useState<Application | null>(null);
   const [mobileStage, setMobileStage] = useState<string>("applied");
@@ -84,7 +95,9 @@ export function PipelineBoard({
 
   const locked = readOnly || job.status === "closed";
   const columns = useMemo(() => boardColumns(job.pipeline), [job.pipeline]);
-  const visible = useMemo(() => filterAndSort(apps, band, sort), [apps, band, sort]);
+  const filtered = useMemo(() => applyFilters(apps, filters, job, examResults), [apps, filters, job, examResults]);
+  const visible = useMemo(() => filterAndSort(filtered, "all", sort), [filtered, sort]);
+  const hasExam = useMemo(() => job.pipeline.some((s) => isExamStage(s)), [job.pipeline]);
 
   const byStage = useMemo(() => groupByStage(visible, columns), [visible, columns]);
   const latest = useMemo(() => latestResults(examResults), [examResults]);
@@ -190,7 +203,32 @@ export function PipelineBoard({
   return (
     <BoardHighlight.Provider value={highlight}>
     <div className="flex flex-col gap-4">
-      <ScoreFilterBar apps={apps} band={band} onBand={setBand} sort={sort} onSort={setSort} />
+      <ScoreFilterBar
+        apps={apps}
+        band={filters.min !== null || filters.max !== null ? "all" : filters.band}
+        onBand={setBand}
+        sort={sort}
+        onSort={setSort}
+      />
+      <BoardFilterPanel
+        apps={apps}
+        columns={columns}
+        hasExam={hasExam}
+        filters={filters}
+        onChange={setFilters}
+        shown={visible.length}
+        total={apps.length}
+      />
+
+      {visible.length === 0 && apps.length > 0 ? (
+        <div className="glass-subtle flex flex-col items-center gap-3 px-6 py-12 text-center">
+          <p className="text-base font-semibold text-[var(--ink)]">No applicants match these filters</p>
+          <p className="max-w-md text-sm text-[var(--ink-2)]">Change a filter, or clear them all to see everyone on this board again.</p>
+          <Button variant="secondary" onClick={() => setFilters(NO_FILTERS)}>
+            Clear filters
+          </Button>
+        </div>
+      ) : null}
 
       {locked ? (
         // A read-only board still needs a DnD context for the sortable hooks.

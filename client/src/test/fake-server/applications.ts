@@ -155,6 +155,8 @@ export function fakeApplyToJob(actorId: string, input: ApplyInput): Application 
     latestScore: null,
     matchScore: null,
     matchFeedback: null,
+    // The profile's skills as they are right now (the server stores them with the application).
+    skills: [...(db.profiles.find((p) => p.userId === actorId)?.skills ?? [])],
     createdAt: nowIso,
     updatedAt: nowIso,
   };

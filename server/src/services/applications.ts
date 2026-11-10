@@ -12,7 +12,7 @@
 // feedback, the AI's summary / strengths / gaps, a recruiter's score or the
 // "addressed to an AI" badge (toCandidate strips them).
 import { checkMove, isOpenKind, stageInfo, APPLIED_STAGE_ID } from "@shared/pipeline.js";
-import type { Application as ApiApplication, PipelineStage as ApiStage, ResumeFile, SimilarResume, StageEvent } from "@shared/types/index.js";
+import type { Application as ApiApplication, PipelineStage as ApiStage, ProfileAtApply, ResumeFile, SimilarResume, StageEvent } from "@shared/types/index.js";
 import { DECLINED_STAGE_ID, REJECTED_STAGE_ID, WITHDRAWN_STAGE_ID } from "@shared/types/index.js";
 import {
   APPLICATIONS_PER_DAY,
@@ -97,6 +97,33 @@ const toEvent = (e: EventRow): StageEvent => ({
   label: e.label,
 });
 
+/** The skills the candidate had on their profile when they applied (never throws on an odd row). */
+function snapshotSkills(json: unknown): string[] {
+  const skills = (json as { skills?: unknown } | null)?.skills;
+  return Array.isArray(skills) ? skills.filter((x): x is string => typeof x === "string") : [];
+}
+
+/** The candidate's profile right now, as it is stored with the application (Phase 6). */
+async function profileSnapshot(tx: Db, candidateId: string, phone: string | null): Promise<ProfileAtApply> {
+  const p = await tx.candidateProfile.findUnique({ where: { userId: candidateId } });
+  return {
+    v: 1,
+    asOf: "apply",
+    skills: p?.skills ?? [],
+    headline: p?.headline ?? "",
+    location: p?.location ?? "",
+    phone,
+    linkedIn: p?.linkedIn ?? null,
+    portfolio: p?.portfolio ?? null,
+    fatherName: p?.fatherName ?? null,
+    experienceLevel: p?.experienceLevel ? enums.experienceLevel.fromDb(p.experienceLevel) : null,
+    preferredLocation: p?.preferredLocation ?? null,
+    expectedSalary: p?.expectedSalary ?? null,
+    workPreference: p?.workPreference ? enums.workPreference.fromDb(p.workPreference) : null,
+    photoKey: p?.photoKey ?? null,
+  };
+}
+
 /** The recruiter / admin view: everything, with the stage derived from the job. */
 function toApi(a: AppRow, job: JobView, latestScore: number | null): ApiApplication {
   const stageId = stageIdOf(a);
@@ -121,6 +148,7 @@ function toApi(a: AppRow, job: JobView, latestScore: number | null): ApiApplicat
     aiStrengths: a.matchScore === null ? null : a.aiStrengths,
     aiGaps: a.matchScore === null ? null : a.aiGaps,
     resumeAddressesAi: a.resume.addressesAi,
+    skills: snapshotSkills(a.profileAtApply),
     createdAt: a.createdAt.toISOString(),
     updatedAt: a.updatedAt.toISOString(),
   };
@@ -139,6 +167,7 @@ function toCandidate(a: AppRow, job: JobView): ApiApplication {
   delete out.aiStrengths;
   delete out.aiGaps;
   delete out.resumeAddressesAi;
+  delete out.skills;
   return out;
 }
 
@@ -398,6 +427,8 @@ export async function applyToJob(actor: Actor, body: ApplyBody): Promise<ApiAppl
           stageId: APPLIED_STAGE_ID,
           resumeId: resume.id,
           coverNote: body.coverNote || null,
+          // Read AFTER the resume was set on the profile above, in the same transaction.
+          profileAtApply: await profileSnapshot(tx, actor.id, actor.user.phone ?? null),
           ...(match ?? NO_MATCH),
         },
       });

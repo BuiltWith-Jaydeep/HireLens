@@ -670,6 +670,9 @@ model Application {
   /// Which model wrote the match, under which version of the prompt (B13c).
   aiModel         String?
   aiPrompt        String?
+  /// The candidate's profile as it was when they applied (Phase 6, shape =
+  /// ProfileAtApply in shared/types). Older rows were filled by the migration.
+  profileAtApply  Json?
   createdAt       DateTime            @default(now()) @db.Timestamptz(3)
   updatedAt       DateTime            @updatedAt @db.Timestamptz(3)
 

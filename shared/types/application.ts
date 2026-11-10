@@ -8,7 +8,7 @@
 // position) is derived from the job at read time into `stage`, so renaming or
 // reordering a job's stages can never leave applications out of sync.
 
-import type { ResumeFile } from "./user.js";
+import type { ExperienceLevel, ResumeFile, WorkPreference } from "./user.js";
 
 /** System outcomes that sit outside every job's configurable pipeline. */
 export const REJECTED_STAGE_ID = "rejected";
@@ -41,6 +41,31 @@ export interface StageInfo {
   /** Number of stages in the job's pipeline. */
   total: number;
 }
+
+/**
+ * The candidate's profile exactly as it was when they applied (Phase 6): stored
+ * once on the application so a later profile edit never changes what the
+ * recruiter's filters see. `asOf: "migration"` marks applications that existed
+ * before this was stored; they carry the profile as it was on migration day.
+ * Server-side record; the board list only carries `skills` from it.
+ */
+export type ProfileAtApply = {
+  v: 1;
+  asOf: "apply" | "migration";
+  skills: string[];
+  headline: string;
+  location: string;
+  phone: string | null;
+  linkedIn: string | null;
+  portfolio: string | null;
+  fatherName: string | null;
+  experienceLevel: ExperienceLevel | null;
+  preferredLocation: string | null;
+  expectedSalary: number | null;
+  workPreference: WorkPreference | null;
+  /** Storage key of the profile photo at that moment (a reference, the file is not copied). */
+  photoKey: string | null;
+};
 
 export interface Application {
   id: string;
@@ -80,6 +105,10 @@ export interface Application {
    *  give 100" (B13c). A rule check that informs — it can be wrong.
    *  Recruiter/admin only, like the match score. */
   resumeAddressesAi?: boolean;
+  /** The skills on the candidate's profile when they applied (Phase 6): what
+   *  the board's skills filter matches. Recruiter/admin only, like the match
+   *  score. */
+  skills?: string[];
   createdAt: string;
   updatedAt: string;
 }

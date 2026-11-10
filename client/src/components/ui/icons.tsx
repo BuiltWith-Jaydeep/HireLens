@@ -61,6 +61,7 @@ import {
   Ban,
   RotateCcw,
   Workflow,
+  Keyboard,
   ListChecks,
   Target,
   UserCheck,
@@ -152,6 +153,7 @@ export const KeyIcon = icon(KeyRound, "KeyIcon");
 export const BanIcon = icon(Ban, "BanIcon");
 export const UndoIcon = icon(RotateCcw, "UndoIcon");
 export const PipelineIcon = icon(Workflow, "PipelineIcon");
+export const KeyboardIcon = icon(Keyboard, "KeyboardIcon");
 export const ListChecksIcon = icon(ListChecks, "ListChecksIcon");
 export const TargetIcon = icon(Target, "TargetIcon");
 export const UserCheckIcon = icon(UserCheck, "UserCheckIcon");

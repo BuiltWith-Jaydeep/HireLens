@@ -40,6 +40,9 @@ interface UiState {
   /** The Ctrl+K command palette (B13a). */
   paletteOpen: boolean;
   setPaletteOpen: (open: boolean) => void;
+  /** The "?" keyboard shortcuts sheet (Phase 6). */
+  shortcutsOpen: boolean;
+  setShortcutsOpen: (open: boolean) => void;
   /** Actions registered by the pages on screen, by the registering component. */
   pageActions: Record<string, PageAction[]>;
   setPageActions: (owner: string, actions: PageAction[]) => void;
@@ -65,6 +68,8 @@ export const useUiStore = create<UiState>((set) => ({
 
   paletteOpen: false,
   setPaletteOpen: (open) => set({ paletteOpen: open }),
+  shortcutsOpen: false,
+  setShortcutsOpen: (open) => set({ shortcutsOpen: open }),
   pageActions: {},
   setPageActions: (owner, actions) =>
     set((s) => {

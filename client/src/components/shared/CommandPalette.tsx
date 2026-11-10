@@ -27,6 +27,7 @@ import { Presence } from "@radix-ui/react-presence";
 import { JOB_STATUS_LABEL, type JobHit, type Role } from "@shared/types";
 import { PALETTE_Q_MAX, PALETTE_Q_MIN, SMART_Q_MIN } from "../../lib/api";
 import { pushRecent, readRecent, setRecent, type RecentItem } from "../../lib/recent";
+import { goHint } from "../../lib/shortcuts";
 import { useDebounced, useOpenableJobs, usePaletteJobs } from "../../hooks/useSearch";
 import { useSessionStore } from "../../stores/sessionStore";
 import { useUiStore, type PageAction } from "../../stores/uiStore";
@@ -36,6 +37,7 @@ import { ConfirmModal, JobStatusBadge } from "../ui";
 import {
   BriefcaseIcon,
   ClockIcon,
+  KeyboardIcon,
   LogOutIcon,
   PlusIcon,
   SearchIcon,
@@ -207,7 +209,7 @@ function Panel({
     id: `page:${item.to}`,
     label: item.label,
     icon: item.icon,
-    hint: (item.end ? location.pathname === item.to : location.pathname.startsWith(item.to)) ? "You are here" : undefined,
+    hint: (item.end ? location.pathname === item.to : location.pathname.startsWith(item.to)) ? "You are here" : goHint(role, item.to),
     run: () => go(item.to, { kind: "page", to: item.to, label: item.label }),
   }));
 
@@ -233,6 +235,17 @@ function Panel({
     ...(role === "admin"
       ? [{ id: "act:add-recruiter", label: "Add recruiter", icon: <UserPlusIcon size={20} />, keywords: "new create invite team", run: () => go("/admin/recruiters?new=1") }]
       : []),
+    {
+      id: "act:shortcuts",
+      label: "Keyboard shortcuts",
+      icon: <KeyboardIcon size={20} />,
+      keywords: "keys help hotkeys",
+      hint: "?",
+      run: () => {
+        onClose();
+        useUiStore.getState().setShortcutsOpen(true);
+      },
+    },
     {
       id: "act:log-out",
       label: "Log out",

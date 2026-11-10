@@ -150,8 +150,25 @@ describe("exam stages on the board", () => {
     await userEvent.click(within(history).getByRole("button", { name: "Remove the import of exam1.csv" }));
     const confirm = await screen.findByRole("dialog", { name: "Remove this import?" });
     await userEvent.click(within(confirm).getByRole("button", { name: "Remove import" }));
+    // Gone from the screen at once; the results are deleted when the 5 s Undo window ends.
     await waitFor(() => expect(screen.queryByRole("region", { name: "Exam imports" })).not.toBeInTheDocument());
-    expect(await getExamResults("job-8")).toEqual([]);
+    await waitFor(async () => expect(await getExamResults("job-8")).toEqual([]), { timeout: 9000 });
+  }, 20_000);
+
+  it("Undo brings a removed import back, and nothing was deleted", async () => {
+    board("job-8");
+    const dialog = await openImport("Exam 1", csv("Name,Email,Marks\nRohan Mehta,rohan@example.com,45"));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Import 1 result" }));
+    await userEvent.click(await within(dialog).findByRole("button", { name: "Done" }));
+    const history = await screen.findByRole("region", { name: "Exam imports" });
+    await userEvent.click(within(history).getByRole("button", { name: "Remove the import of exam1.csv" }));
+    const confirm = await screen.findByRole("dialog", { name: "Remove this import?" });
+    await userEvent.click(within(confirm).getByRole("button", { name: "Remove import" }));
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Exam imports" })).not.toBeInTheDocument());
+
+    await userEvent.click(await screen.findByRole("button", { name: /undo/i }));
+    expect(await screen.findByRole("region", { name: "Exam imports" })).toBeInTheDocument();
+    expect(await getExamResults("job-8")).toHaveLength(1);
   });
 
   it("an unsupported file is refused before reading", async () => {

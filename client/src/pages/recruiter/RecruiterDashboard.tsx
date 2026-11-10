@@ -28,6 +28,7 @@ import {
   UsersIcon,
 } from "../../components/ui/icons";
 import { timeAgo } from "../../lib/utils/format";
+import { usePrefetcher } from "../../lib/prefetch";
 import { capacity } from "@shared/pipeline";
 import type { Application, Job } from "@shared/types";
 
@@ -201,9 +202,11 @@ function ApplicantTiles({ apps }: { apps: Application[] }) {
 function JobRow({ job, stageIds }: { job: Job; stageIds: string[] | null }) {
   const applicants = stageIds?.length ?? 0;
   const cap = stageIds ? capacity(job, stageIds) : null;
+  const warm = usePrefetcher();
   return (
     <Link
       to={`/recruiter/jobs/${job.id}/board`}
+      {...warm(`/recruiter/jobs/${job.id}/board`)}
       className="glass glass-hover flex flex-wrap items-center gap-4 p-4 no-underline"
     >
       <span

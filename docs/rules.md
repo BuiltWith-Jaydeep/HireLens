@@ -315,6 +315,23 @@ An animation or transition in the app world uses a preset from `client/src/style
 - **Reduced motion is fades and colour only:** no transform, scale, stagger, shimmer or arc. Anything new that moves needs a reduced-motion rule in `motion.css`; a loading indicator must still look like it is busy (opacity), not freeze.
 - **Behaviour never depends on an animation.** A test, a hidden tab or a browser that skips animation must still finish the exit (timers or `Presence` do it); nothing waits for an `animationend` that may not come.
 
+## Rule 24 — Keyboard shortcuts come from one registry (2026-11-10)
+
+Every shortcut is defined in `client/src/lib/shortcuts.ts` — the key handler (`components/shared/Shortcuts.tsx`), the `?` sheet, the sidebar tooltips and the palette hints all read it, so they can't disagree. A new shortcut is added there, with a test in `shortcuts.test.ts`.
+
+- **Go to a page:** press **G**, then a letter (within 1.5 s). The letters are per role, taken from the sidebar (`GO_KEYS`); a new sidebar page gets a letter in the same change (the test fails otherwise, and no role may use a letter twice).
+- **Other keys:** `?` opens the sheet, `/` focuses the page's first search box (`input[type=search]` inside `main`), **Ctrl/⌘+Enter** sends the form of the field you are typing in, **Esc** closes the open dialog or menu (each one does that itself), **Ctrl/⌘+K** is the palette.
+- **Never while typing** (input, textarea, select, a combobox/listbox/menu), **never with a dialog open**, never with Ctrl/Alt/⌘ held (except Ctrl/⌘+Enter, which is meant for typing), never on key repeat. A key must not clash with a browser key: plain letters only after G, `?` and `/`.
+- **With unsaved work** (`useUnsavedWork`) G + letter shows a toast instead of leaving; Ctrl+K still offers "Discard?".
+- **Show the hint where the action lives:** a sidebar link's tooltip reads "Dashboard · G D", a palette page row shows "G D".
+
+## Rule 25 — Warming a page before it opens (2026-11-10)
+
+Hovering or focusing a link for 100 ms fetches the page's code and its first queries (`usePrefetcher`, `lib/prefetch.ts`). Use it on links to heavy pages and on list rows that open a board or detail page.
+
+- **A warmed query uses the page's own query key and function** (`qk.*`), so the page reuses the answer; change a page's query and change `warmData` with it (its test lists the keys).
+- **Never on touch screens, with Data Saver or on 2g**, and a failed warm-up is silent. Warm only reads — never a write, never a search.
+
 ## Quick per-page checklist (paste this into every new page)
 
 - [ ] Types defined and imported (no `any`).
@@ -330,6 +347,7 @@ An animation or transition in the app world uses a preset from `client/src/style
 - [ ] No system controls: `<Select>`, glass tooltips, `noValidate` forms, `numeric` number fields (Rules 18–19); KPI tiles link to their filtered list (Rule 20).
 - [ ] Tokens only (Rule 22): no raw colour / radius / shadow / layer / text size; icons from `components/ui/icons.tsx`.
 - [ ] Motion presets only (Rule 23): no raw duration or easing; popovers use `hl-popover`, lists `hl-stagger`, icons `IconSwap`; reduced motion is a fade.
+- [ ] Shortcuts from the one registry (Rule 24); heavy links and list rows warm their page (Rule 25).
 - [ ] Glassmorphism styling per [design.md](design.md); role accent applied.
 - [ ] Role protection correct (right layout/route).
 - [ ] Scores/notes hidden from candidates; stage names come from the job's own pipeline.

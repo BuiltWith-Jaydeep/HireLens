@@ -19,6 +19,7 @@ import {
   type CreateRecruiterInput,
   type ProfileInput,
 } from "../lib/api";
+import type { CandidateProfile } from "@shared/types";
 import { invalidateHiring, qk } from "./queryKeys";
 import { useSessionStore } from "../stores/sessionStore";
 
@@ -118,7 +119,18 @@ export function useUpdateProfile(userId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: ProfileInput) => updateProfile(userId, input),
-    onSuccess: () => {
+    // Optimistic (Phase 6): the saved values show at once and roll back, with the
+    // page's error toast, if the server refuses. The server's answer replaces them.
+    onMutate: async (input) => {
+      await qc.cancelQueries({ queryKey: qk.profile(userId) });
+      const previous = qc.getQueryData<CandidateProfile>(qk.profile(userId));
+      if (previous) qc.setQueryData<CandidateProfile>(qk.profile(userId), { ...previous, ...input });
+      return { previous };
+    },
+    onError: (_err, _input, ctx) => {
+      if (ctx?.previous) qc.setQueryData(qk.profile(userId), ctx.previous);
+    },
+    onSettled: () => {
       qc.invalidateQueries({ queryKey: qk.profile(userId) });
     },
   });

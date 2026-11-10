@@ -122,7 +122,7 @@ export function StageColumn({
             <div className="flex flex-1 items-center justify-center r-sm border border-dashed border-[var(--glass-border-soft)] px-3 py-8 text-center">
               <p className="text-xs text-[var(--ink-muted)]">
                 {filtered && total > 0
-                  ? "No candidates in this score range"
+                  ? "No candidates match the filters"
                   : stage.kind === "withdrawn"
                     ? "Nobody has withdrawn"
                     : stage.kind === "declined"
