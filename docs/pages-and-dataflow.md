@@ -219,7 +219,7 @@
 
 ### 16. 404 / Not Found — 🌐 Public
 - **Purpose:** graceful dead-end recovery.
-- **Structure:** friendly message + illustration + "Go home" / "Browse jobs".
+- **Structure (Phase 8):** badge "Error 404", a big 404, "Page not found", the address that was typed (path only, never the query), a role-aware first button ("Go to your dashboard" when signed in, "Go home" for guests) and "Browse jobs". Around it a small slingshot game (`features/notfound/`): pull the hand back and let go, a lens flies a curved path and bursts three lost papers into pixels; "All found! It took you N seconds" with Try again. Keyboard: arrows aim, Space throws. Play only: the buttons are never covered. Compact layout on short windows; no game under reduced motion or below 640 x 480 px.
 - **UX:** never a raw router error — always a way back (Rule 6).
 
 ---

@@ -1,151 +1,342 @@
-/* Custom styles for the 404 page */
+/* The 404 page and its game (UI polish Phase 8). Tokens only: colours, radii, shadows,
+   durations and easings come from the app's own variables. */
 
-
-.font-outfit {
-  font-family: 'Outfit', 'Inter', system-ui, sans-serif;
+.nf-page {
+  /* From the anchor to the window's bottom edge: the hand block (about 80px) plus the longest pull
+     (160px, less on a short window) and a margin. It never goes below the least playable pull. */
+  --nf-reach: clamp(11rem, 28vh, 16rem);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow: hidden;
+  isolation: isolate;
 }
 
-/* Glass digit card effects */
-.glass-card {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.02) 100%);
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 
-    inset 0 1px 1px rgba(255, 255, 255, 0.2),
-    0 20px 40px rgba(0, 0, 0, 0.4),
-    0 0 20px rgba(6, 182, 212, 0.05);
-  transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+.nf-header {
+  position: relative;
+  z-index: var(--z-sticky);
+  padding: var(--space-6) var(--space-4) 0;
+}
+.nf-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--ink);
+  text-decoration: none;
+}
+.nf-mark {
+  display: grid;
+  width: var(--space-8);
+  height: var(--space-8);
+  place-items: center;
+  border-radius: var(--r-sm);
+  background: var(--role);
+  color: var(--ink-invert);
+  font-size: var(--text-body);
+  font-weight: 900;
+}
+.nf-brand-name {
+  font-size: var(--text-body);
+  font-weight: 700;
 }
 
-.glass-card::before {
-  content: '';
+/* The message: in front of the game's floor, always clickable. */
+.nf-center {
+  position: relative;
+  z-index: var(--z-sticky);
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  padding: var(--space-8) var(--space-6) var(--space-16);
+  text-align: center;
+}
+/* Where the game is drawn (the same test as LensGame), the bottom is its floor: room for the hand
+   and a full pull below it. */
+@media (min-width: 640px) and (min-height: 480px) and (prefers-reduced-motion: no-preference) {
+  .nf-center {
+    padding-bottom: calc(var(--nf-reach) + var(--space-8));
+  }
+}
+
+.nf-badge {
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--r-full);
+  background: var(--role-soft);
+  color: var(--ink);
+  font-size: var(--text-small);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.nf-digits {
+  margin: 0;
+  color: var(--ink);
+  font-size: clamp(5rem, min(20vw, 22vh), 15rem);
+  font-weight: 800;
+  line-height: 0.9;
+  letter-spacing: -0.04em;
+  transition: opacity var(--dur-slow) var(--ease-out);
+}
+/* After the first throw the big number steps back so the playfield reads. */
+.nf-page[data-started="true"] .nf-digits {
+  opacity: 0.16;
+}
+
+.nf-title {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--text-h1);
+  line-height: var(--text-h1--line-height);
+  font-weight: 700;
+}
+.nf-line {
+  max-width: 28rem;
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 1rem;
+}
+.nf-path {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0 var(--space-2);
+  vertical-align: bottom;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-radius: var(--r-sm);
+  background: var(--wash-4);
+  color: var(--ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: var(--text-body);
+}
+
+.nf-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+.nf-btn {
+  display: inline-flex;
+  min-height: var(--space-12);
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-5);
+  border-radius: var(--r-md);
+  color: var(--ink);
+  font-size: var(--text-body);
+  font-weight: 500;
+  text-decoration: none;
+}
+.nf-btn-primary {
+  background: var(--role-fill);
+  color: var(--ink-invert);
+  box-shadow: var(--elev-1);
+}
+.nf-btn:hover {
+  filter: brightness(1.06);
+}
+.nf-btn:focus-visible {
+  outline: 2px solid var(--role);
+  outline-offset: 2px;
+}
+
+/* ------------------------------------------------------------------ the game */
+
+.nf-field {
   position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 50%;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, transparent 100%);
-  border-radius: inherit;
+  inset: 0;
+  z-index: var(--z-menu);
   pointer-events: none;
+  overflow: hidden;
+}
+.nf-bits {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 
-/* Glassy Chrome/Frosted Text */
-.chrome-text {
-  background: linear-gradient(180deg, #ffffff 0%, #e2e8f0 45%, #a5f3fc 75%, #0891b2 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.3));
+.nf-target,
+.nf-lens {
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg-strong);
+  color: var(--accent);
+  box-shadow: var(--elev-2);
+}
+.nf-target {
+  position: absolute;
+  width: var(--space-12);
+  height: var(--space-12);
+  margin: calc(var(--space-6) * -1) 0 0 calc(var(--space-6) * -1);
+  border-radius: var(--r-md);
+  animation: hl-pop-in var(--dur-base) var(--ease-out) backwards;
+  transition: opacity var(--dur-base) var(--ease-out), scale var(--dur-base) var(--ease-out);
+}
+.nf-target[data-hit="true"] {
+  opacity: 0;
+  scale: var(--pop-scale);
 }
 
-/* Background gradient details */
-.bg-radial-glow {
-  background: radial-gradient(circle at 50% 50%, rgba(8, 145, 178, 0.15) 0%, rgba(6, 78, 113, 0.05) 50%, transparent 100%);
+.nf-lens {
+  width: var(--space-10);
+  height: var(--space-10);
+  border-radius: var(--r-full);
+  color: var(--role);
 }
-
-/* Twinkle animation for stars */
-@keyframes twinkle {
-  0%, 100% {
-    opacity: 0.3;
-    transform: scale(0.8) rotate(0deg);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.2) rotate(180deg);
-  }
-}
-
-.animate-twinkle {
-  animation: twinkle 4s ease-in-out infinite;
-}
-
-.animate-twinkle-delayed {
-  animation: twinkle 5s ease-in-out infinite;
-  animation-delay: 2s;
-}
-
-/* Loop floating motions */
-@keyframes float-slow {
-  0%, 100% {
-    transform: translateY(0px) rotate(0deg);
-  }
-  50% {
-    transform: translateY(-8px) rotate(1deg);
-  }
-}
-
-@keyframes float-medium {
-  0%, 100% {
-    transform: translateY(0px) rotate(0deg);
-  }
-  50% {
-    transform: translateY(-12px) rotate(-1.5deg);
-  }
-}
-
-@keyframes float-fast {
-  0%, 100% {
-    transform: translateY(0px) rotate(0deg);
-  }
-  50% {
-    transform: translateY(-6px) rotate(0.8deg);
-  }
-}
-
-.float-slow {
-  animation: float-slow 6s ease-in-out infinite;
-}
-
-.float-medium {
-  animation: float-medium 5s ease-in-out infinite;
-}
-
-.float-fast {
-  animation: float-fast 7s ease-in-out infinite;
-}
-
-/* Pulsing highlight glows */
-@keyframes pulse-glow {
-  0%, 100% {
-    opacity: 0.6;
-    filter: blur(120px) brightness(1);
-  }
-  50% {
-    opacity: 0.9;
-    filter: blur(140px) brightness(1.2);
-  }
-}
-
-.pulse-glow {
-  animation: pulse-glow 8s ease-in-out infinite;
-}
-
-/* Sparkle shine sweep animation for button */
-@keyframes sweep {
-  0% {
-    transform: translateX(-100%) rotate(45deg);
-  }
-  100% {
-    transform: translateX(200%) rotate(45deg);
-  }
-}
-
-.btn-sweep::after {
-  content: '';
+.nf-flyer {
   position: absolute;
   top: 0;
   left: 0;
-  width: 50%;
-  height: 100%;
-  background: linear-gradient(to right, transparent, rgba(255, 255, 255, 0.2), transparent);
-  transform: skewX(-25deg);
-  transition: 0.75s;
-  animation: sweep 4s infinite linear;
+  visibility: hidden;
 }
 
-/* Custom magnifying glass handle gradient */
-.lens-handle {
-  background: linear-gradient(135deg, #475569 0%, #334155 50%, #1e293b 100%);
-  border: 1px solid rgba(255, 255, 255, 0.15);
+/* The home spot: a point at the bottom centre; the lens and the hand sit around it. */
+.nf-anchor {
+  position: absolute;
+  bottom: var(--nf-reach);
+  left: 50%;
+  width: 0;
+  height: 0;
+}
+.nf-rope {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 0;
+  border-top: 2px dotted var(--ink-muted);
+  opacity: 0;
+  transform-origin: 0 50%;
+}
+.nf-grip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+}
+.nf-grip[data-spring="true"] {
+  transition: transform var(--dur-base) var(--ease-out);
+}
+.nf-held {
+  position: absolute;
+  top: calc(var(--space-5) * -1);
+  left: calc(var(--space-5) * -1);
+  animation: hl-pop-in var(--dur-base) var(--ease-out) backwards;
+}
+.nf-hand {
+  position: absolute;
+  top: var(--space-6);
+  left: calc(var(--space-12) * -1);
+  display: flex;
+  width: calc(var(--space-12) * 2);
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border-radius: var(--r-md);
+  color: var(--ink-2);
+  cursor: grab;
+  touch-action: none;
+  pointer-events: auto;
+  user-select: none;
+}
+.nf-hand:active {
+  cursor: grabbing;
+}
+.nf-hand:focus-visible {
+  outline: 2px solid var(--role);
+  outline-offset: 2px;
+}
+.nf-hand:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+.nf-hand-label {
+  font-size: var(--text-small);
+}
+
+/* The finish card: beside the real buttons, never over them. */
+.nf-win {
+  position: absolute;
+  top: calc(var(--space-16) + var(--space-4));
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-5) var(--space-8);
+  border-radius: var(--r-lg);
+  box-shadow: var(--elev-4);
+  text-align: center;
+  pointer-events: auto;
+  translate: -50% 0;
+  animation: hl-rise-in var(--dur-slow) var(--ease-out) both;
+}
+.nf-win-title {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--text-h3);
+  font-weight: 700;
+}
+.nf-win-line {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-body);
+}
+.nf-again {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--r-md);
+  background: var(--role-fill);
+  color: var(--ink-invert);
+  font-size: var(--text-body);
+  font-weight: 500;
+}
+
+
+/* Compact: a short desktop window (a laptop at 125% scaling is about 540px tall). The words and spacing
+   shrink so the hand still has room for a pull; the throw is scaled to the room (LensGame `reach`). */
+@media (max-height: 679px) {
+  .nf-page {
+    --nf-reach: 8rem;
+  }
+  .nf-header {
+    padding-top: var(--space-4);
+  }
+  .nf-center {
+    gap: var(--space-2);
+    padding-top: var(--space-4);
+  }
+  .nf-digits {
+    font-size: clamp(4rem, min(20vw, 17vh), 15rem);
+  }
+  .nf-title {
+    font-size: var(--text-h2);
+    line-height: var(--text-h2--line-height);
+  }
+  .nf-line {
+    font-size: var(--text-body);
+  }
+  .nf-btn {
+    min-height: var(--space-10);
+  }
+  .nf-hand {
+    top: var(--space-4);
+  }
+  .nf-win {
+    top: var(--space-12);
+  }
 }

@@ -13,7 +13,7 @@
 //    must stay literal (a canvas colour ramp, an SVG mask). The reason is the review;
 //  - the files in BRAND below (logo drawings, the gate's ring) — for good;
 //  - the files in TEMPORARY below — screens a later phase rewrites or deletes.
-//    Phase 4 (auth port) and Phase 8 (404) must EMPTY that list.
+//    Phase 4 (auth port) and Phase 8 (404) emptied it: nothing is exempt any more.
 //
 // Warnings (printed, do not fail): motion and half-step spacing in the MOTION_LATER
 // files (landing, site, intro: Phase 9). Everywhere else both fail (Phase 5 removed
@@ -34,21 +34,17 @@ const BRAND = [
   "components/night/ChooserArt.tsx", // the role chooser's lanyard and review seal drawings (brand art)
 ];
 
-/** Rewritten or deleted by a later phase. Phase 4 emptied the auth ones, Phase 8 the 404. */
-const TEMPORARY = [
-  // Phase 8 (new 404)
-  /^pages\/NotFoundPage\.(tsx|css)$/,
-];
+/** Rewritten or deleted by a later phase. Phase 4 emptied the auth ones, Phase 8 the 404: empty for good. */
+const TEMPORARY = [];
 
 /**
  * Motion that keeps its own timing until a later phase rewrites it: the landing, site, intro and
- * marketing CSS (Phase 9) and the email web view. A raw duration or easing there is a warning;
- * everywhere else it fails (rules.md Rule 23). The auth screens and the old 404 are in TEMPORARY.
+ * marketing CSS (Phase 9). A raw duration or easing there is a warning;
+ * everywhere else it fails (rules.md Rule 23).
  */
 const MOTION_LATER = [
   /^components\/(landing|site|intro)\//,
   /^layouts\/marketing\.css$/,
-  /^pages\/public\/EmailViewPage\.tsx$/,
 ];
 const isMotionRule = (rule) => rule === "duration" || rule === "easing" || rule === "spacing";
 

@@ -232,6 +232,16 @@
   animation: hl-rise-in var(--dur-slow) var(--ease-out) backwards;
 }
 
+/* A bar that grows from nothing to its own width (the email web view's meter and split).
+   `--i` staggers neighbouring bars in 30 ms steps. Under reduced motion the bar is just there. */
+@keyframes hl-bar-grow {
+  from { width: 0; }
+}
+.hl-app .hl-bar {
+  animation: hl-bar-grow var(--dur-slow) var(--ease-out) backwards;
+  animation-delay: calc(var(--i, 0) * var(--stagger-row));
+}
+
 /* A list whose rows arrive 30 ms apart (the first ten; the rest come with the
    tenth). `.hl-stagger` goes on the container; `.hl-stagger-item` goes on an item
    that sits in its own grid (a KPI tile, a job card). `backwards`, not `both`:
@@ -456,6 +466,9 @@
     animation-name: hl-fade-in;
     animation-duration: var(--dur-fast);
     animation-timing-function: var(--ease-out);
+  }
+  .hl-app .hl-bar {
+    animation: none;
   }
   .hl-app .hl-popover[data-state="closed"],
   .hl-app .hl-modal-overlay[data-state="closed"],

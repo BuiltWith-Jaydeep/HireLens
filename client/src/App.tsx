@@ -83,11 +83,23 @@ const NotificationsPage = lazy(() => import("./pages/shared/NotificationsPage"))
 const FindCandidates = lazy(() => import("./pages/shared/FindCandidates"));
 const AuditLogPage = lazy(() => import("./pages/shared/AuditLogPage"));
 
+/** The screens that open on the dark night look; every other page opens on the light app gradient. */
+const NIGHT_PATHS = /^\/(login|signup|verify-email|setup-account|forgot-password)(\/|$)/;
+
 /** Shown while a layout's or a full-page route's code is fetched: the page's own
- *  dark background and nothing else — no spinner for a wait that is usually
- *  shorter than a second (rules.md Rule 10). */
+ *  background and nothing else (dark for the night screens, the light gradient
+ *  elsewhere, so there is no flash of the wrong colour) — no spinner for a wait
+ *  that is usually shorter than a second (rules.md Rule 10). */
 function RouteLoading() {
-  return <div role="status" aria-label="Loading" className="min-h-screen bg-dark-void" />;
+  const { pathname } = useLocation();
+  const night = pathname === "/" || NIGHT_PATHS.test(pathname);
+  return (
+    <div
+      role="status"
+      aria-label="Loading"
+      className={night ? "min-h-screen bg-dark-void" : "hl-app min-h-screen"}
+    />
+  );
 }
 
 export default function App() {
