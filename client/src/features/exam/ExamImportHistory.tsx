@@ -6,6 +6,7 @@
 
 import { useState } from "react";
 import { useExamImports, useRemoveExamImport } from "../../hooks/useExams";
+import { useUndoable } from "../../hooks/useUndoable";
 import { openStoredFile } from "../../lib/api/upload";
 import { formatDateTime } from "../../lib/utils/format";
 import { toast } from "../../stores/uiStore";
@@ -26,6 +27,7 @@ export function ExamImportHistory({ job, canRemove = false }: ExamImportHistoryP
   const imports = useExamImports(job.id);
   const remove = useRemoveExamImport(job.id);
   const [removing, setRemoving] = useState<ExamImport | null>(null);
+  const undo = useUndoable<true>();
 
   // A failed request is not "nothing imported" (audit GD-014): say so, with a retry.
   if (imports.isError && !imports.data) {
@@ -33,8 +35,10 @@ export function ExamImportHistory({ job, canRemove = false }: ExamImportHistoryP
       <ErrorState error={imports.error} onRetry={() => void imports.refetch()} compact />
     );
   }
+  // An import waiting out its Undo window is shown as already gone.
+  const listed = (imports.data ?? []).filter((i) => !undo.isWaiting(i.id));
   // Nothing imported yet (or still loading): the board's own Import action is the way in.
-  if (!imports.data?.length) return null;
+  if (!listed.length) return null;
 
   const download = async (batch: ExamImport) => {
     if (!batch.fileKey) return;
@@ -46,16 +50,18 @@ export function ExamImportHistory({ job, canRemove = false }: ExamImportHistoryP
     }
   };
 
-  const onRemove = async () => {
+  // Confirmed, then hidden at once and deleted after a 5 s Undo window (the results and
+  // the file go only when the window ends; leaving the page ends it and deletes at once).
+  const onRemove = () => {
     if (!removing) return;
-    try {
-      await remove.mutateAsync(removing.id);
-      toast.success("Import removed", `${plural(removing.imported, "result")} from ${removing.fileName} ${removing.imported === 1 ? "was" : "were"} removed from ${removing.stageName}.`);
-      setRemoving(null);
-    } catch (err) {
-      const { message, action } = humanizeError(err);
-      toast.error(message, action);
-    }
+    const batch = removing;
+    setRemoving(null);
+    undo.schedule(batch.id, {
+      value: true,
+      title: "Import removed",
+      description: `${plural(batch.imported, "result")} from ${batch.fileName} will be deleted from ${batch.stageName} in 5 seconds.`,
+      commit: () => remove.mutateAsync(batch.id),
+    });
   };
 
   return (
@@ -63,10 +69,10 @@ export function ExamImportHistory({ job, canRemove = false }: ExamImportHistoryP
       <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--ink)]">
         <ExamIcon size={16} aria-hidden style={{ color: "var(--role)" }} />
         Exam imports
-        <span className="rounded-full bg-shade-1 px-1 text-xs tabular-nums text-[var(--ink-2)]">{imports.data.length}</span>
+        <span className="rounded-full bg-shade-1 px-1 text-xs tabular-nums text-[var(--ink-2)]">{listed.length}</span>
       </h2>
       <ul className="flex flex-col">
-        {imports.data.map((batch) => {
+        {listed.map((batch) => {
           const skipped = batch.rowCount - batch.imported;
           return (
             <li
@@ -122,7 +128,7 @@ export function ExamImportHistory({ job, canRemove = false }: ExamImportHistoryP
         title="Remove this import?"
         description={
           removing
-            ? `${plural(removing.imported, "result")} imported into ${removing.stageName} from ${removing.fileName} will be deleted, together with the file. Results from other imports stay. This can't be undone.`
+            ? `${plural(removing.imported, "result")} imported into ${removing.stageName} from ${removing.fileName} will be deleted, together with the file. Results from other imports stay. You can undo it for 5 seconds.`
             : ""
         }
         confirmLabel="Remove import"

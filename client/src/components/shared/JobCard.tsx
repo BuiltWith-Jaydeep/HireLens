@@ -6,11 +6,14 @@ import { JOB_TYPE_LABEL } from "@shared/types";
 import { formatSalaryRange, timeAgo } from "../../lib/utils/format";
 import { Badge } from "../ui";
 import { BuildingIcon, MapPinIcon } from "../ui/icons";
+import { usePrefetcher } from "../../lib/prefetch";
 
 export function JobCard({ job }: { job: PublicJob }) {
+  const warm = usePrefetcher();
   return (
     <Link
       to={`/jobs/${job.id}`}
+      {...warm(`/jobs/${job.id}`)}
       className="hl-stagger-item glass glass-hover flex flex-col gap-3 p-5 no-underline"
     >
       <div className="flex items-start justify-between gap-3">

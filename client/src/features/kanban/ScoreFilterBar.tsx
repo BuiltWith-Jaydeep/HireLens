@@ -55,13 +55,13 @@ export function ScoreFilterBar({ apps, band, onBand, sort, onSort }: ScoreFilter
                     ? "text-ink-invert elev-1"
                     : "bg-wash-2 text-[var(--ink-2)] hover:bg-surface-solid/80 hover:text-[var(--ink)]"
                 )}
-                style={active ? { background: "var(--role)" } : undefined}
+                style={active ? { background: "var(--role-fill)" } : undefined}
               >
                 {SCORE_BAND_LABEL[b]}
                 <span
                   className={cn(
                     "rounded-full px-1 text-micro tabular-nums",
-                    active ? "bg-surface-solid/25" : "bg-shade-1"
+                    active ? "bg-shade-2" : "bg-shade-1"
                   )}
                 >
                   {count(b)}

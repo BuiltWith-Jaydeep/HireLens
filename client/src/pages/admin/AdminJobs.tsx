@@ -5,6 +5,7 @@
 // how many are confirmed against the vacancies. Admins can't edit jobs or
 // move candidates — they oversee, and they finalize closes.
 
+import { usePrefetcher } from "../../lib/prefetch";
 import { Select } from "../../components/ui/Select";
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -33,6 +34,7 @@ const STATUS_FILTERS: (JobStatus | "all")[] = ["all", "closing", "published", "d
 
 export default function AdminJobs() {
   const navigate = useNavigate();
+  const warm = usePrefetcher();
   const [params, setParams] = useSearchParams();
   const status = (params.get("status") as JobStatus | "all" | null) ?? "all";
   const [q, setQ] = useState("");
@@ -107,6 +109,7 @@ export default function AdminJobs() {
             size="sm"
             variant={j.status === "closing" ? "primary" : "secondary"}
             onClick={() => navigate(`/admin/jobs/${j.id}`)}
+            {...warm(`/admin/jobs/${j.id}`)}
           >
             {j.status === "closing" ? "Review & close" : "View"}
           </Button>

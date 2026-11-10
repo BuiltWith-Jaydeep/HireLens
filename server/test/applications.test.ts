@@ -100,7 +100,7 @@ async function advance(id: string, job: Job, names: string[]) {
 const board = async (job: Job, cookie = amit) => (await get(`/api/jobs/${job.id}/applications`, cookie)).body as Application[];
 const notesOf = (userId: string, jobId: string) =>
   prisma.notification.findMany({ where: { userId, jobId }, orderBy: [{ createdAt: "desc" }, { id: "desc" }] });
-const PRIVATE = ["matchScore", "matchFeedback", "latestScore", "aiSummary", "aiStrengths", "aiGaps"];
+const PRIVATE = ["matchScore", "matchFeedback", "latestScore", "aiSummary", "aiStrengths", "aiGaps", "skills"];
 function expectNoPrivate(body: unknown) {
   const text = JSON.stringify(body);
   for (const key of PRIVATE) expect(text.includes(`"${key}"`)).toBe(false);
@@ -127,6 +127,50 @@ describe("POST /api/applications", () => {
     const owner = (await notesOf("u-rec-1", a.id))[0]!;
     expect([owner.kind, owner.href]).toEqual(["new_applicant", `/recruiter/jobs/${a.id}/board`]);
     expect(await notesOf("u-rec-2", a.id)).toHaveLength(0);
+  }, T);
+
+  test("normal: the profile at apply time is stored whole; a later profile edit never changes it; the board gets the skills, the candidate nothing", async () => {
+    const a = await createJob("Apply snapshot");
+    const who = await mkCandidate("Snap Shot");
+    await prisma.user.update({ where: { id: who.id }, data: { phone: "9876543210" } });
+    await prisma.candidateProfile.update({
+      where: { userId: who.id },
+      data: {
+        location: "Pune",
+        linkedIn: "https://linkedin.com/in/snap",
+        portfolio: "https://snap.dev",
+        fatherName: "Ramesh",
+        experienceLevel: "y3_5",
+        preferredLocation: "Bengaluru",
+        expectedSalary: 1200000,
+        workPreference: "hybrid",
+      },
+    });
+    const { app: mine } = await apply(a, who);
+    expectNoPrivate(mine);
+
+    const stored = await prisma.application.findUniqueOrThrow({ where: { id: mine.id } });
+    expect(stored.profileAtApply).toEqual({
+      v: 1,
+      asOf: "apply",
+      skills: ["React", "TypeScript"],
+      headline: "React developer",
+      location: "Pune",
+      phone: "9876543210",
+      linkedIn: "https://linkedin.com/in/snap",
+      portfolio: "https://snap.dev",
+      fatherName: "Ramesh",
+      experienceLevel: "3-5",
+      preferredLocation: "Bengaluru",
+      expectedSalary: 1200000,
+      workPreference: "hybrid",
+      photoKey: null,
+    });
+
+    // The candidate edits the profile afterwards: the stored copy and the board's skills stay.
+    await prisma.candidateProfile.update({ where: { userId: who.id }, data: { skills: ["Go"], headline: "Gopher" } });
+    expect((await board(a))[0]!.skills).toEqual(["React", "TypeScript"]);
+    expect((await prisma.application.findUniqueOrThrow({ where: { id: mine.id } })).profileAtApply).toMatchObject({ headline: "React developer" });
   }, T);
 
   test("normal: who applies comes from the session — an id in the body is ignored", async () => {

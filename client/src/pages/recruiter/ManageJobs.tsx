@@ -5,6 +5,7 @@
 // an admin to finalize it (status "Closing — awaiting admin"); the recruiter
 // can withdraw that request. Reaching the vacancies never closes a job.
 
+import { usePrefetcher } from "../../lib/prefetch";
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useCancelJobClose, useRecruiterJobs, useRequestJobClose } from "../../hooks/useJobs";
@@ -36,6 +37,7 @@ import { BUCKET_LABEL, JOB_TYPE_LABEL, bucketOf } from "@shared/types";
 export default function ManageJobs() {
   const user = useSessionStore((s) => s.user);
   const navigate = useNavigate();
+  const warm = usePrefetcher();
   const jobs = useRecruiterJobs(user?.id);
   const apps = useRecruiterApplications(user?.id);
   const requestClose = useRequestJobClose();
@@ -167,7 +169,7 @@ export default function ManageJobs() {
           // Stop the row's click handler from firing when an action is used.
           onClick={(e) => e.stopPropagation()}
         >
-          <Button size="sm" variant="secondary" onClick={() => navigate(`/recruiter/jobs/${j.id}/board`)}>
+          <Button size="sm" variant="secondary" onClick={() => navigate(`/recruiter/jobs/${j.id}/board`)} {...warm(`/recruiter/jobs/${j.id}/board`)}>
             Board
           </Button>
           {j.status !== "closed" && (
