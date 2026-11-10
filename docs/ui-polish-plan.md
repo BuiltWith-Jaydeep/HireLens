@@ -483,7 +483,7 @@ Legend. Skeleton = the shape shown after the 200 ms grace period (kept 400 ms mi
 | 5 Copy (approval) | polish/5-copy | **BUILT 2026-11-09, PR open (owner reviews the table in the PR and merges)** | #51 | see "Phase 5 notes" in §9; gate + browser pass done |
 | 6 Power features | polish/6-power | **DONE 2026-11-10** (merged) | #52 | see "Phase 6 notes" in section 9; gate + browser pass done |
 | 7 Mobile | polish/7-mobile | **SKIPPED by the owner (2026-11-10)** | | desktop only; phone layouts not tested |
-| 8 System + 404 | polish/8-system | **BUILT 2026-11-10, PR open (owner merges)** | #PR | see "Phase 8 notes" in section 9; gate + browser pass done |
+| 8 System + 404 | polish/8-system | **BUILT 2026-11-10, PR open (owner merges)** | #53 | see "Phase 8 notes" in section 9; gate + browser pass done |
 | 9 Landing + public pages (map, ask, build) | polish/9-landing-public | not started | | |
 | 10 Link previews | polish/10-previews | not started | | |
 | 11 Final check | polish/11-final | not started | | |
