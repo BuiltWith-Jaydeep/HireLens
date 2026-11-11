@@ -51,11 +51,13 @@ describe("renderPage", () => {
       expect(html).toContain(`<meta property="og:url" content="${url}" />`);
       expect(html).toContain(`<meta name="twitter:title" content="${page.title}" />`);
       expect(html).toContain(`<meta name="twitter:description" content="${page.description}" />`);
-      expect(html).toContain(`<link rel="canonical" href="${url}" />`);
+      // `/` is also the fallback file for job pages, /login and the app: it names no canonical itself.
+      if (page.path === "/") expect(html).not.toContain('rel="canonical"');
+      else expect(html).toContain(`<link rel="canonical" href="${url}" />`);
       // The shared picture and the app itself stay as they were.
       expect(html).toContain(`<meta property="og:image" content="${origin}/og-image.png" />`);
       expect(html).toContain('<div id="root"></div>');
-      expect(html.match(/<link rel="canonical"/g)).toHaveLength(1);
+      expect(html.match(/<link rel="canonical"/g)?.length ?? 0).toBe(page.path === "/" ? 0 : 1);
     }
   });
 

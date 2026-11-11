@@ -339,7 +339,7 @@ The eight public pages (`/`, `/jobs`, `/about`, `/help`, `/contact`, `/stories`,
 
 - **Change a sentence in the list only**, never inside a page. A new public page = a route in `App.tsx`, an entry in the list, a line in `public/sitemap.xml`. The build and `previewPages.test.ts` fail if the list, `index.html`, `sitemap.xml` and `robots.txt` disagree.
 - **A new address** (a custom domain) is changed in `index.html` (`og:url`, `og:image`), `robots.txt` and `sitemap.xml` together; the build reads the address from `index.html` and fails if the other two differ.
-- Job pages and the signed-in app have no preview of their own (they use the shared card) and stay out of search.
+- Job pages and the signed-in app have no preview of their own (they use the shared card) and stay out of search. `index.html` (the file for `/` and the fallback for every other address) carries no canonical link; the app adds it for `/` in the browser.
 
 ## Rule 27 — Example stories are labelled as examples (2026-11-11)
 

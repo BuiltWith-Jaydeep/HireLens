@@ -30,7 +30,7 @@ function meta(name: string): HTMLMetaElement {
   return tag;
 }
 
-/** `description` given = a public page: it is described and gets a canonical link. */
+/** `description` given = a public page: it is described and gets a canonical link (not `/`: see writePreviewPages.mjs). */
 export function usePageMeta(title: string, description?: string) {
   const { pathname } = useLocation();
   useEffect(() => {

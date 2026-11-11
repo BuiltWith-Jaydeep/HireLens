@@ -41,7 +41,9 @@ export function renderPage(template, origin, page) {
   html = setTag(html, /<meta name="twitter:description" content="[^"]*"\s*\/?>/, `<meta name="twitter:description" content="${description}" />`, "twitter:description");
   // The canonical link: the app adds the same one in the browser (hooks/usePageMeta.ts).
   html = html.replace(/[ \t]*<link rel="canonical"[^>]*>\r?\n?/g, "");
-  html = setTag(html, /[ \t]*<\/head>/,`    <link rel="canonical" href="${esc(url)}" />\n  </head>`, "</head>");
+  // `/` is dist/index.html, which also answers every other address that has no file of its own
+  // (a job page, /login, the app), so it must NOT name itself canonical; the app adds it for `/` in the browser.
+  if (page.path !== "/") html = setTag(html, /[ \t]*<\/head>/, `    <link rel="canonical" href="${esc(url)}" />\n  </head>`, "</head>");
   return html;
 }
 
@@ -63,7 +65,7 @@ function main() {
   for (const page of pages) {
     const html = renderPage(template, origin, page);
     writeFileSync(join(dist, fileFor(page.path)), html);
-    for (const needle of [`<title>${esc(page.title)}</title>`, `property="og:url" content="${origin}${page.path}"`, `rel="canonical" href="${origin}${page.path}"`, `property="og:image" content="${origin}/og-image.png"`]) {
+    for (const needle of [`<title>${esc(page.title)}</title>`, `property="og:url" content="${origin}${page.path}"`, ...(page.path === "/" ? [] : [`rel="canonical" href="${origin}${page.path}"`]), `property="og:image" content="${origin}/og-image.png"`]) {
       if (!html.includes(needle)) problems.push(`  ${fileFor(page.path)} is missing ${needle}`);
     }
   }
