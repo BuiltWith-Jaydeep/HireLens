@@ -2,7 +2,7 @@
 
 import { SiteLink } from "../../components/site/SiteLink";
 
-import { usePageMeta } from "../../hooks/usePageMeta";
+import { usePublicPageMeta } from "../../hooks/usePageMeta";
 const GROUPS: Array<{ title: string; items: Array<[string, string]> }> = [
   {
     title: "Getting an account",
@@ -70,7 +70,7 @@ const GROUPS: Array<{ title: string; items: Array<[string, string]> }> = [
 ];
 
 export default function HelpPage() {
-  usePageMeta("Help — HireLens", "Answers for candidates, recruiters and company admins on HireLens: signing up, applying, pipelines, exams, AI scores and accounts.");
+  usePublicPageMeta("/help");
 
   return (
     <>

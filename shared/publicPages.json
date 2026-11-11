@@ -1,0 +1,45 @@
+{
+  "_note": "The eight public pages. One list for the tab title, the search snippet and the link preview. Read by hooks/usePageMeta.ts (the app) and client/scripts/writePreviewPages.mjs (the build). Change a sentence here only; the build and a test keep index.html, sitemap.xml and the pages in step.",
+  "pages": [
+    {
+      "path": "/",
+      "title": "HireLens — hiring, without the spreadsheet",
+      "description": "HireLens is a hiring platform for companies of any field: per-job pipelines, a Kanban board, AI resume scoring and exam imports."
+    },
+    {
+      "path": "/jobs",
+      "title": "Open roles — HireLens",
+      "description": "Browse open jobs from companies hiring on HireLens. Search by role, skill or place, and apply with the resume on your profile."
+    },
+    {
+      "path": "/about",
+      "title": "About — HireLens",
+      "description": "What HireLens is and who it is for: candidates, recruiters and company admins, each with their own part of one hiring pipeline."
+    },
+    {
+      "path": "/help",
+      "title": "Help — HireLens",
+      "description": "Answers for candidates, recruiters and company admins on HireLens: signing up, applying, pipelines, exams, AI scores and accounts."
+    },
+    {
+      "path": "/contact",
+      "title": "Contact — HireLens",
+      "description": "Send the HireLens team a message about an account, a company signup, feedback or a bug."
+    },
+    {
+      "path": "/stories",
+      "title": "User stories — HireLens",
+      "description": "Follow one hire from a company's review to the day the job closes, and see what the candidate, recruiter, company admin and super-admin each get to do."
+    },
+    {
+      "path": "/privacy",
+      "title": "Privacy Policy — HireLens",
+      "description": "How HireLens handles your data: what is stored, who can see it, and how resumes are scored with AI."
+    },
+    {
+      "path": "/terms",
+      "title": "Terms of Use — HireLens",
+      "description": "The terms of use for HireLens: accounts, the responsibilities of companies and recruiters, and acceptable use of the platform."
+    }
+  ]
+}

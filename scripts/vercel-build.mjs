@@ -3,15 +3,16 @@
 //
 //   static/                 the client (client/dist) + the email pictures under /email
 //   functions/api.func/     the whole Express API bundled into one file + sharp beside it
-//   config.json             routes (safe headers → files → /api → the SPA), the daily cron
+//   config.json             routes (safe headers → files → each public page's preview file → /api → the SPA), the daily cron
 //
 // Plain Node (no dependencies) so it also runs on a laptop: `node scripts/vercel-build.mjs`
 // after the three `bun install`s. Bun must be on the PATH (Vercel's build image has it).
 
 import { execSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { fileFor } from "../client/scripts/writePreviewPages.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const out = join(root, ".vercel", "output");
@@ -67,6 +68,13 @@ const STRICT_CSP = [
   "form-action 'self'",
   "frame-ancestors 'none'",
 ].join("; ");
+
+// Each public page has its own copy of index.html with its own link-preview tags
+// (client/scripts/writePreviewPages.mjs, run by the client build). Link-preview bots
+// run no JavaScript, so the exact path must answer with that file. `/` is index.html itself.
+const PREVIEW_ROUTES = JSON.parse(readFileSync(join(root, "shared", "publicPages.json"), "utf8")).pages
+  .filter((page) => page.path !== "/")
+  .map((page) => ({ src: `^${page.path}/?$`, dest: `/${fileFor(page.path)}` }));
 
 // The same safe headers the frozen site had in client/vercel.json (B18), on every
 // answer — "frame-ancestors 'none'" stays ENFORCED while the rest is report-only.
@@ -139,6 +147,8 @@ writeFileSync(
         // Vite names every built file by its content: safe to keep for a year.
         { src: "/assets/(.*)", headers: { "Cache-Control": "public, max-age=31536000, immutable" }, continue: true },
         { handle: "filesystem" },
+        // The public pages: their own link-preview file, ahead of the single-page fallback.
+        ...PREVIEW_ROUTES,
         // The function sees the original path (/api/...), which is what Express routes on.
         { src: "/api(?:/.*)?", dest: "/api" },
         // A missing built file is a 404, not the app (a stale page then reloads itself).

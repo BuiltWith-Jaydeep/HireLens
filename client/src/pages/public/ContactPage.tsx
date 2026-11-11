@@ -8,7 +8,7 @@ import { GITHUB_URL, INSTAGRAM_URL } from "../../components/site/navigation";
 import { SiteLink } from "../../components/site/SiteLink";
 import { GitHubIcon, InstagramIcon } from "../../components/site/SiteNav";
 import { ArrowRightIcon, CheckIcon, CopyIcon, HelpIcon } from "../../components/ui/icons";
-import { usePageMeta } from "../../hooks/usePageMeta";
+import { usePublicPageMeta } from "../../hooks/usePageMeta";
 import ContactForm from "./ContactForm";
 import "./contact.css";
 
@@ -34,10 +34,7 @@ function CopyHandle() {
 }
 
 export default function ContactPage() {
-  usePageMeta(
-    "Contact — HireLens",
-    "Send the HireLens team a message about an account, a company signup, feedback or a bug."
-  );
+  usePublicPageMeta("/contact");
 
   return (
     <div className="ct">

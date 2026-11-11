@@ -7,11 +7,11 @@ import { Link } from "react-router-dom";
 import { LegalDocument, type LegalSection } from "../../features/legal/LegalDocument";
 import { supportEmail } from "../../lib/config";
 
-import { usePageMeta } from "../../hooks/usePageMeta";
+import { usePublicPageMeta } from "../../hooks/usePageMeta";
 export const PRIVACY_UPDATED = "11 November 2026";
 
 export default function PrivacyPage() {
-  usePageMeta("Privacy Policy — HireLens", "How HireLens handles your data: what is stored, who can see it, and how resumes are scored with AI.");
+  usePublicPageMeta("/privacy");
   const email = supportEmail();
 
   const sections: LegalSection[] = [

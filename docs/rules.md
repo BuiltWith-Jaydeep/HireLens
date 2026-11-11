@@ -332,6 +332,14 @@ Hovering or focusing a link for 100 ms fetches the page's code and its first que
 - **A warmed query uses the page's own query key and function** (`qk.*`), so the page reuses the answer; change a page's query and change `warmData` with it (its test lists the keys).
 - **Never on touch screens, with Data Saver or on 2g**, and a failed warm-up is silent. Warm only reads — never a write, never a search.
 
+## Rule 26 — A public page's title and description come from one list (2026-11-11)
+
+The eight public pages (`/`, `/jobs`, `/about`, `/help`, `/contact`, `/stories`, `/privacy`, `/terms`) take their title and description from `shared/publicPages.json`. The page calls `usePublicPageMeta("/path")`; the build (`client/scripts/writePreviewPages.mjs`) writes one HTML copy of `index.html` per page with those words in the title, description, `og:*`, `twitter:*` and canonical tags, because link-preview bots run no JavaScript.
+
+- **Change a sentence in the list only**, never inside a page. A new public page = a route in `App.tsx`, an entry in the list, a line in `public/sitemap.xml`. The build and `previewPages.test.ts` fail if the list, `index.html`, `sitemap.xml` and `robots.txt` disagree.
+- **A new address** (a custom domain) is changed in `index.html` (`og:url`, `og:image`), `robots.txt` and `sitemap.xml` together; the build reads the address from `index.html` and fails if the other two differ.
+- Job pages and the signed-in app have no preview of their own (they use the shared card) and stay out of search.
+
 ## Quick per-page checklist (paste this into every new page)
 
 - [ ] Types defined and imported (no `any`).
@@ -348,6 +356,7 @@ Hovering or focusing a link for 100 ms fetches the page's code and its first que
 - [ ] Tokens only (Rule 22): no raw colour / radius / shadow / layer / text size; icons from `components/ui/icons.tsx`.
 - [ ] Motion presets only (Rule 23): no raw duration or easing; popovers use `hl-popover`, lists `hl-stagger`, icons `IconSwap`; reduced motion is a fade.
 - [ ] Shortcuts from the one registry (Rule 24); heavy links and list rows warm their page (Rule 25).
+- [ ] A new public page: title and description in `shared/publicPages.json` (Rule 26), a sitemap line.
 - [ ] Glassmorphism styling per [design.md](design.md); role accent applied.
 - [ ] Role protection correct (right layout/route).
 - [ ] Scores/notes hidden from candidates; stage names come from the job's own pipeline.
