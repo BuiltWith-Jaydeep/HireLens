@@ -30,9 +30,11 @@ import {
 } from "../../components/ui/icons";
 import { formatSalaryRange, timeAgo } from "../../lib/utils/format";
 import { JOB_TYPE_LABEL } from "@shared/types";
+import { usePageMeta } from "../../hooks/usePageMeta";
 
 export default function JobDetail() {
   const { id } = useParams<{ id: string }>();
+  usePageMeta("HireLens");
   const navigate = useNavigate();
   const user = useSessionStore((s) => s.user);
   const jobQuery = useJob(id);

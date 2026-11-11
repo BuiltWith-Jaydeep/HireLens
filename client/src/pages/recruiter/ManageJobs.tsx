@@ -119,6 +119,8 @@ export default function ManageJobs() {
     {
       key: "salary",
       header: "Salary",
+      // Laptop widths: Salary and Posted drop out so Actions stay on one line (final check).
+      className: "hidden 2xl:table-cell",
       cell: (j) => (
         <span className="whitespace-nowrap text-[var(--ink-2)]">
           {formatSalaryRange(j.salaryMin, j.salaryMax)}
@@ -150,6 +152,7 @@ export default function ManageJobs() {
     {
       key: "posted",
       header: "Posted",
+      className: "hidden 2xl:table-cell",
       cell: (j) => (
         <span className="whitespace-nowrap text-[var(--ink-2)]">{timeAgo(j.createdAt)}</span>
       ),
@@ -165,7 +168,7 @@ export default function ManageJobs() {
       align: "right",
       cell: (j) => (
         <div
-          className="flex flex-wrap justify-end gap-2"
+          className="flex flex-wrap justify-end gap-2 sm:flex-nowrap"
           // Stop the row's click handler from firing when an action is used.
           onClick={(e) => e.stopPropagation()}
         >

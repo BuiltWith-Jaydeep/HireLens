@@ -150,6 +150,8 @@ All from `server/`, all with **bun**. The Prisma CLI reads the **direct** URL (`
 | `bun install` | also runs `prisma generate` (the client lands in `src/generated/prisma`, git-ignored) |
 | `bun run db:migrate` | `prisma migrate dev` — create/apply a migration while developing. **Interactive: run it yourself in a terminal** (Prisma refuses it from a non-interactive shell) |
 | `bun run db:deploy` | `prisma migrate deploy` — apply existing migrations (production, B19) |
+
+**A merge that carries a migration:** production does not migrate on deploy. Apply the migration to the production Neon branch by hand **before or with the merge**, and say so in the PR (UI polish Phase 6's migration was missed for a day while its code was live, so a column was missing).
 | `bun run db:seed` | base + demo seed (dev only; needs `DEMO_PASSWORD`) |
 | `bun run db:seed:base` | base seed only — the one production gets |
 | `bun run db:reset:dev` | empties every table (schema stays). Refuses production |

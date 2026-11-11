@@ -107,16 +107,29 @@ interface KeyLike {
 }
 
 /**
+ * The button Ctrl/⌘+Enter presses in a dialog that is not a form: the last button of its
+ * footer (Cancel, then the main action), if it is enabled and not a danger (red) button.
+ * Rejecting, deleting and the like are never fired from the keyboard shortcut.
+ */
+export function dialogMainButton(dialog: Element): HTMLButtonElement | null {
+  const buttons = dialog.querySelectorAll<HTMLButtonElement>("footer button");
+  const main = buttons.item(buttons.length - 1);
+  if (!main || main.disabled || main.getAttribute("aria-disabled") === "true") return null;
+  return main.dataset.variant === "danger" ? null : main;
+}
+
+/**
  * Decide what a key press means. Pure: `goPending` says whether a G was
  * pressed within the window, `dialog` whether a dialog owns the keyboard.
  */
 export function interpretKey(e: KeyLike, goPending: boolean, dialog: boolean): KeyIntent | null {
   if (e.defaultPrevented || e.repeat || e.isComposing) return null;
 
-  // Ctrl/⌘+Enter is meant for typing: it sends the form you are in.
+  // Ctrl/⌘+Enter is meant for typing: it sends the form you are in, or, in a dialog that is
+  // not a form, the dialog's main button (see dialogMainButton).
   if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key === "Enter") {
     const t = e.target;
-    return t instanceof Element && t.matches("input, textarea, select") && t.closest("form") ? { kind: "submit" } : null;
+    return t instanceof Element && t.matches("input, textarea, select") && t.closest('form, [role="dialog"]') ? { kind: "submit" } : null;
   }
 
   // Everything below is a plain key (Shift only for "?").
@@ -143,6 +156,6 @@ export const GENERAL_SHORTCUTS: readonly { keys: string; what: string }[] = [
   { keys: "Ctrl K", what: "Search and commands" },
   { keys: "?", what: "Show this sheet" },
   { keys: "/", what: "Jump to this page's search box" },
-  { keys: "Ctrl Enter", what: "Send the form you are typing in" },
+  { keys: "Ctrl Enter", what: "Send the form or dialog you are typing in" },
   { keys: "Esc", what: "Close the open dialog or menu" },
 ];

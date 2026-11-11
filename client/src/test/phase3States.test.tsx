@@ -1,4 +1,4 @@
-// Phase 3 (ui-polish-plan): smart skeleton timing, section crash isolation, offline banner,
+// Phase 3 (UI polish): smart skeleton timing, section crash isolation, offline banner,
 // read-retry policy, local drafts, and one failing request not blanking a dashboard.
 
 import { afterEach, describe, expect, it, vi } from "vitest";

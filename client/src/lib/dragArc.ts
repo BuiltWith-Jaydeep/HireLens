@@ -1,5 +1,5 @@
 // The Kanban drop: the card follows a curve into its column instead of a straight line
-// (docs/ui-polish-plan.md §5 `arc`). It plugs into dnd-kit's own `dropAnimation`, so what
+// (docs/design.md §7, `arc`). It plugs into dnd-kit's own `dropAnimation`, so what
 // the drop DOES — which column, the confirm, the optimistic move, the Undo — is untouched;
 // only the path of the card that is already on its way changes.
 //

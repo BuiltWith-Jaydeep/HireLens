@@ -504,3 +504,84 @@ The UML set in `Resources/UML` (use case, activity, sequence and class diagrams,
 | 14 | One organisation; one seeded admin | **Multi-company platform** for companies of any field: each company has exactly one admin (CEO/owner) who registers it publicly (`/signup/company`, one company per website); every admin read/write is scoped to their company; candidates are global | HireLens serves many companies |
 | 15 | No platform-owner role | **Super-admin** (seeded 4th role): reviews company registrations and name/website/LinkedIn changes, disables/enables companies, manages industries and global templates, reads the full audit log — never a company's candidates. Logs in only through a hidden gesture gate on `/login` | Governance without data access |
 | 16 | No audit trail | **Audit log** of approvals, rejections, account and company changes (company admin: own company; super-admin: all) | S16 accountability |
+
+---
+
+## Appendix: loading, empty and error map of every screen (UI polish Phase 3)
+
+Legend. Skeleton = the shape shown after the 200 ms grace period (kept 400 ms minimum). Every section below is a `StateWrapper` (loading / empty / error with **Retry = refetch of that query**, content inside its own ErrorBoundary) unless marked "none". Empty states exist for every list; error text comes from `humanizeError`.
+
+**App shell and layouts (every signed-in / public page)**
+
+| Place | Data | Skeleton | Empty | Error |
+|---|---|---|---|---|
+| Role layouts (`AppShell`) page area | page code (`Suspense`) | `SkeletonTiles` + `SkeletonRows` | n/a | ErrorBoundary "this page" (reset on route change; chunk errors offer Reload) |
+| `PublicAppLayout` page area | page code | `SkeletonGrid` | n/a | same |
+| `MarketingLayout` | page code | blank `min-h-[60vh]` | n/a | page boundary |
+| Full-page route / layout fetch (`RouteLoading`) | code | dark void, no spinner (Rule 10) | n/a | top boundary, full-page Reload |
+| Notification bell panel | `useNotifications` | rows | "all caught up" | ErrorState + Retry |
+| Command palette | `useSearch` (own budget) | none (list fills) | "No results" | message in list, never blocks |
+| Offline | `onlineManager` | n/a | n/a | **OfflineBanner** (all pages, top centre) |
+| Session check at start | `getSession` (3 quiet retries) | none | n/a | `ServerUnreachable` full page |
+
+**Public + auth**
+
+| Route | Section | Data hook | Skeleton | Empty | Error |
+|---|---|---|---|---|---|
+| `/` landing | all | none (static) | none | n/a | top boundary |
+| `/jobs` | job grid, locations | `useJobs`, `useJobLocations` | `SkeletonGrid` | no jobs / no results (clear filters) | ErrorState + Retry |
+| `/jobs/:id` | job, similar jobs, my applications | `useJob`, `useSimilarJobs`, `useMyApplications` | `Skeleton` blocks + `SkeletonText` | not found | ErrorState + Retry per section |
+| `/about` `/contact` `/help` `/terms` `/privacy` | static | none | none | n/a | boundary |
+| `/email/:token` | email web view | `useEmailView` | `Skeleton` blocks | link expired | ErrorState |
+| `/login` `/signup*` `/forgot-password` `/setup-account` | forms | none (verify-email: `useQuery`) | none | n/a | inline field + banner errors (Phase 4 reworks) |
+| `*` 404 | none | none | n/a | n/a | n/a |
+
+**Candidate**
+
+| Route | Section | Data hook | Skeleton | Empty | Error |
+|---|---|---|---|---|---|
+| `/app` | summary tiles, recent applications, recommended jobs | `useMyApplications`, `useRecommendedJobs` | `SkeletonTiles`, `SkeletonRows`, `SkeletonGrid` | per section | per section |
+| `/app/applications` | list | `useMyApplications` | **`SkeletonTable`** | no applications yet | ErrorState + Retry |
+| `/app/applications/:id` | application, job | `useApplication`, `useJob` | `Skeleton` + `SkeletonText` | not found | ErrorState |
+| `/app/profile` | form + resume + photo | `useProfile` | form skeleton (two columns) | n/a | ErrorState; **draft `profile`** |
+| `/app/notifications` | list | `useNotifications` | `SkeletonRows` | all caught up | ErrorState |
+| `/app/account` | forms | session store | none | n/a | inline |
+
+**Recruiter**
+
+| Route | Section | Data hook | Skeleton | Empty | Error |
+|---|---|---|---|---|---|
+| `/recruiter` | Open jobs tile | `useRecruiterJobs` | `SkeletonKpi` | n/a | compact error + Retry (**own**) |
+| | applicant tiles (3) | `useRecruiterApplications` | 3 x `SkeletonKpi` | n/a | compact error spanning 3 columns + Retry (**own**) |
+| | your jobs list | `useRecruiterJobs` | `SkeletonRows` | post your first job | ErrorState + Retry |
+| `/recruiter/jobs` | table + cards | `useRecruiterJobs`, `useRecruiterApplications` | **`SkeletonTable`** | no jobs / no results | ErrorState; counts "unknown" if applications fail (CL-005) |
+| `/recruiter/jobs/new`, `/:id/edit` | form (edit: job + applicants + results + templates) | `useJob`, `useApplications`, `useExamResults`, `usePipelineTemplates` | form skeleton | n/a | ErrorState; Retry only the failed query; **draft `job:new` / `job:<id>`** (pipeline kept for new jobs only) |
+| `/recruiter/jobs/:id/board` | board | `useJob`, `useApplications`, `useExamResults` | **`SkeletonKanban`** | per column | ErrorState; board in its own ErrorBoundary; evaluation panel drafts per candidate |
+| `/recruiter/candidates` | results | `useCandidateSearch` | **`SkeletonTable`** | no results / prompt | ErrorState |
+| `/recruiter/analytics` | overview (tiles + 4 charts) | `useRecruiterAnalytics` | tiles + **`SkeletonChart`** | not enough data yet | ErrorState + Retry (**own**) |
+| | one job's pipeline | `useRecruiterJobs`, `useJobPipelineAnalytics` | **`SkeletonChart`** | no jobs | Retry only what failed (**own**, no longer nested in the overview) |
+| `/recruiter/notifications`, `/account` | as candidate | | | | |
+
+**Admin**
+
+| Route | Section | Data hook | Skeleton | Empty | Error |
+|---|---|---|---|---|---|
+| `/admin` | KPIs, jobs, pending requests | `useOrgAnalytics`, `useAllJobs`, `useRecruiterRequests` | tiles, rows | per section | per section |
+| `/admin/jobs` | table | `useAllJobs`, `useRecruiters` | **`SkeletonTable`** | none / no results | ErrorState |
+| `/admin/jobs/:id` | job, applicants, results | `useJobOverview`, `useApplications`, `useExamResults` | blocks | n/a | Retry only the failed query |
+| `/admin/candidates` | as recruiter | | | | |
+| `/admin/recruiters`, `/:id` | requests + recruiters, detail + jobs | `useRecruiterRequests`, `useRecruiters`, `useRecruiter`, `useAllJobs` | `SkeletonGrid` / `SkeletonRows` | per section | per section |
+| `/admin/users` | table | `useUsers`, `useRecruiters` | **`SkeletonTable`** | no users / results | ErrorState |
+| `/admin/analytics` | tiles + charts | `useOrgAnalytics` | tiles + **`SkeletonChart`** | not enough data | ErrorState |
+| `/admin/company` | form | `useMyCompany` | form blocks | n/a | ErrorState |
+| `/admin/audit`, `/notifications`, `/account` | log / list / forms | `useAuditLog`, `useCompanies` | `SkeletonRows` | none | ErrorState |
+
+**Super-admin**
+
+| Route | Section | Data hook | Skeleton | Empty | Error |
+|---|---|---|---|---|---|
+| `/super` | overview | `usePlatformOverview` | `SkeletonTiles` | n/a | ErrorState |
+| `/super/requests`, `/companies`, `/templates` | card grids | `useCompanyRequests`, `useCompanies`, `usePipelineTemplates` | `SkeletonGrid` | per page | ErrorState; template modal has a draft |
+| `/super/industries`, `/lookups`, `/settings` | lists / settings | `useAllIndustries`, `useLookups`, `useTimerSettings` | `SkeletonRows` | per page | ErrorState |
+| `/super/ai`, `/email`, `/health` | usage / email / health | `useAiUsage`, `useEmailUsage`, `useHealth` | `SkeletonTiles` | per page | ErrorState (email account Pause now shows its own loading) |
+| `/super/profile`, `/audit`, `/notifications` | static / log / list | | | | |

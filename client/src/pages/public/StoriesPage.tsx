@@ -1,6 +1,6 @@
 // /stories — one hire, told through the people in it (public). A timeline from "a company is
 // reviewed" to "the job closes", with the real product screens, then a wall of example stories.
-// The examples are invented, and every one says so (rule in docs/ui-polish-plan.md section 3).
+// The examples are invented, and every one says so (docs/rules.md Rule 27).
 
 import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { useMotionValueEvent, useScroll } from "framer-motion";

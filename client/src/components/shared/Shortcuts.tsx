@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import type { Role } from "@shared/types";
 import { Modal } from "../ui";
-import { destinationFor, dialogOpen, GENERAL_SHORTCUTS, GO_WINDOW_MS, goKey, interpretKey } from "../../lib/shortcuts";
+import { destinationFor, dialogMainButton, dialogOpen, GENERAL_SHORTCUTS, GO_WINDOW_MS, goKey, interpretKey } from "../../lib/shortcuts";
 import { isApple } from "../../lib/utils/platform";
 import { toast, useUiStore } from "../../stores/uiStore";
 import { NAV } from "./navConfig";
@@ -45,10 +45,19 @@ export function Shortcuts({ role }: { role: Role }) {
         box.focus();
         box.select();
       } else if (intent.kind === "submit") {
-        const form = (e.target as Element).closest("form");
-        if (!form) return;
+        const target = e.target as Element;
+        const form = target.closest("form");
+        if (form) {
+          e.preventDefault();
+          form.requestSubmit();
+          return;
+        }
+        // A dialog that is not a form: its main (last, enabled, not red) footer button.
+        const dialog = target.closest('[role="dialog"]');
+        const main = dialog ? dialogMainButton(dialog) : null;
+        if (!main) return;
         e.preventDefault();
-        form.requestSubmit();
+        main.click();
       } else {
         const to = destinationFor(role, intent.letter);
         if (!to) return;
