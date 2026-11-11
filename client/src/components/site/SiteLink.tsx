@@ -8,6 +8,7 @@ interface SiteLinkProps {
   children: ReactNode;
   onNavigate?: () => void;
   "aria-label"?: string;
+  "data-role"?: string;
 }
 
 /** Internal link that animates the page change. */

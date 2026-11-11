@@ -1,4 +1,4 @@
-# Only the seven public pages are meant for search engines (phases.md B19).
+# Only the eight public pages are meant for search engines (phases.md B19).
 User-agent: *
 Allow: /
 Disallow: /app

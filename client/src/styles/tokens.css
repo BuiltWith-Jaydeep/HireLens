@@ -356,3 +356,41 @@
   --color-dark-cyan500: var(--dark-cyan500);
   --color-dark-cyan950: var(--dark-cyan950);
 }
+
+/* ---------------------------------------------------------------------------
+   Phase 9: colours for the dark public site (landing, /stories, /contact).
+   The app's `--danger`, `--success` and `--role-*` live inside `.hl-app`, so the
+   dark pages get their own, lighter for a black ground. Values live here only.
+   ------------------------------------------------------------------------ */
+:root {
+  --site-danger: #ff7a82;
+  --site-danger-soft: rgba(255, 122, 130, 0.14);
+  --site-danger-ink: #ffd9dc;
+  --site-success: #3ddc9c;
+  --site-candidate: #ff8a78;
+  --site-candidate-soft: rgba(255, 138, 120, 0.16);
+  --site-recruiter: #b69cff;
+  --site-recruiter-soft: rgba(182, 156, 255, 0.16);
+  --site-admin: #4dd0de;
+  --site-admin-soft: rgba(77, 208, 222, 0.16);
+  --site-super: #f3b04a;
+  --site-super-soft: rgba(243, 176, 74, 0.16);
+  --lens-cyan-a40: rgba(0, 201, 207, 0.4);
+  --lens-glow-green: rgba(0, 251, 148, 0.1);
+  --lens-glow-blue: rgba(0, 165, 250, 0.12);
+  --site-tint: rgba(10, 10, 10, 0.88);
+  --site-tint-low: rgba(10, 10, 10, 0.5);
+  --site-tint-clear: rgba(10, 10, 10, 0.1);
+  --site-fill-purple: #8558ec; /* white text on the coded screens' buttons: 4.5:1 or better */
+  --site-fill-coral: #bd574a;
+  --site-grid-line: rgba(255, 255, 255, 0.045);
+  /* Shadow shapes with no colour: write `box-shadow: var(--bar-top) <colour>`. */
+  --bar-top: inset 0 3px 0 0;
+  --halo-1: 0 0 0 1px;
+  --halo-4: 0 0 0 4px;
+  --halo-5: 0 0 0 5px;
+  --halo-12: 0 0 0 12px;
+  --halo-18: 0 0 0 18px;
+  --halo-none: 0 0 0 0;
+  --underline-1: 0 1px 0 0;
+}

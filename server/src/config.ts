@@ -97,6 +97,12 @@ const schema = z.object({
   // Cloudflare Turnstile (B7: signups and "send code"). Never checked in tests.
   // Empty = every check fails, so a forgotten secret can't switch the CAPTCHA off.
   TURNSTILE_SECRET_KEY: z.string().trim().optional(),
+  // The contact form's Google Sheet (Phase 9). A service account that can edit
+  // ONLY that one sheet; all three empty = messages are kept in the database and
+  // wait. The key is the private_key of the account's JSON (write each line break as a backslash and an n).
+  CONTACT_SHEET_ID: z.string().trim().optional(),
+  GOOGLE_SERVICE_ACCOUNT_EMAIL: z.string().trim().optional(),
+  GOOGLE_SERVICE_ACCOUNT_KEY: z.string().optional(),
   // Protects /api/internal/sweep. Empty = the route refuses everyone.
   CRON_SECRET: z.string().trim().optional(),
   // Sentry (B19 step 8): where unexpected errors are reported. Empty = not reported.
@@ -176,6 +182,8 @@ export interface Config {
   };
   /** null = every Turnstile check fails. */
   turnstileSecret: string | null;
+  /** The contact form's Google Sheet; null = messages wait in the database. */
+  contactSheet: { id: string; email: string; key: string } | null;
   /** null = the sweep route refuses everyone. */
   cronSecret: string | null;
   /** null = AI keys can't be added from the app. */
@@ -290,6 +298,14 @@ export function loadConfig(env: Env): Config {
       support: e.SUPPORT_EMAIL,
     },
     turnstileSecret: e.TURNSTILE_SECRET_KEY || null,
+    contactSheet:
+      e.CONTACT_SHEET_ID && e.GOOGLE_SERVICE_ACCOUNT_EMAIL && e.GOOGLE_SERVICE_ACCOUNT_KEY
+        ? {
+            id: e.CONTACT_SHEET_ID,
+            email: e.GOOGLE_SERVICE_ACCOUNT_EMAIL,
+            key: e.GOOGLE_SERVICE_ACCOUNT_KEY.replace(/\\n/g, "\n"),
+          }
+        : null,
     cronSecret: e.CRON_SECRET || null,
     keysSecret: e.KEYS_SECRET || null,
     ai: {

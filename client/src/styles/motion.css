@@ -33,6 +33,7 @@
   --dur-loop-shimmer: 1400ms;
   --dur-loop-spin: 700ms;
   --dur-loop-breathe: 1100ms;
+  --dur-loop-marquee: 24000ms; /* the contact page's slow vertical word */
 
   --stagger-row: 30ms; /* between neighbouring rows / cards; capped at ten */
   --press-scale: 0.97; /* a button, card or chip while pressed */

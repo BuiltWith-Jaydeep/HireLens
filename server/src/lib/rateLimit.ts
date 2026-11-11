@@ -59,6 +59,12 @@ export const RESET_ASK_DAY_RULE: LimitRule = MAIL_DAY_RULE;
 /** Wrong "current password" tries by one signed-in user. */
 export const PASSWORD_CHANGE_RULE: LimitRule = { limit: 5, windowMs: 15 * MINUTE, lockMs: 15 * MINUTE };
 
+/** The contact form (Phase 9, owner 2026-11-11): 5 sent by one address an hour, 3 by one
+ *  email a day, 200 in all a day. Counted only for a send Cloudflare confirmed. */
+export const CONTACT_IP_RULE: LimitRule = { limit: 5, windowMs: HOUR, lockMs: HOUR };
+export const CONTACT_EMAIL_RULE: LimitRule = { limit: 3, windowMs: 24 * HOUR, lockMs: 24 * HOUR };
+export const CONTACT_ALL_RULE: LimitRule = { limit: 200, windowMs: 24 * HOUR, lockMs: HOUR };
+
 /** Every other public write from one address (B18): entering a code, a reset,
  *  an invited setup, confirming or discarding an upload. Each has its own tighter
  *  rule too; this one only stops a flood — 300, because a classroom is one
@@ -100,6 +106,9 @@ export const limitKey = {
   mailDay: (email: string) => `mail:day:${email}`,
   signupIp: (ip: string) => `signup:ip:${network(ip)}`,
   codeIp: (ip: string) => `code:ip:${network(ip)}`,
+  contactIp: (ip: string) => `contact:ip:${network(ip)}`,
+  contactEmail: (email: string) => `contact:email:${email}`,
+  contactAll: () => "contact:all",
 };
 
 /** The caller's address. `trust proxy` is on only behind Vercel (app.ts), so a

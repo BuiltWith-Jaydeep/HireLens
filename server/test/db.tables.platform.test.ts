@@ -382,13 +382,13 @@ describe("Embedding", () => {
 // ======================================================= the whole database ===
 describe("the database as a whole", () => {
   const EXPECTED_TABLES = [
-    "AccessRequest", "AiKey", "Application", "AuditLog", "CandidateProfile", "Company", "CompanyNameStopword", "EmailLog",
+    "AccessRequest", "AiKey", "Application", "AuditLog", "CandidateProfile", "Company", "CompanyNameStopword", "ContactMessage", "EmailLog",
     "Embedding", "Evaluation", "ExamImport", "ExamResult", "FreeEmailDomain", "Industry", "Job", "Notification", "PipelineStage",
     "PipelineTemplate", "PlatformSetting", "RateLimit", "Resume", "SecondLevelSuffix", "SetupTicket", "SharedHost",
     "StageEvent", "SuperadminGate", "Upload", "User", "VerificationCode",
   ];
 
-  test("exactly the 29 tables these test files cover (AiKey: emailHealthKeys.test.ts) (a new table must get tests)", async () => {
+  test("exactly the 30 tables these test files cover (AiKey: emailHealthKeys.test.ts, ContactMessage: contact.test.ts) (a new table must get tests)", async () => {
     const rows = await prisma.$queryRaw<{ tablename: string }[]>`
       SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations' ORDER BY tablename`;
     expect(rows.map((r) => r.tablename)).toEqual(EXPECTED_TABLES);

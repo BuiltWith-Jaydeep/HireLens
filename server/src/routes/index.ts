@@ -10,6 +10,7 @@ import { analyticsRouter } from "./analytics.js";
 import { applicationsRouter, evaluationsRouter } from "./applications.js";
 import { auditRouter } from "./audit.js";
 import { authRouter } from "./auth.js";
+import { contactRouter } from "./contact.js";
 import { examTextRouter } from "./exams.js";
 import { filesRouter } from "./files.js";
 import { healthRouter } from "./health.js";
@@ -29,6 +30,7 @@ import { uploadsRouter } from "./uploads.js";
 export const API_MOUNTS: [path: string, router: ApiRouter][] = [
   ["/health", healthRouter],
   ["/auth", authRouter],
+  ["/contact", contactRouter],
   ["/lookups", lookupsRouter],
   ["/internal", internalRouter],
   ["/me", meRouter],

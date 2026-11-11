@@ -1,0 +1,107 @@
+/* /stories (Phase 9). Dark public site; tokens from components/site/site.css and styles/tokens.css.
+   A centre line with cards alternating either side, then a wall of labelled example stories. */
+
+.st-line {
+  --st: 1; /* scroll progress of the line (0 to 1); the CSS default is the finished picture */
+  position: relative;
+  margin: clamp(56px, 8vw, 110px) 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: clamp(32px, 6vw, 88px);
+}
+.st-rail {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--c-white-a12);
+  border-radius: var(--r-full);
+  overflow: hidden;
+}
+.st-beam { position: absolute; inset: 0; background: var(--lens-gradient); transform-origin: top; transform: scaleY(var(--st)); }
+
+.st-step {
+  --role-c: var(--site-candidate);
+  --role-s: var(--site-candidate-soft);
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: clamp(40px, 6vw, 96px);
+}
+.st-step[data-role="recruiter"] { --role-c: var(--site-recruiter); --role-s: var(--site-recruiter-soft); }
+.st-step[data-role="admin"] { --role-c: var(--site-admin); --role-s: var(--site-admin-soft); }
+.st-step[data-role="super"] { --role-c: var(--site-super); --role-s: var(--site-super-soft); }
+
+/* odd steps sit on the left of the line, even ones on the right */
+.st-card { grid-column: 1; }
+.st-step:nth-of-type(odd) .st-card { grid-column: 1; }
+.st-step:nth-of-type(even) .st-card { grid-column: 2; }
+
+.st-dot {
+  position: absolute;
+  left: 50%;
+  top: var(--space-6);
+  width: 16px;
+  height: 16px;
+  margin-left: -8px;
+  border-radius: 50%;
+  background: var(--site-ink);
+  border: 2px solid var(--role-c);
+  box-shadow: var(--halo-5) var(--role-s);
+  z-index: 1;
+}
+
+.st-card {
+  padding: var(--space-6);
+  border-radius: var(--r-xl);
+  background: var(--site-panel);
+  box-shadow: var(--bar-top) var(--role-c);
+  transition: transform var(--dur-slow) var(--ease-out), background var(--dur-slow) var(--ease-out);
+}
+@media (hover: hover) { .st-card:hover { transform: translateY(calc(var(--space-1) * -1)); background: var(--c-1b1e1f); } }
+.st-role { display: inline-flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-3); font-size: 13px; font-weight: 700; color: var(--role-c); }
+.st-role::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--role-c); }
+.st-title { margin: 0; color: var(--site-paper); font: 500 clamp(24px, 2.6vw, 34px) / 1.1 var(--site-display); letter-spacing: -0.03em; text-wrap: balance; }
+.st-text { margin: var(--space-3) 0 0; max-width: 50ch; font-size: 16px; line-height: 1.6; color: var(--c-b4bcc1); }
+.st-shot { display: block; width: 100%; height: auto; margin-top: var(--space-5); border-radius: var(--r-lg); }
+.st-shot.lp-ui { margin-top: var(--space-5); max-width: none; }
+img.st-shot { aspect-ratio: 900 / 440; object-fit: cover; object-position: left top; background: var(--c-white-a08); }
+
+/* ───────────── Example stories ───────────── */
+.st-note { margin-top: 0; max-width: 56ch; font-size: 16px; color: var(--c-c3cace); }
+.st-wall { margin-top: var(--space-8); display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--space-3); }
+.st-quote {
+  --role-c: var(--site-candidate);
+  --role-s: var(--site-candidate-soft);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding: var(--space-6);
+  border-radius: var(--r-xl);
+  background: var(--site-panel);
+  box-shadow: var(--bar-top) var(--role-c);
+}
+.st-quote[data-role="recruiter"] { --role-c: var(--site-recruiter); --role-s: var(--site-recruiter-soft); }
+.st-quote[data-role="admin"] { --role-c: var(--site-admin); --role-s: var(--site-admin-soft); }
+.st-quote[data-role="super"] { --role-c: var(--site-super); --role-s: var(--site-super-soft); }
+.st-tag { align-self: flex-start; padding: var(--space-1) var(--space-3); border-radius: var(--r-full); background: var(--role-s); color: var(--role-c); font-size: 12px; font-weight: 700; }
+.st-quote blockquote { margin: 0; font: 500 19px/1.4 var(--site-display); letter-spacing: -0.01em; color: var(--c-e3e7e8); text-wrap: pretty; }
+.st-quote figcaption { margin-top: auto; display: grid; gap: var(--space-1); font-size: 14px; color: var(--site-dim); }
+.st-quote figcaption b { font: 600 17px/1.2 var(--site-display); color: var(--site-paper); }
+
+@media (max-width: 860px) {
+  .st-rail { left: 8px; margin-left: 0; }
+  .st-step { grid-template-columns: minmax(0, 1fr); padding-left: var(--space-8); }
+  .st-step .st-card, .st-step:nth-of-type(odd) .st-card, .st-step:nth-of-type(even) .st-card { grid-column: 1; }
+  .st-dot { left: 0; margin-left: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .st-card { transition: none; }
+  .st-card:hover { transform: none; }
+}
