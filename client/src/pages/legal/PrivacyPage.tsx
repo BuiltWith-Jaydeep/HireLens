@@ -8,7 +8,7 @@ import { LegalDocument, type LegalSection } from "../../features/legal/LegalDocu
 import { supportEmail } from "../../lib/config";
 
 import { usePageMeta } from "../../hooks/usePageMeta";
-export const PRIVACY_UPDATED = "9 November 2026";
+export const PRIVACY_UPDATED = "11 November 2026";
 
 export default function PrivacyPage() {
   usePageMeta("Privacy Policy — HireLens", "How HireLens handles your data: what is stored, who can see it, and how resumes are scored with AI.");
@@ -42,6 +42,10 @@ export default function PrivacyPage() {
           <p>
             <strong>Company admins and recruiters:</strong> designation, LinkedIn link, and the company details you enter
             (name, website, industry, size, city, logo, description).
+          </p>
+          <p>
+            <strong>Messages you send us:</strong> if you use the contact form, your name, email, topic and message. We use
+            them only to reply to you.
           </p>
           <p>
             <strong>Records we keep for safety:</strong> an audit log of important actions (who approved whom, account changes)
@@ -116,7 +120,8 @@ export default function PrivacyPage() {
         <p>
           HireLens runs on Vercel (application, Singapore region), Neon (database, Singapore), Backblaze B2 (files such as
           resumes, EU Central), and Google Gemini with Groq as a backup (AI resume scoring; they may use what they receive to
-          improve their services). Emails are sent through Gmail. Some of these are outside
+          improve their services). Emails are sent through Gmail. Messages from the contact form are copied to a private Google
+          Sheet that only the HireLens team can open. Some of these are outside
           India; we use them only for the purposes above.
         </p>
       ),

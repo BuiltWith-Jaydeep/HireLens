@@ -72,6 +72,7 @@ import {
   ClipboardCheck,
   ClipboardPaste,
   FileSpreadsheet,
+  MessagesSquare,
   ScanText,
   ScrollText,
   Layers,
@@ -166,6 +167,7 @@ export const SendIcon = icon(Send, "SendIcon");
 export const ExamIcon = icon(ClipboardCheck, "ExamIcon");
 export const ClipboardPasteIcon = icon(ClipboardPaste, "ClipboardPasteIcon");
 export const SpreadsheetIcon = icon(FileSpreadsheet, "SpreadsheetIcon");
+export const ChatIcon = icon(MessagesSquare, "ChatIcon");
 export const ScanIcon = icon(ScanText, "ScanIcon");
 export const AuditIcon = icon(ScrollText, "AuditIcon");
 export const TemplateIcon = icon(Layers, "TemplateIcon");

@@ -9,7 +9,9 @@ import { useSmoothScroll } from "../components/site/useSmoothScroll";
 import "../components/landing/landing.css";
 import "./marketing.css";
 
-const TAGS: Record<string, string> = { "/about": "About", "/contact": "Contact", "/help": "Help" };
+const TAGS: Record<string, string> = { "/about": "About", "/contact": "Contact", "/help": "Help", "/stories": "Stories" };
+/** Pages that use the full width instead of the reading column. */
+const WIDE = new Set(["/contact"]);
 
 export function MarketingLayout() {
   const { pathname } = useLocation();
@@ -21,7 +23,7 @@ export function MarketingLayout() {
   return (
     <div className="lp mk">
       <SiteNav tag={TAGS[pathname]} />
-      <main className="mk-main">
+      <main className={WIDE.has(pathname) ? "mk-main mk-main--wide" : "mk-main"}>
         <Suspense fallback={<div role="status" aria-label="Loading" className="min-h-[60vh]" />}>
           <Outlet />
         </Suspense>

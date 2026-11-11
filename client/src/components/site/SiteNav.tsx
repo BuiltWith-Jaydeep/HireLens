@@ -15,6 +15,7 @@ interface SiteNavProps {
 
 const EXPLORE = [
   { to: "/jobs", label: "Job board" },
+  { to: "/stories", label: "User stories" },
   { to: "/about", label: "About" },
   { to: "/help", label: "Help" },
   { to: "/contact", label: "Contact" },

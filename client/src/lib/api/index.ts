@@ -18,3 +18,4 @@ export * from "./superadmin";
 export * from "./templates";
 export * from "./audit";
 export * from "./search";
+export * from "./contact";

@@ -43,6 +43,7 @@ import { reportError } from "../lib/monitoring.js";
 import { getSettings } from "../lib/settings.js";
 import { storage } from "../lib/storage.js";
 import { sweepExamFiles } from "./exams.js";
+import { sweepContact } from "./contact.js";
 import { sweepHealth } from "./health.js";
 import { dropSignupFiles, removeFiles } from "./signupFiles.js";
 import { fillEmbeddings, fillResumeTexts, sweepEmbeddings, type FillResult } from "./embeddings.js";
@@ -339,6 +340,7 @@ export async function sweepExpired(options: { uploads?: boolean; budgetMs?: numb
   const notifications = await step("notifications", 0, () => sweepNotifications(now));
   await step("exam files", 0, () => sweepExamFiles());
   const emailLog = await step("email log", 0, () => sweepEmailLog(now));
+  await step("contact messages", { copied: 0, removed: 0 }, () => sweepContact(now, deadline));
 
   const scored = await step("scores", { resumes: 0, applications: 0 }, () => retryScores(now));
   // After the scores: a scanned resume is found through the summary just written.

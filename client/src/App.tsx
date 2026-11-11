@@ -32,6 +32,7 @@ const MarketingLayout = lazy(() => import("./layouts/MarketingLayout").then((m) 
 const AboutPage = lazy(() => import("./pages/public/AboutPage"));
 const ContactPage = lazy(() => import("./pages/public/ContactPage"));
 const HelpPage = lazy(() => import("./pages/public/HelpPage"));
+const StoriesPage = lazy(() => import("./pages/public/StoriesPage"));
 // One chunk for the signed-in shell (side menu, bell, Ctrl+K); each role's pages come on demand.
 const roleLayouts = () => import("./layouts/RoleLayouts");
 const AdminLayout = lazy(() => roleLayouts().then((m) => ({ default: m.AdminLayout })));
@@ -131,6 +132,7 @@ export default function App() {
           <Route path="/about" element={<AboutPage />} />
           <Route path="/contact" element={<ContactPage />} />
           <Route path="/help" element={<HelpPage />} />
+          <Route path="/stories" element={<StoriesPage />} />
         </Route>
 
         {/* ---------- Public job board ---------- */}

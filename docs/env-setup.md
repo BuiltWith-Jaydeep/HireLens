@@ -258,6 +258,21 @@ with the new `fid` target ✅ — **no billing needed**. All values are in `clie
   re-register a device when its saved key differs, and drop rows that get 404.
 - The picker shows no thumbnails in a plain page (cosmetic).
 
+## 11. Google Sheet for the contact form (Phase 9) -> `CONTACT_SHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_EMAIL`, `GOOGLE_SERVICE_ACCOUNT_KEY`
+
+Free. Every message from `/contact` is saved in the database first and then added as one row to a private Google Sheet. The server signs in with a **service account** that can edit only that one sheet.
+
+1. Make a new Google Sheet. Rename the first tab to **Messages** (exact). In row 1 type these headers in A to F: `Received (IST)`, `Name`, `Email`, `Topic`, `Message`, `Id`.
+2. In the Google Cloud project "HireLens": **APIs & Services -> Library -> Google Sheets API -> Enable**.
+3. **IAM & Admin -> Service accounts -> Create service account** (name `hirelens-contact`, no roles). Open it -> **Keys -> Add key -> Create new key -> JSON**. (If Google says key creation is blocked by an organisation policy, stop and tell the session.)
+4. From the downloaded JSON: `client_email` -> `GOOGLE_SERVICE_ACCOUNT_EMAIL`; `private_key` -> `GOOGLE_SERVICE_ACCOUNT_KEY` (keep the `
+` line breaks as typed, inside double quotes).
+5. Share the sheet with that `client_email` as **Editor** (the sheet's Share button). Nobody else needs access except you.
+6. The sheet's id is the long part of its address between `/d/` and `/edit` -> `CONTACT_SHEET_ID`.
+7. Put the three values in `server/.env` (and in Vercel for Production). **Delete the downloaded JSON afterwards**; never commit it.
+
+Rows land through `valueInputOption=RAW` and every cell that starts with `=`, `+`, `-`, `@`, `|` or `%` gets a leading apostrophe, so a message can never run as a formula. A message that could not be added stays in the database and the daily sweep tries again; 30 days after it reached the sheet the database copy is removed. Limits: 5 sends per hour per address, 3 per day per email, 200 per day in all; Turnstile on every send.
+
 ## Variable reference
 
 | File | Variable | Source | Secret? |
@@ -290,6 +305,7 @@ with the new `fid` target ✅ — **no billing needed**. All values are in `clie
 | server | `SENTRY_DSN` | B19: Sentry project → Settings → Client Keys (DSN). Unexpected server errors (500s, failed background tasks and sweep steps, crashes) are reported, scrubbed (`server/src/lib/monitoring.ts`). Empty = not reported | no (an address, not a secret) |
 | client | `VITE_SENTRY_DSN` | B19: the same DSN; only a production build reports (`client/src/lib/monitoring.ts`). Its host is added to the CSP `connect-src` at build time | no (public) |
 | server | `SUPERADMIN_PASSPHRASE_HASH` | from B5: the hidden gate's bcrypt hash, base64-encoded — printed by `bun run gate:hash` (§7). Empty = the gate never opens | **yes** |
+| server | `CONTACT_SHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_EMAIL`, `GOOGLE_SERVICE_ACCOUNT_KEY` | Phase 9, section 11: the contact form copies each message to this Google Sheet. All three empty = messages wait in the database (nothing is lost) | no |
 | server | `CRON_SECRET` | B7: protects `/api/internal/sweep` (the daily sweep: expiry of signups and requests; since B8 read notifications older than 90 days; since 2026-10-11 also idle rate-limit rows, codes and tickets, expired uploads and email-log rows older than 30 days — architecture.md §9.1d; **nothing calls it until B19 adds the daily cron**, and the function's time limit must be above the sweep's 4-minute budget). 64 random hex characters; empty = the route answers 404 to everyone. Vercel Cron sends it as `Authorization: Bearer …` | **yes** |
 | server | `SUPERADMIN_EMAIL`, `SUPERADMIN_NAME` | from B3: the seeded super-admin (your own inbox — receives "new company waiting" emails). Dev falls back to `rhea@hirelens.app` / Rhea Menon; the production seed refuses to run without them (§8) | no (but personal — keep out of git) |
 | server | `DEMO_PASSWORD` | from B3: the one password of every demo account in dev/tests (§8). You choose it; never set it in Vercel | **yes** |

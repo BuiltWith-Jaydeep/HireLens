@@ -906,3 +906,22 @@ model Embedding {
 
   @@id([kind, refId])
 }
+
+// ============================================================ contact (Phase 9) ===
+
+/// A message sent from the public contact form. Saved first, then copied to the
+/// owner's Google Sheet in the background; `sheetSentAt` stays null until that
+/// worked and the daily sweep tries again. Plain text only, never rendered as
+/// markup. No address or other network detail is stored.
+model ContactMessage {
+  id          String    @id @default(cuid())
+  name        String
+  email       String
+  topic       String
+  message     String
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  sheetSentAt DateTime? @db.Timestamptz(3)
+  sheetTries  Int       @default(0)
+
+  @@index([sheetSentAt, createdAt])
+}

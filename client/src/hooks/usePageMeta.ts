@@ -1,4 +1,4 @@
-// The tab title, and for the seven public pages also the meta description and
+// The tab title, and for the eight public pages also the meta description and
 // the canonical link (phases.md B19 — what search engines and link previews read).
 // index.html carries the homepage's values as the default; a page that passes
 // no description gets that default back, and no canonical link.

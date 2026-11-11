@@ -351,6 +351,8 @@ const PUBLIC = new Set([
   // BUG-007: a waiting signup polls its approval status with a one-time ticket (rate-limited, no session).
   "POST /api/auth/request-status",
   "POST /api/auth/superadmin",
+  // Phase 9: the public contact form (robot check + its own limits, no session).
+  "POST /api/contact",
   "GET /api/lookups/signup",
   // Not public: their own secret (CRON_SECRET), and a 404 without it.
   "GET /api/internal/sweep",

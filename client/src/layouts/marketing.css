@@ -2,6 +2,7 @@
 
 .mk { min-height: 100vh; display: flex; flex-direction: column; }
 .mk-main { flex: 1; max-width: 1180px; width: 100%; margin: 0 auto; padding: clamp(150px, 18vw, 220px) 24px clamp(80px, 10vw, 140px); }
+.mk-main--wide { max-width: 1480px; padding-top: clamp(120px, 12vw, 160px); }
 .mk-title {
   margin: 0;
   max-width: 14ch;

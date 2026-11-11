@@ -438,7 +438,7 @@ export default function IntroGate({ onReveal, onFinish }: IntroGateProps) {
           <button
             type="button"
             onClick={() => skipRef.current()}
-            className="h-10 px-4 inline-flex items-center gap-1.5 rounded-full border border-dark-cyan500/30 bg-dark-cyan950/30 text-dark-cyan200 text-sm font-semibold tracking-wide hover:border-dark-cyan400/60 hover:text-dark-cyan100 transition-colors backdrop-blur-sm shadow-[var(--glow-cyan)] cursor-pointer"
+            className="h-10 px-4 inline-flex items-center gap-1 rounded-full border border-dark-cyan500/30 bg-dark-cyan950/30 text-dark-cyan200 text-sm font-semibold tracking-wide hover:border-dark-cyan400/60 hover:text-dark-cyan100 transition-colors backdrop-blur-sm shadow-[var(--glow-cyan)] cursor-pointer"
           >
             Skip intro
             <ChevronsRight className="w-4 h-4" />
@@ -449,7 +449,7 @@ export default function IntroGate({ onReveal, onFinish }: IntroGateProps) {
           {/* token-ok: intro counter artwork type */}
           <span ref={countNumRef} className="intro-count intro-count-num text-[28px] leading-none font-bold text-dark-n100 tabular-nums">
             <span ref={counterRef}>000</span>
-            <span className="text-sm text-dark-n400 ml-0.5">%</span>
+            <span className="text-sm text-dark-n400 ml-1">%</span>
           </span>
         </div>
         <div ref={progressRef} className="intro-progress" />
