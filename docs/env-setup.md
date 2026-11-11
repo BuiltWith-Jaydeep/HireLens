@@ -109,6 +109,7 @@ The variables are **already set** in Vercel → Project → Settings → Environ
 - Root Directory = the repository root, framework "Other". The root `vercel.json` runs `scripts/vercel-build.mjs`, which writes `.vercel/output` (client static files, the API bundled into one Node 22 function in `sin1`, the safe headers and the report-only CSP, the daily cron `0 20 * * *` = 01:30 India for `/api/internal/sweep`).
 - Production also has `SUPERADMIN_EMAIL`, `SUPERADMIN_NAME`, `SUPERADMIN_PASSPHRASE_HASH` (temporary phrase — rotate it, b19-human-checklist §I), `CRON_SECRET`, `KEYS_SECRET`, `GEMINI_API_KEYS`, `SUPPORT_EMAIL`, `VITE_SUPPORT_EMAIL`, `EMAIL_ASSETS_URL=https://hire-lens-wheat.vercel.app/email` (the build copies the email pictures to `/email`), `SENTRY_DSN` and `VITE_SENTRY_DSN` (also on Preview). `DEMO_PASSWORD` is never set.
 - Production `VERCEL_ENV` makes the server treat itself as production (`config.ts`) — `NODE_ENV` stays unset.
+- Link previews (UI polish Phase 10): `client/scripts/writePreviewPages.mjs` (run by `bun run build`) writes `about.html`, `jobs.html` … beside `index.html`, and the build adds a route for each exact path. After a deploy, check one with `curl -A "WhatsApp/2.23" https://<address>/stories` (look at `og:title`); chat apps cache a preview, so test a new link with `?v=2`, or LinkedIn Post Inspector.
 - The production database was migrated (`db:deploy`, 13 migrations) and seeded with `NODE_ENV=production bun run db:seed:base` after a rehearsal on a throw-away branch; it carries the production marker (§8).
 - B2 CORS allows `https://hire-lens-wheat.vercel.app` and localhost — not the random Preview addresses, so uploads are tested on the live site.
 - Previews are behind Vercel's login (Deployment Protection). A tool that must check one needs a "Protection Bypass for Automation" key (Project → Settings → Deployment Protection); revoke it afterwards.
@@ -149,6 +150,8 @@ All from `server/`, all with **bun**. The Prisma CLI reads the **direct** URL (`
 | `bun install` | also runs `prisma generate` (the client lands in `src/generated/prisma`, git-ignored) |
 | `bun run db:migrate` | `prisma migrate dev` — create/apply a migration while developing. **Interactive: run it yourself in a terminal** (Prisma refuses it from a non-interactive shell) |
 | `bun run db:deploy` | `prisma migrate deploy` — apply existing migrations (production, B19) |
+
+**A merge that carries a migration:** production does not migrate on deploy. Apply the migration to the production Neon branch by hand **before or with the merge**, and say so in the PR (UI polish Phase 6's migration was missed for a day while its code was live, so a column was missing).
 | `bun run db:seed` | base + demo seed (dev only; needs `DEMO_PASSWORD`) |
 | `bun run db:seed:base` | base seed only — the one production gets |
 | `bun run db:reset:dev` | empties every table (schema stays). Refuses production |

@@ -29,6 +29,7 @@ import { LogOutIcon, MenuIcon, XIcon } from "../components/ui/icons";
 import { ROLE_LABEL, type Role } from "@shared/types";
 import { cn } from "../lib/utils";
 import { ArrivalBloom } from "../components/ui/ArrivalBloom";
+import { usePageMeta } from "../hooks/usePageMeta";
 
 interface AppShellProps {
   role: Role;
@@ -39,6 +40,8 @@ export function AppShell({ role }: AppShellProps) {
   const signOut = useSessionStore((s) => s.signOut);
   const navigate = useNavigate();
   const location = useLocation();
+  // The tab says "HireLens" inside the app; without this it kept the last public page's title (e.g. "Log in").
+  usePageMeta("HireLens");
   const drawerOpen = useUiStore((s) => s.mobileNavOpen);
   const setDrawerOpen = useUiStore((s) => s.setMobileNavOpen);
 

@@ -1,11 +1,11 @@
 // /stories — one hire, told through the people in it (public). A timeline from "a company is
 // reviewed" to "the job closes", with the real product screens, then a wall of example stories.
-// The examples are invented, and every one says so (rule in docs/ui-polish-plan.md section 3).
+// The examples are invented, and every one says so (docs/rules.md Rule 27).
 
 import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { useMotionValueEvent, useScroll } from "framer-motion";
 import { SiteLink } from "../../components/site/SiteLink";
-import { usePageMeta } from "../../hooks/usePageMeta";
+import { usePublicPageMeta } from "../../hooks/usePageMeta";
 import "./stories.css";
 
 type Role = "super" | "admin" | "recruiter" | "candidate";
@@ -109,10 +109,7 @@ const EXAMPLES: Example[] = [
 ];
 
 export default function StoriesPage() {
-  usePageMeta(
-    "User stories — HireLens",
-    "Follow one hire from a company's review to the day the job closes, and see what the candidate, recruiter, company admin and super-admin each get to do."
-  );
+  usePublicPageMeta("/stories");
 
   const listRef = useRef<HTMLOListElement>(null);
   const { scrollYProgress } = useScroll({ target: listRef, offset: ["start 0.6", "end 0.6"] });

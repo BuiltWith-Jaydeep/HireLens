@@ -1,4 +1,4 @@
-// Smart skeleton timing (ui-polish-plan Phase 3, rules.md Rule 10).
+// Smart skeleton timing (UI polish Phase 3, rules.md Rule 10).
 //
 // A load under ~200 ms shows no skeleton at all (it would only flicker); once a
 // skeleton has become visible it stays at least ~400 ms (no flash either).

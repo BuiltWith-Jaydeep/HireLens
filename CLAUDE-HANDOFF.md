@@ -1,7 +1,7 @@
 # HireLens — handoff from the cloud session to local Claude Code
 
-Read this whole file first. Then read `docs/rules.md`, `docs/memory.md`, `docs/phases.md`
-and `docs/ui-polish-plan.md` before touching anything. Do not assume: if a fact is not in
+Read this whole file first. Then read `docs/rules.md`, `docs/memory.md` and `docs/phases.md`
+before touching anything. Do not assume: if a fact is not in
 the repo, a command output or this file, say `NOT VERIFIED` and ask the owner.
 
 ## How to behave (the owner's standing preferences)
@@ -23,8 +23,6 @@ Owner is the only developer. Branches `harshil` and `het` are old: ignore them, 
    Those tests wipe and re-seed the database. Print the branch name (not the URL) and ask first.
 3. Never run the demo seed or a reset script against production (only `db:seed:base` is allowed there).
 4. Do not create a PR, merge, push to `main`, or write to Vercel / Neon production without the owner saying so for that action.
-5. Another Claude Code session (same account) is doing **Phase 1 of `docs/ui-polish-plan.md`**.
-   Stay out of `client/` UI files and lockfiles until the owner says it is done, or you will cause conflicts.
 
 ## What is already done (branch `claude/affectionate-keller-goibd1`, pushed, no PR)
 - `.github/workflows/ci.yml`: added final job **CI result** (`needs: [check, prisma]`, `if: always()`)

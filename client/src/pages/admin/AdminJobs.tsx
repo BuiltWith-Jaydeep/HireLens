@@ -61,8 +61,8 @@ export default function AdminJobs() {
       header: "Job",
       hideOnCard: true,
       cell: (j) => (
-        <div className="min-w-0 max-w-[18rem]">
-          <p className="truncate font-medium text-[var(--ink)]">{j.title}</p>
+        <div className="min-w-0 max-w-[10rem]">
+          <p className="truncate font-medium text-[var(--ink)]" title={j.title}>{j.title}</p>
           <p className="truncate text-xs text-[var(--ink-muted)]">
             {j.location} · {JOB_TYPE_LABEL[j.type]} · {j.pipeline.length} stages
           </p>
@@ -84,7 +84,7 @@ export default function AdminJobs() {
       key: "capacity",
       header: "Capacity",
       cell: (j) => (
-        <CapacityMeter confirmed={j.capacity.confirmed} vacancies={j.capacity.vacancies} compact className="w-40" />
+        <CapacityMeter confirmed={j.capacity.confirmed} vacancies={j.capacity.vacancies} compact className="w-28" />
       ),
     },
     {
@@ -105,7 +105,7 @@ export default function AdminJobs() {
       align: "right",
       cell: (j) => (
         <div onClick={(e) => e.stopPropagation()}>
-          <Button
+          <Button className="whitespace-nowrap"
             size="sm"
             variant={j.status === "closing" ? "primary" : "secondary"}
             onClick={() => navigate(`/admin/jobs/${j.id}`)}

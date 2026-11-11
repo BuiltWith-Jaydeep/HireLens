@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { NAV } from "../components/shared/navConfig";
-import { destinationFor, goHint, GO_KEYS, interpretKey } from "./shortcuts";
+import { destinationFor, dialogMainButton, goHint, GO_KEYS, interpretKey } from "./shortcuts";
 
 const key = (k: string, extra: Partial<Parameters<typeof interpretKey>[0]> = {}) => ({
   key: k,
@@ -62,6 +62,38 @@ describe("interpretKey", () => {
     expect(interpretKey(key("Enter", { metaKey: true, target: ta }), false, false)).toEqual({ kind: "submit" });
     expect(interpretKey(key("Enter", { ctrlKey: true, target: btn }), false, false)).toBeNull();
     expect(interpretKey(key("Enter", { ctrlKey: true, target: document.createElement("textarea") }), false, false)).toBeNull();
+    // A textarea inside a dialog that is not a form: the dialog's main button answers (dialogMainButton).
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    const dta = document.createElement("textarea");
+    dialog.append(dta);
+    expect(interpretKey(key("Enter", { ctrlKey: true, target: dta }), false, true)).toEqual({ kind: "submit" });
     expect(interpretKey(key("Enter", { ctrlKey: true, shiftKey: true, target: ta }), false, false)).toBeNull();
+  });
+});
+
+describe("dialogMainButton", () => {
+  const dialog = (...buttons: { text: string; variant?: string; disabled?: boolean }[]) => {
+    const d = document.createElement("div");
+    const footer = document.createElement("footer");
+    for (const b of buttons) {
+      const el = document.createElement("button");
+      el.textContent = b.text;
+      if (b.variant) el.dataset.variant = b.variant;
+      el.disabled = !!b.disabled;
+      footer.append(el);
+    }
+    d.append(footer);
+    return d;
+  };
+  it("is the last footer button", () => {
+    expect(dialogMainButton(dialog({ text: "Cancel", variant: "secondary" }, { text: "Submit application", variant: "primary" }))?.textContent).toBe("Submit application");
+  });
+  it("is nothing when that button is disabled or a danger button", () => {
+    expect(dialogMainButton(dialog({ text: "Cancel" }, { text: "Submit", disabled: true }))).toBeNull();
+    expect(dialogMainButton(dialog({ text: "Cancel" }, { text: "Reject", variant: "danger" }))).toBeNull();
+  });
+  it("is nothing when the dialog has no footer buttons", () => {
+    expect(dialogMainButton(document.createElement("div"))).toBeNull();
   });
 });

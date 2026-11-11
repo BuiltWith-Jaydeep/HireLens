@@ -4,7 +4,7 @@
 > Part A = engineering do/avoid. Part B = the UI/UX rules (loading, empty, error,
 > forms, etc.) — follow these on **every** page. Companion to [prd.md](prd.md),
 > [architecture.md](architecture.md), [design.md](design.md).
-> **Last updated:** 2026-11-09 (UI rule 22: half-step spacing now fails the check; `mt-nudge`; 12 px chip icons) · 2026-11-09 (UI rule 23: motion presets only) · 2026-11-08 (UI rule 22: tokens only — radius, type, layers, shadows, colours and icons; `bun run lint` checks it) · 2026-10-11 (UI rules 18–21: no system controls, number fields, KPI tiles, the bell; the 5 s Undo) · 2026-10-08 (B17: password rules, list edits re-key companies) · 2026-10-04 (UI rules 14–16: Fitts's law, disabled buttons, the six button states; Rule 7.1 rewritten) · 2026-10-04 (B14: exam results on the server) · 2026-10-04 (B13a + B13b: search rules) · 2026-10-03 (B8: one guard per router, one event one transaction, notification and template rules) · 2026-10-03 (B7: email rules) · 2026-10-03 (B6: upload rules) · 2026-10-03 (B5: server auth rules — guards, company scope, sessions, the gate's hash) · 2026-10-02 (B3: database rules for the server; every file path now names the real location) · 2026-09-30 (multi-company rules — see [signup-and-approval-flow.md](signup-and-approval-flow.md))
+> **Last updated:** 2026-11-11 (UI rules 26-27: one list for public page previews, example stories labelled; Ctrl+Enter in dialogs) · 2026-11-09 (UI rule 22: half-step spacing now fails the check; `mt-nudge`; 12 px chip icons) · 2026-11-09 (UI rule 23: motion presets only) · 2026-11-08 (UI rule 22: tokens only — radius, type, layers, shadows, colours and icons; `bun run lint` checks it) · 2026-10-11 (UI rules 18–21: no system controls, number fields, KPI tiles, the bell; the 5 s Undo) · 2026-10-08 (B17: password rules, list edits re-key companies) · 2026-10-04 (UI rules 14–16: Fitts's law, disabled buttons, the six button states; Rule 7.1 rewritten) · 2026-10-04 (B14: exam results on the server) · 2026-10-04 (B13a + B13b: search rules) · 2026-10-03 (B8: one guard per router, one event one transaction, notification and template rules) · 2026-10-03 (B7: email rules) · 2026-10-03 (B6: upload rules) · 2026-10-03 (B5: server auth rules — guards, company scope, sessions, the gate's hash) · 2026-10-02 (B3: database rules for the server; every file path now names the real location) · 2026-09-30 (multi-company rules — see [signup-and-approval-flow.md](signup-and-approval-flow.md))
 
 ---
 
@@ -320,9 +320,10 @@ An animation or transition in the app world uses a preset from `client/src/style
 Every shortcut is defined in `client/src/lib/shortcuts.ts` — the key handler (`components/shared/Shortcuts.tsx`), the `?` sheet, the sidebar tooltips and the palette hints all read it, so they can't disagree. A new shortcut is added there, with a test in `shortcuts.test.ts`.
 
 - **Go to a page:** press **G**, then a letter (within 1.5 s). The letters are per role, taken from the sidebar (`GO_KEYS`); a new sidebar page gets a letter in the same change (the test fails otherwise, and no role may use a letter twice).
-- **Other keys:** `?` opens the sheet, `/` focuses the page's first search box (`input[type=search]` inside `main`), **Ctrl/⌘+Enter** sends the form of the field you are typing in, **Esc** closes the open dialog or menu (each one does that itself), **Ctrl/⌘+K** is the palette.
+- **Other keys:** `?` opens the sheet, `/` focuses the page's first search box (`input[type=search]` inside `main`), **Ctrl/⌘+Enter** sends the form of the field you are typing in, or in a dialog that is not a form presses the dialog's main (last, enabled, never red) footer button (`dialogMainButton`), **Esc** closes the open dialog or menu (each one does that itself), **Ctrl/⌘+K** is the palette.
 - **Never while typing** (input, textarea, select, a combobox/listbox/menu), **never with a dialog open**, never with Ctrl/Alt/⌘ held (except Ctrl/⌘+Enter, which is meant for typing), never on key repeat. A key must not clash with a browser key: plain letters only after G, `?` and `/`.
 - **With unsaved work** (`useUnsavedWork`) G + letter shows a toast instead of leaving; Ctrl+K still offers "Discard?".
+- **Where they run:** the handler is mounted in the signed-in shell (`AppShell`) only. Public pages, including a job page and its Apply dialog, have no shortcuts.
 - **Show the hint where the action lives:** a sidebar link's tooltip reads "Dashboard · G D", a palette page row shows "G D".
 
 ## Rule 25 — Warming a page before it opens (2026-11-10)
@@ -331,6 +332,21 @@ Hovering or focusing a link for 100 ms fetches the page's code and its first que
 
 - **A warmed query uses the page's own query key and function** (`qk.*`), so the page reuses the answer; change a page's query and change `warmData` with it (its test lists the keys).
 - **Never on touch screens, with Data Saver or on 2g**, and a failed warm-up is silent. Warm only reads — never a write, never a search.
+
+## Rule 26 — A public page's title and description come from one list (2026-11-11)
+
+The eight public pages (`/`, `/jobs`, `/about`, `/help`, `/contact`, `/stories`, `/privacy`, `/terms`) take their title and description from `shared/publicPages.json`. The page calls `usePublicPageMeta("/path")`; the build (`client/scripts/writePreviewPages.mjs`) writes one HTML copy of `index.html` per page with those words in the title, description, `og:*`, `twitter:*` and canonical tags, because link-preview bots run no JavaScript.
+
+- **Change a sentence in the list only**, never inside a page. A new public page = a route in `App.tsx`, an entry in the list, a line in `public/sitemap.xml`. The build and `previewPages.test.ts` fail if the list, `index.html`, `sitemap.xml` and `robots.txt` disagree.
+- **A new address** (a custom domain) is changed in `index.html` (`og:url`, `og:image`), `robots.txt` and `sitemap.xml` together; the build reads the address from `index.html` and fails if the other two differ.
+- Job pages and the signed-in app have no preview of their own (they use the shared card) and stay out of search. `index.html` (the file for `/` and the fallback for every other address) carries no canonical link; the app adds it for `/` in the browser.
+
+## Rule 27 — Example stories are labelled as examples (2026-11-11)
+
+Any quote or "customer story" that is not from a real, consenting customer (today: the eight examples on `/stories`) must say so on the page: an "Example story" tag on each card and a line such as "Illustrative. These are examples written from how HireLens works, not quotes from real customers."
+
+- Invented first names only. No real people, no real company names or logos, no star ratings and no numbers presented as measured results.
+- If a real testimonial is ever added, it needs the person's written consent and must not be styled to look like an example (or the reverse).
 
 ## Quick per-page checklist (paste this into every new page)
 
@@ -348,6 +364,7 @@ Hovering or focusing a link for 100 ms fetches the page's code and its first que
 - [ ] Tokens only (Rule 22): no raw colour / radius / shadow / layer / text size; icons from `components/ui/icons.tsx`.
 - [ ] Motion presets only (Rule 23): no raw duration or easing; popovers use `hl-popover`, lists `hl-stagger`, icons `IconSwap`; reduced motion is a fade.
 - [ ] Shortcuts from the one registry (Rule 24); heavy links and list rows warm their page (Rule 25).
+- [ ] A new public page: title and description in `shared/publicPages.json` (Rule 26), a sitemap line.
 - [ ] Glassmorphism styling per [design.md](design.md); role accent applied.
 - [ ] Role protection correct (right layout/route).
 - [ ] Scores/notes hidden from candidates; stage names come from the job's own pipeline.

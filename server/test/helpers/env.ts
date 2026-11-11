@@ -33,6 +33,10 @@ process.env.SMTP_BACKUPS = "";
 process.env.GEMINI_API_KEYS = "";
 process.env.GEMINI_API_KEY = "";
 process.env.GROQ_API_KEYS = "";
+// The contact form's Google Sheet: a test never reaches the owner's real Sheet, whatever the .env holds.
+process.env.CONTACT_SHEET_ID = "";
+process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL = "";
+process.env.GOOGLE_SERVICE_ACCOUNT_KEY = "";
 process.env.KEYS_SECRET = "test-keys-secret-0123456789-abcdefghij";
 delete process.env.SUPERADMIN_EMAIL;
 delete process.env.SUPERADMIN_NAME;

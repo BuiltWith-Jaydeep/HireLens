@@ -5,11 +5,11 @@ import { Link } from "react-router-dom";
 import { LegalDocument, type LegalSection } from "../../features/legal/LegalDocument";
 import { supportEmail } from "../../lib/config";
 
-import { usePageMeta } from "../../hooks/usePageMeta";
+import { usePublicPageMeta } from "../../hooks/usePageMeta";
 export const TERMS_UPDATED = "8 October 2026";
 
 export default function TermsPage() {
-  usePageMeta("Terms of Use — HireLens", "The terms of use for HireLens: accounts, the responsibilities of companies and recruiters, and acceptable use of the platform.");
+  usePublicPageMeta("/terms");
   const email = supportEmail();
 
   const sections: LegalSection[] = [

@@ -73,6 +73,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     return (
       <button
         ref={setRef}
+        data-variant={variant}
         disabled={isDisabled}
         className={cn(
           "hl-press inline-flex items-center justify-center r-md font-medium",

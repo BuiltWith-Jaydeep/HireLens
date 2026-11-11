@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build && node scripts/checkBundle.mjs",
+    "build": "tsc -b && vite build && node scripts/writePreviewPages.mjs && node scripts/checkBundle.mjs",
     "lint": "eslint . ../shared && node scripts/checkTokens.mjs",
     "preview": "vite preview",
     "test": "vitest run",

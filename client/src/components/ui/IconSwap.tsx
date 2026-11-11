@@ -1,4 +1,4 @@
-// Icon crossfade + blur (docs/ui-polish-plan.md §5 `icon.swap`).
+// Icon crossfade + blur (docs/design.md §7, `icon.swap`).
 //
 // Wrap an icon that changes with a state — copy → check, bell → bell-ringing — and
 // give it an `id` for the state it shows. When the `id` changes the old glyph fades

@@ -5,9 +5,20 @@
 
 import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
+import publicPages from "@shared/publicPages.json";
 
-export const DEFAULT_DESCRIPTION =
-  "HireLens is a hiring platform for companies of any field: per-job pipelines, a Kanban board, AI resume scoring and exam imports.";
+// The title and description of the eight public pages live in shared/publicPages.json,
+// the same list the build reads to write each page's link preview (UI polish Phase 10).
+type PublicPage = { path: string; title: string; description: string };
+const PAGES: readonly PublicPage[] = publicPages.pages;
+
+function pageFor(path: string): PublicPage {
+  const page = PAGES.find((p) => p.path === path);
+  if (!page) throw new Error(`No entry for ${path} in shared/publicPages.json`);
+  return page;
+}
+
+export const DEFAULT_DESCRIPTION = pageFor("/").description;
 
 function meta(name: string): HTMLMetaElement {
   let tag = document.head.querySelector<HTMLMetaElement>(`meta[name="${name}"]`);
@@ -19,7 +30,7 @@ function meta(name: string): HTMLMetaElement {
   return tag;
 }
 
-/** `description` given = a public page: it is described and gets a canonical link. */
+/** `description` given = a public page: it is described and gets a canonical link (not `/`: see writePreviewPages.mjs). */
 export function usePageMeta(title: string, description?: string) {
   const { pathname } = useLocation();
   useEffect(() => {
@@ -37,4 +48,10 @@ export function usePageMeta(title: string, description?: string) {
       canonical?.remove();
     }
   }, [title, description, pathname]);
+}
+
+/** A public page: its title and description come from shared/publicPages.json by path. */
+export function usePublicPageMeta(path: string) {
+  const { title, description } = pageFor(path);
+  usePageMeta(title, description);
 }

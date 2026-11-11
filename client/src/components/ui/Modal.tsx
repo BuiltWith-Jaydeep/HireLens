@@ -1,6 +1,6 @@
 // Modal / sheet — glass-strong over a dimmed, blurred backdrop (design.md §6).
 //
-// Built on Radix Dialog (Phase 1, docs/ui-polish-plan.md): focus is trapped while
+// Built on Radix Dialog (Phase 1, docs/design.md): focus is trapped while
 // open, Escape closes, body scroll is locked, focus returns to what opened it. The
 // names, props and labels are the ones the pages and tests already use.
 
