@@ -167,7 +167,7 @@ describe("the Ctrl+K job search", () => {
   test("a bad page number gets a plain message, not the validator's own words (S-029)", async () => {
     const res = await get("/api/jobs?page=0");
     expect(res.status).toBe(400);
-    expect(res.body.error.message).toBe('The "page" you sent isn't valid.');
+    expect(res.body.error.message).toBe(`The "page" you sent isn't valid.`);
     expect(JSON.stringify(res.body)).not.toMatch(/Too small|expected number/i);
   }, T);
 

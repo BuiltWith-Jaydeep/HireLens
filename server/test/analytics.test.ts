@@ -169,7 +169,8 @@ describe("GET /api/analytics/org", () => {
     expect(org.totalJobs).toBe(counted.length);
     expect(org.totalApplications).toBe(apps.length);
     expect(org.totalHires).toBe(countIn(apps, "final"));
-    expect(org.totalRecruiters).toBe(team.length);
+    // Q-007: the tile counts only active recruiters; the rows below still list everyone on the team.
+    expect(org.totalRecruiters).toBe(team.filter((u) => u.status === "active").length);
     for (const b of org.bucketCounts) expect(b.count).toBe(countIn(apps, b.bucket));
     expect(org.trend).toEqual(trendFor(apps, ORG_TREND_DAYS));
 
