@@ -230,9 +230,21 @@ export default function CandidateProfile() {
       setFileError(check.error ?? "That file can't be used.");
       return;
     }
-    setFileError(null);
-    if (query.data?.resume) setPendingResume(file);
-    else void uploadNewResume(file);
+    // S-005: look at the first bytes before any dialog, so a renamed picture is refused at once.
+    void file
+      .slice(0, 5)
+      .text()
+      .then((head) => head === "%PDF-")
+      .catch(() => true)
+      .then((isPdf) => {
+        if (!isPdf) {
+          setFileError("That file isn't a PDF. Export your resume as a PDF and upload it again.");
+          return;
+        }
+        setFileError(null);
+        if (query.data?.resume) setPendingResume(file);
+        else void uploadNewResume(file);
+      });
   };
 
   const uploadNewResume = async (file: File) => {

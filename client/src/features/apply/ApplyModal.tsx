@@ -11,7 +11,7 @@
 // different one for this application only (owner decision 2026-10-03). A
 // candidate with no resume on file uploads one, and it is saved to the profile.
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useApplyToJob } from "../../hooks/useApplications";
@@ -20,7 +20,7 @@ import { qk } from "../../hooks/queryKeys";
 import { useSessionStore } from "../../stores/sessionStore";
 import { toast } from "../../stores/uiStore";
 import { humanizeError } from "../../components/ui";
-import { Button, ConfirmModal, DraftNotice, Modal, Progress, TextAreaField } from "../../components/ui";
+import { Button, ConfirmModal, DraftNotice, Modal, Progress, Skeleton, TextAreaField } from "../../components/ui";
 import { useTextDraft } from "../../hooks/useFormDraft";
 import { CheckIcon, FileTextIcon, UploadIcon, XIcon } from "../../components/ui/icons";
 import { formatFileSize } from "../../lib/utils/format";
@@ -39,6 +39,28 @@ interface ApplyModalProps {
 type Phase = "form" | "uploading" | "done";
 /** Which resume goes with the application. */
 type Source = "profile" | "upload";
+
+/** S-001: the AI reads the resume while the application is saved (about 10 s), so
+ *  say what is happening instead of one silent "Submitting…". */
+const APPLY_STEPS: readonly (readonly [number, string])[] = [
+  [0, "Sending your application…"],
+  [3, "Reading your resume…"],
+  [6, "Scoring how well it fits the job…"],
+  [11, "Almost there — this one is taking a little longer."],
+];
+function ApplySteps() {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const id = window.setInterval(() => setSeconds((n) => n + 1), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+  const message = [...APPLY_STEPS].reverse().find(([from]) => seconds >= from)?.[1] ?? APPLY_STEPS[0]![1];
+  return (
+    <p className="mt-3 text-sm text-[var(--ink-2)]" role="status" aria-live="polite">
+      {message}
+    </p>
+  );
+}
 
 export function ApplyModal({ job, open, onClose }: ApplyModalProps) {
   const user = useSessionStore((s) => s.user);
@@ -247,7 +269,9 @@ export function ApplyModal({ job, open, onClose }: ApplyModalProps) {
             </div>
           )}
 
-          {source === "profile" ? null : !file ? (
+          {profile.isLoading ? (
+            <Skeleton className="h-28 w-full" aria-hidden />
+          ) : source === "profile" ? null : !file ? (
             <div
               onDragOver={(e) => {
                 e.preventDefault();
@@ -337,6 +361,8 @@ export function ApplyModal({ job, open, onClose }: ApplyModalProps) {
           {source === "upload" && !profileResume && !profile.isLoading && (
             <p className="mt-2 text-xs text-[var(--ink-muted)]">It will also be saved to your profile for next time.</p>
           )}
+
+          {phase === "uploading" && (source === "profile" || progress >= 100) && <ApplySteps />}
 
           {phase === "uploading" && source === "upload" && (
             <Progress

@@ -18,6 +18,13 @@ import { installImageShims, uninstallImageShims } from "../../test/imageShims";
 beforeEach(() => installImageShims());
 afterEach(() => uninstallImageShims());
 
+/** A PNG header that says 100 × 100, so the photo check (BUG-007/008) lets it through. */
+function pngBytes(size: number) {
+  const bytes = new Uint8Array(size);
+  bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 100, 0, 0, 0, 100]);
+  return bytes;
+}
+
 describe("the signup wizard's details", () => {
   it("are sent as the API takes them: choices by value, the salary as a number, blanks as nothing", () => {
     expect(
@@ -61,7 +68,7 @@ describe("candidate — More about you", () => {
     await screen.findByRole("button", { name: "Upload photo" });
 
     const input = container.querySelector<HTMLInputElement>("#profile-photo")!;
-    await user.upload(input, new File([new Uint8Array(2048)], "me.png", { type: "image/png" }));
+    await user.upload(input, new File([pngBytes(2048)], "me.png", { type: "image/png" }));
     // Picking a photo opens the crop step (BUG-002) before it uploads.
     await user.click(await screen.findByRole("button", { name: "Use this crop" }));
     await waitFor(() => expect(profile().photoKey).toMatch(/^photos\/u-cand-1\//));
