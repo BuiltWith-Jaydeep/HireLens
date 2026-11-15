@@ -21,7 +21,7 @@ afterEach(() => uninstallImageShims());
 describe("the signup wizard's details", () => {
   it("are sent as the API takes them: choices by value, the salary as a number, blanks as nothing", () => {
     expect(
-      wizardDetails({ fatherName: " Rakesh Shah ", experienceLabel: "3-5 Year", preferredLocation: "Pune", expectedSalary: "600000", workPreferenceLabel: "Onsite" })
+      wizardDetails({ fatherName: " Rakesh Shah ", experienceLabel: "3–5 years", preferredLocation: "Pune", expectedSalary: "600000", workPreferenceLabel: "Onsite" })
     ).toEqual({ fatherName: "Rakesh Shah", experienceLevel: "3-5", preferredLocation: "Pune", expectedSalary: 600000, workPreference: "onsite" });
     expect(wizardDetails({ fatherName: "", experienceLabel: "Fresher", expectedSalary: "", workPreferenceLabel: "Remote" })).toEqual({
       fatherName: null,
@@ -92,7 +92,7 @@ describe("recruiter — the candidate panel", () => {
 
     renderApp(<EvaluationPanel app={app} job={job} open onClose={() => {}} />, { as: "recruiter" });
     expect(await screen.findByText("Gopal Rao")).toBeInTheDocument();
-    expect(screen.getByText("3-5 Year")).toBeInTheDocument();
+    expect(screen.getByText("3–5 years")).toBeInTheDocument();
     expect(screen.getByText("₹9,00,000 a year")).toBeInTheDocument();
     expect(screen.getByText("Onsite")).toBeInTheDocument();
     expect(screen.queryByText("Preferred location")).not.toBeInTheDocument();

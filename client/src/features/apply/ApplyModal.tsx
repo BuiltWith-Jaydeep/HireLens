@@ -230,7 +230,7 @@ export function ApplyModal({ job, open, onClose }: ApplyModalProps) {
                   <input
                     type="radio"
                     name="resume-source"
-                    className="mt-1"
+                    className="hl-radio mt-1"
                     checked={source === value}
                     disabled={phase === "uploading"}
                     onChange={() => {

@@ -70,7 +70,7 @@ const step2Schema = z.object({
   // Same limits and character rules as the profile and the server (BUG-011).
   location: z.string().trim().min(1, "Enter where you live now, like Pune or Surat.").max(60, "That location looks too long.").refine(isPlace, PLACE_MESSAGE),
   jobTitle: z.string().trim().max(80, "Keep your job title under 80 characters.").refine(isTitle, JOB_TITLE_MESSAGE).optional(),
-  experienceLevel: z.enum(["Fresher", "1-2 Year", "3-5 Year", "5+ Year"]),
+  experienceLevel: z.enum(["Fresher", "1–2 years", "3–5 years", "5+ years"]),
   skills: z.array(z.string().refine(isLabel, LABEL_MESSAGE)).min(1, "Add at least one skill.").max(20, "Keep it to 20 skills."),
 });
 
@@ -105,12 +105,6 @@ const passwordRequirements = [
   { label: "A symbol", test: (value: string) => /[^A-Za-z0-9]/.test(value) },
 ];
 
-const EXPERIENCE_LABEL: Record<"Fresher" | "1-2 Year" | "3-5 Year" | "5+ Year", string> = {
-  Fresher: "Fresher",
-  "1-2 Year": "1–2 years",
-  "3-5 Year": "3–5 years",
-  "5+ Year": "5+ years",
-};
 const SUBMIT_STEPS = ["Checking your details", "Creating your account", "Sending your 6-digit code"];
 const rupees = (digits: string) => `₹${Number(digits).toLocaleString("en-IN")}`;
 const mobileShow = (d: string) => (d.length === 10 ? `+91 ${d.slice(0, 5)} ${d.slice(5)}` : d);
@@ -706,9 +700,9 @@ export default function CandidateSignupForm() {
                           Experience level
                         </span>
                         <div className="hl-seg" role="radiogroup" aria-labelledby="c-exp-label">
-                          {(["Fresher", "1-2 Year", "3-5 Year", "5+ Year"] as const).map((option) => (
+                          {(["Fresher", "1–2 years", "3–5 years", "5+ years"] as const).map((option) => (
                             <button key={option} type="button" role="radio" aria-checked={s2.experienceLevel === option} onClick={() => step2Form.setValue("experienceLevel", option, { shouldValidate: true })}>
-                              {EXPERIENCE_LABEL[option]}
+                              {option}
                             </button>
                           ))}
                         </div>
@@ -970,7 +964,7 @@ export default function CandidateSignupForm() {
                   <span className="hl-lcard-av">{photoPreview ? <img src={photoPreview} alt="" /> : initials}</span>
                   <div className="hl-lcard-name">
                     <b>{fullName || <span className="hl-ghost" style={{ width: "9ch" }} />}</b>
-                    <span>{[s2.jobTitle?.trim(), EXPERIENCE_LABEL[s2.experienceLevel ?? "Fresher"]].filter(Boolean).join(" · ")}</span>
+                    <span>{[s2.jobTitle?.trim(), (s2.experienceLevel ?? "Fresher")].filter(Boolean).join(" · ")}</span>
                   </div>
                 </div>
                 <div className="hl-lcard-rows">

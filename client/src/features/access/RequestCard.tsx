@@ -199,6 +199,11 @@ export function RequestCard({ request: r, onApprove, onReject, busy }: RequestCa
       {rejecting && (
         <RejectRequestModal
           name={r.kind === "recruiter-join" ? r.applicant.name : r.companyName}
+          description={
+            r.kind === "company-change"
+              ? "They'll get an email with your reason and can ask again after the cooldown."
+              : undefined
+          }
           onClose={() => setRejecting(false)}
           onReject={async (reason) => {
             await onReject(r.id, reason);
