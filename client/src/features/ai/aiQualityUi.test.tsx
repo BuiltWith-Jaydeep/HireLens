@@ -5,6 +5,8 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import CandidateProfile from "../../pages/candidate/CandidateProfile";
 import { EvaluationPanel } from "../kanban/EvaluationPanel";
+import { CandidateCard } from "../kanban/CandidateCard";
+import { DndContext } from "@dnd-kit/core";
 import { renderApp } from "../../test/render";
 import { db } from "../../test/fake-server/store";
 import { getApplications } from "../../test/hiring";
@@ -117,5 +119,20 @@ describe("candidate — Found in your resume (B13d)", () => {
     open();
     await screen.findByLabelText("Headline");
     expect(screen.queryByRole("region", { name: "Found in your resume" })).not.toBeInTheDocument();
+  });
+
+  it("S-025: the card on the board carries a short badge, and only for a flagged resume", async () => {
+    const app = (await boardOf("job-1")).find((a) => a.id === "app-1")!;
+    const card = (flag: boolean) => (
+      <DndContext>
+        <CandidateCard app={{ ...app, resumeAddressesAi: flag }} onOpen={() => {}} readOnly />
+      </DndContext>
+    );
+    const flagged = renderApp(card(true), { as: "recruiter" });
+    expect(await screen.findByText("This resume talks to the AI")).toBeInTheDocument();
+    flagged.unmount();
+    renderApp(card(false), { as: "recruiter" });
+    await screen.findByText(app.candidateName);
+    expect(screen.queryByText("This resume talks to the AI")).not.toBeInTheDocument();
   });
 });

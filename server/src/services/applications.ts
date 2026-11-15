@@ -559,6 +559,9 @@ export async function updateApplicationStage(actor: Actor, id: string, body: Mov
       return;
     }
     const rejected = body.stageId === REJECTED_STAGE_ID;
+    // S-027: a move to an earlier stage is said so ("moved back to Applied").
+    const order = (stageId: string) => toPipeline(job.stages).find((st) => st.id === stageId)?.order ?? -1;
+    const movedBack = !rejected && order(current) >= 0 && order(body.stageId) >= 0 && order(body.stageId) < order(current);
     const info = await moveApplication(
       tx,
       id,
@@ -574,7 +577,9 @@ export async function updateApplicationStage(actor: Actor, id: string, body: Mov
       "stage-change",
       rejected
         ? `Your application for "${job.title}" was not taken forward.`
-        : `Your application for "${job.title}" moved to ${info.name}.`,
+        : movedBack
+          ? `Your application for "${job.title}" moved back to ${info.name}.`
+          : `Your application for "${job.title}" moved to ${info.name}.`,
       `/app/applications/${id}`,
       job.id
     );

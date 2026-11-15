@@ -17,22 +17,22 @@ import sharp from "sharp";
 const out = join(dirname(fileURLToPath(import.meta.url)), "../../../Resources/Testing Docs/OCR test/files");
 
 const HEADER = ["Candidate Name", "Email", "Marks", "Total"];
-// Applicants of "Graduate Engineer Trainee" who may take Exam 1 (in it or past it).
+// Applicants of "Data Analyst" (job-007) who may take Exam 1 (in it or past it).
 const DIGITAL = [
-  ["Rohan Mehta", "rohan@example.com", "45", "50"],
-  ["Ananya Rao", "ananya@example.com", "32", "50"],
-  ["Ishaan Gupta", "ishaan@example.com", "18", "50"],
-  ["Sneha Reddy", "sneha@example.com", "38", "50"],
-  ["Karan Malhotra", "karan@example.com", "41", "50"],
+  ["Hetal Siddiqui", "hetal.siddiqui21@talentmail.example", "45", "50"],
+  ["Jhanvi Saha", "jhanvi.saha71@talentmail.example", "32", "50"],
+  ["Naveen Pillai", "naveen.pillai88@talentmail.example", "18", "50"],
+  ["Zubin Bhosale", "zubin.bhosale86@talentmail.example", "38", "50"],
+  ["Neha Bose", "neha.bose21@talentmail.example", "41", "50"],
 ];
 // The scan: three applicants and one person who never applied.
 const SCANNED = [
-  ["Rohan Mehta", "rohan@example.com", "44", "50"],
-  ["Ananya Rao", "ananya@example.com", "29", "50"],
-  ["Ishaan Gupta", "ishaan@example.com", "21", "50"],
+  ["Hetal Siddiqui", "hetal.siddiqui21@talentmail.example", "44", "50"],
+  ["Jhanvi Saha", "jhanvi.saha71@talentmail.example", "29", "50"],
+  ["Naveen Pillai", "naveen.pillai88@talentmail.example", "21", "50"],
   ["Ghost Person", "ghost@example.com", "40", "50"],
 ];
-const COLUMNS = [50, 200, 400, 470];
+const COLUMNS = [50, 160, 400, 470];
 
 async function digitalPdf(): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
@@ -50,11 +50,11 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
 
 /** A picture of a result sheet, a little crooked and grey like a real scan. */
 async function sheetPicture(rows: string[][]): Promise<Buffer> {
-  const x = [70, 420, 820, 960];
+  const x = [70, 330, 860, 1020];
   const text = [HEADER, ...rows]
     .map((cells, i) =>
       cells
-        .map((cell, c) => `<text x="${x[c]}" y="${210 + i * 62}" font-size="30" font-weight="${i === 0 ? 700 : 400}">${esc(cell)}</text>`)
+        .map((cell, c) => `<text x="${x[c]}" y="${210 + i * 62}" font-size="26" font-weight="${i === 0 ? 700 : 400}">${esc(cell)}</text>`)
         .join("")
     )
     .join("");

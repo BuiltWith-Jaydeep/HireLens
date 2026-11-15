@@ -68,7 +68,8 @@ export interface RecommendedJobs {
    *   ok          jobs are listed
    *   no-resume   the profile has no resume
    *   not-ready   the resume hasn't been read yet, or it is a scan with no text
-   *   none        nothing open is close enough
+   *   newest      nothing is close enough yet, so these are the newest open jobs (S-004)
+   *   none        nothing is open at all
    */
-  reason: "ok" | "no-resume" | "not-ready" | "none";
+  reason: "ok" | "no-resume" | "not-ready" | "newest" | "none";
 }

@@ -15,6 +15,7 @@ import type { UploadedFile } from "../../lib/api";
 import type { UploadKind } from "@shared/validation/upload";
 import { compressImage } from "../../lib/utils/imageCompress";
 import { cropToSquareFile } from "../../lib/utils/cropImage";
+import { imageProblem } from "../../lib/utils/imageSize";
 import type { UploadPhase } from "./UploadProgress";
 
 const CROP_OUTPUT_SIZE = 512;
@@ -57,7 +58,9 @@ export function useImageUpload(kind: UploadKind, { round }: UseImageUploadOption
   const pick = useCallback((file: File) => {
     setError(null);
     setResult(null);
-    setCropFile(file);
+    // BUG-007 / BUG-008: look at the picture's header first — an unreadable or huge
+    // file never opens the crop window; the person gets a message instead.
+    void imageProblem(file).then((problem) => (problem ? setError(problem) : setCropFile(file)));
   }, []);
 
   const chooseDifferent = useCallback(() => {

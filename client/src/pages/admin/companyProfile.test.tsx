@@ -25,7 +25,12 @@ const updateCompanyProfile = withActor(api.updateCompanyProfile);
 const setCompanyStatus = withActor(api.setCompanyStatus);
 const getAuditLog = withActor(api.getAuditLog);
 
-const png = (name = "logo.png") => new File([new Uint8Array(4000)], name, { type: "image/png" });
+// A real PNG header (200 × 200) so the picture check (BUG-007/008) lets it through.
+const png = (name = "logo.png") => {
+  const bytes = new Uint8Array(4000);
+  bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 200, 0, 0, 0, 200]);
+  return new File([bytes], name, { type: "image/png" });
+};
 const company = (id: string) => db.companies.find((c) => c.id === id)!;
 
 const profile = {

@@ -254,6 +254,11 @@ describe("POST /api/auth/logout", () => {
     expect(line).toContain("Path=/");
     expect(line).toContain("HttpOnly");
     expect(line).toContain("SameSite=Lax");
+    // BUG-005: the readable "signed in" flag goes away with the session, and is not HttpOnly.
+    const lines = ([] as string[]).concat(res.headers["set-cookie"] as unknown as string[]);
+    const hint = lines.find((l) => l.startsWith("hl_in=;"));
+    expect(hint).toBeDefined();
+    expect(hint).not.toContain("HttpOnly");
     expect(line).toContain("Expires=Thu, 01 Jan 1970");
 
     // A copy of the cookie kept by someone else no longer works — on any device.

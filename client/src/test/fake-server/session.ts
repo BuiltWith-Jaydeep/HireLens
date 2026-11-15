@@ -10,6 +10,11 @@ let current: User | null = null;
 
 export function setFakeSession(user: User | null) {
   current = user;
+  // The real server also sets a readable "signed in" flag (BUG-005); the client skips the
+  // "who am I?" call without it.
+  if (typeof document !== "undefined") {
+    document.cookie = user ? "hl_in=1; path=/" : "hl_in=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+  }
 }
 
 export function fakeSession(): User | null {

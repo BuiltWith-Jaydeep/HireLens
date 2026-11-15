@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import { detectMapping, findHeaderRow, validateMapping, type ColumnMapping } from "./columns.js";
-import { nameKey, parseRows } from "./normalize.js";
+import { nameKey, parseRows, type ParsedRow } from "./normalize.js";
 import { categorize, defaultExamConfig, passFail, resolveScore, validateExamConfig } from "./scoring.js";
 import { matchRows, type MatchCandidate } from "./matching.js";
 import { buildPreview, tableFromSheet } from "./preview.js";
@@ -308,5 +308,21 @@ describe("text read from a PDF (scenario 11)", () => {
     const parsed = parseRows(table.rows, detectMapping(table.headers).mapping, table.rowNumbers);
     expect(parsed.some((r) => r.errors.some((e) => /isn't a number/.test(e)))).toBe(true);
     expect(parsed).toHaveLength(4); // 3 roster rows + 1 unreadable extra
+  });
+});
+
+describe("a name one letter off is offered, never assigned (S-008)", () => {
+  const cand = (applicationId: string, name: string): MatchCandidate => ({
+    applicationId, candidateId: `c-${applicationId}`, name, email: `${applicationId}@x.test`, stageName: "Exam", eligibility: { ok: true },
+  });
+  const row = (name: string) => ({ index: 0, rowNumber: 2, name, email: "", ids: [] } as unknown as ParsedRow);
+  it("Kavya Kaale → needs review with Kavya Kale as the only option", () => {
+    const [m] = matchRows([row("Kavya Kaale")], [cand("a1", "Kavya Kale"), cand("a2", "Rohan Shah")]);
+    expect(m).toMatchObject({ status: "needs-review", applicationId: null, options: ["a1"] });
+    expect(m!.reason).toMatch(/Did you mean Kavya Kale/);
+  });
+  it("two near names stay unmatched, and a far name stays unmatched", () => {
+    expect(matchRows([row("Kavya Kaale")], [cand("a1", "Kavya Kale"), cand("a2", "Kavya Kalle")])[0]!.status).toBe("unmatched");
+    expect(matchRows([row("Somebody Else")], [cand("a1", "Kavya Kale")])[0]!.status).toBe("unmatched");
   });
 });

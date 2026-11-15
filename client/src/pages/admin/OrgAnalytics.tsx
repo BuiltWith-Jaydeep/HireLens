@@ -120,6 +120,7 @@ export default function OrgAnalytics() {
               />
               <StatTile
                 label="Hires"
+                hint="Candidates in a job's final stage"
                 value={a.totalHires}
                 icon={<UsersIcon size={20} />}
                 tone="var(--stage-hired)"
@@ -127,6 +128,7 @@ export default function OrgAnalytics() {
               />
               <StatTile
                 label="Recruiters"
+                hint="Active accounts only"
                 value={a.totalRecruiters}
                 icon={<UserPlusIcon size={20} />}
                 to="/admin/recruiters"

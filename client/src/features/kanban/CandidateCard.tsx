@@ -11,7 +11,7 @@ import { CSS } from "@dnd-kit/utilities";
 import type { Application } from "@shared/types";
 import type { ExamResultView } from "@shared/exam/scoring";
 import { ExamResultLine } from "../exam/ExamBits";
-import { Avatar, MatchScoreBadge, ScoreBadge } from "../../components/ui";
+import { Avatar, Badge, MatchScoreBadge, ScoreBadge } from "../../components/ui";
 import { GripIcon, LockIcon } from "../../components/ui/icons";
 import { timeAgo } from "../../lib/utils/format";
 import { cn } from "../../lib/utils";
@@ -90,6 +90,14 @@ export function CandidateCard({ app, onOpen, isDragging, readOnly, exam }: Candi
       {exam && (
         <div className="pl-6">
           <ExamResultLine result={exam.result} />
+        </div>
+      )}
+
+      {app.resumeAddressesAi && (
+        <div className="pl-6">
+          <Badge color="var(--warning)" size="sm">
+            This resume talks to the AI
+          </Badge>
         </div>
       )}
 

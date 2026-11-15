@@ -93,6 +93,21 @@ describe("session restore on page load (GET /api/auth/me)", () => {
   });
 });
 
+describe("signed-out visitors (BUG-005)", () => {
+  it("with no sign-in flag nobody is asked about — no request, so no 401 in the console", async () => {
+    let asked = 0;
+    server.use(
+      route.get(`${API}/auth/me`, () => {
+        asked += 1;
+        return new Response(null, { status: 401 });
+      })
+    );
+    document.cookie = "hl_in=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+    expect(await getSession()).toBeNull();
+    expect(asked).toBe(0);
+  });
+});
+
 describe("the adapters talk to the server", () => {
   it("login starts a session; getSession reads it; sign-out ends it", async () => {
     expect(await getSession()).toBeNull();

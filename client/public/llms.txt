@@ -1,0 +1,15 @@
+# HireLens
+
+> HireLens is a hiring platform for small teams. Candidates browse open jobs and apply with a PDF resume; recruiters move people through each job's own pipeline; company admins oversee their company's jobs. AI scores a resume to help a recruiter, and a person makes every decision.
+
+Only the pages below are public. Everything under /app, /recruiter, /admin and /super needs a signed-in account and is not for crawlers.
+
+## Public pages
+- [Home](https://hire-lens-wheat.vercel.app/): what HireLens is and how it works
+- [Jobs](https://hire-lens-wheat.vercel.app/jobs): open jobs, searchable, no account needed
+- [About](https://hire-lens-wheat.vercel.app/about): the product and the team
+- [Stories](https://hire-lens-wheat.vercel.app/stories): how each role uses HireLens
+- [Help](https://hire-lens-wheat.vercel.app/help): answers to common questions
+- [Contact](https://hire-lens-wheat.vercel.app/contact): send the team a message
+- [Terms](https://hire-lens-wheat.vercel.app/terms)
+- [Privacy](https://hire-lens-wheat.vercel.app/privacy)

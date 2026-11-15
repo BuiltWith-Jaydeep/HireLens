@@ -241,7 +241,7 @@ function MyDetailsCard({ user }: { user: User }) {
         ? await updateMyName({ firstName: form.firstName.trim(), surname: form.surname.trim() })
         : await updateMyDetails({ name: form.name.trim(), phone: form.phone, designation: form.designation });
       signIn(updated);
-      toast.success("Details saved", "Your name now shows everywhere in HireLens.");
+      toast.success("Details saved", updated.name !== user.name ? "Your name is updated. Older notices keep the name they were written with." : undefined);
     } catch (err) {
       const { message, action } = humanizeError(err);
       toast.error(message, action);

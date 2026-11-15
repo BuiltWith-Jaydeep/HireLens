@@ -164,6 +164,13 @@ describe("the Ctrl+K job search", () => {
 
   const search = async (cookie: string) => (await get(`/api/search/jobs?q=${tag}`, cookie)).body as JobHit[];
 
+  test("a bad page number gets a plain message, not the validator's own words (S-029)", async () => {
+    const res = await get("/api/jobs?page=0");
+    expect(res.status).toBe(400);
+    expect(res.body.error.message).toBe(`The "page" you sent isn't valid.`);
+    expect(JSON.stringify(res.body)).not.toMatch(/Too small|expected number/i);
+  }, T);
+
   test("a guest is refused; a search of one letter, or of nothing, is a 400", async () => {
     expect((await get(`/api/search/jobs?q=${tag}`)).status).toBe(401);
     expect((await get("/api/search/jobs?q=a", amit)).status).toBe(400);
@@ -706,7 +713,14 @@ describe("recommended and similar jobs", () => {
     await backgroundSettled();
     const profile = await prisma.candidateProfile.findUniqueOrThrow({ where: { userId: retail.id } });
     await numbers("resume", profile.resumeId!, "a topic no job is about, at all");
-    expect(await recommended(retail.cookie)).toEqual({ jobs: [], reason: "none" });
+    // S-004: nothing is close, so the newest open jobs she has not applied to are offered instead.
+    const fallback = await recommended(retail.cookie);
+    expect(fallback.reason).toBe("newest");
+    expect(fallback.jobs.length).toBeGreaterThan(0);
+    expect(fallback.jobs.length).toBeLessThanOrEqual(5);
+    const open = await prisma.job.count({ where: { id: { in: fallback.jobs.map((j) => j.id) }, status: "published" } });
+    expect(open).toBe(fallback.jobs.length);
+    expect(JSON.stringify(fallback)).not.toMatch(/score|similarity|match/i);
   }, T);
 
   test("only a candidate has recommendations", async () => {

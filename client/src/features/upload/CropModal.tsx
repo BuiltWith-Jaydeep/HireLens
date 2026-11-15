@@ -25,6 +25,7 @@ export function CropModal({ file, round, onCancel, onChooseDifferent, onCropped 
   const [crop, setCrop] = useState<Point>({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
   const [area, setArea] = useState<Area | null>(null);
+  const [natural, setNatural] = useState<{ width: number; height: number } | null>(null);
 
   useEffect(() => () => URL.revokeObjectURL(imageUrl), [imageUrl]);
 
@@ -63,8 +64,15 @@ export function CropModal({ file, round, onCancel, onChooseDifferent, onCropped 
             onCropChange={setCrop}
             onZoomChange={setZoom}
             onCropComplete={onComplete}
+            onMediaLoaded={(m) => setNatural({ width: m.naturalWidth, height: m.naturalHeight })}
           />
         </div>
+
+        {natural && (
+          <p className="text-xs text-[var(--ink-muted)]">
+            {file.name} · {natural.width} × {natural.height} · {file.size < 1024 * 1024 ? `${Math.max(1, Math.round(file.size / 1024))} KB` : `${(file.size / 1024 / 1024).toFixed(1)} MB`}
+          </p>
+        )}
 
         <input
           type="range"

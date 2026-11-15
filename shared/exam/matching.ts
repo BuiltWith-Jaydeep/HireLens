@@ -73,6 +73,19 @@ export function matchRows(rows: ParsedRow[], candidates: MatchCandidate[]): RowM
     }
 
     if (!hits.length) {
+      // S-008: a name that is one letter off ("Kavya Kaale") is offered for review, never assigned.
+      if (!row.ids.length && !row.email && row.name) {
+        const key = nameKey(row.name);
+        const near = candidates.filter((c) => c.eligibility.ok && oneLetterOff(nameKey(c.name), key));
+        if (near.length === 1) {
+          return {
+            ...base,
+            status: "needs-review",
+            options: [near[0]!.applicationId],
+            reason: `Did you mean ${near[0]!.name}? Check and assign the row if it is the same person.`,
+          };
+        }
+      }
       return {
         ...base,
         status: "unmatched",
@@ -130,4 +143,14 @@ export function matchRows(rows: ParsedRow[], candidates: MatchCandidate[]): RowM
 
 function unique<T>(list: T[]): T[] {
   return [...new Set(list)];
+}
+
+/** True when the two keys differ by exactly one letter (typed, missing or extra). Short names never qualify. */
+function oneLetterOff(a: string, b: string): boolean {
+  if (a === b || a.length < 6 || b.length < 6 || Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i += 1;
+  if (a.length === b.length) return a.slice(i + 1) === b.slice(i + 1);
+  const [long, short] = a.length > b.length ? [a, b] : [b, a];
+  return long.slice(i + 1) === short.slice(i);
 }

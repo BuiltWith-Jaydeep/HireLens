@@ -11,7 +11,12 @@ import { renderApp } from "../../test/render";
 import { db } from "../../test/fake-server/store";
 import { getApplications } from "../../test/hiring";
 
-const pdf = (name: string, size: number, type = "application/pdf") => new File([new Uint8Array(size)], name, { type });
+// Starts with the real "%PDF-" signature, which the profile page now checks before it asks anything (S-005).
+const pdf = (name: string, size: number, type = "application/pdf") => {
+  const bytes = new Uint8Array(size);
+  bytes.set([0x25, 0x50, 0x44, 0x46, 0x2d]);
+  return new File([bytes], name, { type });
+};
 
 afterEach(() => vi.restoreAllMocks());
 

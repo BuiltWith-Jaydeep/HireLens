@@ -526,3 +526,33 @@
   opacity: 0.85;
 }
 
+
+/* BUG-002: one radio look — an empty ring, and a role-coloured dot when chosen. */
+.hl-radio {
+  appearance: none;
+  -webkit-appearance: none;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+  border-radius: var(--r-full);
+  border: 2px solid var(--ink-muted);
+  background: transparent;
+  cursor: pointer;
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out);
+}
+.hl-radio:checked {
+  border-color: var(--role-fill);
+  background: radial-gradient(circle, var(--role-fill) 0 40%, transparent 45%);
+}
+.hl-radio:focus-visible {
+  outline: 2px solid var(--role-fill);
+  outline-offset: 2px;
+}
+.hl-radio:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}

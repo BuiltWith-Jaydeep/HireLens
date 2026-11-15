@@ -263,9 +263,13 @@ function RecruiterCard({ r, onOpen }: { r: RecruiterSummary; onOpen: () => void 
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs text-[var(--ink-muted)]">
-          {r.jobCounts.closing > 0
-            ? `${r.jobCounts.closing} awaiting your close`
-            : `${r.jobCounts.draft} draft · ${r.jobCounts.closed} closed`}
+          {[
+            r.jobCounts.closing > 0 ? `${r.jobCounts.closing} awaiting your close` : null,
+            `${r.jobCounts.draft} draft`,
+            `${r.jobCounts.closed} closed`,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
         </span>
         <Button
           size="sm"

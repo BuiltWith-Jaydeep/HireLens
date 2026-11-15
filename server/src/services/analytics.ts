@@ -214,7 +214,7 @@ export async function getOrgAnalytics(actor: Actor): Promise<OrgAnalytics> {
   const [recruiters, jobsByOwner, perOwner, trendPoints] = await Promise.all([
     prisma.user.findMany({
       where: { role: "recruiter", companyId, deletedAt: null, status: { in: [...TEAM_STATUSES] } },
-      select: { id: true, name: true },
+      select: { id: true, name: true, status: true },
       orderBy: [{ name: "asc" }, { id: "asc" }],
     }),
     prisma.job.groupBy({
@@ -254,7 +254,7 @@ export async function getOrgAnalytics(actor: Actor): Promise<OrgAnalytics> {
     totalJobs: [...jobsOf.values()].reduce((n, v) => n + v, 0),
     totalApplications: sum(counts),
     totalHires: counts.final ?? 0,
-    totalRecruiters: recruiters.length,
+    totalRecruiters: recruiters.filter((r) => r.status === "active").length,
     bucketCounts: bucketCountsOf(counts),
     trend: trendPoints,
     recruiterBreakdown: breakdown,

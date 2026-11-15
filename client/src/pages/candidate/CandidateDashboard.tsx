@@ -126,11 +126,18 @@ export default function CandidateDashboard() {
           empty={null}
         >
           {(list) =>
-            list.reason === "ok" ? (
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                {list.jobs.map((job) => (
-                  <JobCard key={job.id} job={job} />
-                ))}
+            list.reason === "ok" || list.reason === "newest" ? (
+              <div className="flex flex-col gap-3">
+                {list.reason === "newest" && (
+                  <p className="text-sm text-[var(--ink-2)]">
+                    Nothing is a close match to your resume yet, so here are the newest open roles.
+                  </p>
+                )}
+                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                  {list.jobs.map((job) => (
+                    <JobCard key={job.id} job={job} />
+                  ))}
+                </div>
               </div>
             ) : (
               <p className="glass-subtle px-4 py-3 text-sm text-[var(--ink-2)]">
@@ -181,7 +188,7 @@ function SummaryTiles({ apps }: { apps: Application[] }) {
       <StatTile
         label="Active applications"
         value={active}
-        hint={`${apps.length} total submitted`}
+        hint={`Applied or being reviewed · ${apps.length} submitted in all`}
         icon={<FileTextIcon size={20} />}
         to="/app/applications"
       />

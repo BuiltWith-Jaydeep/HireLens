@@ -372,6 +372,8 @@ describe("PATCH /api/applications/:id/stage", () => {
     expect((await notesOf(first.who.id, b.id))[0]!.message).toContain("moved to Technical Interview");
     // One step back is a move too.
     expect((await move(first.app.id, "applied")).status).toBe(200);
+    // S-027: a move to an earlier stage says "moved back".
+    expect((await notesOf(first.who.id, b.id))[0]!.message).toContain("moved back to Applied");
   }, T);
 
   test("edge: invalid moves are refused with the board's own reasons", async () => {

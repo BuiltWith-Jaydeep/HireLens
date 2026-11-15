@@ -40,7 +40,7 @@ export async function copyToSheet(id: string): Promise<boolean> {
   if (!row || row.sheetSentAt) return false;
   const topic = CONTACT_TOPIC_LABELS[row.topic as keyof typeof CONTACT_TOPIC_LABELS] ?? row.topic;
   try {
-    await appendRow([when(row.createdAt), row.name, row.email, topic, row.message, row.id]);
+    await appendRow([when(row.createdAt), row.name, row.email, topic, row.message]);
     await prisma.contactMessage.updateMany({
       where: { id, sheetSentAt: null },
       data: { sheetSentAt: new Date(), sheetTries: { increment: 1 } },

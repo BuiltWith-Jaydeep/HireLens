@@ -92,9 +92,9 @@ export type WorkPreference = "remote" | "hybrid" | "onsite";
 /** The choices as the signup wizard shows them, in order. */
 export const EXPERIENCE_LEVELS: readonly { value: ExperienceLevel; label: string }[] = [
   { value: "fresher", label: "Fresher" },
-  { value: "1-2", label: "1-2 Year" },
-  { value: "3-5", label: "3-5 Year" },
-  { value: "5+", label: "5+ Year" },
+  { value: "1-2", label: "1–2 years" },
+  { value: "3-5", label: "3–5 years" },
+  { value: "5+", label: "5+ years" },
 ];
 export const WORK_PREFERENCES: readonly { value: WorkPreference; label: string }[] = [
   { value: "remote", label: "Remote" },

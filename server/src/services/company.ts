@@ -52,7 +52,7 @@ export async function updateCompanyProfile(actor: Actor, input: CompanyProfileBo
   if (input.about.length < ABOUT_MIN || input.about.length > ABOUT_MAX) {
     throw bad(`Describe the company in ${ABOUT_MIN} to ${ABOUT_MAX} characters.`, "Adjust the About field.");
   }
-  if (input.foundedYear != null && (input.foundedYear < 1800 || input.foundedYear > new Date().getFullYear())) {
+  if (input.foundedYear != null && (input.foundedYear < 1900 || input.foundedYear > new Date().getFullYear())) {
     throw bad("The founding year doesn't look right.", "Enter a year like 2019, or leave it empty.");
   }
 

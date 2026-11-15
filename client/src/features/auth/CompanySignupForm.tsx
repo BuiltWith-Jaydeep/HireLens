@@ -105,7 +105,7 @@ const step2Schema = z
     foundedYear: z
       .string()
       .trim()
-      .refine((v) => v === "" || (/^\d{4}$/.test(v) && +v >= 1800 && +v <= THIS_YEAR), `Enter a year between 1800 and ${THIS_YEAR}, or leave it empty.`),
+      .refine((v) => v === "" || (/^\d{4}$/.test(v) && +v >= 1900 && +v <= THIS_YEAR), `Enter a year between 1900 and ${THIS_YEAR}, or leave it empty.`),
   })
   .refine((v) => v.industryId !== OTHER_INDUSTRY_ID || Boolean(v.industryOther), {
     message: "Type the company's industry.",
@@ -399,7 +399,7 @@ export default function CompanySignupForm() {
   const thumb = logoUpload.result?.thumbnailUrl ?? null;
   const industryName = v2.industryId === OTHER_INDUSTRY_ID ? v2.industryOther?.trim() || "Other industry" : (options.data?.industries.find((i) => i.id === v2.industryId)?.name ?? "");
   const year = v2.foundedYear.trim();
-  const yearOk = /^\d{4}$/.test(year) && +year >= 1800 && +year <= THIS_YEAR;
+  const yearOk = /^\d{4}$/.test(year) && +year >= 1900 && +year <= THIS_YEAR;
   const siteKey = v3.website.trim() ? websiteKey(v3.website, options.data?.websiteLists ?? { sharedHosts: [], secondLevelSuffixes: [] }) : null;
   const li = v3.linkedIn.trim() ? linkedInKey(v3.linkedIn) : null;
   const aboutLeft = Math.max(0, ABOUT_MIN - v3.about.trim().length);

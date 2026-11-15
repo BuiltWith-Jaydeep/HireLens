@@ -10,7 +10,7 @@ const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const SCOPE = "https://www.googleapis.com/auth/spreadsheets";
 /** The tab the rows go to, and the header row written once by the owner. */
 export const SHEET_RANGE = "Messages!A:F";
-export const SHEET_HEADER = ["Received (IST)", "Name", "Email", "Topic", "Message", "Id"];
+export const SHEET_HEADER = ["Received (IST)", "Name", "Email", "Topic", "Message", "No."];
 
 /** Text a spreadsheet could read as a formula or a command gets a leading ' (shown as plain text). */
 export function neutralise(value: string): string {
@@ -73,4 +73,26 @@ export async function appendRow(row: string[], post: typeof fetch = fetch): Prom
   });
   if (res.status === 401) cached = null;
   if (!res.ok) throw new Error(`Google Sheets refused the row (${res.status}).`);
+  await numberRow(sheet.id, token, res, post);
+}
+
+/** BUG-009: the last column is a running number (row 2 is message 1), not a database id.
+ *  It is written from the row Google says it used, so it follows the sheet itself. Cosmetic:
+ *  a failure here never loses the message or makes it be sent twice. */
+async function numberRow(sheetId: string, token: string, appended: Response, post: typeof fetch): Promise<void> {
+  try {
+    const body = (await appended.json()) as { updates?: { updatedRange?: unknown } };
+    const range = typeof body.updates?.updatedRange === "string" ? body.updates.updatedRange : "";
+    const row = Number(/!A(\d+):F\d+$/.exec(range)?.[1]);
+    if (!Number.isInteger(row) || row < 2) return;
+    const cell = encodeURIComponent(`Messages!F${row}`);
+    await post(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(sheetId)}/values/${cell}?valueInputOption=RAW`, {
+      method: "PUT",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ values: [[row - 1]] }),
+      signal: AbortSignal.timeout(8000),
+    });
+  } catch {
+    // leave the cell empty
+  }
 }
