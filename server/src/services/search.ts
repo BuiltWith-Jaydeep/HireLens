@@ -418,7 +418,19 @@ export async function recommendedJobs(actor: Actor): Promise<RecommendedJobs> {
     RECOMMENDED_JOBS,
     Prisma.sql`AND NOT EXISTS (SELECT 1 FROM "Application" x WHERE x."jobId" = j."id" AND x."candidateId" = ${actor.id})`
   );
-  return { jobs, reason: jobs.length ? "ok" : "none" };
+  if (jobs.length) return { jobs, reason: "ok" };
+  // S-004: nothing is close enough — show the newest open jobs rather than an empty box.
+  const newest = await prisma.job.findMany({
+    where: {
+      status: "published",
+      company: { status: "active" },
+      applications: { none: { candidateId: actor.id } },
+    },
+    orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+    take: RECOMMENDED_JOBS,
+    include: jobInclude,
+  });
+  return newest.length ? { jobs: newest.map(toPublicJob), reason: "newest" } : { jobs: [], reason: "none" };
 }
 
 /** GET /api/jobs/:id/similar — up to SIMILAR_JOBS open jobs close to this one.
