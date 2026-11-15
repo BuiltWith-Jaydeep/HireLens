@@ -118,6 +118,29 @@ const websiteTaken = (holder: string) =>
 
 /** POST /api/super/requests/:id/approve */
 export async function approveCompanyRequest(actor: Actor, requestId: string): Promise<AccessRequestView> {
+  const view = await approveCompanyRequestNow(actor, requestId);
+  await settleRequestNotices();
+  return view;
+}
+
+/** S-028: once no company request is waiting, the "needs your review" notices point at an
+ *  empty queue — mark them read so the bell and the list stay honest. */
+async function settleRequestNotices(): Promise<void> {
+  try {
+    const waiting = await prisma.accessRequest.count({
+      where: { kind: { in: ["company_registration", "company_change"] }, status: "pending" },
+    });
+    if (waiting > 0) return;
+    await prisma.notification.updateMany({
+      where: { href: "/super/requests", read: false, kind: enums.notificationKind.toDb("access-requested") },
+      data: { read: true },
+    });
+  } catch (err) {
+    console.error(`[super] could not settle request notices: ${err instanceof Error ? err.message : "unknown error"}`);
+  }
+}
+
+async function approveCompanyRequestNow(actor: Actor, requestId: string): Promise<AccessRequestView> {
   const req = await openCompanyRequest(requestId);
   const { user, company } = req;
   const now = new Date();
@@ -249,6 +272,12 @@ async function closeJoinRequests(tx: Db, companyId: string, why: string, now: Da
 
 /** POST /api/super/requests/:id/reject — reason required, sent to the applicant. */
 export async function rejectCompanyRequest(actor: Actor, requestId: string, reason: string): Promise<AccessRequestView> {
+  const view = await rejectCompanyRequestNow(actor, requestId, reason);
+  await settleRequestNotices();
+  return view;
+}
+
+async function rejectCompanyRequestNow(actor: Actor, requestId: string, reason: string): Promise<AccessRequestView> {
   const text = cleanReason(reason, "The applicant sees this reason.");
   const req = await openCompanyRequest(requestId);
   const { user, company } = req;

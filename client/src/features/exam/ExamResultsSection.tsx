@@ -67,7 +67,7 @@ export function ExamResultsSection({
                           {[
                             r.correct != null ? `${r.correct} correct` : null,
                             r.incorrect != null ? `${r.incorrect} incorrect` : null,
-                            r.rank ? `rank ${r.rank}` : null,
+                            r.rank ? `rank ${r.rank} (from the file)` : null,
                             r.externalId ? `roll no. ${r.externalId}` : null,
                           ]
                             .filter(Boolean)

@@ -360,7 +360,7 @@ export function EvaluationPanel({
               placeholder="What stood out? What are your concerns?"
               error={errors.note?.message}
               count={{ value: note.length, max: NOTE_MAX_LENGTH }}
-              hint="Recorded against this stage so decisions stay traceable."
+              hint="At least 10 characters. Recorded against this stage so decisions stay traceable."
               {...register("note")}
             />
 
