@@ -72,7 +72,18 @@ ${frames}` : ""}`;
 function toHttpError(err: unknown): HttpError | null {
   if (err instanceof HttpError) return err;
   if (err instanceof ZodError) {
-    return new HttpError(400, err.issues[0]?.message ?? "Some of the details aren't valid.");
+    const issue = err.issues[0];
+    // S-029: a rule that has no message of our own would read "Too small: expected number to be >=1".
+    const raw = issue?.message ?? "";
+    if (issue && /^(Too small|Too big|Invalid|Expected|Unrecognized)/i.test(raw)) {
+      const field = issue.path.map(String).join(" ");
+      return new HttpError(
+        400,
+        field ? `The "${field}" you sent isn't valid.` : "Some of the details aren't valid.",
+        "Check it and try again."
+      );
+    }
+    return new HttpError(400, raw || "Some of the details aren't valid.");
   }
   if (typeof err === "object" && err !== null) {
     const e = err as { code?: unknown; type?: unknown };

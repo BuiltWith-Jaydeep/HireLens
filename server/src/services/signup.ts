@@ -296,7 +296,7 @@ async function assertCompanyDetails(c: CompanyDetailsBody, { strictAbout }: { st
   if (strictAbout && (c.about.length < 50 || c.about.length > 1000)) {
     throw bad("Describe the company in 50 to 1,000 characters.", "Adjust the About field.");
   }
-  if (c.foundedYear != null && (c.foundedYear < 1800 || c.foundedYear > new Date().getFullYear())) {
+  if (c.foundedYear != null && (c.foundedYear < 1900 || c.foundedYear > new Date().getFullYear())) {
     throw bad("The founding year doesn't look right.", "Enter a year like 2019, or leave it empty.");
   }
 }

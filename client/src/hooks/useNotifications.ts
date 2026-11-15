@@ -32,6 +32,10 @@ export function useNotifications(userId: string | undefined) {
     },
     enabled: Boolean(userId),
     refetchInterval: NOTIFICATIONS_REFETCH_MS,
+    // S-012: not while the tab is hidden, and a second look inside the same minute
+    // (another component, a focus) reuses the answer instead of asking again.
+    refetchIntervalInBackground: false,
+    staleTime: NOTIFICATIONS_REFETCH_MS - 5_000,
     refetchOnWindowFocus: true,
   });
 }

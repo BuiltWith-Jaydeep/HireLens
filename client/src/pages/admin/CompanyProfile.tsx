@@ -96,7 +96,7 @@ function CompanyBody({ company: c }: { company: CompanyView }) {
       ? { url: logoUpload.result.thumbnailUrl, key: logoUpload.result.uploaded.key }
       : { url: c.logoUrl };
 
-  const foundedOk = founded === "" || (/^\d{4}$/.test(founded) && +founded >= 1800 && +founded <= new Date().getFullYear());
+  const foundedOk = founded === "" || (/^\d{4}$/.test(founded) && +founded >= 1900 && +founded <= new Date().getFullYear());
   const aboutLen = form.about.trim().length;
   const valid =
     foundedOk &&

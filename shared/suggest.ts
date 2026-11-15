@@ -2,18 +2,22 @@
 // the public job board's suggestion is computed on the server since the board
 // became paged (phases.md B10), and the client keeps using the same function.
 
-/** Levenshtein distance. */
+/** Edit distance where swapping two neighbouring letters ("nusre" → "nurse") costs one. */
 export function editDistance(a: string, b: string): number {
   const m = a.length;
   const n = b.length;
   if (!m) return n;
   if (!n) return m;
+  let older: number[] = [];
   let prev = Array.from({ length: n + 1 }, (_, i) => i);
   for (let i = 1; i <= m; i++) {
     const curr = [i];
     for (let j = 1; j <= n; j++) {
-      curr[j] = Math.min(prev[j]! + 1, curr[j - 1]! + 1, prev[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
+      let d = Math.min(prev[j]! + 1, curr[j - 1]! + 1, prev[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d = Math.min(d, older[j - 2]! + 1);
+      curr[j] = d;
     }
+    older = prev;
     prev = curr;
   }
   return prev[n]!;

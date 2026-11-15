@@ -31,11 +31,13 @@ export function RecruiterFormModal({ recruiter, onClose, onCreated }: RecruiterF
   const update = useUpdateRecruiter();
   const isEdit = Boolean(recruiter);
   const companyName = useSessionStore((s) => s.user?.company ?? "");
+  const myDomain = useSessionStore((s) => s.user?.email.split("@")[1]?.toLowerCase() ?? "");
 
   const {
     register,
     handleSubmit,
     setError,
+    watch,
     formState: { errors, isDirty },
   } = useForm<CreateRecruiterValues>({
     resolver: zodResolver(createRecruiterSchema),
@@ -77,6 +79,10 @@ export function RecruiterFormModal({ recruiter, onClose, onCreated }: RecruiterF
 
   const busy = create.isPending || update.isPending;
 
+  // Q-009: a soft note, never a block — contractors and outside hires are allowed.
+  const typedDomain = (watch("email") ?? "").split("@")[1]?.trim().toLowerCase() ?? "";
+  const otherDomain = typedDomain.includes(".") && myDomain && typedDomain !== myDomain ? typedDomain : null;
+
   return (
     <Modal
       open
@@ -113,7 +119,13 @@ export function RecruiterFormModal({ recruiter, onClose, onCreated }: RecruiterF
           type="email"
           placeholder="name@company.com"
           error={errors.email?.message}
-          hint={isEdit ? undefined : "They log in with this email and a temporary password."}
+          hint={
+            otherDomain
+              ? `This email is on ${otherDomain}, not ${myDomain}. That's fine for a contractor or an outside hire — just check it is right.`
+              : isEdit
+                ? undefined
+                : "They log in with this email and a temporary password."
+          }
           {...register("email")}
         />
         <TextField
