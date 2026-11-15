@@ -335,6 +335,7 @@ describe("company profile — the admin's own company", () => {
       [{ about: "Too short." }, "Describe the company in 50 to 1000 characters."],
       [{ about: "x".repeat(1001) }, "Describe the company in 50 to 1000 characters."],
       [{ foundedYear: 1700 }, "The founding year doesn't look right."],
+      [{ foundedYear: 1899 }, "The founding year doesn't look right."],
       [{ foundedYear: new Date().getFullYear() + 1 }, "The founding year doesn't look right."],
       [{ foundedYear: 2019.5 }, "The founding year doesn't look right."],
       [{ logoKey: "logos/co-1/someone-elses.webp" }, "That upload isn't valid."],
@@ -611,7 +612,8 @@ describe("companies and platform counts", () => {
     });
     expect(res.body.pendingCompanyRequests).toBe(await prisma.accessRequest.count({ where: { kind: "company_registration", status: "pending" } }));
     expect(res.body.pendingChangeRequests).toBe(await prisma.accessRequest.count({ where: { kind: "company_change", status: "pending" } }));
-    const live = { deletedAt: null, status: { notIn: ["pending" as const, "rejected" as const] } };
+    // BUG-004: only active accounts are counted (not invited, disabled, pending or rejected).
+    const live = { deletedAt: null, status: "active" as const };
     expect(res.body.users).toEqual({
       candidates: await prisma.user.count({ where: { ...live, role: "candidate" } }),
       recruiters: await prisma.user.count({ where: { ...live, role: "recruiter" } }),
