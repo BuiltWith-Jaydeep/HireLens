@@ -56,7 +56,7 @@ describe("POST /api/contact", () => {
     expect(saved).toMatchObject({ name: "Riya Shah", topic: "feedback", message: b.message });
     expect(saved.sheetSentAt).not.toBeNull();
     expect(rows).toHaveLength(1);
-    expect(rows[0]!.slice(1)).toEqual(["Riya Shah", b.email, "Feedback", b.message, saved.id]);
+    expect(rows[0]!.slice(1)).toEqual(["Riya Shah", b.email, "Feedback", b.message]); // no database id: the sheet numbers the row (BUG-009)
   }, T);
 
   test("a failed sheet copy keeps the message waiting and the daily sweep copies it later", async () => {
@@ -208,11 +208,34 @@ describe("the sheet writer", () => {
     }) as unknown as typeof fetch;
     try {
       await appendRow(["a", "=evil()"], fake);
-      expect(calls).toHaveLength(2);
+      expect(calls).toHaveLength(2); // no row reported back → no numbering call
       expect(String(calls[1]!.url)).toContain("/spreadsheets/SHEET123/values/");
       expect(String(calls[1]!.url)).toContain("valueInputOption=RAW");
       expect((calls[1]!.init.headers as Record<string, string>).Authorization).toBe("Bearer tok");
       expect(JSON.parse(String(calls[1]!.init.body))).toEqual({ values: [["a", "'=evil()"]] });
+    } finally {
+      config.contactSheet = before;
+    }
+  });
+
+  test("the row is numbered from the row Google used: row 5 is message 4 (BUG-009)", async () => {
+    const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+    const pem = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
+    const before = config.contactSheet;
+    config.contactSheet = { id: "SHEET123", email: "bot@project.iam.gserviceaccount.com", key: pem };
+    setSheetSender(undefined);
+    const calls: { url: string; init: RequestInit }[] = [];
+    const fake = (async (url: string, init: RequestInit) => {
+      calls.push({ url, init });
+      if (url.includes("oauth2")) return new Response(JSON.stringify({ access_token: "tok", expires_in: 3600 }), { status: 200 });
+      if (init.method === "PUT") return new Response("{}", { status: 200 });
+      return new Response(JSON.stringify({ updates: { updatedRange: "Messages!A5:F5" } }), { status: 200 });
+    }) as unknown as typeof fetch;
+    try {
+      await appendRow(["a", "b"], fake);
+      const put = calls.find((c) => c.init.method === "PUT")!;
+      expect(decodeURIComponent(put.url)).toContain("Messages!F5");
+      expect(JSON.parse(String(put.init.body))).toEqual({ values: [[4]] });
     } finally {
       config.contactSheet = before;
     }
