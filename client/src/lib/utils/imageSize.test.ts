@@ -9,7 +9,7 @@ const png = (w: number, h: number) => {
   v.setUint32(20, h);
   return b;
 };
-const file = (bytes: Uint8Array, name = "p.png") => new File([bytes], name);
+const file = (bytes: Uint8Array, name = "p.png") => new File([bytes as BlobPart], name);
 
 describe("image size from the header (BUG-007, BUG-008)", () => {
   it("reads a PNG without decoding it", () => expect(readImageSize(png(2000, 1500))).toEqual({ width: 2000, height: 1500 }));
