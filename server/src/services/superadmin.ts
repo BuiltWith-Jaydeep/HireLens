@@ -58,10 +58,10 @@ export async function getPlatformOverview(): Promise<PlatformOverview> {
   const [companies, requests, users, jobs, emailsOff] = await Promise.all([
     prisma.company.groupBy({ by: ["status"], _count: { _all: true } }),
     prisma.accessRequest.groupBy({ by: ["kind"], where: { status: "pending" }, _count: { _all: true } }),
-    // People who can use HireLens: not waiting for approval, not turned away.
+    // People using HireLens today: active accounts only (not invited, disabled, waiting or turned away).
     prisma.user.groupBy({
       by: ["role"],
-      where: { deletedAt: null, status: { notIn: ["pending", "rejected"] } },
+      where: { deletedAt: null, status: "active" },
       _count: { _all: true },
     }),
     prisma.job.groupBy({ by: ["status"], _count: { _all: true } }),

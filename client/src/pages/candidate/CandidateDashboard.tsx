@@ -181,7 +181,7 @@ function SummaryTiles({ apps }: { apps: Application[] }) {
       <StatTile
         label="Active applications"
         value={active}
-        hint={`${apps.length} total submitted`}
+        hint={`Applied or being reviewed · ${apps.length} submitted in all`}
         icon={<FileTextIcon size={20} />}
         to="/app/applications"
       />

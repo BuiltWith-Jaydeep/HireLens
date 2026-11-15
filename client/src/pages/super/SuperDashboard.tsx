@@ -64,7 +64,7 @@ export default function SuperDashboard() {
                 <StatTile label="Disabled companies" value={o.companies.disabled} icon={<BuildingIcon size={20} />} to="/super/companies?status=disabled" />
                 <StatTile label="Published jobs" value={o.jobs.published} hint={`${o.jobs.total} jobs in total`} icon={<BriefcaseIcon size={20} />} to="/super/companies" />
               </div>
-              <Section title="People on HireLens" description="Active accounts by role (pending and rejected signups aren't counted).">
+              <Section title="People on HireLens" description="People who can sign in today, by role. Invited, disabled, waiting and rejected accounts aren't counted.">
                 <div className="grid gap-4 sm:grid-cols-3">
                   {/* Not a link: the super-admin never browses candidates (rules.md), counts only. */}
                   <StatTile label="Candidates" value={o.users.candidates} icon={<UsersIcon size={20} />} tone="var(--role-candidate)" />
