@@ -52,6 +52,9 @@ export async function signInWithPassword(
 /** GET /api/auth/me — the signed-in user, or null when there is no session
  *  (called once when the app starts). */
 export async function getSession(): Promise<User | null> {
+  // BUG-005: with no sign-in flag there is nobody to ask about, so don't ask
+  // (the server's 401 would be printed in the console as a red error).
+  if (typeof document !== "undefined" && !/(?:^|;\s*)hl_in=1(?:;|$)/.test(document.cookie)) return null;
   try {
     return (await http.get<SessionBody>("/auth/me", { auth: false })).user;
   } catch (err) {

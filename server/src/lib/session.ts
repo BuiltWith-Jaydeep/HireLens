@@ -68,12 +68,19 @@ function cookieOptions(): CookieOptions {
   return { httpOnly: true, sameSite: "lax", secure: config.secureCookies, path: "/" };
 }
 
+/** BUG-005: a plain "someone is signed in here" flag the browser can read. It holds
+ *  nothing (no id, no role, no token) — the client only uses it to skip the
+ *  "who am I?" call, and its 401 in the console, when nobody has signed in. */
+export const SESSION_HINT_COOKIE = "hl_in";
+
 export function setSessionCookie(res: Response, claims: SessionClaims): void {
   // The token inside expires after a day either way; only the cookie's own lifetime differs.
   const lifetime = claims.remember === false ? {} : { maxAge: config.sessionTtlSeconds * 1000 };
   res.cookie(SESSION_COOKIE, signSession(claims), { ...cookieOptions(), ...lifetime });
+  res.cookie(SESSION_HINT_COOKIE, "1", { ...cookieOptions(), httpOnly: false, ...lifetime });
 }
 
 export function clearSessionCookie(res: Response): void {
   res.clearCookie(SESSION_COOKIE, cookieOptions());
+  res.clearCookie(SESSION_HINT_COOKIE, { ...cookieOptions(), httpOnly: false });
 }
