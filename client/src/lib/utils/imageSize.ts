@@ -51,12 +51,11 @@ export function readImageSize(bytes: Uint8Array): ImageSize | null {
 
 /** null when the picture can be opened; otherwise the message to show. */
 export async function imageProblem(file: File): Promise<string | null> {
-  let size: ImageSize | null = null;
-  try {
-    size = readImageSize(new Uint8Array(await file.slice(0, 2_000_000).arrayBuffer()));
-  } catch {
-    size = null;
-  }
+  const size = await file
+    .slice(0, 2_000_000)
+    .arrayBuffer()
+    .then((buffer) => readImageSize(new Uint8Array(buffer)))
+    .catch(() => null);
   if (!size || size.width < 1 || size.height < 1) {
     return "That file isn't a readable image. Use a PNG, JPG or WebP.";
   }
