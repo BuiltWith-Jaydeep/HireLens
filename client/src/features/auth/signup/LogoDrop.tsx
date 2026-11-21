@@ -7,6 +7,7 @@ import type { DragEvent, KeyboardEvent } from "react";
 import { AlertIcon, BuildingIcon, TrashIcon, UploadIcon } from "../../../components/ui/icons";
 import type { UploadPhase } from "../../upload/UploadProgress";
 import { FieldMsg } from "./NightWizard";
+import { playCue } from "../../../lib/sound";
 
 const HELP = "PNG, JPG or WebP · up to 1 MB";
 
@@ -50,7 +51,10 @@ export function LogoDrop({ accept, logo, phase, percent, error, onFile, onRemove
       depth.current = 0;
       setOver(false);
       const file = e.dataTransfer.files[0];
-      if (file && !busy) onFile(file);
+      if (file && !busy) {
+        playCue("drop");
+        onFile(file);
+      }
     },
   };
 

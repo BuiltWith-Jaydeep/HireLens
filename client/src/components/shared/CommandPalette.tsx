@@ -28,6 +28,7 @@ import { JOB_STATUS_LABEL, type JobHit, type Role } from "@shared/types";
 import { PALETTE_Q_MAX, PALETTE_Q_MIN, SMART_Q_MIN } from "../../lib/api";
 import { pushRecent, readRecent, setRecent, type RecentItem } from "../../lib/recent";
 import { goHint } from "../../lib/shortcuts";
+import { playCue } from "../../lib/sound";
 import { useDebounced, useOpenableJobs, usePaletteJobs } from "../../hooks/useSearch";
 import { useSessionStore } from "../../stores/sessionStore";
 import { useUiStore, type PageAction } from "../../stores/uiStore";
@@ -121,6 +122,13 @@ export function CommandPalette({ role, onSignOut }: CommandPaletteProps) {
 
   // Signing out or changing page by any other way closes it.
   useEffect(() => () => setOpen(false), [setOpen]);
+
+  // Heard when it opens and when it goes, however it was opened or closed.
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (open !== wasOpen.current) playCue(open ? "open" : "close");
+    wasOpen.current = open;
+  }, [open]);
 
   // Presence keeps the panel mounted while it animates out (160 ms shorter than it came in).
   return (
@@ -290,7 +298,15 @@ function Panel({
     shownRecent.length + shownPages.length + shownActions.length + jobHits.length === 0 && !jobsLoading && !jobsFailed;
 
   const row = (e: Entry) => (
-    <Command.Item key={e.id} value={e.id} onSelect={e.run} className="hl-palette-item">
+    <Command.Item
+      key={e.id}
+      value={e.id}
+      onSelect={() => {
+        playCue("select");
+        e.run();
+      }}
+      className="hl-palette-item"
+    >
       <span className="hl-palette-icon" aria-hidden>
         {e.icon}
       </span>

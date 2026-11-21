@@ -1,6 +1,8 @@
 // An on/off switch. Name it with `aria-label` or `aria-labelledby`; the area
 // that answers a tap is a little larger than the track (rules.md Rule 14).
 
+import { playCue } from "../../lib/sound";
+
 export function Switch({
   checked,
   onChange,
@@ -23,7 +25,10 @@ export function Switch({
       id={id}
       aria-checked={checked}
       disabled={disabled}
-      onClick={() => onChange(!checked)}
+      onClick={() => {
+        playCue(checked ? "toggleOff" : "toggleOn");
+        onChange(!checked);
+      }}
       className="relative h-7 w-12 shrink-0 rounded-full border border-[var(--glass-border-soft)] transition-colors before:absolute before:-inset-2 before:content-[''] disabled:opacity-60"
       style={{ background: checked ? "var(--role)" : "var(--switch-off)" }}
       {...aria}

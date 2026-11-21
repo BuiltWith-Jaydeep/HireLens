@@ -43,6 +43,7 @@ import { cn } from "../../lib/utils";
 import type { Application, ExamConfig, ExamImport, ExamResult, Job, PipelineStage } from "@shared/types";
 import { EXAM_ELIGIBILITY_LABEL, EXAM_SOURCE_LABEL } from "@shared/types";
 import { PassBadge } from "./ExamBits";
+import { playCue } from "../../lib/sound";
 
 interface ExamImportModalProps {
   open: boolean;
@@ -444,6 +445,7 @@ function ChooseFile({ error, onFile }: { error: string | null; onFile: (f: File 
         onDrop={(e) => {
           e.preventDefault();
           setOver(false);
+          playCue("drop");
           onFile(e.dataTransfer.files[0]);
         }}
         className={cn(

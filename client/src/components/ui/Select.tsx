@@ -24,6 +24,7 @@ import {
 import type { ButtonHTMLAttributes, KeyboardEvent, ReactElement, ReactNode } from "react";
 import * as Popover from "@radix-ui/react-popover";
 import { cn } from "../../lib/utils";
+import { playCue } from "../../lib/sound";
 import { CheckIcon, ChevronDownIcon } from "./icons";
 
 interface Opt {
@@ -110,6 +111,7 @@ export function Select({ value, onChange, children, tone = "glass", className, d
 
   const openList = () => {
     if (disabled) return;
+    playCue("tap");
     // Inside the page's `.hl-app` (so its tokens and role colour apply), else the body.
     setPortalRoot(
       tone === "dark"
@@ -122,7 +124,11 @@ export function Select({ value, onChange, children, tone = "glass", className, d
 
   const choose = (i: number) => {
     const opt = options[i];
-    if (!opt || opt.disabled) return;
+    if (!opt || opt.disabled) {
+      if (opt?.disabled) playCue("blocked");
+      return;
+    }
+    playCue("select");
     close(true);
     if (opt.value !== current) onChange?.({ target: { value: opt.value, name }, currentTarget: { value: opt.value, name } });
   };

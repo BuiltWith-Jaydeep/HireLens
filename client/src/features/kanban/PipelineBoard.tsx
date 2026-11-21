@@ -33,6 +33,7 @@ import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { Button, Card } from "../../components/ui";
 import { ARC_DROP_ANIMATION } from "../../lib/dragArc";
 import { usePrefersReducedMotion } from "../../lib/motion";
+import { playCue } from "../../lib/sound";
 import { checkMove, isOutcomeKind } from "@shared/pipeline";
 import { isExamStage } from "@shared/exam/eligibility";
 import { examStageStats, latestResults, resultKey, viewResult } from "@shared/exam/scoring";
@@ -110,6 +111,7 @@ export function PipelineBoard({
   );
 
   const handleDragStart = (e: DragStartEvent) => {
+    playCue("dragLift");
     setDragging((e.active.data.current as { app?: Application } | undefined)?.app ?? null);
   };
 
@@ -124,7 +126,12 @@ export function PipelineBoard({
     // that card's stage).
     const overApp = (over.data.current as { app?: Application } | undefined)?.app;
     const target = overApp ? overApp.stageId : String(over.id);
-    if (target !== app.stageId) onMove(app, target);
+    if (target !== app.stageId) {
+      // Sound only: `checkMove` is the same pure check the columns already use for
+      // their drop state. The move itself is decided exactly as it was before.
+      playCue(checkMove(job, app.stageId, target).ok ? "drop" : "invalidDrop");
+      onMove(app, target);
+    }
   };
 
   const dropState = (stageId: string): "ok" | "blocked" | null =>

@@ -3,6 +3,7 @@
 // "…" for the gaps, so the control stays one row at any length.
 
 import { cn } from "../../lib/utils";
+import { playCue } from "../../lib/sound";
 import { pageList } from "../../lib/utils/pageList";
 
 interface PaginationProps {
@@ -21,12 +22,16 @@ const cell =
 
 export function Pagination({ page, pageCount, onChange, label, className }: PaginationProps) {
   if (pageCount <= 1) return null;
+  const go = (next: number) => {
+    playCue("navigate");
+    onChange(next);
+  };
   return (
     <nav aria-label={label} className={cn("flex flex-wrap items-center justify-center gap-2", className)}>
       <button
         type="button"
         className={cn(cell, "glass text-[var(--ink)] hover:bg-wash-4")}
-        onClick={() => onChange(page - 1)}
+        onClick={() => go(page - 1)}
         disabled={page <= 1}
       >
         Previous
@@ -42,7 +47,7 @@ export function Pagination({ page, pageCount, onChange, label, className }: Pagi
             type="button"
             aria-label={`Page ${p}`}
             aria-current={p === page ? "page" : undefined}
-            onClick={() => onChange(p)}
+            onClick={() => go(p)}
             className={cn(cell, p === page ? "text-ink-invert elev-1" : "glass text-[var(--ink)] hover:bg-wash-4")}
             style={p === page ? { background: "var(--role)" } : undefined}
           >
@@ -53,7 +58,7 @@ export function Pagination({ page, pageCount, onChange, label, className }: Pagi
       <button
         type="button"
         className={cn(cell, "glass text-[var(--ink)] hover:bg-wash-4")}
-        onClick={() => onChange(page + 1)}
+        onClick={() => go(page + 1)}
         disabled={page >= pageCount}
       >
         Next

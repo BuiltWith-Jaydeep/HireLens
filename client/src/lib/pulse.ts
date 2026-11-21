@@ -7,6 +7,7 @@
 // to. Neither throws when the element is gone: a pulse is feedback, never a step.
 
 import { DUR } from "./motion";
+import { playCue } from "./sound";
 
 const CLASS = "hl-pulse";
 
@@ -51,6 +52,8 @@ export function signalOutcome(kind: Outcome): void {
   // A strictly increasing stamp, so "after it started" is exact even inside one millisecond.
   last[kind] = ++tick;
   listeners.forEach((fn) => fn(kind));
+  // The outcome is also heard: every toast.success / toast.error in the app, one place.
+  playCue(kind);
 }
 
 /** The stamp to remember when a request starts. */

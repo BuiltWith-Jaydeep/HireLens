@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { ChevronsRightIcon as ChevronsRight, VolumeOnIcon as Volume2, VolumeOffIcon as VolumeX } from "../ui/icons";
+import { useSoundOn } from "../../lib/sound";
 import { createIntroSound, type IntroCue, type IntroSound } from "./introSound";
 import "./intro.css";
 
@@ -93,6 +94,7 @@ export default function IntroGate({ onReveal, onFinish }: IntroGateProps) {
   const [phaseC, setPhaseC] = useState(false);
   const [hold, setHold] = useState(false);
   const [soundOn, setSoundOn] = useState(() => sessionStorage.getItem(SOUND_KEY) === "on");
+  const appSoundOn = useSoundOn();
 
   useEffect(() => {
     const timers: number[] = [];
@@ -280,9 +282,11 @@ export default function IntroGate({ onReveal, onFinish }: IntroGateProps) {
     };
   }, [phaseC]);
 
+  // The app's Sound setting is the master switch: muting HireLens mutes the intro
+  // too, at once. The intro keeps its own opt-in on top of that.
   useEffect(() => {
-    soundRef.current?.setEnabled(soundOn && mode !== "reduced");
-  }, [soundOn, mode]);
+    soundRef.current?.setEnabled(soundOn && mode !== "reduced" && appSoundOn);
+  }, [soundOn, mode, appSoundOn]);
 
   const toggleSound = () => {
     const next = !soundOn;

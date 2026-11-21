@@ -15,6 +15,7 @@ import { cn } from "../../lib/utils";
 import { BellIcon, BellRingIcon } from "../ui/icons";
 import { IconSwap, Skeleton, humanizeError } from "../ui";
 import { DUR } from "../../lib/motion";
+import { playCue } from "../../lib/sound";
 
 /** Where each role's full notification page lives. */
 const LIST_PATH: Record<string, string> = {
@@ -51,6 +52,8 @@ export function NotificationBell() {
     if (before === null || unread <= before) return;
     clearTimeout(stopRinging.current);
     setRinging(false);
+    // The bell is heard as well as seen — only for a notice that just arrived.
+    playCue("notify");
     // One frame off, then on: a second notice in a row rings again.
     const frame = requestAnimationFrame(() => {
       setRinging(true);
@@ -65,7 +68,13 @@ export function NotificationBell() {
 
   return (
     <div ref={wrapRef}>
-      <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Root
+        open={open}
+        onOpenChange={(next) => {
+          playCue(next ? "open" : "close");
+          setOpen(next);
+        }}
+      >
       <Popover.Trigger asChild>
       <button
         type="button"

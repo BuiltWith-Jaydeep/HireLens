@@ -6,6 +6,7 @@
 import { useMemo, useRef, useState } from "react";
 import { Button, Card, PageHeader, SelectField, TextField, humanizeError } from "../../components/ui";
 import { LockIcon } from "../../components/ui/icons";
+import { SoundCard } from "../../components/shared/SoundCard";
 import { changePassword, passwordProblem, updateMyDetails, updateMyName } from "../../lib/api";
 import { formatPhone } from "../../lib/utils/format";
 import { useSessionStore } from "../../stores/sessionStore";
@@ -111,6 +112,8 @@ export default function AccountPage() {
       </Card>
 
       {(user.role === "candidate" || user.role === "admin") && <MyDetailsCard user={user} />}
+
+      <SoundCard />
 
       <Card>
         <h2 className="flex items-center gap-2 text-base font-semibold text-[var(--ink)]">
