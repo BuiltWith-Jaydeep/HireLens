@@ -2153,7 +2153,7 @@ Owner decisions of 2026-10-08 are marked ★.
   (0 errors, the 8 old warnings), build with the bundle check — all green. The check was also run once
   against the build from before the change and failed on all four strings.
 - **Docs:** only statements that B16 made false were changed (and file paths that moved); prd.md,
-  pages-and-dataflow.md, signup-and-approval-flow.md, the A-to-Z document and use_case_diagrams.md still
+  pages-and-dataflow.md, signup-and-approval-flow.md and the A-to-Z document still
   speak of "the mock" in places — the full "as built" rewrite is B20.
 
 ---
@@ -2500,7 +2500,7 @@ section), architecture.md (routing row: BrowserRouter), FRONTEND-GUIDE, memory.m
 
 ### B19 — owner decisions and the execution plan (2026-10-11; read this before the build list above)
 
-Companion files: [b19-readiness-report.md](b19-readiness-report.md) (what the checklist found), [b19-human-checklist.md](b19-human-checklist.md) (what only the owner can do). Where this block and the "Build" list above disagree, this block wins.
+The run-up reports (readiness, owner checklist, progress log) were removed once B19 shipped; where this block and the "Build" list above disagree, this block wins.
 
 **Decisions (owner, 2026-10-11)**
 
@@ -2536,7 +2536,7 @@ Companion files: [b19-readiness-report.md](b19-readiness-report.md) (what the ch
 
 ### B19 — as built (2026-10-15 → 10-17)
 
-**Live since 2026-10-17** at https://hire-lens-wheat.vercel.app (PR #24, merge `3e6e91d`). Handoff log: [b19-progress.md](b19-progress.md).
+**Live since 2026-10-17** at https://hire-lens-wheat.vercel.app (PR #24, merge `3e6e91d`).
 
 - **Steps 1–4 (built):** `VERCEL_ENV` production detection (`config.ts`); GE-014 scrubbed 500 log (`describeError`); BrowserRouter + `/#/` shim, email / web-view / job links without the hash; `usePageMeta` on the public pages, Open Graph tags and a 1200×630 share image, `robots.txt`, `sitemap.xml` (7 pages); the logo as WebP, unused images deleted; packaging = root `vercel.json` → `scripts/vercel-build.mjs` writing `.vercel/output` (client static + email pictures under `/email`, the API bundled with `bun build` into one `nodejs22.x` function in `sin1`, `maxDuration` 300, `sharp` copied beside it, safe headers + report-only strict CSP, cron `0 20 * * *`). `client/vercel.json` removed.
 - **Audit fixes (built):** GB-016, GB-008, CL-020, GE-004, GC-001/002/003, GB-005, GB-007, GB-009, GD-015, GA-020/GB-013 indexes.

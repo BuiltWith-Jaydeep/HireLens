@@ -374,7 +374,6 @@ HireLens/
 │   └── test/                     # bun test + Supertest
 ├── docs/                         # Project docs + README assets
 ├── FRONTEND-GUIDE.md
-├── HowMuchDone.md
 └── HIRELENS_A_TO_Z_SYSTEM_DOCUMENTATION.md
 ```
 
@@ -393,7 +392,6 @@ HireLens/
 | `docs/phases.md` | **Master plan** — the remaining phases (B0–B20), built domain by domain, each with steps, tests and manual scenarios |
 | `docs/memory.md` | Running project log |
 | `FRONTEND-GUIDE.md` | Map of the frontend code |
-| `HowMuchDone.md` | Developer manual for the whole app |
 
 ## 👥 Team
 

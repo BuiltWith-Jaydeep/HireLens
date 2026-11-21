@@ -1,3 +1,12 @@
+/* Outfit and Plus Jakarta Sans, served from our own origin instead of Google's
+   CDN: two fewer third-party connections on first paint, and no request to a
+   Google domain from a visitor's browser. Both are variable fonts, the same
+   weight ranges the CDN link used (400–900 and 400–800), latin + latin-ext,
+   font-display: swap. Used by the landing intro, the marketing pages
+   (--site-display / --site-body) and the night auth screens (--night-*); the
+   signed-in app stays on system-ui. */
+@import "@fontsource-variable/outfit/index.css";
+@import "@fontsource-variable/plus-jakarta-sans/index.css";
 @import "tailwindcss";
 /* Explicitly register the source tree so Tailwind v4 generates utilities for
    every app file (pages/, layouts/, features/, components/, routes/). Without

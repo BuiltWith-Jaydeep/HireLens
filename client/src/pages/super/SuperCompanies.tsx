@@ -120,7 +120,7 @@ export default function SuperCompanies() {
               <Card key={c.id} className="flex flex-col gap-3">
                 <div className="flex items-start gap-3">
                   {c.logoUrl ? (
-                    <img src={c.logoUrl} alt="" className="h-10 w-10 r-md object-cover" />
+                    <img src={c.logoUrl} alt="" loading="lazy" decoding="async" className="h-10 w-10 r-md object-cover" />
                   ) : (
                     <Avatar name={c.name} />
                   )}
