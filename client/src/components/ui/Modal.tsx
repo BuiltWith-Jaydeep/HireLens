@@ -4,11 +4,12 @@
 // open, Escape closes, body scroll is locked, focus returns to what opened it. The
 // names, props and labels are the ones the pages and tests already use.
 
-import { useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { cn } from "../../lib/utils";
 import { DUR } from "../../lib/motion";
+import { playCue, type Cue } from "../../lib/sound";
 import { useSessionStore } from "../../stores/sessionStore";
 import { Button } from "./Button";
 import { POPUP_ATTR } from "./popup";
@@ -57,6 +58,8 @@ interface ModalProps {
   size?: "sm" | "md" | "lg";
   /** On mobile a sheet slides up from the bottom instead of centering. */
   className?: string;
+  /** The sound this dialog opens with. "warning" for a destructive confirm. */
+  openCue?: Cue;
 }
 
 const SIZES = {
@@ -74,6 +77,7 @@ export function Modal({
   footer,
   size = "md",
   className,
+  openCue = "open",
 }: ModalProps) {
   const role = useSessionStore((s) => s.user?.role);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -81,8 +85,23 @@ export function Modal({
   const rootEl = useRef<HTMLDivElement | null>(null);
   useLayoutEffect(() => () => leaveExitGhost(rootEl.current), []);
 
+  // Heard when it opens — including the common case of being mounted already open.
+  // Read-only: this effect never closes anything.
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (open && !wasOpen.current) playCue(openCue);
+    wasOpen.current = open;
+  }, [open, openCue]);
+
+  // The one way out, used by the ✕ and by Escape / outside click alike. It calls
+  // `onClose()` exactly as both paths did before.
+  const handleClose = () => {
+    playCue("close");
+    onClose();
+  };
+
   return (
-    <Dialog.Root open={open} onOpenChange={(next) => !next && onClose()}>
+    <Dialog.Root open={open} onOpenChange={(next) => !next && handleClose()}>
       <Dialog.Portal>
         {/* data-state lets the exit play: Radix keeps this wrapper mounted until its animation ends. */}
         <div
@@ -130,7 +149,7 @@ export function Modal({
               <button
                 type="button"
                 data-close
-                onClick={onClose}
+                onClick={handleClose}
                 aria-label="Close dialog"
                 className="-m-1 grid h-9 w-9 shrink-0 place-items-center r-sm text-[var(--ink-2)] transition-colors hover:bg-wash-3 hover:text-[var(--ink)]"
               >
@@ -192,6 +211,7 @@ export function ConfirmModal({
       onClose={onClose}
       title={title}
       size="sm"
+      openCue={destructive ? "warning" : "open"}
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={loading}>

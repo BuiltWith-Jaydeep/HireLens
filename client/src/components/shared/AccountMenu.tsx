@@ -10,8 +10,9 @@ import { Link } from "react-router-dom";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { ROLE_LABEL, type Role, type User } from "@shared/types";
 import { cn } from "../../lib/utils";
+import { playCue, setSoundOn, useSoundOn } from "../../lib/sound";
 import { Avatar } from "../ui";
-import { ChevronDownIcon, LogOutIcon, UserIcon } from "../ui/icons";
+import { ChevronDownIcon, LogOutIcon, UserIcon, VolumeOffIcon, VolumeOnIcon } from "../ui/icons";
 
 interface AccountMenuProps {
   user: User | null;
@@ -24,6 +25,7 @@ interface AccountMenuProps {
 
 export function AccountMenu({ user, role, accountPath, onSignOut, signingOut }: AccountMenuProps) {
   const [open, setOpen] = useState(false);
+  const soundOn = useSoundOn();
   const wrap = useRef<HTMLDivElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   // The menu is drawn inside the page's `.hl-app`, so its tokens and role colour apply.
@@ -43,7 +45,13 @@ export function AccountMenu({ user, role, accountPath, onSignOut, signingOut }: 
 
   return (
     <div ref={wrap} className="hidden md:block">
-      <DropdownMenu.Root open={open} onOpenChange={setOpen}>
+      <DropdownMenu.Root
+        open={open}
+        onOpenChange={(next) => {
+          playCue(next ? "open" : "close");
+          setOpen(next);
+        }}
+      >
         <DropdownMenu.Trigger asChild>
           <button
             type="button"
@@ -96,6 +104,25 @@ export function AccountMenu({ user, role, accountPath, onSignOut, signingOut }: 
                   <UserIcon size={16} aria-hidden className="text-[var(--ink-2)]" />
                   {accountLabel}
                 </Link>
+              </DropdownMenu.Item>
+              <DropdownMenu.Item
+                asChild
+                // Muting keeps the menu open, so the change can be heard (or not) at once.
+                onSelect={(e) => {
+                  e.preventDefault();
+                  const next = !soundOn;
+                  setSoundOn(next);
+                  if (next) playCue("toggleOn");
+                }}
+              >
+                <button type="button" className={item}>
+                  {soundOn ? (
+                    <VolumeOnIcon size={16} aria-hidden className="text-[var(--ink-2)]" />
+                  ) : (
+                    <VolumeOffIcon size={16} aria-hidden className="text-[var(--ink-2)]" />
+                  )}
+                  {soundOn ? "Mute sound" : "Unmute sound"}
+                </button>
               </DropdownMenu.Item>
               <DropdownMenu.Item
                 asChild

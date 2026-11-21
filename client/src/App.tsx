@@ -26,6 +26,7 @@ const EmailViewPage = lazy(() => import("./pages/public/EmailViewPage"));
 import { QueryProvider } from "./app/QueryProvider";
 import { ErrorBoundary, OfflineBanner, Toaster } from "./components/ui";
 import { TitleTooltips } from "./components/ui/TitleTooltips";
+import { SoundNotice } from "./components/shared/SoundNotice";
 import { RoleRoute } from "./routes/RoleRoute";
 const PublicAppLayout = lazy(() => import("./layouts/PublicAppLayout").then((m) => ({ default: m.PublicAppLayout })));
 const MarketingLayout = lazy(() => import("./layouts/MarketingLayout").then((m) => ({ default: m.MarketingLayout })));
@@ -242,6 +243,8 @@ export default function App() {
       <Toaster />
       <OfflineBanner />
       <TitleTooltips />
+      {/* Sound is on by default: the first visit is told so, once (docs/ui-sound-proposal.md). */}
+      <SoundNotice />
     </QueryProvider>
   );
 }

@@ -13,7 +13,7 @@
 // typing: a new search is one AI call and counts against the hour's limit.
 // The words and the page live in the URL, so Back and a shared link work.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import type { CandidateHit } from "@shared/types";
 import { SMART_Q_MAX, SMART_Q_MIN } from "../../lib/api";
@@ -36,6 +36,7 @@ import {
 } from "../../components/ui";
 import { SearchIcon, SparklesIcon, UsersIcon } from "../../components/ui/icons";
 import { timeAgo } from "../../lib/utils/format";
+import { playCue } from "../../lib/sound";
 
 /** Shown while the box is empty: what "by meaning" can do. */
 const EXAMPLES = ["backend engineer who worked with payments", "tests software for bugs", "customer service in a store"];
@@ -119,6 +120,16 @@ export default function FindCandidates() {
     );
     window.scrollTo({ top: 0 });
   };
+  // Search by meaning is the one place the person waits on the AI and sees the
+  // answer land, so it is the one place `aiDone` is heard. Read-only.
+  const heardFor = useRef<string | null>(null);
+  useEffect(() => {
+    const key = `${asked}#${page}`;
+    if (!data || data.smart !== "used" || heardFor.current === key) return;
+    heardFor.current = key;
+    playCue("aiDone");
+  }, [data, asked, page]);
+
   // A page past the end (an old link): go to the last one.
   useEffect(() => {
     if (data && data.total > 0 && page > pageCount) goToPage(pageCount);

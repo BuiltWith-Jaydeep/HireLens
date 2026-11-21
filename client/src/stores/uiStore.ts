@@ -4,6 +4,7 @@
 import type { ReactNode } from "react";
 import { create } from "zustand";
 import { signalOutcome } from "../lib/pulse";
+import { playCue } from "../lib/sound";
 
 export type ToastKind = "success" | "error" | "info";
 
@@ -98,12 +99,15 @@ export const toast = {
       onAction: action?.onAction,
     });
   },
-  info: (title: string, description?: string) =>
-    useUiStore.getState().pushToast({ kind: "info", title, description }),
+  info: (title: string, description?: string) => {
+    playCue("info");
+    return useUiStore.getState().pushToast({ kind: "info", title, description });
+  },
   /** "Done — Undo" toast. `onUndo` runs only if the user clicks Undo within
    *  `ms`; returns the toast id so the caller can dismiss it early. */
-  undo: (title: string, description: string | undefined, onUndo: () => void, ms = UNDO_MS) =>
-    useUiStore.getState().pushToast({
+  undo: (title: string, description: string | undefined, onUndo: () => void, ms = UNDO_MS) => {
+    playCue("info");
+    return useUiStore.getState().pushToast({
       kind: "info",
       title,
       description,
@@ -111,7 +115,8 @@ export const toast = {
       onAction: onUndo,
       durationMs: ms,
       countdown: true,
-    }),
+    });
+  },
   dismiss: (id: string) => useUiStore.getState().dismissToast(id),
 };
 

@@ -8,6 +8,7 @@ import { useUiStore, type Toast as ToastModel } from "../../stores/uiStore";
 import { useSessionStore } from "../../stores/sessionStore";
 import { cn } from "../../lib/utils";
 import { DUR } from "../../lib/motion";
+import { playCue } from "../../lib/sound";
 import { AlertIcon, CheckIcon, InfoIcon, XIcon } from "./icons";
 
 const TONE: Record<ToastModel["kind"], { color: string; icon: ReactElement }> = {
@@ -92,6 +93,7 @@ function ToastItem({ toast, leaving, onGone }: { toast: ToastModel; leaving: boo
           <button
             type="button"
             onClick={() => {
+              playCue(toast.actionLabel === "Undo" ? "undo" : "tap");
               toast.onAction?.();
               dismiss(toast.id);
             }}

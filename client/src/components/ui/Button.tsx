@@ -6,6 +6,7 @@ import { forwardRef, useCallback, useEffect, useRef } from "react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { cn } from "../../lib/utils";
 import { outcomeMark, pulseElement, whenSucceededSince } from "../../lib/pulse";
+import { playCue } from "../../lib/sound";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger" | "success";
 type Size = "sm" | "md" | "lg";
@@ -40,6 +41,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       children,
       disabled,
       style,
+      onClick,
       ...rest
     },
     ref
@@ -75,6 +77,12 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         ref={setRef}
         data-variant={variant}
         disabled={isDisabled}
+        // The press is heard, then the original handler runs exactly as it did
+        // (sound.ts never throws, so a click can never be lost to it).
+        onClick={(e) => {
+          playCue(variant === "secondary" || variant === "ghost" ? "tap" : "press");
+          onClick?.(e);
+        }}
         className={cn(
           "hl-press inline-flex items-center justify-center r-md font-medium",
           "disabled:cursor-not-allowed disabled:opacity-55",

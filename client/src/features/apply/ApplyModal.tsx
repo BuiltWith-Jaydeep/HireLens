@@ -29,6 +29,7 @@ import { useFileUpload } from "../upload/useFileUpload";
 import { COVER_NOTE_MAX } from "@shared/validation/formSchemas";
 import type { PublicJob } from "@shared/types";
 import { cn } from "../../lib/utils";
+import { playCue } from "../../lib/sound";
 
 interface ApplyModalProps {
   job: PublicJob;
@@ -149,6 +150,7 @@ export function ApplyModal({ job, open, onClose }: ApplyModalProps) {
       // A first resume is saved to the profile too.
       qc.invalidateQueries({ queryKey: qk.profile(user.id) });
       setPhase("done");
+      playCue("submitted");
     } catch (err) {
       setPhase("form");
       setProgress(0);
@@ -281,6 +283,7 @@ export function ApplyModal({ job, open, onClose }: ApplyModalProps) {
               onDrop={(e) => {
                 e.preventDefault();
                 setDragging(false);
+                playCue("drop");
                 pickFile(e.dataTransfer.files?.[0]);
               }}
               className={cn(
