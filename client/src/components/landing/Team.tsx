@@ -106,7 +106,7 @@ export default function Team() {
         onClick={() => step(side === "prev" ? -1 : 1)}
       >
         {fallback ? (
-          <img className="lp-team-photo" src={member.photo} alt="" />
+          <img className="lp-team-photo" src={member.photo} alt="" loading="lazy" decoding="async" />
         ) : (
           <canvas ref={canvasRef} className="lp-team-canvas" aria-hidden />
         )}

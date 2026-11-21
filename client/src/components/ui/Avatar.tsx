@@ -31,6 +31,10 @@ export function Avatar({ name, src, size = "md", className }: AvatarProps) {
       <img
         src={src}
         alt=""
+        // Avatars come in lists — users, candidates, companies — so most of them
+        // are below the fold on the page that holds them.
+        loading="lazy"
+        decoding="async"
         className={cn(
           "shrink-0 rounded-full object-cover ring-1 ring-wash-3",
           SIZES[size],
