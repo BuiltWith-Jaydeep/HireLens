@@ -13,6 +13,7 @@
 ![Frontend](https://img.shields.io/badge/Frontend-complete-34d399?style=flat-square)
 ![Backend](https://img.shields.io/badge/Backend-in_progress-fbbf24?style=flat-square)
 ![Data](https://img.shields.io/badge/Data-PostgreSQL_on_Neon-94a3b8?style=flat-square)
+[![License: MIT](https://img.shields.io/badge/License-MIT-38bdf8?style=flat-square)](LICENSE)
 
 ![React](https://img.shields.io/badge/React_19-20232a?style=flat-square&logo=react&logoColor=61DAFB)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
@@ -402,6 +403,10 @@ HireLens/
 | Het Pagi | | `het` |
 
 `main` is the stable branch. Each member works on their own branch.
+
+## 📄 License
+
+Released under the [MIT License](LICENSE).
 
 <br/>
 
